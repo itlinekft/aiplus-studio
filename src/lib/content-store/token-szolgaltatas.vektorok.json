@@ -1,0 +1,69 @@
+{
+  "contract": "content-token-service request signature (D2)",
+  "note": "Written from the rule (HMAC-SHA256 over the canonical JSON, keys repo, scope, ts, nonce). Both the token service and the core run these.",
+  "vectors": [
+    {
+      "titok": "vektor-titok-1",
+      "keres": {
+        "repo": "minta-org/proba-content",
+        "scope": "read",
+        "ts": 1792800000,
+        "nonce": "0123456789abcdef0123456789abcdef"
+      },
+      "kanonikus": "{\"repo\":\"minta-org/proba-content\",\"scope\":\"read\",\"ts\":1792800000,\"nonce\":\"0123456789abcdef0123456789abcdef\"}",
+      "alairas": "5ce629017fb6be6cf78e61c79acbc6486232400edb6e8af0c55f7062e4aebdd6"
+    },
+    {
+      "titok": "vektor-titok-2",
+      "keres": {
+        "repo": "minta-org/minta-muhely-content",
+        "scope": "write",
+        "ts": 1792800300,
+        "nonce": "ffffffffffffffffffffffffffffffff"
+      },
+      "kanonikus": "{\"repo\":\"minta-org/minta-muhely-content\",\"scope\":\"write\",\"ts\":1792800300,\"nonce\":\"ffffffffffffffffffffffffffffffff\"}",
+      "alairas": "e823a459156c615bdab769d9506a44489e7dec72f9c42fe86534e34a378337c0"
+    }
+  ],
+  "boxNote": "design-upload D4: a box service request, signed with the WRITE secret over the canonical JSON with keys repo, scope (\"write\"), ts, nonce, kind, body_sha256 (the sha256 of the exact request body).",
+  "boxVectors": [
+    {
+      "titok": "vektor-titok-2",
+      "keres": {
+        "repo": "minta-org/minta-muhely-content",
+        "ts": 1792800300,
+        "nonce": "ffffffffffffffffffffffffffffffff",
+        "kind": "design-analyze",
+        "bodySha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "kanonikus": "{\"repo\":\"minta-org/minta-muhely-content\",\"scope\":\"write\",\"ts\":1792800300,\"nonce\":\"ffffffffffffffffffffffffffffffff\",\"kind\":\"design-analyze\",\"body_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+      "alairas": "8a0fb92a1561a1ce41d38f356b3feddb8730b4fde5eddb0abf74c2afd010889a"
+    },
+    {
+      "titok": "vektor-titok-3",
+      "keres": {
+        "repo": "minta-org/proba-content",
+        "ts": 1792800000,
+        "nonce": "0123456789abcdef0123456789abcdef",
+        "kind": "design-analyze",
+        "bodySha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "kanonikus": "{\"repo\":\"minta-org/proba-content\",\"scope\":\"write\",\"ts\":1792800000,\"nonce\":\"0123456789abcdef0123456789abcdef\",\"kind\":\"design-analyze\",\"body_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "alairas": "3da5aa61e49906b1acd07a093287aa493198fcd9b656fab4253fc660b6fe1384"
+    }
+  ],
+  "visitorNote": "visitor-numbers D1: the box canonical with kind \"visitor-numbers\", signed with the WRITE secret; the kind is not in /v1/verify's list.",
+  "visitorVectors": [
+    {
+      "titok": "vektor-titok-2",
+      "keres": {
+        "repo": "minta-org/minta-muhely-content",
+        "ts": 1792800300,
+        "nonce": "ffffffffffffffffffffffffffffffff",
+        "bodySha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "kanonikus": "{\"repo\":\"minta-org/minta-muhely-content\",\"scope\":\"write\",\"ts\":1792800300,\"nonce\":\"ffffffffffffffffffffffffffffffff\",\"kind\":\"visitor-numbers\",\"body_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "alairas": "38ee361fd860127d94c83efd64f917b5b2006ecf2b16d30f438fc490b3408bba"
+    }
+  ]
+}

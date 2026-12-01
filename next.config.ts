@@ -1,0 +1,149 @@
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+import { hosztFejlecSzabalyok, hosztMinta } from './src/lib/hoszt-csatolas';
+import { noindexFejlecSzabalyok, noindexHosztok } from './src/lib/noindex-hosztok';
+import { siteUrlFeloldas } from './src/lib/site-url';
+import { redirectedNodes } from './src/lib/site-map';
+import { composeCsp } from './src/lib/integrations/registry';
+import { MAP_EMBED_ORIGINS } from './src/lib/embed/map-embed';
+import { hosztok } from './src/tenant/hosztok';
+import { berlo } from './src/tenant/index';
+import type { BerloAdat } from './src/lib/tenant-szerzodes';
+
+const { csp: tenantCsp } = berlo.integraciok;
+// `port-integrations` D5: the CSP is one static header, so the integration registry's origins (GA4) are allowed for
+// every tenant; a GA id set in content then works without a deploy. Trade-off: a tenant without GA also allows
+// Google's GA hosts. Deduplicated against the tenant's own list.
+const csp = composeCsp(tenantCsp);
+/** Egy direktíva: a mag alapjai, UTÁNA a bérlő külső szolgáltatói (`src/tenant/integraciok.ts`). */
+const direktiva = (nev: string, alap: string[], tobblet: readonly string[]) =>
+  `${[nev, ...alap, ...tobblet].join(' ')}; `;
+
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
+// Security headers ported verbatim from vercel.json (2.14 / design D11). The
+// vercel.json `headers` block is DELETED in the same change: two sources emit
+// two CSP headers and browsers apply their intersection — a silent break.
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // ⚠ SAMEORIGIN, nem DENY (2026-09-25, tulajdonosi döntés): a DENY a SAJÁT hosztról való
+  // keretezést is tiltotta, és a Studio előnézete — ami a nyilvános lapot keretezi — így
+  // SOHA nem jelent meg (mérve élőn). Más oldal továbbra sem keretezhet.
+  // ⚠ MÉRVE (Chrome, REQ-STUDIO-010): ha a CSP-ben `frame-ancestors` áll, az FELÜLÍRJA ezt a
+  // fejlécet — egy visszaírt DENY mellett is zöld maradt a keret. A mai böngészőknek tehát a
+  // `frame-ancestors 'self'` a döntő; ez a sor a régebbieknek szól, és a kettő egyezzen.
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  {
+    key: 'Content-Security-Policy',
+    value:
+      "default-src 'self'; " +
+      direktiva('script-src', ["'self'", "'unsafe-inline'"], csp.script) +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; " +
+      "img-src 'self' data: https:; " +
+      // A bérlő connect-hosztjai (GA4 regionális gyűjtői, űrlap-szolgáltató) az identity-ben.
+      direktiva('connect-src', ["'self'"], csp.connect) +
+      // ⚠ `'self'` (2026-09-25): a Studio előnézete a SAJÁT lapot keretezi. A `frame-src` a
+      // keretező oldal oldaláról enged — enélkül a SAMEORIGIN hiába engedte volna a keretezést.
+      // `map-embed` D4: the allow-listed map providers' frames, for every tenant (the loader requests nothing before the
+      // visitor's click). Deduplicated against the tenant's own list.
+      direktiva('frame-src', ["'self'", ...MAP_EMBED_ORIGINS.filter((o) => !csp.frame.includes(o))], csp.frame) +
+      "object-src 'none'; base-uri 'self'; " +
+      direktiva('form-action', ["'self'"], csp.formAction) +
+      "frame-ancestors 'self'",
+  },
+];
+
+// A 2026-08-27-i menü-átterv route-mozgásai, 308 permanent (00-dontesek.md §1,
+// §3, §4). A LISTA NEM ITT ÁLL: a `siteMap.ts` node-ja mondja meg, hogy egy régi
+// útvonal hova megy és MIÉRT, ez a blokk csak legenerálja belőle a redirectet.
+// Két külön helyen tartva pontosan az a hiba ismétlődne, amiért a siteMap
+// egyáltalán létezik — a nyilvántartás és a valóság némán szétcsúszik.
+//
+// Amit a lista kezel, és a naiv változat nem:
+//   · `trailingSlash: true` mellett a `/set` kérésből előbb `/set/` lesz, tehát
+//     a slash NÉLKÜLI source önmagában nem elég. Mindkét alak szerepel.
+//   · a locale prefix. Az `/en/set/` ugyanúgy élő URL, mint a `/set/`, és a
+//     next-intl middleware nem redirectel helyette — az EN alak kimaradása az a
+//     fajta hiány, amit senki nem vesz észre, mert magyarul mindenki a magyar
+//     URL-t próbálja.
+// A destination mindig slashes alak, különben a `trailingSlash` normalizálás egy
+// második redirectet fűzne a lánc végére.
+//
+// ⚠ licensing-portal 1.3: since `skipTrailingSlashRedirect`, the slash is added by the proxy,
+// which runs AFTER these redirects. A bare `/set` source would now fire first and skip the
+// `/set` → `/set/` hop the live site has always answered with — so only the slashed source
+// stays, and the chain is exactly the old one (measured with scripts/licensing-host-probe.mjs).
+// The extra hosts (`src/tenant/hosztok.ts`) get none of the marketing redirects.
+const csakFoHoszt = hosztok
+  .flatMap((c) => c.hosztok)
+  .map((h) => ({ type: 'host' as const, value: hosztMinta(h) }));
+const movedRoutes = redirectedNodes.flatMap((node) =>
+  ['', '/en'].map((prefix) => ({
+    source: `${prefix}${node.path}/`,
+    // a redirect to the home page (`redirectTo: '/'`) must not become `//`, which Next rejects and fails the build on
+    destination: `${prefix}${node.redirectTo === '/' ? '' : node.redirectTo}/`,
+    permanent: true,
+  })),
+);
+
+const nextConfig: NextConfig = {
+  // Astro served directory-format URLs and the sitemap advertises only slashed
+  // forms — preserve them so no indexed URL 308-redirects (design D10).
+  trailingSlash: true,
+  // Owner decision (2026-10-20), family C13 layer 2: the browser bundle ships no source map. Next's
+  // default is already false; it is written out so that turning it on is a visible edit, and
+  // `scripts/check-no-sourcemaps.mjs` (run by `npm run build`) fails the build if a map ships.
+  productionBrowserSourceMaps: false,
+  // licensing-portal 1.3 (design D2): Next would 308 `POST /v1/refresh` to `/v1/refresh/`, and
+  // the licence client follows no redirect. The proxy re-applies Next's exact rule on the
+  // marketing host only (`perjelCel` in src/lib/hoszt-csatolas.ts).
+  skipTrailingSlashRedirect: true,
+  // ⚠ A `voice/` szólistái ADATOK, amiket a Studio MCP route FUTÁSIDŐBEN olvas a
+  // munkamappából (`lib/studio/voice-lista.ts`, studio-native-articles 4.2). A fordító
+  // ezt az olvasást nem látja — dinamikus út —, tehát a könyvtár e sor nélkül nem kerülne
+  // be a függvény-csomagba: a `cikk_audit` lokálisan zöld lenne, ÉLESBEN dobna. Pontosan
+  // az a fajta hiba, ami a tárba írt cikkeknél már egyszer 25 percnyi 404-et okozott.
+  // A sor és az olvasó összetartozását a `voice.test.ts` méri.
+  outputFileTracingIncludes: {
+    '/api/studio/[transport]': ['./voice/**'],
+    // ⚠ `kozossegi-kep` D2: the social image renderer reads the site's token CSS (`src/tenant/**.css`) at RUNTIME, from
+    // the working directory (`lib/studio/social-kep-szerver.ts`), on the MCP route and on `/api/studio/social-kep`. The
+    // compiler does not see that read either: without this line the image would fall back to the core's default colours
+    // in production while every local render looked right. `social-kep-tokenek.test.ts` measures the pairing.
+    '/api/studio/**': ['./src/tenant/**/*.css'],
+  },
+  async headers() {
+    // The marketing host's set is unchanged; each extra host gets its own (licensing-portal 1.4).
+    // Demó-cég mód (`demo-tenant-mode`): minden válasz `noindex` — a lap, a cikk, a sitemap és az
+    // `llms.txt` is. A fejléc a meta-címkét nem olvasó válaszokra (XML, szöveg) is hat.
+    // Owner decision: a demó-cég `indexelheto: true`-val indexelhető marad (a sáv megmarad); alapból `noindex`.
+    const demoAdat = (berlo as BerloAdat).demoCeg ?? null;
+    const demo = demoAdat !== null && demoAdat.indexelheto !== true;
+    const fejlecek = demo ? [...securityHeaders, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : securityHeaders;
+    // internal-tenant 1.5 (D9): a `STUDIO_NOINDEX_HOSTS` hosztjain minden válasz `noindex` — a lapok statikusak,
+    // ezért fejléc, nem meta-címke (`src/lib/noindex-hosztok.ts`). Hibás lista vagy a kanonikus hoszt ⇒ a build DOB.
+    const nemKanonikus = noindexHosztok(process.env, siteUrlFeloldas(process.env, berlo.azonossag.siteUrl));
+    if (nemKanonikus.length) console.info(`[noindex-hosztok] X-Robots-Tag: noindex, nofollow on ${nemKanonikus.join(', ')} (STUDIO_NOINDEX_HOSTS); robots.txt there advertises no sitemap`);
+    return [...hosztFejlecSzabalyok(hosztok, fejlecek), ...noindexFejlecSzabalyok(nemKanonikus)];
+  },
+  // The old @astrojs/sitemap paths are registered in Search Console; 308 them to
+  // the new Next sitemap so they don't 404 (design D4 / task 6.15).
+  async redirects() {
+    return [
+      { source: '/sitemap-index.xml', destination: '/sitemap.xml', permanent: true },
+      { source: '/sitemap-0.xml', destination: '/sitemap.xml', permanent: true },
+      ...movedRoutes,
+    ].map((r) => (csakFoHoszt.length ? { ...r, missing: csakFoHoszt } : r));
+  },
+  // `kereshetoseg-mag` D4: the IndexNow key file `/<32 hex>.txt` is a route (the key is derived per tenant, never a
+  // file in `public/`); an App Router segment cannot be `[kulcs].txt`, so the name is rewritten. Main host only.
+  async rewrites() {
+    const kulcsFajl = { source: '/:kulcs([0-9a-f]{32}).txt', destination: '/api/indexnow/:kulcs' };
+    return [csakFoHoszt.length ? { ...kulcsFajl, missing: csakFoHoszt } : kulcsFajl];
+  },
+};
+
+export default withNextIntl(nextConfig);

@@ -1,0 +1,4 @@
+{
+  "comment": "studio-i18n-en 6.5, 7.1: the catalogue subtrees whose tenant override must format with the core key's variables (check:studio-language SL5) and that fall back to the core entry at run time (src/lib/copy-resolver.ts). One list for both.",
+  "prefixes": ["mcp", "studio.door"]
+}

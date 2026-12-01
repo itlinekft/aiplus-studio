@@ -1,0 +1,14 @@
+{
+  "id": "technologia",
+  "nev": "Rács",
+  "agazat": "technológia, szoftver, IT-szolgáltatás",
+  "leiras": "Sötét, kontrasztos, groteszk és mono betű, narancs akcentus.",
+  "elonezet": "elonezet.png",
+  "forras": {
+    "tipus": "generált",
+    "terv": "K6 (notes/m5.2-korpusz)",
+    "modell": "claude-opus-5-5",
+    "futas": "technologia-2026-10-04T20-00-33-632Z",
+    "kapuk": "T1–T7 zöld (notes/m5.6-kapu-meres.md)"
+  }
+}

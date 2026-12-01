@@ -1,0 +1,48 @@
+{
+  "$comment": "GENERÁLT a temak/*/tema.json-ból — npm run berlo:katalogus -- --ir. Kézzel ne szerkeszd.",
+  "schema": 1,
+  "temak": [
+    {
+      "id": "alap",
+      "nev": "Alap",
+      "agazat": "általános",
+      "leiras": "A mag kiinduló layoutja: sötét, egyszerű, márka nélküli.",
+      "elonezet": "preset/elonezet.png"
+    },
+    {
+      "id": "asztalos",
+      "nev": "Műhely",
+      "agazat": "asztalos, kézműves, építőipari szolgáltatás",
+      "leiras": "Meleg, világos papír-paletta, serif címek, galéria a munkákhoz.",
+      "elonezet": "temak/asztalos/elonezet.png"
+    },
+    {
+      "id": "technologia",
+      "nev": "Rács",
+      "agazat": "technológia, szoftver, IT-szolgáltatás",
+      "leiras": "Sötét, kontrasztos, groteszk és mono betű, narancs akcentus.",
+      "elonezet": "temak/technologia/elonezet.png"
+    }
+  ],
+  "bemenetek": [
+    {
+      "id": "tema",
+      "nev": "Téma",
+      "elerheto": true
+    },
+    {
+      "id": "meglevo-weboldal",
+      "nev": "Meglévő weboldal",
+      "leiras": "A mostani oldaladból indulunk: szöveg, képek, szerkezet.",
+      "elerheto": false,
+      "jeloles": "Hamarosan"
+    },
+    {
+      "id": "claude-design",
+      "nev": "Claude Design",
+      "leiras": "A Claude Designban készült tervedből.",
+      "elerheto": false,
+      "jeloles": "Hamarosan"
+    }
+  ]
+}

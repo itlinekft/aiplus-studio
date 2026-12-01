@@ -1,0 +1,11 @@
+/* A bérlő márka-tokenjei — a „technologia" téma (`.tema/elemzes/design-tokens.json` `berloBrand`).
+ * A mag @theme-je UTÁN töltődik, és felülírja az akcentust, a varratot és a betű-családokat.
+ * Az akcentus a #131210-on 5,1:1 (a terv mérése) — törzsszövegre is AA. */
+@theme {
+  --color-accent: #e5582b;
+  --color-accent-hover: #ee7a52;
+  --font-sans: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+  --font-heading: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+  --color-seam: #2e2c28;
+}

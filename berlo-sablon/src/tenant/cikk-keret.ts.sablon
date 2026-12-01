@@ -1,0 +1,19 @@
+/**
+ * The tenant's article frame (rendered by `berlo:init`). An empty value hides its part of the article page; fill it
+ * with the tenant's real text. The empty list is typed, since `satisfies` keeps a bare `[]` as `never[]`.
+ */
+import type { BerloCikkKeret } from '@/lib/tenant-szerzodes';
+
+export const cikkKeret = {
+  // A cikkek nyelve (D16): alapból a bérlő alapnyelve.
+  nyelv: ⟦j:defaultLocale⟧,
+  felsoLinkek: [{ href: '/', cimke: ⟦j:domain⟧ }],
+  fejlecMarka: { nev: ⟦j:wordmarkSzoveg⟧, url: ⟦j:siteUrlPer⟧ },
+  kapcsolodo: { cim: '', linkek: [] as BerloCikkKeret['kapcsolodo']['linkek'] },
+  kolofon: {
+    szerzo: { nev: ⟦j:firstAdmin.displayName⟧, url: ⟦j:siteUrlPer⟧ },
+    ceg: { nev: ⟦j:legalName⟧, url: ⟦j:siteUrlPer⟧ },
+    cegLeiras: '',
+    visszajelzes: ⟦j:org.contactEmail⟧,
+  },
+} satisfies BerloCikkKeret;

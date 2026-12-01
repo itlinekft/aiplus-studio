@@ -1,0 +1,14 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+!.env.berlo.example
+.vercel/
+.set/
+test-results/
+playwright-report/
+.claude/settings.local.json*
+.studio-setup/

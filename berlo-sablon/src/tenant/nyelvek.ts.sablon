@@ -1,0 +1,4 @@
+/** A bérlő nyelvei (renderelve: `berlo:init`). Az első az alapértelmezett, előtag nélkül szolgálva. */
+export const locales = ⟦j:locales⟧ as const;
+export const defaultLocale = ⟦j:defaultLocale⟧;
+⟦r:aiSurfaceLanguageSor⟧

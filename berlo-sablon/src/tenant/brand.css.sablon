@@ -1,0 +1,9 @@
+/* A bérlő márka-tokenjei (renderelve: berlo:init). A mag @theme-je UTÁN töltődik, és felülírja
+ * az akcentust, a varratot és a két betű-családot. Az akcentus a sötét alapon is AA-t ad (B1). */
+@theme {
+  --color-accent: ⟦r:accentSotet⟧;
+  --color-accent-hover: ⟦r:accentSotet⟧;
+  --font-sans: '⟦r:brand.fonts.sans⟧', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: '⟦r:brand.fonts.mono⟧', ui-monospace, monospace;
+  --color-seam: ⟦r:accentSotet⟧;
+}

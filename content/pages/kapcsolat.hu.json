@@ -1,0 +1,28 @@
+{
+  "path": "kapcsolat",
+  "template": "l5-explainer",
+  "allow": [
+    "explainer-section",
+    "solution-faq",
+    "explainer-cta",
+    "mcp-connector",
+    "contact-section"
+  ],
+  "header": {
+    "title": "MINTA: Kapcsolat",
+    "lede": "MINTA: Egy-két mondat arról, mikor és hogyan érdemes megkeresni titeket, és mikor válaszoltok."
+  },
+  "seo": {
+    "title": "MINTA: Kapcsolat",
+    "description": "MINTA: Telefon, e-mail és üzenet egy helyen. Írd át a saját adataitokra."
+  },
+  "blocks": [
+    {
+      "id": "kapcsolat",
+      "type": "contact-section",
+      "props": {
+        "heading": "MINTA: Írj nekünk"
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "path": "szolgaltatasok/minta",
+  "template": "l2-solution",
+  "allow": [
+    "solution-definition",
+    "solution-situation",
+    "solution-why-separate",
+    "solution-build",
+    "solution-modules",
+    "solution-prose",
+    "solution-video",
+    "solution-cases",
+    "solution-not-included",
+    "solution-figure",
+    "solution-proof",
+    "solution-faq",
+    "solution-cta"
+  ],
+  "header": {
+    "title": "MINTA: a szolgáltatás-lap címsora",
+    "backdrop": "circuit",
+    "surfaceStart": "alt"
+  },
+  "seo": {
+    "title": "MINTA: szolgáltatás-lap címe",
+    "description": "MINTA: egy-két mondat a szolgáltatásról a keresőknek."
+  },
+  "blocks": [
+    {
+      "id": "definition",
+      "type": "solution-definition",
+      "props": {
+        "def": {
+          "serviceName": "MINTA: szolgáltatás neve",
+          "text": "MINTA: egy bekezdés, ami definiálja a szolgáltatást."
+        }
+      }
+    },
+    {
+      "id": "situation",
+      "type": "solution-situation",
+      "props": {
+        "title": "MINTA: A kiinduló állapot",
+        "paragraphs": [
+          "MINTA: egy bekezdés a kiinduló helyzetről."
+        ]
+      }
+    },
+    {
+      "id": "prose",
+      "type": "solution-prose",
+      "props": {
+        "title": "MINTA: Egy szakasz szöveggel és képpel",
+        "paragraphs": [
+          "MINTA: egy bekezdés, ami mellé a szakasz képet is kaphat."
+        ]
+      }
+    },
+    {
+      "id": "faq",
+      "type": "solution-faq",
+      "props": {
+        "items": [
+          {
+            "q": "MINTA: első kérdés?",
+            "a": "MINTA: válasz az első kérdésre.",
+            "key": "kerdes-1"
+          },
+          {
+            "q": "MINTA: második kérdés?",
+            "a": "MINTA: válasz a második kérdésre.",
+            "key": "kerdes-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta",
+      "type": "solution-cta",
+      "props": {
+        "text": "MINTA: egy mondat, amivel a látogató megkeres titeket"
+      }
+    }
+  ]
+}

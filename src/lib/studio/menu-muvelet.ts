@@ -1,0 +1,518 @@
+/**
+ * A MENÜ ÍRÁSA MŰVELETLISTÁVAL — `site-structure-and-menu` 1.3.
+ *
+ * A referencia-Studio `menuSzerkeszt`-jének KÜLSŐ szerződése (a referencia-repó `src/lib/studio/menu-muvelet.ts`:
+ * `beszur` · `atnevez` · `mozgat` · `torol`, címzés, terv-sorok, hibakódok), a helyi MAGON: a
+ * műveleteket a `menu-ops.ts` hajtja végre, a mentést a `mentNavot` (a Menü panel mentő útja), a két
+ * fázist a `ketFazisu`. Az ajtó `menuSzerkeszt`-je és az MCP `edit_menu` toolja EZT hívja (D5).
+ *
+ * ⚠ ELTÉRÉSEK A REFERENCIA-STUDIÓTÓL, szándékosan (design D2, D4):
+ * - nincs `nyelvek`: itt a menü SZERKEZETE a két nyelven kötelezően azonos (`navElteres`),
+ *   tehát a művelet mindig mindkét nyelvre hat — csak a FELIRAT adható nyelvenként;
+ * - nincs `{ id }` címzés: itt a nav-bejegyzésnek nincs id-ja;
+ * - a képesség a panelé (`content.write`), nem a referencia-Studio `content.publish`-e: ugyanaz a fal, amin a
+ *   Menü panel átmegy — a gép-alanyt a terv-azonosító különbözteti meg (`mentNavot`).
+ */
+import type { ContentStore } from '../content-store/contract.ts';
+import { isPublished, type PageDocument } from '../blocks/block-model.ts';
+import { PAGES_PREFIX, documentKey } from '../blocks/document-key.ts';
+import {
+  KANONIKUS,
+  LOCALES,
+  MenuOpError,
+  insertEntry,
+  keyOf,
+  moveEntry,
+  navDoc,
+  removeEntry,
+  renameEntry,
+  resolve,
+  type Locale,
+  type MenuOpKod,
+  type NavDocs,
+  type Target,
+} from '../nav/menu-ops.ts';
+import { menuFor } from '../nav/nav-model.ts';
+import { validateNavDocument, type NavDocument } from '../nav/nav-document.ts';
+import { navDocumentKey } from '../nav/nav-read.ts';
+import { NAV_SEAT_LIMIT, siteMap } from '../site-map.ts';
+import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
+import { can } from './authz.ts';
+import { hianyzoHorgonyok, mentNavot, type NavMentesFuggosegek } from './nav-mentes.ts';
+import { ketFazisu } from './terv.ts';
+import { KAPCSOLAT_HORGONY, KAPCSOLAT_LAP } from '../oldal/kapcsolat-cel.ts';
+
+// ── A SZERZŐDÉS (a referencia-Studio alakja) ────────────────────────────────────────────────────────
+
+/**
+ * Egy menüpont címe: href (`/megoldasok`), teljes felirat-út (`Megoldások > Gyártószoftver`), vagy
+ * nyelvenkénti felirat-út-térkép (`{ hu: 'Megoldások', en: 'Solutions' }`). Az `{ id }` alak a
+ * referencia-Studióé — itt elutasítás, megnevezett okkal.
+ */
+export type MenuCel = string | { id: string } | Readonly<Record<string, string>>;
+
+/** Egy felirat a bérlő minden nyelvére, vagy nyelvenként (`{ hu, en }`, F29: csak a bérlő nyelvei). */
+export type MenuFelirat = string | Readonly<Record<string, string>>;
+
+export type MenuMuvelet =
+  | {
+      fajta: 'beszur';
+      /** `null` = a gyökér (a fejléc-sáv). */
+      szulo: MenuCel | null;
+      pozicio?: number;
+      label: MenuFelirat;
+      href?: string;
+      planned?: boolean;
+    }
+  | { fajta: 'atnevez'; cel: MenuCel; label: MenuFelirat }
+  | { fajta: 'mozgat'; cel: MenuCel; szulo: MenuCel | null; pozicio?: number }
+  | { fajta: 'torol'; cel: MenuCel };
+
+export type MenuTervSor = {
+  nyelv: string;
+  /** A művelet sorszáma a `muveletek` listában (0-tól). */
+  index: number;
+  fajta: MenuMuvelet['fajta'];
+  /** A feloldott menüpont teljes felirat-útja; beszúrásnál `null`. */
+  cel: string | null;
+  /** Beszúrásnál és mozgatásnál a szülő felirat-útja; `null` = a gyökér. */
+  szulo?: string | null;
+  pozicio?: number;
+  regiFelirat?: string;
+  ujFelirat?: string;
+  href?: string;
+};
+
+export type MenuTerv = {
+  nyelvek: string[];
+  sorok: MenuTervSor[];
+  /** ⚠ A SZERVER szövege (az ajtó szokása): VÁLTOZATLANUL kell megmutatni. */
+  figyelmeztetes: string;
+};
+
+/** A referencia-Studio `MenuHibaKod`-jai (a `melyseg` itt a `sav-plafon`) + a helyi `nincs-lap`. */
+export type MenuHibaKod = MenuOpKod | 'hianyzo-felirat';
+
+export type MenuElutasitasKod = MenuHibaKod | 'nincs-jog' | 'elavult-terv' | 'utkozes';
+
+export type MenuEredmeny =
+  | { ok: true; fazis: 'terv'; terv: MenuTerv; tervAzonosito: string }
+  | {
+      ok: true;
+      fazis: 'alkalmazva';
+      terv: MenuTerv;
+      tervAzonosito: string;
+      /** `null`: a műveletek után a menü nem változott, commit nem íródott. */
+      verzio: string | null;
+      uzenet: string;
+    }
+  | {
+      ok: false;
+      kod: MenuElutasitasKod;
+      hiba: string;
+      index?: number;
+      terv?: MenuTerv;
+      tervAzonosito?: string;
+    };
+
+export type MenuKeres = { muveletek: readonly MenuMuvelet[]; tervAzonosito?: string };
+
+export const MENU_FAJTAK: ReadonlySet<string> = new Set(['beszur', 'atnevez', 'mozgat', 'torol']);
+
+// ── segédek ──────────────────────────────────────────────────────────────────────────────────
+
+const CIMKE = '[menu]';
+/** One sentence of the menu's catalogue (`studio.menuPlan.*`) in `lang`. */
+const m = (key: string, lang: CopyLang, vars: Record<string, string | number> = {}) =>
+  resolveCopy(`studio.menuPlan.${key}`, vars, lang);
+const sorszam = (index: number, lang: CopyLang) => m('nth', lang, { n: index + 1 });
+const levag = (s: string) => s.replace(/^\[[^\]]+\]\s*/, '');
+/** A `menu-ops` refusal in `lang`: its catalogue key when it carries one, else its own (Hungarian) text. */
+const opSzoveg = (err: MenuOpError, lang: CopyLang) => (err.copy ? resolveCopy(err.copy.key, err.copy.vars, lang) : levag(err.message));
+/** `<n. operation>: <reason> <the whole list was refused>`, the shape every per-operation refusal takes. */
+const muveletHiba = (index: number, ok: string, lang: CopyLang) => `${sorszam(index, lang)}: ${ok} ${m('rejected', lang)}`;
+
+type Elutasitas = Extract<MenuEredmeny, { ok: false }>;
+const elut = (kod: MenuElutasitasKod, uzenet: string, extra: Partial<Elutasitas> = {}): Elutasitas => ({
+  ok: false,
+  kod,
+  hiba: `${CIMKE} ${uzenet}`,
+  ...extra,
+});
+const elutE = (x: unknown): x is Elutasitas => typeof x === 'object' && x !== null && (x as Elutasitas).ok === false;
+
+/** Egy bejegyzés teljes felirat-útja egy nyelv dokumentumában (`Megoldások > ADPS`). */
+function feliratUt(doc: NavDocument, key: string): string {
+  const reszek: string[] = [];
+  let e = doc.entries.find((x) => keyOf(x) === key);
+  while (e !== undefined) {
+    reszek.unshift(e.label);
+    const szulo = e.parent;
+    e = szulo === undefined ? undefined : doc.entries.find((x) => keyOf(x) === szulo);
+  }
+  return reszek.join(' > ');
+}
+
+/** A kulcsból `Target` — a `menu-ops` műveletei ezt kérik. */
+const celTarget = (docs: NavDocs, key: string): Target =>
+  key.startsWith('/') ? { href: key } : { labelPath: feliratUt(navDoc(docs, KANONIKUS), key).split(' > '), locale: KANONIKUS };
+
+/** A címzés feloldása kulcsra (D2) — vagy elutasítás, kóddal. */
+function feloldCel(docs: NavDocs, cel: MenuCel, index: number, lang: CopyLang): string | Elutasitas {
+  try {
+    if (typeof cel === 'string') {
+      if (cel.startsWith('/')) return resolve(docs, { href: cel.replace(/(.)\/+$/, '$1') });
+      const ut = cel.split('>').map((s) => s.trim());
+      // A látott feliratot adja a szerkesztő: előbb az alapnyelv fáján, aztán a bérlő többi nyelvén (F29).
+      const sorrend = [KANONIKUS, ...LOCALES.filter((l) => l !== KANONIKUS)];
+      for (const [i, l] of sorrend.entries()) {
+        try {
+          return resolve(docs, { labelPath: ut, locale: l });
+        } catch (err) {
+          if (!(err instanceof MenuOpError) || err.kod !== 'nincs-cel' || i === sorrend.length - 1) throw err;
+        }
+      }
+      throw new MenuOpError('[menu] a felirat-útvonal nem oldható fel.', 'nincs-cel', { key: 'studio.menuOps.labelPathNotFound', vars: {} });
+    }
+    if ('id' in cel) {
+      return elut('ervenytelen-keres', muveletHiba(index, m('noId', lang), lang), { index });
+    }
+    const idegen = Object.keys(cel).filter((k) => !(LOCALES as readonly string[]).includes(k));
+    if (idegen.length > 0) {
+      return elut('ervenytelen-keres', muveletHiba(index, m('unknownTargetLocale', lang, { unknown: idegen.join(', '), allowed: LOCALES.join(', ') }), lang), { index });
+    }
+    const kulcsok = new Set<string>();
+    for (const l of LOCALES) {
+      const ut = cel[l];
+      if (ut === undefined) continue;
+      kulcsok.add(resolve(docs, { labelPath: ut.split('>').map((s) => s.trim()), locale: l }));
+    }
+    if (kulcsok.size === 0) return elut('ervenytelen-keres', muveletHiba(index, m('emptyTargetMap', lang), lang), { index });
+    if (kulcsok.size > 1) {
+      return elut('ketertelmu-cel', muveletHiba(index, m('targetSplit', lang, { keys: [...kulcsok].join(', ') }), lang), { index });
+    }
+    return [...kulcsok][0];
+  } catch (err) {
+    if (err instanceof MenuOpError) return elut(err.kod, muveletHiba(index, opSzoveg(err, lang), lang), { index });
+    throw err;
+  }
+}
+
+/** A felirat a bérlő minden nyelvére — vagy `hianyzo-felirat`. */
+function feliratok(label: MenuFelirat, index: number, lang: CopyLang): Partial<Record<Locale, string>> | Elutasitas {
+  if (typeof label === 'string') {
+    if (label.trim() === '') return elut('hianyzo-felirat', muveletHiba(index, m('emptyLabel', lang), lang), { index });
+    return Object.fromEntries(LOCALES.map((l) => [l, label]));
+  }
+  const idegen = Object.keys(label).filter((k) => !(LOCALES as readonly string[]).includes(k));
+  if (idegen.length > 0) {
+    return elut('ervenytelen-keres', muveletHiba(index, m('unknownLabelLocale', lang, { unknown: idegen.join(', '), allowed: LOCALES.join(', ') }), lang), { index });
+  }
+  const hiany = LOCALES.filter((l) => typeof label[l] !== 'string' || label[l].trim() === '');
+  if (hiany.length > 0) {
+    // ⚠ A hiányzó nyelvet NEM találjuk ki (a referencia-Studio szabálya): a menü szerkezete közös, a felirata nem.
+    return elut('hianyzo-felirat', muveletHiba(index, m('missingLabels', lang, { missing: hiany.join(', ') }), lang), { index });
+  }
+  return Object.fromEntries(LOCALES.map((l) => [l, label[l]]));
+}
+
+// ── A TISZTA TERVEZŐ ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * A lista alkalmazása egy MÁSOLATON, sorban. Bármely művelet hibája az egészet elveti (D5), a
+ * sorszámával. A tár-lapok halmaza a `nincs-lap` szabályhoz kell (`insertEntry`, `studio-page-create` D4).
+ */
+export function tervezMenuMuveleteket(
+  docs: NavDocs,
+  muveletek: readonly MenuMuvelet[],
+  tarLapok: ReadonlySet<string>,
+  lang: CopyLang = 'hu',
+): { ok: true; ujDocs: NavDocs; sorok: MenuTervSor[] } | Elutasitas {
+  let most = docs;
+  const sorok: MenuTervSor[] = [];
+  for (const [index, op] of muveletek.entries()) {
+    try {
+      if (op.fajta === 'beszur') {
+        const szulo = op.szulo === null ? undefined : feloldCel(most, op.szulo, index, lang);
+        if (elutE(szulo)) return szulo;
+        const labels = feliratok(op.label, index, lang);
+        if (elutE(labels)) return labels;
+        const href = op.href?.replace(/(.)\/+$/, '$1');
+        let kov = insertEntry(most, { parent: szulo, labels, ...(href !== undefined ? { href } : {}), ...(op.planned ? { planned: true as const } : {}) }, tarLapok);
+        if (op.pozicio !== undefined) {
+          const kan = navDoc(kov, KANONIKUS).entries;
+          const uj = href ?? keyOf(kan[kan.length - 1]);
+          kov = moveEntry(kov, celTarget(kov, uj), { parent: szulo ?? null, position: op.pozicio });
+        }
+        for (const l of LOCALES) {
+          sorok.push({
+            nyelv: l,
+            index,
+            fajta: 'beszur',
+            cel: null,
+            szulo: szulo === undefined ? null : feliratUt(navDoc(kov, l), szulo),
+            ...(op.pozicio !== undefined ? { pozicio: op.pozicio } : {}),
+            ujFelirat: labels[l],
+            ...(href !== undefined ? { href } : {}),
+          });
+        }
+        most = kov;
+      } else if (op.fajta === 'atnevez') {
+        const key = feloldCel(most, op.cel, index, lang);
+        if (elutE(key)) return key;
+        const labels = feliratok(op.label, index, lang);
+        if (elutE(labels)) return labels;
+        const kov = renameEntry(most, celTarget(most, key), labels);
+        for (const l of LOCALES) {
+          sorok.push({ nyelv: l, index, fajta: 'atnevez', cel: feliratUt(navDoc(most, l), key), regiFelirat: navDoc(most, l).entries.find((e) => keyOf(e) === key)?.label, ujFelirat: labels[l] });
+        }
+        most = kov;
+      } else if (op.fajta === 'mozgat') {
+        const key = feloldCel(most, op.cel, index, lang);
+        if (elutE(key)) return key;
+        const szulo = op.szulo === null ? null : feloldCel(most, op.szulo, index, lang);
+        if (elutE(szulo)) return szulo;
+        const kov = moveEntry(most, celTarget(most, key), { parent: szulo, ...(op.pozicio !== undefined ? { position: op.pozicio } : {}) });
+        for (const l of LOCALES) {
+          sorok.push({ nyelv: l, index, fajta: 'mozgat', cel: feliratUt(navDoc(most, l), key), szulo: szulo === null ? null : feliratUt(navDoc(kov, l), szulo), ...(op.pozicio !== undefined ? { pozicio: op.pozicio } : {}) });
+        }
+        most = kov;
+      } else if (op.fajta === 'torol') {
+        const key = feloldCel(most, op.cel, index, lang);
+        if (elutE(key)) return key;
+        const kov = removeEntry(most, celTarget(most, key));
+        for (const l of LOCALES) sorok.push({ nyelv: l, index, fajta: 'torol', cel: feliratUt(navDoc(most, l), key) });
+        most = kov;
+      } else {
+        return elut('ervenytelen-keres', muveletHiba(index, m('unknownKind', lang, { kind: JSON.stringify((op as { fajta?: unknown }).fajta) }), lang), { index });
+      }
+    } catch (err) {
+      if (err instanceof MenuOpError) return elut(err.kod, muveletHiba(index, opSzoveg(err, lang), lang), { index });
+      throw err;
+    }
+  }
+  return { ok: true, ujDocs: most, sorok };
+}
+
+// ── A TÁR-OLDAL ──────────────────────────────────────────────────────────────────────────────
+
+const dec = new TextDecoder();
+
+async function olvasMenut(store: ContentStore): Promise<NavDocs> {
+  const egy = async (l: Locale): Promise<NavDocument> => {
+    const raw = await store.read(navDocumentKey(l));
+    if (raw === null) return { entries: [] };
+    return validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`);
+  };
+  return Object.fromEntries(await Promise.all(LOCALES.map(async (l) => [l, await egy(l)] as const)));
+}
+
+async function tarLapjai(store: ContentStore): Promise<Set<string>> {
+  const ki = new Set<string>();
+  for (const k of await store.list(PAGES_PREFIX)) {
+    const m = /^pages\/(.+)\.[a-z]{2}\.json$/.exec(k);
+    if (m) ki.add(`/${m[1].replaceAll('__', '/')}`);
+  }
+  return ki;
+}
+
+/** A menübe kerülő, de NEM látható tár-lapok (D6) — ezek a nyilvános menüben link nélkül jelennek meg. */
+async function rejtettCelok(store: ContentStore, docs: NavDocs, tarLapok: ReadonlySet<string>, most: Date): Promise<string[]> {
+  const kodban = new Set(siteMap.map((n) => n.path));
+  const ki: string[] = [];
+  for (const e of navDoc(docs, KANONIKUS).entries) {
+    if (e.href === undefined || kodban.has(e.href) || !tarLapok.has(e.href)) continue;
+    const ut = e.href.slice(1);
+    let latszik = false;
+    for (const l of LOCALES) {
+      const raw = await store.read(documentKey(ut, l));
+      if (raw === null) continue;
+      try {
+        if (isPublished(JSON.parse(dec.decode(raw.bytes)) as PageDocument, most)) latszik = true;
+      } catch (err) {
+        console.warn(`[menu-muvelet] WARNING: ${documentKey(ut, l)} nem olvasható: ${String(err)}`);
+      }
+    }
+    if (!latszik) ki.push(e.href);
+  }
+  return ki;
+}
+
+/** The other languages' label line of the warning, by language. */
+const FELIRAT_KULCS: Record<Locale, string> = { hu: 'labelsHu', en: 'labelsEn' };
+
+function figyelmeztetes(
+  sorok: readonly MenuTervSor[],
+  rejtett: readonly string[],
+  ujDocs: NavDocs,
+  gyokerErintett: boolean,
+  lang: CopyLang,
+): string {
+  const hova = (szulo: string | null | undefined) => szulo ?? m('barRoot', lang);
+  // The quote marks around a label follow the reader's language (Hungarian low-high, English straight).
+  const q = (x: string | null | undefined) => (lang === 'en' ? `"${x}"` : `„${x}"`);
+  const leiras = sorok
+    .filter((s) => s.nyelv === KANONIKUS)
+    .map((s) => {
+      switch (s.fajta) {
+        case 'beszur':
+          return `+ ${q(s.ujFelirat)}${s.href ? ` (${s.href})` : ` ${m('plannedNoLink', lang)}`} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : m('atEnd', lang)}`;
+        case 'atnevez':
+          return `~ ${q(s.cel)} → ${q(s.ujFelirat)}`;
+        case 'mozgat':
+          return `↦ ${q(s.cel)} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : ''}`;
+        case 'torol':
+          return `− ${q(s.cel)} ${m('pageKept', lang)}`;
+      }
+    });
+  // Release-demo finding 2 (2026-12-01): the header's contact button already leads to the contact page or section;
+  // a top-level entry on the same target shows „Kapcsolat" twice in every tenant header that carries the button.
+  const contactTwice = sorok.some(
+    (s) => s.nyelv === KANONIKUS && s.fajta === 'beszur' && s.szulo == null && (s.href === KAPCSOLAT_LAP || s.href === `/#${KAPCSOLAT_HORGONY}`),
+  );
+  const tobbi = LOCALES.filter((l) => l !== KANONIKUS).map((l) => ({ l, f: sorok.filter((s) => s.nyelv === l && s.ujFelirat !== undefined).map((s) => q(s.ujFelirat)) }));
+  return [
+    m(LOCALES.length > 1 ? 'headerAllLocales' : 'headerOneLocale', lang, { count: leiras.length }),
+    ...leiras.map((l) => `  ${l}`),
+    ...tobbi.filter((x) => x.f.length > 0).map((x) => m(FELIRAT_KULCS[x.l], lang, { labels: x.f.join(', ') })),
+    ...(rejtett.length > 0 ? [m('hiddenPages', lang, { pages: rejtett.join(', ') })] : []),
+    ...(contactTwice ? [m('contactTwice', lang)] : []),
+    ...(gyokerErintett
+      ? [m('barAfter', lang, { used: menuFor(navDoc(ujDocs, KANONIKUS), 'nav').length + 1, limit: NAV_SEAT_LIMIT })]
+      : []),
+    m('noDraftLayer', lang),
+  ].join('\n');
+}
+
+/**
+ * CLAUDE'S MENU PLAN, PRE-FILLED FOR THE PERSON — `agent-view-person-steps`. The operations from the Studio link
+ * (`?tab=menu&mod=agent&menuTerv=…`) planned on the live menu with the same core and warning as `edit_menu`. It writes
+ * nothing: the person saves the shown menu with „Menü mentése". A bad list answers a fixed sentence (principle 6).
+ */
+/** A link reopened after its plan was saved — every operation is an insert whose page is already in the menu. */
+function marMentve(docs: NavDocs, muveletek: readonly MenuMuvelet[]): boolean {
+  const elo = new Set(navDoc(docs, KANONIKUS).entries.map((e) => e.href));
+  return muveletek.every((m) => m.fajta === 'beszur' && typeof m.href === 'string' && elo.has(m.href));
+}
+
+/** The Hungarian sentence for a reopened, already saved plan (`studio.menuPlan.alreadySaved`), kept for the tests. */
+export const MAR_MENTVE = resolveCopy('studio.menuPlan.alreadySaved', {}, 'hu');
+
+export async function menuElokeszites(
+  store: ContentStore,
+  muveletek: readonly unknown[],
+  most: Date = new Date(),
+  /** The editor's Studio UI language: the pane shows every sentence of this answer. */
+  lang: CopyLang = 'hu',
+): Promise<{ ok: true; ujDocs: NavDocs; figyelmeztetes: string } | { ok: false; hiba: string }> {
+  const ROSSZ = m('broken', lang);
+  const MENTVE = m('alreadySaved', lang);
+  if (muveletek.length === 0 || muveletek.some((m) => !m || typeof m !== 'object' || !MENU_FAJTAK.has(String((m as { fajta?: unknown }).fajta)))) {
+    return { ok: false, hiba: ROSSZ };
+  }
+  let docs: NavDocs | null = null;
+  try {
+    docs = await olvasMenut(store);
+    const tarLapok = await tarLapjai(store);
+    const t = tervezMenuMuveleteket(docs, muveletek as readonly MenuMuvelet[], tarLapok, lang);
+    if (!t.ok) {
+      if (marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
+      return { ok: false, hiba: m('notApplicable', lang, { reason: t.hiba }) };
+    }
+    const gyokerErintett = (muveletek as readonly MenuMuvelet[]).some(
+      (m) => (m.fajta === 'beszur' || m.fajta === 'mozgat') && m.szulo === null,
+    ) || t.sorok.some((s) => s.fajta === 'torol' && s.cel !== null && !s.cel.includes(' > '));
+    return {
+      ok: true,
+      ujDocs: t.ujDocs,
+      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang),
+    };
+  } catch (err) {
+    if (docs !== null && marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
+    console.warn(`[studio:menu-elokeszites] plan failed: ${err instanceof Error ? err.name : 'unknown'}`);
+    return { ok: false, hiba: ROSSZ };
+  }
+}
+
+/**
+ * A KÉTFÁZISÚ MENÜ-ÍRÁS — az ajtó és az MCP közös belépője.
+ *
+ * ⚠ Az alkalmazás a `mentNavot`-on megy (D5): ugyanaz a validálás (két nyelv szerkezete, létező cél),
+ * CAS, audit, és gép-alanynál a terv-azonosító — egy második mentő út csak elcsúszhatna a paneltől.
+ */
+export async function menuSzerkeszt(
+  f: NavMentesFuggosegek,
+  keres: MenuKeres,
+  most: Date = new Date(),
+  /** Every caller is the agent's (the door, the MCP, the page create): its answer speaks the AI-surface language. */
+  lang: CopyLang = resultLang(aiSurfaceLanguage()),
+): Promise<MenuEredmeny> {
+  if (!can(f.subject, 'content.write')) {
+    return elut('nincs-jog', m('needWrite', lang));
+  }
+  if (!Array.isArray(keres.muveletek) || keres.muveletek.length === 0) {
+    return elut('ervenytelen-keres', m('badList', lang, { shape: "[{ fajta: 'beszur' | 'atnevez' | 'mozgat' | 'torol', … }]" }));
+  }
+  for (const [i, m] of keres.muveletek.entries()) {
+    const fajta = m && typeof m === 'object' ? (m as { fajta?: unknown }).fajta : undefined;
+    if (typeof fajta !== 'string' || !MENU_FAJTAK.has(fajta)) {
+      return elut('ervenytelen-keres', m('badKind', lang, { n: i + 1, kind: JSON.stringify(fajta) }), { index: i });
+    }
+  }
+
+  const { store } = f;
+  const docs = await olvasMenut(store);
+  const tarLapok = await tarLapjai(store);
+  const t = tervezMenuMuveleteket(docs, keres.muveletek, tarLapok, lang);
+  if (!t.ok) return t;
+  // design-import-complete 3.1: a section target must name a block of its page — refused at the plan, not at the yes.
+  const nincsBlokk = await hianyzoHorgonyok(store, navDoc(t.ujDocs, KANONIKUS));
+  if (nincsBlokk.length > 0) {
+    return elut('nincs-blokk', `${m('noSection', lang, { sections: nincsBlokk.join(', ') })} ${m('rejected', lang)}`);
+  }
+
+  const gyokerErintett = keres.muveletek.some(
+    (m) => (m.fajta === 'beszur' || m.fajta === 'mozgat') && m.szulo === null,
+  ) || t.sorok.some((s) => s.fajta === 'torol' && s.cel !== null && !s.cel.includes(' > '));
+  const terv: MenuTerv = {
+    nyelvek: [...LOCALES],
+    sorok: t.sorok,
+    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang),
+  };
+
+  const eredmeny = await ketFazisu(
+    store,
+    {
+      muvelet: { fajta: 'menuSzerkeszt', muveletek: keres.muveletek },
+      erintettUtak: LOCALES.map((l) => navDocumentKey(l)),
+      tervAzonosito: keres.tervAzonosito,
+    },
+    async (kesz) => {
+      if (JSON.stringify(t.ujDocs) === JSON.stringify(docs)) return { ok: true as const, uzenet: m('unchanged', lang), verzio: undefined, ures: true };
+      return { ...(await mentNavot(f, { docs: t.ujDocs, expectedVersion: kesz.horgony, tervAzonosito: kesz.id })), ures: false };
+    },
+  );
+
+  if (eredmeny.fazis === 'terv') return { ok: true, fazis: 'terv', terv, tervAzonosito: eredmeny.terv.id };
+  if (eredmeny.fazis === 'elavult') {
+    return elut(
+      'elavult-terv',
+      m('stale', lang),
+      { terv, tervAzonosito: eredmeny.ujTerv.id },
+    );
+  }
+  const v = eredmeny.eredmeny;
+  if (!v.ok) {
+    const kod: MenuElutasitasKod = v.hiba === 'konfliktus' ? 'utkozes' : v.hiba === 'nincs_jogosultsag' ? 'nincs-jog' : 'ervenytelen-keres';
+    return elut(kod, v.uzenet);
+  }
+  return {
+    ok: true,
+    fazis: 'alkalmazva',
+    terv,
+    tervAzonosito: eredmeny.terv.id,
+    verzio: v.ures ? null : (v.verzio ?? null),
+    uzenet: v.ures ? m('unchanged', lang) : m('saved', lang),
+  };
+}

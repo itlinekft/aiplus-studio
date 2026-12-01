@@ -1,0 +1,1391 @@
+/* ============================================================================
+   motion.css — a mozgás-réteg. MINDEN @keyframes ITT él.
+   ----------------------------------------------------------------------------
+   Tézis:   a mozgás-tézis (docs/knowledge/)   (gesture: "draw")
+   Szótár:  docs/knowledge/mozgaskatalogus.html     (17 primitív)
+   Skill:   .claude/skills/motion/SKILL.md
+   Formátum: docs/knowledge/mozgas-tezis-formatum.md
+
+   AZ OLDALAK NEM ÍRNAK @keyframes-T. Ha új mozgás kell, új primitív a
+   src/tenant/layout/components/motion/ alá, névvel és katalógus-bejegyzéssel.
+
+   A NÉGY SZABÁLY (a katalógus 00. szakasza):
+     1. Az alapállapot a VÉGállapot — a `from` tér el tőle, nem fordítva.
+     2. Az LCP-elem soha nem animálódik be.
+     3. Görgetéshez kötve, nem a görgetés helyett.
+     4. Ha nincs mögötte állítás, kimarad.
+
+   TANULSÁGOK, amiket a referencia-kör mért ki (2026-08-18) — ne ismételjük:
+     · `animation-delay` görgetés-idővonalon NEM működik. A stagger elemenként
+       eltolt `animation-range`.
+     · `animation-range` nem öröklődik pszeudoelemre. Egyedi tulajdonságon add át.
+     · `overflow: hidden` SCROLL CONTAINERT csinál, és elnyeli a `view()`-t.
+       Ilyenkor nevesített idővonal kell egy külső ősön (`view-timeline-name`).
+     · A `land` gesztus tengelye merőleges legyen a görgetésére. (Nálunk `draw`,
+       ott ez nem gond — de a vízszintes vonal ezért is jó választás.)
+   ============================================================================ */
+
+:root {
+  /* A rajzolás görbéje. Görgetés-vezérelt animációnál `linear` a helyes:
+     az elem a görgetés százalékos állását 1:1 követi, és EZ MAGA a
+     determinizmus-állítás (mozgás-tézis → curve.reads_as). */
+  --motion-draw: linear;
+  /* Állapotváltásoknál (hover, fókusz) van görbe — ott nem görgetés hajtja. */
+  --motion-state: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-state-ms: 280ms;
+
+  /* A vonal vastagsága léptékenként. A KÖZ a betűtől ÁLLANDÓ, nem arányos:
+     a vonal önálló tárgy, nem a betű része (márka-brief §3). */
+  --line-w: 3px;
+  --line-w-sm: 2px;
+  --line-gap: 9px;
+  /* A `.lm__word` függőleges kifutása a vágáson túl. `line-height: 1` mellett
+     az ékezet (Á, Ő) a doboz fölé, az ereszkedő szár (g, j, y, p) alá lóg —
+     a `clip-path: inset(0)` ezeket laposra vágta (mérve 2026-09-21, heró-H1
+     „meg." — a g alja a vonalon végződött). A wipe VÍZSZINTES, függőlegesen
+     nincs mit vágnia. */
+  --lm-bleed: 0.35em;
+  /* Inter: az ereszkedő ~0,2em a talpvonal alatt, a sordoboz alja ~0,133em
+     — a szár ~0,07em-mel lóg ki. A KÖZ a betűtől állandó (brief §3), tehát a
+     legalsó tintától mérjük, nem a doboz aljától. */
+  --lm-desc: 0.07em;
+}
+
+/* ---------- LineMark — a szignatúra-mozdulat, három léptékben --------------
+   Egy vonal: függőlegesen balról jobbra kirajzolja a szöveget, a végén 90°-ban
+   elfordul, bemegy alá, majd kiszélesedik a keret széléig.
+   Logó / fejléc / kártya ugyanaz, csak a keret más.                        */
+
+.lm {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  /* A vonal vastagsága EGY helyen. A `height` a vízszintes vonalaknál
+     vastagság, a függőleges fejnél HOSSZ — ezt keverni hibaosztály. */
+  --lw: var(--line-w);
+}
+.lm--sm { --lw: var(--line-w-sm) }
+.lm--tight { display: inline-flex }
+
+.lm__inner {
+  position: relative;
+  padding-bottom: calc(var(--line-gap) + var(--lm-desc));
+  flex: 0 0 auto;
+  /* A SZÖVEG mértéke — a vonalé nem ez, az a keret széléig fut. */
+  max-width: var(--lm-measure, none);
+}
+
+/* A SZÓ. Alapállapot = teljesen látszik (1. szabály). Ha nem szabad
+   beanimálódnia, `data-still` kerül rá, és akkor NEM animálódik (2. szabály).
+
+   ⚠ 2026-09-23-ig ez a kapcsoló a `[data-lcp]` volt — vagyis egy MÉRHETŐ
+   ÁLLÍTÁS („ez az LCP-elem") vezérelte a viselkedést. Amikor az állítás a
+   megoldás-családon megdőlt és lekerült, négy hero-H1 némán beanimálódóvá
+   vált. Az állítás azóta `data-lcp` (jelölés), a kapcsoló `data-still`.
+
+   ⚠ `font-size: inherit` — 2026-08-19-én mérve. A `lm__word` lehet `h1`/`h2`,
+   és a böngésző alapértelmezett `h1 { font-size: 2em }`-je MEGKÉTSZEREZI a
+   betűméretet a `.lm`-en megadotthoz képest. Ettől a `--lm-head-h: 1em`
+   (ami a `.lm` betűméretéből számol) fél akkora lett, mint a valódi sor.
+   A Tailwind preflight ezt véletlenül elfedte — de a komponens nem függhet
+   attól, hogy éppen milyen reset van alatta.
+   A SZERZŐDÉS: a méretet a `.lm` kapja, a szó örökli. */
+.lm__word {
+  display: block;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+  line-height: 1;
+  clip-path: inset(calc(-1 * var(--lm-bleed)) 0);
+}
+
+/* A LERAKOTT vonal a szó alatt — a szó jobb szélétől fekszik le balra. */
+.lm__under {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--lw);
+  background: var(--color-text-primary);
+  transform-origin: 100% 50%;
+}
+
+/* A RAJZOLÓ FEJ. Amíg halad: akcentus. Amint lefordult: tinta.
+   (mozgás-tézis → accent.role: "head") */
+.lm__head {
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  width: var(--lw);
+  /* a fej FÜGGŐLEGES: a szó magasságában áll. Törhető szövegnél egy sor
+     magas (`--lm-head-h: 1em`), és a blokk alján fut végig. */
+  height: var(--lm-head-h, 100%);
+  background: var(--color-text-primary);
+  transform-origin: 50% calc(100% - (var(--lw) / 2));
+  transform: translateX(-50%) rotate(-90deg);
+  opacity: 0;
+}
+
+/* --- törhető szöveg: a fej EGY SOR magas marad ---------------------------
+   A mozdulat eddig csak egysoros szövegen működött (`nowrap`), mert a fej a
+   szövegtömb TELJES magasságát vette fel. Egy háromsoros hero-H1-nél ez egy
+   ház nagyságú függőleges hasáb lett volna.
+   A `--lm-head-h: 1em` az `.lm` betűméretéhez igazodik — ezért kell a
+   méret-osztályt a `.lm`-re tenni, nem a szóra: a szó örökli, a fej pedig
+   ugyanabból a betűméretből számol. Ez a komponens szerződése.            */
+.lm--wrap .lm__word  { white-space: normal; text-wrap: balance }
+.lm--wrap            { --lm-head-h: 1em }
+.lm--wrap .lm__inner { flex: 0 1 auto; min-width: 0 }
+
+/* A KIFUTÁS a keret széléig. A keret adja a léptéket. */
+.lm__ext {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--lw);
+  background: var(--color-text-primary);
+  transform-origin: 0 50%;
+}
+.lm--tight .lm__ext { display: none }
+
+/* --- külső vonal: a lerakott vonalat MÁS elem hordozza -------------------
+   A fejlécben a HeaderRule a vonal. A szónak ezért nincs saját aláhúzása —
+   különben KÉT vízszintes vonal lenne két magasságban, és pont az veszne el,
+   hogy ez EGY vonal, ami a szó alól fut tovább a menüig.
+   A fejnek le kell érnie a külső vonalig, hogy ott forduljon el.          */
+.lm--ext-rule .lm__inner { padding-bottom: 0 }
+.lm--ext-rule .lm__head  { bottom: calc(-1 * var(--line-gap)) }
+
+/* --- kártya-lépték: a lerakott vonal MAGA a doboz felső éle -------------
+   márka-brief §3: „kártya → a keret a kártya doboza". A pontosítás:
+   a vonal menjen ki a keretig, ÉS legyen a keret felső éle.
+
+   Ebből következik a szerkezet: a cím a vonal FÖLÖTT ül, a törzs ALATTA lóg,
+   és a doboznak nincs más éle. Ez az egyetlen ok, amiért a vonalnak ki kell
+   futnia a doboz vízszintes paddingja alól — a `--card-pad`-ot a szülő adja
+   (`.rule-card`), a LineMark csak visszaveszi.
+
+   Miért ez a fontos: a jelenlegi oldalon MINDEN szekció ugyanaz a
+   „körbekeretezett, lekerekített kártyarács" — 15-ször egymás után. Attól
+   olvasódik sablonnak, nem a szövegtől. A vonalfejes blokk ugyanazt a
+   tartalmat viszi, de a szignatúrával kereteli, nem dobozzal.
+
+   ⚠ 2026-08-19: a `.lm--sm` korábban a fej `height`-jét is 2px-re vitte, ezért
+   a függőleges rajzoló fej egy pöttyé zsugorodott. A `height` a vízszintes
+   vonalnál vastagság, a fejnél hossz; azóta `--lw` választja szét.          */
+
+.lm--card {
+  --lw: var(--line-w-sm);
+  /* a doboz-padding visszavétele — a vonal a VALÓDI doboz-élig fut */
+  margin-inline: calc(-1 * var(--card-pad, 0px));
+}
+.lm--card .lm__inner { padding-left: var(--card-pad, 0px) }
+
+/* A vonalfejes blokk. Nincs `border`, nincs `border-radius`, nincs kártya-
+   háttér: a keretet a szignatúra-vonal adja. */
+.rule-card {
+  --card-pad: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--card-pad) var(--card-pad);
+}
+.rule-card > .lm { margin-bottom: 1rem }
+
+/* --- HOVER-JEL a vonalfejes blokkon ---------------------------------------
+   ⚠ 2026-08-19: ez pótlás, és tudni kell, miért kellett.
+   A `.card-hover` (kék fényudvar + 2px megemelés) 43 helyről kikerült — jogosan:
+   a kék az előző akcentust égette be literálként, a megemelés pedig ugyanaz a
+   „minden elem mozog valahova" gesztus, ami a slop definíciója. Csakhogy ezzel
+   a kattintható kártyáknak NULLA hover-jelük maradt. Öt szekció-ágens jelezte
+   ugyanazt egyszerre.
+
+   A katalógus 04/K3 ennél gazdagabb mozdulatot ír le (a vonal végigfut az alsó
+   élen, a sarokban fordul, felszalad az oldalán) — az egy dobozos kártyára szól.
+   Nálunk a blokknak EGY éle van, a fejvonal, és a szignatúra szerint az akcentus
+   az AKTÍV állapot színe. Tehát a hover-jel: a fejvonal akcentusra vált.
+   Nem új elem jelenik meg, nem mozdul semmi — a meglévő vonal jelent állapotot.
+
+   `:focus-within` ugyanazt adja billentyűzeten. A fókuszjelet NEM helyettesíti:
+   az marad, ez mellette dolgozik (brief §3, ugyanaz a szabály, mint a navban). */
+@media (hover: hover) {
+  .rule-card:hover .lm__under,
+  .rule-card:hover .lm__ext {
+    background: var(--color-accent);
+  }
+}
+.rule-card:focus-within .lm__under,
+.rule-card:focus-within .lm__ext {
+  background: var(--color-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rule-card .lm__under,
+  .rule-card .lm__ext {
+    transition: background-color var(--motion-state-ms) var(--motion-state);
+  }
+}
+@media (min-width: 768px) {
+  .rule-card { --card-pad: 1.5rem }
+}
+
+@keyframes lmReveal {
+  from { clip-path: inset(calc(-1 * var(--lm-bleed)) 100% calc(-1 * var(--lm-bleed)) 0) }
+  to   { clip-path: inset(calc(-1 * var(--lm-bleed)) 0) }
+}
+@keyframes lmDraw {
+  from { transform: scaleX(0) }
+  to   { transform: scaleX(1) }
+}
+@keyframes lmHead {
+  0%   { left: 0;    opacity: 1; background-color: var(--color-accent);
+         transform: translateX(-50%) rotate(0deg) }
+  58%  { left: 100%; opacity: 1; background-color: var(--color-accent);
+         transform: translateX(-50%) rotate(0deg) }
+  64%  { left: 100%; opacity: 1; background-color: var(--color-accent);
+         transform: translateX(-50%) rotate(0deg) }
+  100% { left: 100%; opacity: 1; background-color: var(--color-text-primary);
+         transform: translateX(-50%) rotate(-90deg) }
+}
+
+/* A hero-léptékű mozdulat betöltéskor fut le egyszer — ott a görgetés még
+   nem indult el. A H1 maga NEM ebben van (2. szabály): a szöveg azonnal fest,
+   a vonal mozog körülötte. */
+@media (prefers-reduced-motion: no-preference) {
+  .lm--load .lm__word { animation: lmReveal 1.4s cubic-bezier(0.62, 0, 0.3, 1) both }
+  .lm--load .lm__head { animation: lmHead   1.4s cubic-bezier(0.62, 0, 0.3, 1) both }
+  .lm--load .lm__under,
+  .lm--load .lm__ext  { animation: lmDraw   1.4s cubic-bezier(0.62, 0, 0.3, 1) both;
+                        animation-delay: 0.62s }
+  /* a szó eleve látszik, ha ő az LCP-elem */
+  .lm--load [data-still] { animation: none }
+}
+
+/* Görgetés-léptékben ugyanez, csak az idővonal más. */
+/* A `sequence` csoport-viselkedés (mozgás-tézis → group).
+   Egy rácsban a vonalak NEM egyszerre rajzolódnak: egymás után, mint a
+   gyártósoron. Az eltolás eltolt `animation-range` — `animation-delay`
+   görgetés-idővonalon nem működik (a referencia-kör mért tanulsága).
+   `--seq` a rács indexe; ha nincs megadva, az eltolás 0. */
+.lm { --seq-off: calc(var(--seq, 0) * 7%) }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Minden szabályban KÉT `animation-range` van: előbb a sima, aztán a
+       calc()-os. Ha a böngésző a calc()-ot nem tudja értelmezni, azt a
+       deklarációt eldobja, és a sima marad — nem az egész animáció romlik el. */
+    .lm--scroll .lm__word { animation: lmReveal var(--motion-draw) both;
+      animation-timeline: view(); animation-range: entry 6% cover 30%;
+      animation-range: entry calc(6% + var(--seq-off)) cover calc(30% + var(--seq-off)) }
+    .lm--scroll .lm__head { animation: lmHead var(--motion-draw) both;
+      animation-timeline: view(); animation-range: entry 6% cover 30%;
+      animation-range: entry calc(6% + var(--seq-off)) cover calc(30% + var(--seq-off)) }
+    .lm--scroll .lm__under,
+    .lm--scroll .lm__ext  { animation: lmDraw var(--motion-draw) both;
+      animation-timeline: view(); animation-range: entry 20% cover 30%;
+      animation-range: entry calc(20% + var(--seq-off)) cover calc(30% + var(--seq-off)) }
+    .lm--scroll [data-still] { animation: none }
+  }
+}
+
+/* ---------- „a görgetés TRIGGEREL, nem hajt" — `?motion=enter` ------------
+   Kapcsolható összehasonlító mód (2026-08-25, a tulajdonos kérése). A `view()`
+   idővonalon a mozdulat HALADÁSA a görgetésé: ha félúton megállsz, a mozdulat
+   is félúton áll. Itt a belépés csak ELINDÍTJA, aztán saját tempóban végigfut,
+   és nem kell tovább görgetni hozzá.
+
+   A mechanizmus: `data-in` NÉLKÜL nincs animáció, csak a KEZDŐállapot
+   kézzel kiírva; `data-in`-nel ugyanaz a három @keyframes, dokumentum-időben,
+   1,4 s hosszan — mint a `--load` léptékben. A `data-in`-t a MotionMode.tsx
+   IntersectionObservere teszi ki, elemenként EGYSZER.
+
+   ⚠ NEM `animation-play-state: paused` → `running` a kapcsoló. Az mérve
+   megbukott (2026-08-25): a feloldás után a Web Animations `currentTime`-ja
+   −12,6 s-ról indult, tehát a mozdulat 12 másodpercig állt a kezdőképkockán.
+   Ezért a szabály: az animáció addig NINCS RÁTÉVE az elemre.
+
+   `--seq` itt igazi `animation-delay` lehet (a `sequence` csoport-viselkedés),
+   mert ez már nem görgetés-idővonal — ott az `animation-delay` nem működik. */
+/* ⚠ 2026-08-29, HANGOLÁS: 1,4 s → 2,2 s. A piros aláhúzott szövegek
+   (nem a h1 és a logó) vonala túl gyors volt, alig látszott.
+   MÉRVE, miért pont ez a token a helyes fogantyú: a h1 és a logó NEM innen
+   kapja a hosszát — azok a `.lm--load` beégetett 1,4 s-a, a fejléc-vonal pedig
+   700 ms. Ez a token pontosan „minden más": a kiemelt szám aláhúzása
+   (`tx__key`), a szakaszcímek, a metrika-kártya, a gyártósor, a varrat.
+   A kérés így egyetlen sorral teljesül, és nem nyúl a hero-mozdulathoz.
+   ⚠ Az OK nem csak a hossz volt: a görbe a közepén gyors (mérve a `tx__key`-n,
+   480 ms-nál 35%, 720-nál 79%), tehát a látható út a hossz alig harmadában
+   fut le. A 2,2 s ezt a harmadot viszi ~700 ms-ra — ott már vonal, nem villanás. */
+:root[data-motion="enter"] {
+  --lm-enter-dur: 2.2s;
+  --lm-enter-curve: cubic-bezier(0.62, 0, 0.3, 1);
+  --lm-enter-step: 0.12s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. várakozás: animáció nincs, a kezdőképkocka statikusan kiírva */
+  :root[data-motion="enter"] .lm--scroll .lm__word {
+    animation: none;
+    clip-path: inset(calc(-1 * var(--lm-bleed)) 100% calc(-1 * var(--lm-bleed)) 0);
+  }
+  :root[data-motion="enter"] .lm--scroll .lm__head {
+    animation: none;
+    left: 0;
+    opacity: 1;
+    background-color: var(--color-accent);
+    transform: translateX(-50%) rotate(0deg);
+  }
+  :root[data-motion="enter"] .lm--scroll .lm__under,
+  :root[data-motion="enter"] .lm--scroll .lm__ext {
+    animation: none;
+    transform: scaleX(0);
+  }
+  /* az LCP-elem sosem várakozik: azonnal olvasható */
+  :root[data-motion="enter"] .lm--scroll [data-still] {
+    animation: none;
+    clip-path: none;
+  }
+
+  /* 2. belépéskor: ugyanaz a mozdulat, dokumentum-időben */
+  :root[data-motion="enter"] .lm--scroll[data-in] .lm__word {
+    animation: lmReveal var(--lm-enter-dur) var(--lm-enter-curve) both;
+    animation-delay: calc(var(--seq, 0) * var(--lm-enter-step));
+  }
+  :root[data-motion="enter"] .lm--scroll[data-in] .lm__head {
+    animation: lmHead var(--lm-enter-dur) var(--lm-enter-curve) both;
+    animation-delay: calc(var(--seq, 0) * var(--lm-enter-step));
+  }
+  /* a vonal a fordulat UTÁN indul — ugyanaz a 0,62 s, mint a `--load`-nál */
+  :root[data-motion="enter"] .lm--scroll[data-in] .lm__under,
+  :root[data-motion="enter"] .lm--scroll[data-in] .lm__ext {
+    animation: lmDraw var(--lm-enter-dur) var(--lm-enter-curve) both;
+    animation-delay: calc(0.62s + var(--seq, 0) * var(--lm-enter-step));
+  }
+  :root[data-motion="enter"] .lm--scroll[data-in] [data-still] { animation: none }
+
+  /* 3. KILÉPÉSKOR: a vonal visszahúzódik — ugyanaz a mozdulat, fordítva.
+     (2026-08-26 óta: belépéskor és kilépéskor is animál.)
+
+     ⚠ TRIGGERELVE, NEM HAJTVA — ez a lényeg. Az első kísérletem a `view()`
+     tartomány bővítése volt (`entry 20% exit 100%`), és NÉMÁN elmaradt volna:
+     a `view()`-alapú szabályok csak `?motion=scroll`-lal élnek, az alapértelmezés
+     az `enter`. A kilépő ugyanúgy dokumentum-időben fut le, mint a belépő: ha a
+     látogató megáll, a mozdulat akkor is végigmegy.
+
+     ⚠ CSAK A VONAL. A szó nem tűnik el — a tézis `static` listája kimondja, hogy
+     „a szöveg ott van; a vonal mozog körülötte". Egy kifelé halványuló címsor azt
+     üzenné, hogy a lap eszi meg magát.
+
+     ⚠ NINCS `--seq` KÉSLELTETÉS a kilépőn. A `sequence` csoport-viselkedés a
+     belépésé: egy rácsban a vonalak egymás után rajzolódnak. Kilépéskor eltolva
+     húzódnának vissza, ami nem sorrendet mutatna, hanem csúszást. */
+  :root[data-motion="enter"] .lm--scroll[data-out] .lm__under,
+  :root[data-motion="enter"] .lm--scroll[data-out] .lm__ext {
+    animation: lmUndraw var(--lm-enter-dur) var(--lm-enter-curve) both;
+  }
+  :root[data-motion="enter"] .lm--scroll[data-out] [data-still] { animation: none }
+}
+
+/* A kilépő fél: ugyanaz az origó, fordított irány. Nem külön mozdulat, hanem
+   ugyanaz visszafelé — ezért néz ki úgy a visszatérés, mint egy újrarajzolás,
+   nem mint egy másik animáció. */
+@keyframes lmUndraw {
+  from { transform: scaleX(1) }
+  to   { transform: scaleX(0) }
+}
+
+/* ---------- HeaderRule — a fejléc vonala mint szignatúra -------------------
+   A `border-b` helyett. Két réteg ugyanazon a vonalon: a halk alapvonal, és
+   a JELÖLŐ, ami az aktív menüpont alatt áll és a hoverre odamegy.
+
+   A jelölő szélessége `scaleX(var(--w))` egy 1px-es elemen — NEM `width`.
+   A szélesség animálása minden képkockán újratördelést kérne; a `transform`
+   a compositoron fut. (mozgaskatalogus.html · 08)
+
+   Alapállapot = végállapot: animáció nélkül a teljes vonal ott van, a jelölő
+   az aktív ponton áll. Firefoxban és `reduced-motion` alatt pontosan ez látszik. */
+
+.hdr-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--line-w);
+  pointer-events: none;
+}
+.hdr-rule__base {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+  /* A vonal ONNAN terjed, ahol a fej elfordult — a szó jobb végéről, mindkét
+     irányba. Az `--origin`-t a HeaderRule méri (a szó szélessége a betűtől
+     függ, azt a CSS nem tudja megmérni). Alapértéke a bal szél, ha nincs mérés. */
+  transform-origin: var(--origin, 0) 50%;
+  transform: scaleX(1);
+}
+.hdr-rule__mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: var(--line-w);
+  background: var(--color-text-primary);
+  transform-origin: 0 50%;
+  transform: translateX(var(--x, 0)) scaleX(var(--w, 0));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* a jelölő UTAZIK — ez a döntés: nem új elem jelenik meg, a meglévő vége csúszik */
+  .hdr-rule__mark {
+    transition: transform var(--motion-state-ms) var(--motion-state);
+  }
+  /* ---- A KOREOGRÁFIA SORRENDJE ------------------------------------------
+     A vonal nem indulhat el, amíg a fej le nem ért és el nem fordult.
+     A logó mozdulata 1,4 s, a fordulás a 58-64%-ban van → 0,81-0,90 s.
+     Ezért az alapvonal 0,9 s-nál kezd, és a fordulás pontjából terjed szét.
+     A jelölő csak azután áll be: a vonal előbb van, mint a jelölése.       */
+  .hdr-rule__base {
+    animation: lmDraw 700ms cubic-bezier(0.62, 0, 0.3, 1) both;
+    animation-delay: 900ms;
+  }
+  .hdr-rule__mark {
+    animation: hdrMarkIn 1ms linear both;
+    animation-delay: 1560ms;
+  }
+}
+@keyframes hdrMarkIn {
+  from { opacity: 0 }
+  to   { opacity: 1 }
+}
+
+/* ============================================================================
+   TARTALMI PRIMITÍVEK — gerinc · folyamat · metrika · kiemelés
+   ----------------------------------------------------------------------------
+   Forrás: docs/knowledge/mozgaskatalogus.html · 02, 03/C, 04/K1 + 05, 07.
+   A CSS ONNAN van származtatva (élő demók), nem újra kitalálva. Ahol eltérek,
+   ott a komment megmondja, miért.
+
+   Mind a négy ugyanazt az egy állítást viszi (márka-brief §1):
+   a mozgás a görgetés SZÁZALÉKOS ÁLLÁSÁT követi, visszafelé is. Ezért
+   `linear` a görbe (`--motion-draw`), és ezért nincs sehol `animation-delay`.
+
+   KÖZÖS SZERKEZETI DÖNTÉS: egyik primitív SEM kap `overflow: hidden`-t.
+   A katalógus `.cd` metrika-kártyája még kapott — az `overflow: hidden`
+   viszont SCROLL CONTAINERT csinál, és némán elnyeli a `view()`-t. Nálunk
+   amúgy sincs doboz, amiből ki lehetne lógni: a keret a vonal.
+   ============================================================================ */
+
+@keyframes drawY {
+  from { transform: scaleY(0) }
+  to   { transform: scaleY(1) }
+}
+/* Vízszintes rajzoláshoz nincs új keyframe: a `lmDraw` (scaleX 0→1) MÁR ITT VAN
+   fentebb, és a katalógus `drawX`-e betűre ugyanaz. Két néven ugyanaz a mozgás
+   pont az, amitől egy szignatúra szétesik. */
+
+
+/* ---------- 02 · Spine — a gerinc -----------------------------------------
+   márka-brief §3: „a vonal a szakaszok között folytatódik, és mindig azt
+   jelöli, hol tart az olvasó". Katalógus 02: nem külön „olvasási sáv" widget,
+   hanem UGYANAZ a vonal, csak függőlegesen.
+
+   HOL ÜL. A gerincnek a tartalmi sáv BAL margóján kell állnia, a lapot pedig
+   `px-4 sm:px-6 lg:px-8` + `max-w-6xl mx-auto` konténerpár tartja — EBBEN a
+   sorrendben. ⚠ A fordítottja (`max-w-6xl mx-auto px-…` egy elemen) 1280 px
+   fölött 32 px-cel beljebb viszi a szövegoszlopot, mert a `mx-auto` a padding
+   ELŐTT centrál; a főoldal 2026-08-29-ig így állt, és a gerinc 58 px-re futott
+   a címeitől a 26 helyett. A gerinc és a
+   jelölői EGYETLEN közös változóból számolnak (`--spine-inset`) — így mindig egy
+   függőlegesben állnak, akárhol van a szövegoszlop bal éle.
+
+   ⚠ A GAZDA A PADDINGON BELÜL VAN, NEM RAJTA. Ezt MÉRTE a képkocka-csík
+   (2026-08-19): abszolút pozicionálásnál az igazodási pont a szülő PADDING-
+   doboza. Ha a `spine-host` maga a `px-8`-as konténer, a gerinc a padding KÜLSŐ
+   élétől számol (mérve: x=36), a szakaszban ülő tick viszont a szövegoszlop
+   élétől (x=68) — 32px-nyit csúsznak el egymástól, és a hiba néma.
+   A helyes szerkezet ezért:
+
+     <div class="px-4 sm:px-6 lg:px-8">    ← a padding a KÜLSŐ elemen
+       <div class="max-w-6xl mx-auto">     ← a mérték, padding NÉLKÜL
+        <div class="spine-host">             ← csupasz relatív burok
+         <div class="spine"><span class="spine__rail"></span>
+                            <span class="spine__fill"></span></div>
+         <section class="relative">…<span class="spine-tick"></span>…</section>
+       </div>
+     </div>
+
+   A tickeket hordozó szekciók vízszintes paddingot NEM kaphatnak — az ugyanezt
+   az elcsúszást hozná vissza. A `--spine-inset` a SZÖVEGOSZLOP bal élétől
+   BEFELÉ mért távolság, tehát a konténer paddingján belül marad: mobilon
+   (px-4 = 16px) az 1rem pont a viewport szélére teszi a vonalat — ezt kéri a
+   katalógus 02 útmutatója. Mérve (375 / 768 / 1280px): gerinc és tick x = 0 / 0
+   / 68, a szöveg x = 64 / 84 / 156 — egy függőlegesben, vízszintes túlcsordulás
+   nélkül.
+
+   ⚠ A `--spine-inset` SOHA nem lehet nagyobb a konténer vízszintes
+   paddingjánál: akkor a vonal kilóg balra, és a lap vízszintes görgetősávot
+   kap. Az alapértékek a `px-4 sm:px-6 lg:px-8`-hoz vannak igazítva. A javítás
+   NEM `overflow-x: clip/hidden` — az scroll containert csinál, és némán elnyeli
+   az egész `view()`-réteget a lapon.
+
+   AZ IDŐVONAL. `scroll(root block)`, nem `view()`: a gerinc állása nem attól
+   függ, hogy ő maga hol jár a képben, hanem attól, hol tart az OLVASÓ a lapon.
+   `root` és nem `nearest`, mert a `nearest` némán átvált, ha bárhol fölötte
+   `overflow` kerül a fába.
+
+   MÉRT KORLÁT (nem hiba, hanem a leképezés): a `scroll()` haladása 0-nál a lap
+   tetején, 1-nél a lap ALJÁN áll (scrollTop = docH − vh), a kitöltés viszont a
+   gazda TELJES magasságán fut végig. A kettő között legfeljebb egy viewportnyi
+   eltérés van, és a lap alján pontosan összeér. Ha a gazda nem a teljes lapot
+   fogja át, `.spine--section` a helyes: ott a saját sávjára kalibrál.        */
+
+/* ⚠ 2026-08-19, MÉRVE: az inset eredetileg PONTOSAN a konténer paddingja volt
+   (1 / 1.5 / 1.75rem a px-4/6/8 mellett), amitől a gerinc 375 és 768 px-en a
+   képernyő SZÉLÉRE tapadt (x = 0). Az asztali nézetben ez nem látszott, mert
+   ott a `max-w-6xl` amúgy is behúzza a konténert.
+   Most az inset mindenhol 6 px-cel kevesebb a paddingnál, tehát a gerincnek
+   minden töréspontnál ugyanannyi levegője van a konténer külső élétől —
+   a vonal a szövegoszlop margóján fut, nem a kijelző peremén.
+
+   ⚠ 2026-08-29: az inset a `.spine-host`-ról a `:root`-ra KÖLTÖZÖTT. Ez volt az
+   egyetlen oka annak, hogy a szakaszjelölő „nowhere mounted" maradt: a
+   `.spine-tick` `left: calc(-1 * var(--spine-inset))`-et számol, a változó
+   viszont csak a `.spine-host` alatt létezett. Egy szekcióban ülő tick tehát
+   ÉRVÉNYTELEN `left`-et kapott (`auto`) — nem elcsúszott, hanem néma volt.
+   A `.spine-host` ugyanezt az értéket örökli, tehát a gerinc geometriája
+   BETŰRE változatlan; ezt a MOTION-SPINE-001 méri. */
+:root {
+  --spine-inset: 0.625rem;  /* padding 1rem − 6px */
+}
+@media (min-width: 640px) { :root { --spine-inset: 1.125rem } }  /* 1.5rem − 6px */
+@media (min-width: 1024px) { :root { --spine-inset: 1.625rem } } /* 2rem − 6px */
+
+.spine-host {
+  position: relative;
+}
+
+/* A tick GAZDÁJA. Csupasz relatív burok, vízszintes padding NÉLKÜL, a szekció
+   PADDINGOLT konténerén BELÜL — ugyanaz a szerződés, mint a `.spine-host`-é, és
+   ugyanabból az okból: abszolút pozicionálásnál az igazodási pont a szülő
+   PADDING-doboza, tehát egy padded gazdán a tick a padding KÜLSŐ élétől
+   számolna, és pont a paddingnyit (16/24/32px) csúszna el a gerinctől.
+   Magassága 0 — csak abszolút gyereke van —, tehát a függőleges ritmust nem
+   mozdítja el. */
+.spine-anchor {
+  position: relative;
+}
+
+.spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--spine-inset));
+  width: var(--line-w-sm);
+  pointer-events: none;
+
+  /* ⚠ A KETTŐS FELÜLET MIATT — MÉRVE 2026-08-29, és ez RÉGI hiba volt.
+     A gerinc fedőrétegként ül a `main` fölött, tehát NEM a szekciók
+     `.surface-human` scope-jában van: a tokenjei mindig a gépfelületéi
+     maradtak. A világos sávon ez azt jelentette, hogy a kitöltés #f0f0f0 a
+     #FBFBF9-en — 1,05:1, vagyis LÁTHATATLAN —, a sín pedig #2a2a3e-ként
+     harsány sötét vonalat húzott, holott a sín dolga suttogni.
+     A főoldalon 2026-08-28 óta így volt; a `spine.spec.ts` nem fogta el, mert
+     geometriát és `scaleY`-t mér, színt nem.
+
+     A `difference` a legkisebb javítás, ami MINDKÉT alapon helyes, és nem
+     kíván szekciónkénti gerincet: a vonás a háttértől való ELTÉRÉS, tehát
+     sötéten világos marad, világoson sötétre fordul. Mérve (kitöltés #f0f0f0):
+     a #16161c-en rgb(218,218,214), a #FBFBF9-en rgb(11,11,10). */
+  mix-blend-mode: difference;
+}
+.spine__rail {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+}
+/* Alapállapot = VÉGállapot (1. szabály): animáció nélkül a gerinc KIRAJZOLT.
+   `prefers-reduced-motion` alatt és Firefoxban pontosan ez látszik. */
+.spine__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-primary);
+  transform-origin: 50% 0;
+  transform: scaleY(1);
+}
+
+/* A szakaszjelölő. A katalógus 02-ben ez egy piros PÖTTY, ami `pop`-pal
+   beskálázódik. Nálunk vonal: (1) a szignatúra egy VONAL, nem pötty — egy
+   pöttysor a lap bal szélén felsorolásjelnek olvasódik; (2) a tick fizikailag
+   ÖSSZEKÖTI a gerincet a szakaszcímmel, tehát azt mondja ki, amit a brief §3
+   állít — a vonal a szakaszok között folytatódik. A gesztus ugyanaz a `lmDraw`,
+   amit a logó és a kártyafej is használ.
+   A tick a szakasz TETEJÉN áll, nem a közepén (katalógus 02): ott keresi a szem
+   a címet. Piros, mert ez a mozgó fej — a lerakott vonal tinta (brief §3).   */
+.spine-tick {
+  position: absolute;
+  /* alapban a szakasz tetején; ha a szakasznak `padding-block`-ja van, a
+     `--spine-tick-top` viszi a tick-et a CÍM magasságába — a jelölő a címhez
+     tartozik, nem a szakasz dobozának éléhez (katalógus 02). */
+  top: var(--spine-tick-top, 0);
+  left: calc(-1 * var(--spine-inset));
+  width: calc(var(--spine-inset) - 0.375rem);
+  height: var(--line-w-sm);
+  background: var(--color-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .spine__fill {
+      animation: drawY var(--motion-draw) both;
+      animation-timeline: scroll(root block);
+    }
+    /* A gazdájára kalibrált változat, ha a gerinc csak a lap egy sávját kíséri. */
+    .spine--section .spine__fill {
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    /* A tick saját doboza 2px magas, tehát az `entry` fázisa is ~2px görgetés.
+       Ezért a vég `cover`-ben van: a `cover` a viewport magasságával skálázódik,
+       így ~90px görgetés alatt rajzolódik — ennyi kell, hogy VONALNAK
+       olvasódjon. (A katalógus pöttyénél az `entry 5% entry 95%` elég volt,
+       mert egy pattanás nem igényel utat.) */
+    .spine-tick {
+      animation: lmDraw var(--motion-draw) both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 12%;
+    }
+  }
+}
+
+
+/* ---------- 01/E · Rail — a képernyő két széle a heroban -------------------
+
+   MIT ÁLLÍT. Hogy a lap a görgetés állását 1:1 követi, és hogy ami itt elkezdődik,
+   az a `spine`-ban folytatódik lejjebb. A két szélső sáv a hero-pontrács nyelvén
+   beszél — §7 szerint a pont-/pixelminta az EGYETLEN dicsért „high-tech" eszköz,
+   és bővíthető; ez a bővítés.
+
+   A PRÓBA (motion skill 1. lépés): mit tud a látogató a mozgás után, amit előtte
+   nem? Azt, hogy hol tart a lapon — a rács a görgetéssel rajzolódik lefelé, és
+   visszagörgetve visszapörög. Ha megáll félúton, a rajz is félúton áll.
+
+   ⚠ MIÉRT NEM three.js / canvas. A `HeroCanvas` (198 sor, 'use client', 55 pontos
+   részecske-háló, rAF-hurok) 2026-08-19-én KIKERÜLT innen mért slop-ként, és a
+   tézis `never` listáján ott a „részecskeháttér". A brief §6 zárómondata natív
+   CSS-t ír elő. Ez itt ~1 kB CSS, compositoron fut, és a fő szálat nem érinti —
+   a H1 az LCP-elem, ami mellett JavaScript-hurok nem futhat.
+
+   GESZTUS. `draw` — a tézis szerint scale/clip origóból. Ezért `clip-path` wipe
+   FELÜLRŐL, nem `translate` és nem `scale` a pontokon: a scaleY széthúzná magukat
+   a pontokat, ami a rács rácsságát rontaná el.
+
+   HORGONY. fix = a szövegoszlop és a H1; actor = a két szélső sáv. A tézis
+   `static` listája nevesíti a hero h1-et — az itt nem is kap szabályt.
+
+   ⚠ NINCS PIROS FEJ. A tézis `accent.role` = "head", és abból egy van a lapon: a
+   `spine` piros feje. Két fej versenyezne egymással; a szél sávjai tintaszínűek,
+   a fej marad a gerincé.
+
+   HOL. `.hero-dot-grid::after` — a `::before`-t a meglévő pontrács foglalja
+   (globals.css). Nulla DOM-változás: a két sáv EGY pszeudoelem két
+   háttérrétege, `background-position: left` és `right`.
+
+   ⚠ 1024px ALATT NINCS. Ott a szélek a tartalom paddingje, nem üres sáv — a
+   sávok ráfutnának a szövegre. Nem letiltás mobilon, hanem: ott nincs mit
+   kitölteni. */
+
+.hero-dot-grid::after {
+  content: '';
+  /* ⚠ FIXED, NEM ABSOLUTE. Az `absolute` verzió a hero dobozához tapadt, és a
+     mozgás ÖNMAGÁT OLTOTTA KI: a felülről lefelé rajzoló clip pont azzal a
+     sebességgel haladt, amivel a hero kifelé csúszott, tehát a kirajzolt rész
+     mindig az volt, ami épp elhagyta a képernyőt. A látható rész mindig
+     rajzolatlan maradt. A képkocka-csík fogta el; mind a négy gate átment rá.
+     `fixed`-del a sáv a képernyőn marad, és a rajz a LAP haladását mutatja. */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  display: none;
+
+  /* Ugyanaz a pont-nyelv, mint a ::before-é, csak sűrűbb csempével: a szélek
+     nem versenyezhetnek a szövegoszloppal.
+
+     ⚠ A CSEMPE 16px MARAD. A sáv szélességét MASZK adja, nem `background-size`:
+     ha a méretet 2,5rem-re állítanám, a radial-gradient egyetlen óriási ellipszis
+     lenne, nem pontrács — a rács rácsságát pont a csempeméret hordozza. Mérve az
+     első verzión, ezért áll itt. */
+  /* ⚠ NEM PONTRÁCS, VONAL. Az első két verzió pontrácsot rajzolt ide — előbb
+     `--color-border`-ből (1,41:1), aztán `--color-text-muted`-ből (4,70:1). A
+     képkocka-csík mindkettőn UGYANAZT mutatta: egy 1–1,5px-es pont 14–16px-es
+     csempén, 40px-es sávban, ezen a földön nem olvasható rajznak. A kontraszt
+     emelése nem oldotta meg, mert nem a szín volt a baj, hanem az ESZKÖZ.
+     A vonal viszont a márka saját jele — „a név = IT + line, a vonal a jel, és
+     a görgetés hajtja" —, és a `spine` bizonyítja, hogy 1px-en látszik. */
+  background-image:
+    linear-gradient(to bottom, var(--color-text-muted), var(--color-text-muted)),
+    linear-gradient(to bottom, var(--color-text-muted), var(--color-text-muted));
+  background-size: 1px 100%, 1px 100%;
+  background-position: 2.5rem top, right 2.5rem top;
+  background-repeat: no-repeat, no-repeat;
+
+  /* Két réteg, két szél — maszk nem kell, mert a vonal 1px, nem sáv. */
+}
+
+@media (min-width: 1024px) {
+  .hero-dot-grid::after { display: block }
+}
+
+/* ALAPÁLLAPOT = VÉGÁLLAPOT. Ha nincs `animation-timeline`, vagy `reduced-motion`
+   van, a rács teljesen kirajzolva áll. Nem enyhébb animáció — nincs animáció. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @media (min-width: 1024px) {
+      .hero-dot-grid::after {
+        animation: railDraw var(--motion-draw) both;
+        animation-timeline: scroll(root block);
+        /* ⚠ A TARTOMÁNY HOSSZ, NEM SZÁZALÉK. Az első verzió `0% 60%`-ot írt — a
+           teljes lap görgetésének 60%-át —, a hero viszont az első képernyő után
+           eltűnik. A rajz így SOHA nem volt látható: mire elindult volna, az elem
+           már nem volt a képen. A képkocka-csík fogta el, a négy gate mind átment
+           rá. A `fixed` pozícióval a sáv végig a képernyőn van, ezért a tartomány
+           újra a teljes lap. */
+        animation-range: 0% 100%;
+      }
+    }
+  }
+}
+
+@keyframes railDraw {
+  from { clip-path: inset(0 0 100% 0) }
+  to   { clip-path: inset(0 0 0% 0) }
+}
+
+/* ---------- 07 · Proc — a lépéssor, ahol a számozás jogos -----------------
+   Katalógus 07. Ez az EGYETLEN hely, ahol a 01/02/03 nem dísz: tényleg sorrend
+   van, és a sorrend maga az állítás (brief §3 „gyártósor").
+
+   SZERKEZET. Két oszlop: sorszám | törzs, közöttük fut a vonal.
+
+     .proc  ┌ 01 │ Megnézzük, mi jön be
+            │    │ két hétig gyűjtjük…
+            │ 02 │ Megmérjük…
+
+   A katalógus a jelölőt (pöttyöt) a vonalra teszi. Egy SORSZÁM nem fér a 2px-es
+   vonalra anélkül, hogy eltakarná — ezért kap saját oszlopot a vonal bal
+   oldalán, és a vonalhoz egy akcentus-tick köti. A tick ugyanaz a `lmDraw`.
+
+   Az oszlopok `align-items: baseline`-nal állnak össze, nem abszolút
+   pozicionálással: így a sorszám akkor is a lépés címének alapvonalán ül, ha a
+   szekció-ágens más betűméretet ad a címnek. A rács a szerződés, nem egy
+   beégetett `top` érték.
+
+   A kitöltő vonal EGYETLEN elem, `scaleY`-nal — nem lépésenként külön szakasz,
+   mert akkor a köztük lévő 1px-es rés végigkísérné a lapot (katalógus 07).   */
+
+.proc {
+  --proc-num-w: 1.75rem;
+  --proc-col-gap: 1.25rem;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 768px) {
+  .proc { --proc-num-w: 2rem; --proc-col-gap: 1.75rem }
+}
+
+.proc__rail {
+  position: absolute;
+  /* a két oszlop közti sáv közepe */
+  left: calc(var(--proc-num-w) + (var(--proc-col-gap) - var(--line-w-sm)) / 2);
+  /* fent-lent behúzva, hogy a vonal a SORSZÁMOK között fusson, ne előttük */
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: var(--line-w-sm);
+  background: var(--color-border);
+}
+.proc__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-primary);
+  transform-origin: 50% 0;
+  transform: scaleY(1);
+}
+
+.proc__step {
+  display: grid;
+  grid-template-columns: var(--proc-num-w) 1fr;
+  column-gap: var(--proc-col-gap);
+  align-items: baseline;
+  padding-bottom: 2rem;
+}
+.proc__step:last-child { padding-bottom: 0 }
+/* A sorszám az 1. oszlopban marad, MINDEN más a 2.-ba megy — enélkül az
+   automatikus elhelyezés a harmadik gyereket visszadobná az 1. oszlopba. */
+.proc__step > :not(.proc__num) { grid-column: 2 }
+
+.proc__num {
+  position: relative;
+  grid-column: 1;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+/* A tick: a sorszámtól a vonalig. Ez a jelölő — nem pötty (l. .spine-tick). */
+.proc__num::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-top: calc(var(--line-w-sm) / -2);
+  width: calc((var(--proc-col-gap) - var(--line-w-sm)) / 2);
+  height: var(--line-w-sm);
+  background: var(--color-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .proc__fill {
+      animation: drawY var(--motion-draw) both;
+      animation-timeline: view();
+      animation-range: entry 12% cover 62%;
+    }
+    /* Az `animation-range`-et közvetlenül a pszeudóra tesszük — ÖRÖKLŐDNI nem
+       öröklődik (a referencia-kör mért tanulsága). A vég itt is `cover`, mert a
+       tick 2px magas doboza `entry`-ben ~2px görgetést jelentene. */
+    .proc__num::after {
+      animation: lmDraw var(--motion-draw) both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 12%;
+    }
+  }
+}
+
+
+/* ---------- 04/K1 + 05 · Mtc — metrika-kártya, CSS-számlálóval -------------
+   Katalógus K1: „Alsó vonal rajzolódik, a szám számol. A kártya NEM úszik fel,
+   NEM halványodik be." Ez a primitív váltja ki a `MetricsCounters.tsx`-et: az
+   egy `IntersectionObserver`-rel EGYSZER indított 2000 ms-os easeOutQuad
+   JS-animáció volt, ami sérti a brief §6/2-t — nem a görgetés százalékos
+   állását követte, és visszafelé nem pörgött vissza. Katalógus 05/05: nulla
+   JavaScript; egy `requestAnimationFrame`-es számláló a fő szálon fut, és pont
+   akkor akad meg, amikor a hero még tölt.
+
+   A DOBOZ NEM MOZOG. Nincs `border`, nincs `border-radius`, nincs kártya-
+   háttér, és nincs `transform` a `.mtc`-n. Egyetlen éle van: az alsó vonal —
+   „the bottom line", ami a brief §3-ban pont a mért eredményt jelenti. Ezért
+   van itt ALUL a vonal, míg a `RuleCard`-nál felül: ott keret, itt eredmény.
+
+   HASZNÁLAT (a végérték szövegként a `.mtc__val`-ban, a CSS-számláló festi):
+
+     <div class="mtc" style={{ '--seq': i }}>
+       <p class="mtc__k">Feldolgozott sor</p>
+       <p class="mtc__num" style={{ '--mtc-to': 412, '--mtc-from': 0 }}>
+         <span class="mtc__val">412</span>
+       </p>
+       <p class="mtc__u">egy hónapban, 2025 óta</p>
+       <span class="mtc__line" />
+     </div>
+
+   NÉGY SZABÁLY A KATALÓGUS 05-BŐL, amit ez a CSS kikényszerít vagy megkövetel:
+    · `tabular-nums` — enélkül a szám szélessége minden képkockán változik.
+    · A mértékegység NEM mozog: külön sorban (`.mtc__u`) áll, nem a szám mellett.
+      Ha muszáj a számhoz ragadnia („%", „×"), arra van `--mtc-unit`, de akkor a
+      jegyszám növekedésével elmozdul — ezt vállalni kell.
+    · Az irány információ: ami csökkent, az SZÁMOLJON LEFELÉ (`--mtc-from: 360`,
+      `--mtc-to: 20`). A keyframe mindkét irányt viszi.
+    · Csak MÉRT szám számol. Ezért `--mtc-from` alapértéke maga `--mtc-to`:
+      aki nem ad meg kezdőértéket, annak a száma statikusan áll ott. A számolás
+      OPT-IN, nem alapértelmezés.
+
+   A11Y + KERESŐ: a `::after` tartalmát nem minden képernyőolvasó adja vissza
+   megbízhatóan, és a keresők sem olvassák. Ezért a végérték SZÖVEGKÉNT áll a
+   `.mtc__val`-ban (2026-09 előtt `aria-label` volt — az a szövegfolyamból
+   hiányzott; seo-geo-visibility D3).
+
+   TIZEDESJEGY: a `<integer>` szintaxis egészet tud. Ha „4,7×" kell, számolj
+   százszoros egészet, és a `content`-ben rakd össze — vagy ne animáld
+   (katalógus 05 megjegyzés).                                                */
+
+/* ⚠ A `@property` a `@theme` blokkon KÍVÜL él, önálló top-level szabályként.
+   A Tailwind 4 nem nyúl hozzá; a `@theme` viszont csak tokent fogad. */
+@property --mtc-n {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: false;
+}
+
+.mtc {
+  position: relative;
+  padding-bottom: 0.875rem;
+  /* `sequence` csoport-viselkedés: a rács elemei EGYMÁS UTÁN, nem egyszerre —
+     eltolt `animation-range`-dzsel, mert `animation-delay` görgetés-idővonalon
+     nem működik. Ugyanaz a minta, mint a `.lm --seq-off`-ja. */
+  --mtc-seq-off: calc(var(--seq, 0) * 2%);
+}
+
+.mtc__k {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.mtc__num {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  /* alap = VÉGállapot: a mért szám. Ha nincs `--mtc-from`, ez marad végig. */
+  --mtc-from: var(--mtc-to, 0);
+  --mtc-n: var(--mtc-to, 0);
+  counter-reset: mtc var(--mtc-n);
+}
+.mtc__num::after {
+  content: counter(mtc) var(--mtc-unit, "");
+  /* Üres alt-szöveg: a számot a `.mtc__val` szövegcsomópont mondja ki, ez csak
+     festi. Ahol a `/ ""` alak nem ismert, a fenti sor marad érvényben. */
+  content: counter(mtc) var(--mtc-unit, "") / "";
+}
+/* A végérték SZÖVEGKÉNT (seo-geo-visibility D3). Ugyanaz az érték, amit a
+   számláló nyugalmi állapotban fest — ezért kivágjuk a festésből, hogy a jegyek
+   ne álljanak kétszer. Nem rejtett tartalom: amit a DOM mond, az látszik is. */
+.mtc__val {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mtc__u {
+  color: var(--color-text-secondary);
+}
+
+/* A vonal a doboz ALSÓ éle — és az egyetlen éle. */
+.mtc__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--line-w-sm);
+  background: var(--color-text-primary);
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+}
+
+@keyframes mtcCount {
+  from { --mtc-n: var(--mtc-from) }
+  to   { --mtc-n: var(--mtc-to) }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Két `animation-range` egymás után: ha a böngésző a calc()-osat eldobja,
+       a sima marad — nem az egész animáció romlik el (l. `.lm--scroll`). */
+    .mtc__line {
+      animation: lmDraw var(--motion-draw) both;
+      animation-timeline: view();
+      animation-range: entry 25% cover 45%;
+      animation-range: entry calc(25% + var(--mtc-seq-off)) cover calc(45% + var(--mtc-seq-off));
+    }
+    .mtc__num {
+      /* ⚠ `forwards`, NEM `both` — 2026-09-04, mért hiba: a `both` a tartomány
+         ELŐTT is a `from`-t festi, tehát a szám 0-t mutatott addig, amíg a
+         szakasz a küszöb alá nem ér — és ha a lap alja nem engedi tovább
+         görgetni, ÖRÖKRE 0 maradt: „0 év tapasztalat" állt a lapon. A
+         tartományon kívül a SZÁMNÁL az alapállapot (a mért érték) kell, hogy
+         látszik — a visszatöltés nélkül pont ezt adja a böngésző. A vonalnál
+         (`lmDraw`) a `both` marad: ott a tartomány előtti „semmi" a helyes
+         alap, mert a vonal rajzolása a szakasz jelenése. */
+      animation: mtcCount var(--motion-draw) forwards;
+      animation-timeline: view();
+      animation-range: entry 25% cover 45%;
+      animation-range: entry calc(25% + var(--mtc-seq-off)) cover calc(45% + var(--mtc-seq-off));
+    }
+  }
+}
+
+
+/* ---------- 03/C · Tx__key — a mért szám aláhúzása ------------------------
+   Katalógus 03: a szöveg NEM animálódik be — se fade, se felúszás, se
+   betűnkénti szétesés. A szöveg ott van. Ami mozog, az a vonal körülötte, és
+   azért mozog, hogy megmutassa, MI A LÉNYEG.
+
+   Ez a bizonyíték-szekció tipográfiai eszköze: hosszú törzsszövegben a MÉRT
+   szám kap kiemelést. A kiemelés az oldal akcentusával történik és NEM
+   félkövérrel (2026-08-19-i döntés) — a szó maga tinta-fényerőre vált
+   (`text-primary` a `text-secondary` törzsből), az akcentust a vonal viszi.
+
+   KÉPERNYŐNKÉNT LEGFELJEBB EGY. Ha minden ki van emelve, semmi sincs kiemelve.
+
+   A `nowrap` nem díszítés: az abszolút pozicionált aláhúzás (`left:0;right:0`)
+   több sorra tört inline dobozon szétesne. Egy mért szám amúgy sem törhető
+   („hat óra hetente").                                                       */
+
+.tx__key {
+  position: relative;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tx__key::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.12em;
+  height: var(--line-w-sm);
+  background: var(--color-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Katalógus-érték változtatás nélkül. A kezdet `entry`-ben van (amint a szó
+       belép), a vég `cover`-ben (a viewport magasságával skálázódik) — így a
+       rajzolás ~400px görgetés alatt fut le, tehát OLVASHATÓ, nem villan. */
+    .tx__key::after {
+      animation: lmDraw var(--motion-draw) both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 55%;
+    }
+  }
+}
+
+
+/* ================= `?motion=enter` — a többi mozgó elem ====================
+   A `.lm--scroll` enter-módú párja fentebb van (a `:root[data-motion="enter"]`
+   első blokkja). Itt ugyanaz a szabály a szakasz-gerincre, a gyártósor sínjére,
+   a kiemelt szám aláhúzására — és a METRIKA-KÁRTYÁRA.
+
+   A metrika a legfontosabb eset, és ez indokolta az egész módot
+   (2026-08-25): a görgetés-hajtott számláló FÉLÚTON is megáll, tehát a látogató
+   egy RÉSZLEGES, HAMIS számot olvas. „39 lezárt feature" helyett 17-et. Egy
+   mért állítás nem állhat félig kiírva — ez nem esztétikai kérdés.
+
+   Minta mindenütt ugyanaz: `data-in` nélkül nincs animáció, csak a
+   KEZDŐállapot; `data-in`-nel a mozdulat dokumentum-időben fut le.
+   A `--seq` itt igazi `animation-delay` (a `sequence` csoport-viselkedés) —
+   görgetés-idővonalon ez nem működött, ezért volt ott eltolt `animation-range`. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* --- 1. várakozás: a kezdőképkocka statikusan --- */
+  :root[data-motion="enter"] .spine--section .spine__fill,
+  :root[data-motion="enter"] .proc__fill {
+    animation: none;
+    transform: scaleY(0);
+  }
+  :root[data-motion="enter"] .spine-tick,
+  :root[data-motion="enter"] .proc__num::after,
+  :root[data-motion="enter"] .tx__key::after,
+  :root[data-motion="enter"] .mtc .mtc__line {
+    animation: none;
+    transform: scaleX(0);
+  }
+  :root[data-motion="enter"] .mtc .mtc__num {
+    animation: none;
+    --mtc-n: var(--mtc-from);
+  }
+
+  /* --- 2. belépéskor: saját tempóban végigfut --- */
+  :root[data-motion="enter"] .spine--section[data-in] .spine__fill,
+  :root[data-motion="enter"] .proc__fill[data-in] {
+    animation: drawY var(--lm-enter-dur) var(--lm-enter-curve) both;
+  }
+  :root[data-motion="enter"] .spine-tick[data-in],
+  :root[data-motion="enter"] .proc__num[data-in]::after,
+  :root[data-motion="enter"] .tx__key[data-in]::after {
+    animation: lmDraw var(--lm-enter-dur) var(--lm-enter-curve) both;
+  }
+  /* a kártya alsó vonala és a szám EGYSZERRE indul: a vonal alá írja a számot,
+     nem utána. A rács elemei között `--seq` ad lépcsőt. */
+  :root[data-motion="enter"] .mtc[data-in] .mtc__line {
+    animation: lmDraw var(--lm-enter-dur) var(--lm-enter-curve) both;
+    animation-delay: calc(var(--seq, 0) * var(--lm-enter-step));
+  }
+  :root[data-motion="enter"] .mtc[data-in] .mtc__num {
+    animation: mtcCount var(--lm-enter-dur) var(--lm-enter-curve) both;
+    animation-delay: calc(var(--seq, 0) * var(--lm-enter-step));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VARRAT — a kettős felület két fele közti vonal
+   ═══════════════════════════════════════════════════════════════════════════
+
+   Katalógus: „Két nézet, egy varrat" (`.hs__seam`). Ott a két felület egymás
+   MELLETT áll, és a varrat függőleges; a főoldalon a szekciók egymás ALATT
+   vannak, tehát ugyanaz a primitív elforgatva. Nem új mozdulat — ugyanaz a
+   `lmDraw`, amit a gerinc, a metrika-vonal és a szakaszjelölő is használ.
+
+   Mit ÁLLÍT: hogy a világos sáv nem beszúrt banner, hanem felületváltás.
+   Amíg a vonal áll, ez nem látszik; amint végigrajzolja magát, látszik, hogy
+   ugyanaz a vonal viszi tovább, ami a sötét oldalon rajzolt. A `--color-seam`
+   ezért NEM felületfüggő (l. globals.css).
+
+   A gesztus `draw` (mozgás-tézis): `scaleX` origóból. `translate` tilos.     */
+
+.surface-seam {
+  height: 2px;
+  background: var(--color-seam);
+  transform-origin: left center;
+  /* Az alapállapot a VÉGállapot: Firefoxban és reduced-motion alatt a varrat
+     ott van, teljes szélességben. Az animáció `from`-ja tér el ettől. */
+  transform: scaleX(1);
+}
+
+@supports (animation-timeline: view()) {
+@media (prefers-reduced-motion: no-preference) {
+  /* A régi, görgetés-HAJTOTT modell — csak `?motion=scroll`-lal él.
+     A tartomány a tézis `range` mezőjéből: start 20%, hossz 25%. */
+  .surface-seam {
+    animation: lmDraw linear both;
+    animation-timeline: view();
+    animation-range: entry 20% cover 45%;
+  }
+}}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Az ALAPÉRTELMEZETT `enter` modell: a görgetés triggerel, nem hajt.
+     Várakozás — a kezdőképkocka statikusan kiírva, animáció nélkül. */
+  :root[data-motion="enter"] .surface-seam {
+    animation: none;
+    transform: scaleX(0);
+  }
+  /* Belépéskor ugyanaz a mozdulat, dokumentum-időben. A `data-in`-t a
+     MotionMode observere teszi ki; a varrat EGYSZER fut le (nem ismétlődik,
+     mint a `.lm--scroll` címsorok) — a felületváltás ténye nem változik. */
+  :root[data-motion="enter"] .surface-seam[data-in] {
+    animation: lmDraw var(--lm-enter-dur) var(--lm-enter-curve) both;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   12 · A JEL — a szignatúra monumentális léptékben (hero)
+   ───────────────────────────────────────────────────────────────────────────
+   Kérés: 2026-08-28, a tulajdonos. Referencia: a referencia-implementáció heró háttérjele, DE a
+   formája nem onnan való: az övük „A"-ja az ő márkajelük. A miénk a VONAL
+   („a név = IT + line"), tehát a jel a `LineMark` gesztusa felnagyítva —
+   egy vízszintes és egy függőleges szár, derékszögben találkozva.
+
+   ⚠ MIÉRT NEM PIROS. A brief §3 szerint a piros nem felület, és ezt már
+   egyszer MÉRVE tanultuk meg: a `LineUp` első kiadásán minden mozgó pont
+   akcentust kapott, és a kép háromnegyede piros lett. Egy képernyő méretű
+   akcentus-folt ugyanaz a hiba, csak nagyobban. A jel ezért a földtől
+   egy-két fokkal világosabb TINTA — a hangsúlyt a mérete adja.
+
+   ⚠ MIÉRT NINCS `filter: blur()`. Egy képernyő méretű blur minden képkockán
+   újrarasztereztetné a réteget, pont a hero mögött, ahol az LCP dől el. A
+   lágy él magából a színátmenetből jön: a stopok százalékban vannak, tehát
+   a szár közepe világos, a széle nulla. Ez nulla rasztert kér.
+
+   ALAPÁLLAPOT = VÉGÁLLAPOT (a fájl egészének szabálya). `animation-timeline`
+   nélkül vagy `reduced-motion` alatt a jel ÁLL, a helyén, teljes erővel —
+   nem tűnik el és nem villan be.
+
+   MIT ÁLLÍT. A két szár a görgetéssel szétválik és halványul: a gesztus, ami
+   a heróban összeállt, a lap elhagyásakor visszabomlik az alkotóelemeire.
+   Ez ugyanaz az „össze- és szétrendeződés", amit a `LineUp` mond a
+   `Számokban` szekcióban — ott pontokkal, itt felülettel.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.hero-mark {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+
+  /* A jel ereje EGY helyen van megadva, hogy a hangolás ne szóródjon szét.
+     A tinta nem halott szürke: egy fokkal az akcentus felé hangolt fehér.
+     Így a jel MELEG, anélkül hogy piros lenne — a §3 („a piros nem felület")
+     a telítettségre szól, nem arra, hogy a semleges szürke kötelező. */
+  --mark-tint: color-mix(in srgb, var(--color-accent) 16%, var(--color-text-primary));
+  --mark-ink: color-mix(in srgb, var(--mark-tint) 13%, transparent);
+  --mark-arm: 0px;   /* a két szár eltolása — ezt hajtja a GÖRGETÉS (bomlás) */
+  --mark-fade: 1;
+
+  /* ── AZ ÖSSZEÁLLÁS (2026-08-29) ──────────────────────────────────────────────────
+     A kirajzolt kereszt összeáll: balról és alulról jön be.
+
+     A bomlás EDDIG IS megvolt; ami hiányzott, az a másik fele. A fenti
+     `heroMark` komment ki is mondja: „a gesztus, ami a heróban ÖSSZEÁLLT, a
+     lap elhagyásakor visszabomlik" — csak az összeállás sosem történt meg, a
+     jel eleve összeszerelve állt.
+
+     ⚠ MIÉRT KÜLÖN VÁLTOZÓ, ÉS NEM UGYANAZ A `--mark-arm`. A bomlást egy
+     görgetés-idővonalas animáció hajtja `both` fill-lel, ami a tartományon
+     KÍVÜL is kiírja a `from` értékeit — vagyis egy második, idő-vezérelt
+     animáció ugyanazon a változón némán alulmaradna. A két hajtás ezért két
+     külön változón dolgozik, és a transzformáció adja őket össze.
+
+     Az irány a bomlás FORDÍTOTTJA: a vízszintes szár balról, a függőleges
+     alulról érkezik — pontosan onnan, amerre kigörgetéskor majd elmegy. */
+  --mark-in: 0px;    /* a belépés eltolása — ezt hajtja a BETÖLTÉS */
+  --mark-in-fade: 1;
+}
+
+.hero-mark::before,
+.hero-mark::after {
+  content: '';
+  position: absolute;
+  /* A két hajtás SZORZÓDIK: a betöltés hozza be, a görgetés viszi el. */
+  opacity: calc(var(--mark-fade) * var(--mark-in-fade));
+}
+
+/* A VÍZSZINTES SZÁR. Ott fut, ahol a H1 alá lerakott vonal is — csak
+   tizenötször vastagabban. Jobbra kifut a képből: a gesztus folytatódik. */
+.hero-mark::before {
+  left: -8%;
+  right: -30%;
+  top: 52%;
+  height: 15vh;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--mark-ink) 26%,
+    var(--mark-ink) 74%,
+    transparent 100%
+  );
+  transform: translateX(calc(-1 * (var(--mark-arm) + var(--mark-in))));
+
+  /* ⚠ A SZÖVEGOSZLOP ALÓL KI VAN MASZKOLVA, és ez nem esztétika, hanem MÉRÉS.
+     A jel a földön 13%-os tinta, ami a mögötte lévő felületet (10,10,15)-ről
+     (40,36,40)-re emeli. Ott a `--color-text-muted` kontrasztja 4,70 → 3,64,
+     az akcentusé 5,30 → 4,10 — mindkettő a 4,5-es AA-küszöb ALÁ esik.
+     A heró MA egyiket sem használja a jel magasságában (csak `text-primary`
+     13,42 és `text-secondary` 6,62, mindkettő bőven átmegy), tehát ma nem
+     bukna — de erre a véletlenre nem építünk: aki holnap ide tesz egy muted
+     feliratot, az némán rontana el egy kaput.
+     A maszkkal a bal 58% alatt a jel gyakorlatilag nulla, tehát a szövegoszlop
+     földje VÁLTOZATLAN, és a fenti kockázat meg sem jelenik.
+     Mellékhatásként jobb is lett: a jel a szöveg MÖGÜL bukkan elő, nem
+     keresztülvág rajta. */
+  -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 64%);
+          mask-image: linear-gradient(to right, transparent 30%, #000 64%);
+}
+
+/* A FÜGGŐLEGES SZÁR — a 90°-os fordulat. A jobb harmadban áll, mert a
+   szövegoszlop a bal gerincen van: a jel nem mehet a szöveg alá. */
+.hero-mark::after {
+  top: -20%;
+  bottom: -20%;
+  left: 64%;
+  width: 13vw;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    var(--mark-ink) 26%,
+    var(--mark-ink) 74%,
+    transparent 100%
+  );
+  transform: translateY(calc(var(--mark-arm) + var(--mark-in)));
+}
+
+/* ⚠ 1024px ALATT NINCS. Ott a szövegoszlop a teljes szélességet elfoglalja,
+   tehát a függőleges szár a törzsszöveg mögé kerülne — és egy 7%-os tinta a
+   betűk mögött nem díszít, hanem ront az olvashatóságon. Nem letiltás
+   mobilon: ott egyszerűen nincs hova tenni. */
+@media (max-width: 1023px) {
+  .hero-mark { display: none; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* ⚠ NEVESÍTETT IDŐVONAL, ÉS EZ NEM STÍLUS — MÉRVE.
+       Az első verzió `animation-timeline: view()`-t írt magára a `.hero-mark`-ra,
+       és a jel SOSEM bomlott: kigörgetve is `--mark-fade: 1` állt (a
+       MOTION-MARK-002 kapu fogta el). Az ok: a `view()` a legközelebbi
+       GÖRGETÉSI TARTÁLYHOZ mér, a heró pedig `overflow: hidden` (globals.css,
+       `.hero-dot-grid`) — vagyis maga is görgetési tartály, csak sosem görget.
+       A haladás így definíció szerint nulla maradt.
+
+       A megoldás a horgony áthelyezése: az idővonalat a SZEKCIÓ hirdeti meg,
+       akinek a legközelebbi görgetési tartálya már a dokumentum. A `.hero-mark`
+       leszármazott, tehát látja a nevet.
+
+       Ugyanez a csapda bárhol elsül, ahol `overflow: hidden` alatt van
+       `view()` — a kapu ezért a HALADÁST méri, nem azt, hogy „fut-e animáció". */
+    .hero-dot-grid {
+      view-timeline-name: --hero-view;
+      view-timeline-axis: block;
+    }
+
+    .hero-mark {
+      animation: heroMark linear both;
+      animation-timeline: --hero-view;
+      /* `exit`: amíg a heró teljes egészében látszik, a jel ÁLL. A bomlás
+         csak akkor indul, amikor a szekció elkezd kifelé menni — így az
+         első képernyőn mozdulatlan, ahogy a kérés szólt. */
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+
+@keyframes heroMark {
+  from { --mark-arm: 0px;    --mark-fade: 1 }
+  to   { --mark-arm: 120px;  --mark-fade: 0 }
+}
+
+/* AZ ÖSSZEÁLLÁS. A két szár a bomlás irányából érkezik vissza a helyére.
+   ⚠ A `to` a VÉGállapot, és az egyben az ALAPállapot is (a fájl egészének
+   szabálya): animáció nélkül, `@supports` nélkül és `prefers-reduced-motion`
+   alatt a jel összeszerelve, teljes erővel áll. */
+@keyframes heroMarkIn {
+  from { --mark-in: 120px; --mark-in-fade: 0 }
+  to   { --mark-in: 0px;   --mark-in-fade: 1 }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ⚠ A PSZEUDÓELEMEKEN fut, nem a `.hero-mark`-on. A szülőn már ül a
+     görgetés-vezérelt `heroMark`; egy második `animation` ott a shorthand
+     ütközése miatt csak listás `animation-timeline`-nal volna megadható, ami
+     némán elromlik, ha valaki a listát bővíti. Két elem, két hajtás — nincs
+     mit összekeverni.
+
+     A LÉPTÉK A BRIEF §3 KOREOGRÁFIÁJÁÉ: a vonal rajzol, majd 90°-ban FORDUL.
+     A `lmHead` fordulása az 58–64%-ban van, 1,4 s-ból 0,81–0,90 s — ezért
+     indul a függőleges szár 0,81 s-nál. A jel így nem két külön mozdulat,
+     hanem UGYANAZ a gesztus monumentális léptékben: előbb a vonal, aztán a
+     fordulat. Együtt 2,21 s, ami a `--lm-enter-dur` (2,2 s) párja. */
+  .hero-mark::before {
+    animation: heroMarkIn 1.4s cubic-bezier(0.62, 0, 0.3, 1) both;
+  }
+  .hero-mark::after {
+    animation: heroMarkIn 1.4s cubic-bezier(0.62, 0, 0.3, 1) both;
+    animation-delay: 0.81s;
+  }
+}
+
+@property --mark-in {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --mark-in-fade {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --mark-arm {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --mark-fade {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}

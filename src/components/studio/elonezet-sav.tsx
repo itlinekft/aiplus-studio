@@ -1,0 +1,44 @@
+import type { ReactElement } from 'react';
+
+import { resolveCopy } from '@/lib/copy-resolver';
+import { studioUiLang } from '@/lib/studio/ui-lang-server';
+
+/**
+ * AZ ELŐNÉZET SÁVJA — `studio-preview-structure` 4.1–4.2 · D5.
+ *
+ * ⚠ A KÉT állapot mondata EGY helyen. Eddig a draft-előnézet route-jában állt szövegként;
+ * ha egy második hely is írná (és a vázlat-úttal majdnem lett is), a kettő elsodródna, és
+ * épp az a különbség veszne el, ami a legtöbbet számít.
+ *
+ * ⚠⚠ NINCS „mentetlen vázlat" állapot, és ez MÉRÉS eredménye, nem feledés. A tervezett
+ * harmadik állapothoz a mentetlen dokumentumot kellett volna renderelni; az az út a design
+ * D3/c szerint elesett (kliens-komponensek a fában → HTTP 500). A szerkezeti művelet MOST
+ * draftot ír, tehát amit a keret mutat, az MENTETT — a `draft` állapot igazat mond róla.
+ *
+ * ⚠ `studio-i18n-en` D2: the preview pages do NOT render `StudioHatter`, so there is no nested
+ * provider here — the bar resolves its two sentences on the server, in the editor's UI language
+ * (`resolveCopy`, `studio.signIn`'s pages do the same).
+ */
+export type ElonezetForras = 'draft' | 'published';
+
+const MONDAT_KULCS: Readonly<Record<ElonezetForras, string>> = {
+  draft: 'studio.previewBar.draft',
+  published: 'studio.previewBar.published',
+};
+
+const SZIN: Readonly<Record<ElonezetForras, string>> = {
+  draft: 'bg-violet-600 text-white',
+  published: 'bg-neutral-800 text-neutral-100',
+};
+
+export default async function ElonezetSav({ forras }: { forras: ElonezetForras }): Promise<ReactElement> {
+  const mondat = resolveCopy(MONDAT_KULCS[forras], {}, await studioUiLang());
+  return (
+    <div
+      data-studio-elonezet-forras={forras}
+      className={`sticky top-0 z-[60] px-3 py-1 text-center text-xs font-semibold ${SZIN[forras]}`}
+    >
+      {mondat}
+    </div>
+  );
+}

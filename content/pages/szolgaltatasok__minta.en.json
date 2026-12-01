@@ -1,0 +1,85 @@
+{
+  "path": "szolgaltatasok/minta",
+  "template": "l2-solution",
+  "allow": [
+    "solution-definition",
+    "solution-situation",
+    "solution-why-separate",
+    "solution-build",
+    "solution-modules",
+    "solution-prose",
+    "solution-video",
+    "solution-cases",
+    "solution-not-included",
+    "solution-figure",
+    "solution-proof",
+    "solution-faq",
+    "solution-cta"
+  ],
+  "header": {
+    "title": "SAMPLE: the service page heading",
+    "backdrop": "circuit",
+    "surfaceStart": "alt"
+  },
+  "seo": {
+    "title": "SAMPLE: service page title",
+    "description": "SAMPLE: one or two sentences about the service for search engines."
+  },
+  "blocks": [
+    {
+      "id": "definition",
+      "type": "solution-definition",
+      "props": {
+        "def": {
+          "serviceName": "SAMPLE: service name",
+          "text": "SAMPLE: one paragraph defining the service."
+        }
+      }
+    },
+    {
+      "id": "situation",
+      "type": "solution-situation",
+      "props": {
+        "title": "SAMPLE: The starting point",
+        "paragraphs": [
+          "SAMPLE: one paragraph on the starting situation."
+        ]
+      }
+    },
+    {
+      "id": "prose",
+      "type": "solution-prose",
+      "props": {
+        "title": "SAMPLE: A section with text and an image",
+        "paragraphs": [
+          "SAMPLE: a paragraph that the section can pair with an image."
+        ]
+      }
+    },
+    {
+      "id": "faq",
+      "type": "solution-faq",
+      "props": {
+        "items": [
+          {
+            "q": "SAMPLE: first question?",
+            "a": "SAMPLE: answer to the first question.",
+            "key": "kerdes-1"
+          },
+          {
+            "q": "SAMPLE: second question?",
+            "a": "SAMPLE: answer to the second question.",
+            "key": "kerdes-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta",
+      "type": "solution-cta",
+      "props": {
+        "text": "SAMPLE: one sentence that brings the visitor to you"
+      }
+    }
+  ]
+}

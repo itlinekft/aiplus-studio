@@ -1,0 +1,13 @@
+{
+  "statikus": [
+    "/kereses",
+    "/mcp",
+    "/studio",
+    "/studio/belepes",
+    "/studio/meghivo"
+  ],
+  "dinamikusElotagok": [
+    "/studio/elonezet",
+    "/studio/elonezet-cikk"
+  ]
+}

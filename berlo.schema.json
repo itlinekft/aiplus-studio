@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,19}$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "legalName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "wordmark": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accent",
+        "rest"
+      ],
+      "additionalProperties": false
+    },
+    "nyelvtan": {
+      "type": "object",
+      "properties": {
+        "nevelo": {
+          "type": "string",
+          "enum": [
+            "a",
+            "az"
+          ]
+        },
+        "nevRol": {
+          "type": "string",
+          "minLength": 2
+        },
+        "nevOn": {
+          "type": "string",
+          "minLength": 2
+        }
+      },
+      "required": [
+        "nevelo",
+        "nevRol",
+        "nevOn"
+      ],
+      "additionalProperties": false
+    },
+    "logo": {
+      "type": "object",
+      "properties": {
+        "svg": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+\\.svg$"
+        }
+      },
+      "required": [
+        "svg"
+      ],
+      "additionalProperties": false
+    },
+    "domain": {
+      "type": "string",
+      "pattern": "^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$"
+    },
+    "studioHost": {
+      "type": "string",
+      "pattern": "^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$"
+    },
+    "siteHost": {
+      "type": "string",
+      "pattern": "^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$"
+    },
+    "locales": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "hu",
+          "en"
+        ]
+      }
+    },
+    "aiSurfaceLanguage": {
+      "type": "string",
+      "enum": [
+        "hu",
+        "en",
+        "both"
+      ]
+    },
+    "brand": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accentOnDark": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "fonts": {
+          "type": "object",
+          "properties": {
+            "sans": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mono": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "sans",
+            "mono"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "accent",
+        "fonts"
+      ],
+      "additionalProperties": false
+    },
+    "org": {
+      "type": "object",
+      "properties": {
+        "foundingYear": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2100
+        },
+        "contactEmail": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "taxNumber": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{8}-\\d-\\d{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 6
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serviceArea": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "contactEmail"
+      ],
+      "additionalProperties": false
+    },
+    "analytics": {
+      "type": "object",
+      "properties": {
+        "ga4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^G-[A-Z0-9]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vercelWebAnalytics": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ga4"
+      ],
+      "additionalProperties": false
+    },
+    "siteVerification": {
+      "type": "object",
+      "properties": {
+        "google": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "bing": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "google",
+        "bing"
+      ],
+      "additionalProperties": false
+    },
+    "github": {
+      "type": "object",
+      "properties": {
+        "org": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+        },
+        "repos": {
+          "type": "object",
+          "properties": {
+            "web": {
+              "type": "string",
+              "pattern": "^([A-Za-z0-9][A-Za-z0-9-]{0,38}\\/)?[a-z][a-z0-9._-]{1,99}$"
+            },
+            "content": {
+              "type": "string",
+              "pattern": "^([A-Za-z0-9][A-Za-z0-9-]{0,38}\\/)?[a-z][a-z0-9._-]{1,99}$"
+            },
+            "editor": {
+              "type": "string",
+              "pattern": "^([A-Za-z0-9][A-Za-z0-9-]{0,38}\\/)?[a-z][a-z0-9._-]{1,99}$"
+            }
+          },
+          "required": [
+            "web",
+            "content"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "org",
+        "repos"
+      ],
+      "additionalProperties": false
+    },
+    "vercel": {
+      "type": "object",
+      "properties": {
+        "team": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,59}$"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[a-z]{3}\\d$"
+        }
+      },
+      "required": [
+        "team",
+        "project",
+        "region"
+      ],
+      "additionalProperties": false
+    },
+    "firstAdmin": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "email",
+        "displayName"
+      ],
+      "additionalProperties": false
+    },
+    "demoCeg": {
+      "type": "object",
+      "properties": {
+        "szoveg": {
+          "type": "object",
+          "properties": {
+            "hu": {
+              "type": "string",
+              "minLength": 1
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "hu"
+          ],
+          "additionalProperties": false
+        },
+        "link": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "href": {
+                  "type": "string",
+                  "pattern": "^https:\\/\\/[^\\s]+$"
+                },
+                "cimke": {
+                  "type": "object",
+                  "properties": {
+                    "hu": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "hu"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "href",
+                "cimke"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "indexelheto": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "szoveg",
+        "link"
+      ],
+      "additionalProperties": false
+    },
+    "belso": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": [
+    "id",
+    "displayName",
+    "legalName",
+    "wordmark",
+    "nyelvtan",
+    "domain",
+    "studioHost",
+    "locales",
+    "brand",
+    "org",
+    "analytics",
+    "siteVerification",
+    "github",
+    "vercel",
+    "firstAdmin"
+  ],
+  "additionalProperties": false,
+  "title": "Bérlő-leíró (studio-packaging D1)"
+}

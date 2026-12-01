@@ -1,0 +1,803 @@
+import { redirect } from 'next/navigation';
+import StudioHatter from '@/components/studio/studio-hatter';
+import { cookies } from 'next/headers';
+
+import { currentSubject } from '@/lib/studio/server';
+import { aiSurfaceLanguage } from '@/lib/studio/ai-surface-language';
+import { capabilitiesOf } from '@/lib/studio/authz';
+import { contentStore } from '@/lib/content-store/server';
+import { kartyaLista } from '@/lib/studio/sarokkartya-beallitas';
+import { documentKey, readArchivedPagePaths, readDocument, resolvePage } from '@/lib/blocks/read';
+import { LANDING_PATH, archiveDocumentKey, publicPathOf } from '@/lib/blocks/document-key';
+import { PAGES_DRAFT_PREFIX, draftKeyPath } from '@/lib/blocks/document-key';
+import { lapAllapot } from '@/lib/studio/lap-allapot';
+import type { PageDocument } from '@/lib/blocks/block-model';
+import { MOD_KULCS, STUDIO_MOD_COOKIE, feloldMod, modEmlekbol, modotMegorzo } from '@/lib/studio/mod';
+import { STUDIO_TEMA_COOKIE, feloldTema } from '@/lib/studio/tema';
+import { gyujtMintaPropokat, withKitSamples, type MintaPropok } from '@/lib/studio/minta-propok';
+import { urlFor } from '@/lib/site-map';
+import { routing, type Locale } from '@/i18n/routing';
+import StudioKeret from '@/components/studio/studio-keret';
+import LapSzerkeszto from '@/components/studio/lap-szerkeszto';
+import { berloSablonIranymutatasai } from '@/lib/tartalmi-iranymutatas-berlo';
+import LapKeszletPanel from '@/components/studio/lap-keszlet-panel';
+import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tabok';
+import TartalomJegyzek from '@/components/studio/tartalom-jegyzek';
+import ArchivumLista from '@/components/studio/archivum-lista';
+import { listArchivedPages } from '@/lib/pages/lifecycle';
+import { listArchivedArticles } from '@/lib/cms/article-lifecycle';
+import NavSzerkeszto from '@/components/studio/nav-szerkeszto';
+import { ELHELYEZ_KULCS, LAP_TABOK, MENU_TERV_KULCS, TAB_KULCS, agentBelepok, agentPanelTab, aktivTab, menuTervOlvas } from '@/lib/studio/studio-tab';
+import { menuElokeszites } from '@/lib/studio/menu-muvelet';
+import { menuCelLap } from '@/lib/studio/menu-cel';
+import {
+  JEGYZEK_NEZETEK,
+  NEZET_KULCS,
+  jegyzekSorok,
+  nezetFeloldas,
+  type CikkForras,
+  type JegyzekNezet,
+  type LapForras,
+} from '@/lib/studio/jegyzek';
+import { isPublished } from '@/lib/blocks/block-model';
+import {
+  ARTICLES_DRAFT_PREFIX,
+  articleArchiveKey,
+  articleDraftKey,
+  readArticle,
+  readArticleForEdit,
+  readArticleSlugs,
+} from '@/lib/cms/article-read';
+import CikkNezet from '@/components/studio/cikk-nezet';
+import type { AjtoCikk } from '@/lib/studio/ajto';
+import { ajtoSzoveg as mkAjtoSzoveg } from '@/lib/studio/ajto-szoveg';
+import { isArticlePublished, isArticleScheduled } from '@/lib/cms/article-document';
+import { readNavDocument } from '@/lib/nav/nav-read';
+import { menuEloSzuro } from '@/lib/nav/elo';
+import { PUBLIC_CODE_ROUTES } from '@/lib/nav/public-code-routes';
+import { menuJavaslatOlvas } from '@/lib/nav/menu-javaslat';
+import { LOCALES as NAV_NYELVEK, type NavDocs } from '@/lib/nav/menu-ops';
+import { siteMap } from '@/lib/site-map';
+import { berloBlokkTipusok, berloKepMintak, berloTipusCimkek } from '@/lib/blocks/berlo-tipusok';
+import AgentAttekintesFej from '@/components/studio/agent-attekintes-fej';
+import { contentTokenExpiry, expiryNotice } from '@/lib/content-store/token-expiry';
+import IndulasPanel from '@/components/studio/indulas-panel';
+import KinezetPanel from '@/components/studio/kinezet-panel';
+import { designMunkak } from '@/lib/design-munka/tar';
+import MarkaPanel from '@/components/studio/marka-panel';
+import MeresPanel from '@/components/studio/meres-panel';
+import EditorsPanel from '@/components/studio/editors-panel';
+import { listEditors } from '@/lib/studio/editors/colleague-invite';
+import { createEditorStore } from '@/lib/studio/editors/store';
+import { integrationRows } from '@/lib/integrations/rows';
+import { siteIntegrations, tenantDefaults } from '@/lib/integrations/server';
+import { markaPanelAdat } from '@/lib/marka/tar';
+import { designForrasNev } from '@/lib/studio/design-feltoltes';
+import CegPanel from '@/components/studio/ceg-panel';
+import KereshetosegPanel from '@/components/studio/kereshetoseg-panel';
+import KeresoKonzolPanel from '@/components/studio/kereso-konzol-panel';
+import { Suspense } from 'react';
+import KeretPanel, { type KeretNyelv } from '@/components/studio/keret-panel';
+import { frameRedirectsShadowed, keretOlvas } from '@/lib/studio/keret-mentes';
+import { can } from '@/lib/studio/authz';
+import { elesitesEllenorzes } from '@/lib/oldal/elesites';
+import { resolveGoLive } from '@/lib/oldal/golive-copy';
+import { resolveCopy } from '@/lib/copy-resolver';
+import { studioUiLang } from '@/lib/studio/ui-lang-server';
+import { elesitesBemenet } from '@/lib/oldal/elesites-gyujto';
+import { readCeg, readOldal } from '@/lib/oldal/read';
+import { cegJavaslatNezet, readCegJavaslat } from '@/lib/studio/ceg-javaslat';
+import { elesitesKeret, elesitesLinkKor, rendereltCegertekek } from '@/lib/studio/elesites-mcp';
+import SocialPosztPanel from '@/components/studio/social-poszt-panel';
+import { mindenSocialPoszt } from '@/lib/studio/social-poszt-tar';
+import { azonossag } from '@/tenant/identity';
+
+/**
+ * A STUDIO BELÉPŐ LAPJA ÉS A LAP-SZERKESZTŐ — `studio-ui` 1.1, 1.2, 3.1–3.5.
+ *
+ * ⚠ Az azonosítatlan kérés NEM tartalmat lát, hanem a belépésre kerül. A flag- és a
+ * titok-kapu ELŐBB futott le a proxyban (`gate.ts`): ide csak bekapcsolt, helyesen
+ * konfigurált Studio esetén jut el kérés.
+ *
+ * ⚠ A `capabilitiesOf` az EGYETLEN út a jogosultsághoz — szerep-hasonlítás sehol
+ * (`check:authz` méri).
+ *
+ * ⚠ A NÉZET-MÓD az URL-ből oldódik fel, és az ISMERETLEN érték átmegy a felületre,
+ * hogy a keret kimondhassa. Némán NEM esünk vissza — l. `mod.ts`.
+ */
+
+const PAGES_PREFIX = 'pages/';
+
+/**
+ * Minta-propok minden blokktípushoz, a tárban álló lapokból.
+ *
+ * ⚠ Szerver-oldali, és szándékosan ITT áll, nem a `minta-propok.ts`-ben: az a modul
+ * PURE marad, hogy a selftestje tár és környezet nélkül fusson. A gyűjtés szabálya ott
+ * van, a beolvasás itt.
+ */
+async function olvasMintaPropokat(locale: Locale): Promise<MintaPropok> {
+  const { store } = contentStore();
+  const kulcsok = await store.list(PAGES_PREFIX);
+  const vegzodes = `.${locale}.json`;
+
+  // ⚠ PÁRHUZAMOSAN (mérve 2026-09-25: a soros ciklus a Studio-renderelés legnagyobb tétele volt —
+  // git-backenden laponként egy GitHub-kör). A sorrend a `sort()`-é, nem a beérkezésé.
+  const olvasott = await Promise.all(
+    [...kulcsok]
+      .sort()
+      .filter((kulcs) => kulcs.endsWith(vegzodes))
+      .map(async (kulcs) => {
+        const doc = await store.read(kulcs);
+        if (doc === null) return null;
+        try {
+          return JSON.parse(new TextDecoder().decode(doc.bytes)) as PageDocument;
+        } catch {
+          // ⚠ Egy értelmezhetetlen dokumentum nem dönti el a szerkesztőt: kimarad a
+          // mintákból. A dokumentum ÉRVÉNYESSÉGÉT a `check:content` kapu méri, nem ez.
+          return null;
+        }
+      }),
+  );
+  // block-type-sample D3: a declared lean-kit type with no instance on the site gets the core's kit sample.
+  return withKitSamples(gyujtMintaPropokat(olvasott.filter((d): d is PageDocument => d !== null)), berloBlokkTipusok());
+}
+
+export default async function StudioHome({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: Locale }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const subject = await currentSubject();
+  const { locale } = await params;
+  const sp = await searchParams;
+  if (subject === null) {
+    /*
+     * ⚠ A CÉL MEGŐRZÉSE (`studio-cowork-view` D3). A belépő lap a `vissza`-t a fehérlistán
+     * engedi át, és mindkét belépési ág (jelszó, link) oda visz vissza. Enélkül a panelről
+     * `?lap=…&mod=agent`-tel nyitott Studio belépés után a csupasz gyökéren landolt.
+     */
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) {
+      if (typeof v === 'string') q.set(k, v);
+      else if (Array.isArray(v) && v[0] !== undefined) q.set(k, v[0]);
+    }
+    const elotag = locale === routing.defaultLocale ? '' : `/${locale}`;
+    const cel = `${elotag}/studio/${q.size > 0 ? `?${q.toString()}` : ''}`;
+    redirect(`/studio/belepes?vissza=${encodeURIComponent(cel)}`);
+  }
+
+  const egyErtek = (k: string): string | null => {
+    const v = sp[k];
+    if (Array.isArray(v)) return v[0] ?? null;
+    return v ?? null;
+  };
+
+  /*
+   * ⚠ A MÓD-EMLÉK (`studio-cowork-view` D4): mód nélküli kérés + `agent` süti → ugyanide,
+   * `mod=agent`-tel. Redirect, nem csendes átírás: az URL marad az igazság, a linkek és az
+   * agent is azt látják, ami renderelődik.
+   */
+  const emlek = modEmlekbol(egyErtek('mod'), (await cookies()).get(STUDIO_MOD_COOKIE)?.value);
+  if (emlek !== null) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (typeof v === 'string') q.set(k, v);
+    q.set(MOD_KULCS, emlek);
+    redirect(`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/?${q.toString()}`);
+  }
+
+  const { mod, ismeretlen } = feloldMod(egyErtek('mod'));
+  // `studio-agent-view-light` D2: the agent view's theme, from the per-browser cookie; the full view carries none.
+  const agentTema = mod === 'agent' ? feloldTema((await cookies()).get(STUDIO_TEMA_COOKIE)?.value) : null;
+  // `studio-i18n-en` D1: the editor's UI language, for the text this page resolves on the server.
+  const uiLang = await studioUiLang();
+  const lapUt = egyErtek('lap');
+  // ⚠ A CIKK-NÉZET (`article-lifecycle` 4.3): `?cikk=<szlug>`. A `?lap=` elsőbbséget kap — a kettő
+  // együtt hibás link, és a lap a régebbi, jobban bejáratott út.
+  const cikkSzlug = lapUt === null ? egyErtek('cikk') : null;
+
+  const capabilities = [...capabilitiesOf(subject)].sort();
+  /*
+   * ⚠ DRAFT-FIRST (`page-draft-layer` D3): a mező-fa a mentett, nem közzétett változatot mutatja,
+   * ha van — különben a második mentés némán eldobná az elsőt. A lap-állapot tengelye viszont a
+   * PUBLIKÁLT fájlé, külön olvasva.
+   */
+  const feloldott = lapUt === null ? null : await resolvePage(lapUt, locale, { draft: true });
+  const lap = feloldott?.doc ?? null;
+  const publikalt = lapUt === null ? null : await readDocument(lapUt, locale);
+  const mintaPropok = lap === null ? {} : await olvasMintaPropokat(locale);
+  // Csak ha a bérlő deklarál saját típust: egy üres térkép is a lap RSC-adatába kerülne
+  // (mérve: `check:azonossag` A1 három Studio-lapon), a referencia-bérlőé pedig üres.
+  const cimkek = berloTipusCimkek();
+  const vanBerloTipus = Object.keys(cimkek).length > 0 ? { berloTipusCimkek: cimkek } : {};
+  // design-import-complete 4.1: the tenant types' image slots reach the editor as data (the editor store runs in the browser)
+  const kepMintak = berloKepMintak();
+  const vanKepMinta = Object.keys(kepMintak).length > 0 ? { kepMintak } : {};
+  // `sarokkartya` 4.2 — a lap nyelvén ismert kártyák: a szerkesztő-tár ebből old fel szinkron.
+  const sarokkartyak = lap === null ? undefined : await kartyaLista({ store: contentStore().store }, locale);
+  /*
+   * ⚠ A CAS-HORGONY a RENDER pillanatának tár-feje. Ezt adjuk a szerkesztőnek, és ezt
+   * küldi vissza a mentés. Ha a mentés maga olvasná ki frissen, vakon felülírná a közben
+   * történt idegen módosítást — a compare-and-set pont attól véd.
+   */
+  const tarFej = await contentStore().store.head();
+
+  /*
+   * ⚠ AZ ARCHÍVUM CSAK AKKOR KÉRDÉS, ha a lap nincs meg. Egy feltétlen olvasás minden
+   * lap-megnyitásnál egy fölös `list`-et jelentene, és a leggyakoribb úton lassítana.
+   */
+  const archivalt = lapUt !== null && lap === null ? (await readArchivedPagePaths()).includes(lapUt) : false;
+
+  // A szerkeszthető lapok — a tár tényleges tartalmából, nem kézzel írt listából. ⚠ MINDKÉT nyelv
+  // kulcsai: a jegyzék a nem-alapnyelven azt is kimondja, melyik lapnak NINCS ott változata.
+  const { store } = contentStore();
+  // ⚠ A draft-leltár EGY nem rekurzív `list` (D1) — a jegyzék és a sáv is ebből tudja, hol van
+  // publikálatlan változás.
+  const draftok = (await store.list(PAGES_DRAFT_PREFIX)).map(draftKeyPath).filter((d) => d !== null);
+  // ⚠ Az archívum legára (`studio-door-1-7` 2.2) — EGY `list`; a lapválasztó és a Tartalmak fül is ebből mutat.
+  // ⚠ A cikkek is (`article-lifecycle` 4.5) — `articles/<szlug>` úttal, ugyanúgy, ahogy az ajtó `archivum()`-a adja.
+  const archivaltLapok = [
+    ...(await listArchivedPages(store)),
+    ...(await listArchivedArticles(store)).map((slug) => ({ lap: `articles/${slug}`, nyelvek: ['en'] })),
+  ];
+  const draftVan = (ut: string, nyelv?: string) => draftok.some((d) => d.path === ut && (nyelv === undefined || d.locale === nyelv));
+  const tarKulcsok = await store.list(PAGES_PREFIX);
+  const lapKulcsok = [
+    ...new Set([
+      ...tarKulcsok
+        .map((k) => /^pages\/(.+)\.(?:hu|en)\.json$/.exec(k)?.[1])
+        .filter((k): k is string => k !== undefined)
+        .map((k) => k.replaceAll('__', '/')),
+      // A csak draftként létező lap is szerkeszthető — különben a mentése eltűnne a jegyzékből.
+      ...draftok.map((d) => d.path),
+    ]),
+  ];
+
+  /*
+   * A LAP-KÉSZLET panelje (`studio-page-create` 3.4) — csak `content.publish`-szal, és agent-nézetben
+   * nem (az agent az ajtó `lapKlonoz`-ával dolgozik). ⚠ Kényelem: a szerver a táblából dönt.
+   */
+  const keszletJog = capabilities.includes('content.publish') && mod !== 'agent';
+  const elotagUrl = locale === routing.defaultLocale ? '' : `/${locale}`;
+  const lapNyelvei = (ut: string) =>
+    routing.locales.filter(
+      (l) => tarKulcsok.includes(documentKey(ut, l)) || draftVan(ut, l),
+    );
+  const keszletPanel = (aktualis: string | null) =>
+    keszletJog ? (
+      <LapKeszletPanel
+        aktualisLap={aktualis}
+        lapok={[...lapKulcsok].sort()}
+        hianyzoNyelvek={aktualis === null ? [] : routing.locales.filter((l) => !lapNyelvei(aktualis).includes(l))}
+        alapNyelv={routing.defaultLocale}
+        elotag={elotagUrl}
+      />
+    ) : null;
+
+  const fejlec = (
+    <div className="mb-6">
+      <h1 className="text-2xl font-semibold">Studio</h1>
+
+      {/* ⚠ A szerkesztő LÁTJA, kiként dolgozik — a spec kimondott követelménye. */}
+      <p className="mt-4 text-sm text-neutral-400">
+        {resolveCopy('studio.home.signedInAs', {}, uiLang)}<strong className="text-neutral-100">{subject.editor.displayName}</strong>{' '}
+        <span className="text-neutral-500">({subject.editor.email})</span> {resolveCopy('studio.home.role', {}, uiLang)}
+        <strong className="text-neutral-100">{subject.editor.role}</strong>
+        {/* `studio-agent-view-light` D6: no capability identifiers here — the role says it in the person's words. */}
+      </p>
+    </div>
+  );
+
+  /*
+   * A LAP-VÁLASZTÓ — ⚠ MÉRVE 2026-09-26 (Cowork átvételi teszt, B1).
+   *
+   * Itt korábban EGY MONDAT állt: „Válassz lapot a Tartalmak fülön." Agent-nézetben ez
+   * ZSÁKUTCA: ott SZÁNDÉKOSAN nincs fül-sor (l. lent, `mod === 'agent'`), tehát a mondat
+   * olyan felületre küldött, ami abban a nézetben nem létezik. A szerkesztő megnyitotta a
+   * Studiót — „nyisd meg a weboldal szerkesztőt", `?lap=` nélkül — és nem tudott továbbmenni.
+   *
+   * ⚠ A kiút nem lehet egy MÁSIK mondat: a listának magának kell a kiútnak lennie. A lapok
+   * a tárból jönnek (`lapKulcsok`), a link pedig MEGŐRZI a módot — különben a panelből
+   * indított választás a teljes nézetbe esne át.
+   */
+  const archivumLista = (
+    <ArchivumLista
+      lapok={archivaltLapok}
+      visszaallithat={capabilities.includes('content.publish')}
+      elotag={elotagUrl}
+      mod={mod}
+    />
+  );
+
+  const lapValaszto = (
+    <div data-studio-lapvalaszto="1">
+      <p className="text-sm text-neutral-400">
+        {mod === 'agent' ? resolveCopy('studio.home.pickPageAgent', {}, uiLang) : resolveCopy('studio.home.pickPage', {}, uiLang)}
+      </p>
+      {lapKulcsok.length === 0 ? (
+        <p className="mt-2 text-sm text-neutral-500">{resolveCopy('studio.home.noPages', {}, uiLang)}</p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-1.5">
+          {[...lapKulcsok].sort().map((ut) => (
+            <li key={ut}>
+              <a
+                className="font-mono text-sm text-neutral-300 underline underline-offset-2 hover:text-neutral-100"
+                href={modotMegorzo(`${elotagUrl}/studio/?lap=${ut}`, mod)}
+                data-studio-lapvalaszto-ut={ut}
+              >
+                {ut}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {archivumLista}
+    </div>
+  );
+
+  /*
+   * A CIKK-NÉZET adatai — DRAFT-FIRST a cím és az összefoglaló, a láthatóság viszont az ÉLŐ
+   * dokumentumé (a draft `publishAt`-je nem számít: a Publikálás megtartja az élőét).
+   */
+  const cikkElo = cikkSzlug === null ? null : await readArticle(cikkSzlug);
+  const cikkSzerk = cikkSzlug === null ? null : await readArticleForEdit(cikkSzlug);
+  const ajtoCikk: AjtoCikk | null =
+    cikkSzlug === null || cikkElo === null || cikkSzerk === null
+      ? null
+      : {
+          szlug: cikkSzlug,
+          cim: cikkSzerk.title,
+          osszefoglalo: cikkSzerk.summary,
+          allapot: isArticlePublished(cikkElo) ? 'elo' : isArticleScheduled(cikkElo) ? 'utemezett' : 'rejtett',
+          draftVan: (await store.read(articleDraftKey(cikkSzlug))) !== null,
+          url: `/articles/${cikkSzlug}.html`,
+        };
+  const cikkArchivalt =
+    cikkSzlug !== null && ajtoCikk === null ? (await store.read(articleArchiveKey(cikkSzlug))) !== null : false;
+
+  const szoveg = mkAjtoSzoveg(aiSurfaceLanguage());
+
+  const cikkTerulet =
+    cikkSzlug === null ? null : ajtoCikk !== null ? (
+      <CikkNezet
+        cikk={ajtoCikk}
+        elonezetUrl={`${elotagUrl}/studio/elonezet-cikk/${cikkSzlug}/`}
+        panel={mod === 'agent'}
+        studioHref={modotMegorzo(`${elotagUrl}/studio/`, mod)}
+        ajtoSzoveg={szoveg}
+        publikalhat={can(subject, 'content.publish')}
+        utemezettIdo={cikkElo && isArticleScheduled(cikkElo) && typeof cikkElo.publishAt === 'string' ? cikkElo.publishAt : null}
+      />
+    ) : (
+      <div data-studio-nincs-cikk={cikkArchivalt ? 'archivalt' : 'ismeretlen'}>
+        {cikkArchivalt ? (
+          <div className="border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-200">
+            <p className="font-semibold text-neutral-100">{resolveCopy('studio.home.articleArchived', { szlug: cikkSzlug }, uiLang)}</p>
+            <p className="mt-1 text-neutral-400">
+              {resolveCopy('studio.home.contentKeptBefore', {}, uiLang)}
+              <code className="font-mono text-xs">{articleArchiveKey(cikkSzlug)}</code>
+              {resolveCopy('studio.home.contentKeptAfter', {}, uiLang)}
+            </p>
+          </div>
+        ) : (
+          <p className="border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            {resolveCopy('studio.home.noArticleOnSlug', {}, uiLang)}<code className="font-mono">{cikkSzlug}</code>
+          </p>
+        )}
+        <div className="mt-4">{lapValaszto}</div>
+      </div>
+    );
+
+  const lapTerulet =
+    cikkTerulet !== null ? (
+      cikkTerulet
+    ) : lapUt === null ? (
+      lapValaszto
+    ) : lap === null ? (
+      /*
+       * ══════════════════════════════════════════════════════════════════════
+       * ⚠⚠ A HIÁNYZÓ LAP NEM ZSÁKUTCA — MÉRVE 2026-09-27
+       * ══════════════════════════════════════════════════════════════════════
+       * Eddig itt EGYETLEN borostyán mondat állt („Nincs dokumentum ezen a kulcson: …"), és
+       * semmi más: se link, se gomb, se lista. A szerkesztő az archiválás után pontosan ebben
+       * ragadt benne — a művelet SIKERÜLT, a felület mégis hibát mutatott, kiút nélkül.
+       *
+       * Két dolgot választunk szét, mert a szerkesztőnek MÁST jelentenek:
+       *   · a lap ARCHIVÁLVA van → ez NEM hiba, hanem a művelet eredménye. A hangja is ilyen;
+       *   · nincs ilyen kulcs → ez hiba (elgépelt út, régi könyvjelző), és borostyán marad.
+       *
+       * ⚠ A KIÚT NEM EGY MÁSIK MONDAT. Ugyanaz az elv, mint a `lapValaszto` fejlécében: a
+       * listának magának kell a kiútnak lennie — ezért áll alatta a MEGLÉVŐ lapválasztó, és
+       * mellette egy kifejezett gomb a Studio főlapjára. Egy „menj vissza" mondat link nélkül
+       * pontosan annyit ér, mint a mai üzenet.
+       */
+      <div data-studio-nincs-lap={archivalt ? 'archivalt' : 'ismeretlen'}>
+        {archivalt ? (
+          <div className="border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-200">
+            <p className="font-semibold text-neutral-100">
+              {resolveCopy('studio.home.pageArchived', { lap: lapUt }, uiLang)}
+            </p>
+            {/* ⚠ A kulcs is ott áll: a szerkesztő így LÁTJA, hogy a tartalom megvan, nem hitre kell vennie. */}
+            <p className="mt-1 text-neutral-400">
+              {resolveCopy('studio.home.contentInArchiveBefore', {}, uiLang)}
+              <code className="font-mono text-xs">{archiveDocumentKey(lapUt, locale)}</code>
+              {resolveCopy('studio.home.contentInArchiveAfter', {}, uiLang)}
+              {/* ⚠ Amit NEM tudunk itt megtenni, azt kimondjuk, nem hallgatjuk el. */}
+              {' '}{resolveCopy('studio.home.restoreFromArchive', {}, uiLang)}
+            </p>
+          </div>
+        ) : (
+          /* ⚠ Kimondva, MELYIK kulcson nincs dokumentum — nem „valami hiba történt". */
+          <p className="border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            {resolveCopy('studio.home.noDocumentAtKey', {}, uiLang)}<code className="font-mono">{documentKey(lapUt, locale)}</code>
+          </p>
+        )}
+        <div className="mt-3">
+          <a
+            className="inline-block rounded border border-neutral-500 px-3 py-1.5 text-sm text-neutral-100 hover:bg-neutral-800"
+            href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
+            data-studio-kiut="fooldal"
+          >
+            {resolveCopy('studio.home.backToStudioHome', {}, uiLang)}
+          </a>
+        </div>
+        <div className="mt-4">{lapValaszto}</div>
+      </div>
+    ) : (
+      <>
+      {keszletPanel(lap.path)}
+      <LapSzerkeszto
+        lap={lap}
+        forras={feloldott?.source ?? 'published'}
+        locale={locale}
+        expectedVersion={tarFej}
+        mintaPropok={mintaPropok}
+        {...vanBerloTipus}
+        {...vanKepMinta}
+        sarokkartyak={sarokkartyak}
+        elonezetUrl={`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/elonezet/${lap.path}/`}
+        nyilvanosUrl={urlFor(publicPathOf(lap.path), locale)}
+        lapAllapot={lapAllapot(publikalt)}
+        utemezettIdo={publikalt && lapAllapot(publikalt) === 'utemezett' && typeof publikalt.publishAt === 'string' ? publikalt.publishAt : null}
+        draftNyelvek={draftok.filter((d) => d.path === lap.path).map((d) => d.locale)}
+        panel={mod === 'agent'}
+        mezoKeretek={berloSablonIranymutatasai(lap.template)}
+        kezdoNezet={(() => {
+          const t = aktivTab(egyErtek(TAB_KULCS), true);
+          return LAP_TABOK.includes(t) ? t : 'elonezet';
+        })()}
+        ajtoSzoveg={szoveg}
+        publikalhat={can(subject, 'content.publish')}
+      />
+      </>
+    );
+
+  // ⚠ AGENT-NÉZETBEN NINCS FÜL-SOR (`studio-preview-editing`): csak az előnézet, a jegyzék és
+  // a menü a böngészőben nyitott Studióé. A lap-szerkesztő ugyanaz a komponens.
+  // `first-run-in-desktop` 4.3 / 5.2: the „Indulás" overview — the site's state, the first connection, the go-live checks,
+  // and (`design-onallo` D9 + `design-utod` D7) the newest design job with the shape its design version came in.
+  const belepett = subject; // narrowed above; a nested function does not keep the narrowing
+  async function indulasAdat() {
+    const oldal = await readOldal(store);
+    const indulas = {
+      allapot: oldal.allapot,
+      elesitve: oldal.elesitve ?? null,
+      elsoKapcsolat: oldal.elsoKapcsolat ?? null,
+      ellenorzes: resolveGoLive(
+        elesitesEllenorzes(
+          await elesitesBemenet(store, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret() }),
+        ),
+        uiLang,
+      ),
+      publikalhat: can(belepett, 'content.publish'),
+      // studio-i18n-en D6 (principle 16): the site's AI-surface language, shown as one row.
+      aiSurfaceLanguage: aiSurfaceLanguage(),
+      // the own line's content token near its expiry (null on the operator line, or on any failure: fail open)
+      tokenLejarat: expiryNotice(await contentTokenExpiry(), new Date()),
+    };
+    const kinezetMunka = (await designMunkak(store))[0]?.munka ?? null;
+    const kinezetForras = kinezetMunka === null ? null : await designForrasNev(store, kinezetMunka.verzio);
+    return { oldal, indulas, kinezetMunka, kinezetForras };
+  }
+
+  // `agent-view-person-steps`: in the agent view a person-step tab (menu, social, company) renders its panel; the full
+  // data is built below, so only the overview and the open page / article return here.
+  const agentFul = mod === 'agent' && cikkTerulet === null && lapUt === null ? agentPanelTab(egyErtek(TAB_KULCS)) : null;
+  // `invite-colleague` D6: the editors section, for a signed-in human admin only; a store without editors.json shows none.
+  const editorsPanel =
+    subject.origin === 'human' && can(subject, 'editors.manage')
+      ? await listEditors(createEditorStore(store))
+          .then((list) => <EditorsPanel editors={list} selfId={subject.editor.id} />)
+          .catch((e: unknown) => {
+            console.warn(`[studio] WARNING the editors section is not shown: ${e instanceof Error ? e.name : 'unknown'}`);
+            return null;
+          })
+      : null;
+  if (mod === 'agent' && agentFul === null) {
+    // With no page or article chosen, the agent view lands on the overview (the site's state, the design job, the brand)
+    // with the page list under it — not on the bare page list (measured 2026-11-07: Claude's built-in browser opened
+    // `?tab=indulas` in agent view and showed only „Válassz lapot").
+    const attekintes =
+      cikkTerulet === null && lapUt === null
+        ? await (async () => {
+            const { indulas, kinezetMunka, kinezetForras } = await indulasAdat();
+            return (
+              <div data-studio-attekintes="1">
+                {/* The person-step panels are reachable from here, not only through Claude's links */}
+                {/* `studio-agent-view-light` D4: the site card first, then each section as a card */}
+                <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} belepok={agentBelepok(elotagUrl).map((b) => ({ ...b, cimke: resolveCopy(b.cimkeKod, {}, uiLang) }))} />
+                <div className="studio-kartya mt-3"><IndulasPanel adat={indulas} /></div>
+                <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} publikalhat={indulas.publikalhat} /></div>
+                <div className="studio-kartya"><MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} /></div>
+                {/* `kereso-konzol` D8: the Search Console state is the person's to read and act on, so the
+                    pane's overview has it too; streamed, it waits on the central reader */}
+                <div className="studio-kartya">
+                  <Suspense fallback={<p className="mt-4 text-xs text-neutral-500">{resolveCopy('studio.home.searchConsoleReading', {}, uiLang)}</p>}>
+                    <KeresoKonzolPanel />
+                  </Suspense>
+                </div>
+                {/* `port-integrations` D8: the measurement's „Mentés” is the person's step, so the pane's overview has it too */}
+                <div className="studio-kartya"><MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults)} canPublish={indulas.publikalhat} /></div>
+                {/* `invite-colleague` D6: inviting a colleague is the person's act, so the pane's overview has it (admin only) */}
+                {editorsPanel ? <div className="studio-kartya">{editorsPanel}</div> : null}
+                <div className="studio-kartya">{lapValaszto}</div>
+              </div>
+            );
+          })()
+        : null;
+    return (
+      <StudioHatter tema={agentTema}><main>
+        <StudioKeret mod={mod} ismeretlen={ismeretlen} fejlec={fejlec} mezoFa={attekintes ?? lapTerulet} />
+      </main></StudioHatter>
+    );
+  }
+
+  /* ── Tartalmak ─────────────────────────────────────────────────────────── */
+  const most = new Date();
+  const lapForrasok: LapForras[] = await Promise.all(
+    lapKulcsok.map(async (kulcs) => {
+      const dok = await readDocument(kulcs, locale);
+      return {
+        kulcs,
+        dok: dok ?? (await resolvePage(kulcs, locale, { draft: true }))?.doc ?? null,
+        elo: dok !== null && isPublished(dok, most),
+        url: urlFor(publicPathOf(kulcs), locale),
+        allapot: lapAllapot(dok, most),
+        draftVan: draftVan(kulcs, locale),
+      };
+    }),
+  );
+  // ⚠ A piszkozat is — a jegyzék a Studióé, nem a látogatóé.
+  const cikkDokok = (await Promise.all((await readArticleSlugs()).map((slug) => readArticle(slug)))).filter(
+    (c): c is NonNullable<typeof c> => c !== null,
+  );
+  const cikkDraftok = new Set(
+    (await store.list(ARTICLES_DRAFT_PREFIX)).map((k) => /^articles-draft\/([^/]+)\.json$/.exec(k)?.[1]),
+  );
+  const cikkForrasok: CikkForras[] = cikkDokok.map((c) => ({
+    slug: c.slug,
+    cim: c.title,
+    frissitve: c.updatedAt,
+    allapot: isArticlePublished(c, most) ? 'kozzeteve' : isArticleScheduled(c, most) ? 'utemezve' : 'piszkozat',
+    url: `/articles/${c.slug}.html`,
+    draftVan: cikkDraftok.has(c.slug),
+  }));
+  const sorok = jegyzekSorok(lapForrasok, cikkForrasok);
+  const nezet = nezetFeloldas(egyErtek(NEZET_KULCS));
+  const elotag = locale === routing.defaultLocale ? '' : `/${locale}`;
+  const hrefIde = (csere: Record<string, string>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (typeof v === 'string') q.set(k, v);
+    for (const [k, v] of Object.entries(csere)) q.set(k, v);
+    return `${elotag}/studio/?${q.toString()}`;
+  };
+  const nezetHref = Object.fromEntries(
+    JEGYZEK_NEZETEK.map((n) => [n, hrefIde({ [TAB_KULCS]: 'cikkek', [NEZET_KULCS]: n })]),
+  ) as Record<JegyzekNezet, string>;
+  const szerkesztesHref = (kulcs: string) => `${elotag}/studio/?lap=${encodeURIComponent(kulcs)}&${TAB_KULCS}=lapok`;
+  const cikkHref = (slug: string) => `${elotag}/studio/?cikk=${encodeURIComponent(slug)}&${TAB_KULCS}=lapok`;
+
+  /* ── Menü ──────────────────────────────────────────────────────────────── */
+  // F29: a bérlő nyelvei, nem beégetett hu + en — egy csak magyar bérlőnek nincs nav.en.json-ja.
+  const navDocs: NavDocs = Object.fromEntries(await Promise.all(NAV_NYELVEK.map(async (l) => [l, await readNavDocument(l)] as const)));
+  const cimek = new Map<string, string>(sorok.flatMap((r) => (r.tipus === 'lap' ? [[`/${r.kulcs}`, r.cim] as [string, string]] : [])));
+  const csomopontLapok = siteMap.filter((n) => n.path !== '/' && !n.dynamic).map((n) => n.path);
+  // ⚠ A TÁR-LAPOK IS (`studio-page-create` 4.3): a Studióban létrehozott lapnak nincs `siteMap`-
+  // csomópontja, és enélkül a menübe sem lehetne felvenni.
+  // ⚠ A FŐOLDAL NEM menü-cél: a `siteMap` is kihagyja a `/`-t (a logó a főoldal-link), és a
+  // `landing` tár-kulcs `/landing`-ként egy 404-re mutató menüpontot adna (`landing-page-blocks`).
+  const menuLapok = [
+    // `site-search` 6.3: the public code routes (the search page) are menu targets in the pane too, as in the plan.
+    ...new Set([...csomopontLapok, ...PUBLIC_CODE_ROUTES, ...lapKulcsok.filter((k) => k !== LANDING_PATH).map((k) => `/${k}`)]),
+  ].map((href) => ({
+    href,
+    cim: cimek.get(href) ?? (href === '/kereses' ? resolveCopy('search.title', {}, uiLang) : href),
+  }));
+  // design-import-complete 3.1: a page's SECTIONS are menu targets too (`/#kalkulator`), the home page's included —
+  // a one-page site's menu is all sections. The draft's blocks count: the save accepts a block of either layer.
+  const szakaszCelok = (
+    await Promise.all(
+      [...new Set(lapKulcsok)].sort().map(async (k) => {
+        const r = await resolvePage(k, routing.defaultLocale, { draft: true });
+        const lapCim = k === LANDING_PATH ? resolveCopy('studio.home.homePageName', {}, uiLang) : (cimek.get(`/${k}`) ?? `/${k}`);
+        return (r?.doc.blocks ?? []).map((b) => ({ href: `${publicPathOf(k)}#${b.id}`.replace(/^\/\/#/, '/#'), cim: `${lapCim} › ${b.id}` }));
+      }),
+    )
+  ).flat();
+  // the section entries that point nowhere on the live site: their page is not published, or the block is gone
+  const navKanon = navDocs[routing.defaultLocale as keyof NavDocs] ?? { entries: [] };
+  const menuElo = await menuEloSzuro(routing.defaultLocale, navKanon, new Set());
+  const sehova = navKanon.entries.flatMap((e) => (e.href?.includes('#') && !menuElo(e.href) ? [e.href] : []));
+  // design-import-complete 3.3: the design's menu proposal, shown beside the live menu; only every locale's together
+  const javaslatok = await Promise.all(NAV_NYELVEK.map(async (l) => [l, await menuJavaslatOlvas(store, l)] as const));
+  const menuJavaslat = javaslatok.every(([, j]) => j !== null)
+    ? {
+        docs: Object.fromEntries(javaslatok.map(([l, j]) => [l, { entries: j!.entries }])) as NavDocs,
+        alkalmazva: javaslatok[0]?.[1]?.alkalmazva ?? null,
+      }
+    : null;
+
+  // `agent-view-person-steps`: Claude's menu plan from the link, planned here; nothing is written until the person saves.
+  const menuTervNyers = egyErtek(MENU_TERV_KULCS);
+  const elokeszitettMenu =
+    menuTervNyers === null
+      ? null
+      : await (async () => {
+          const m = menuTervOlvas(menuTervNyers);
+          const r = m === null ? null : await menuElokeszites(store, m, new Date(), uiLang);
+          if (r === null) return { hiba: resolveCopy('studio.home.menuPlanBroken', {}, uiLang) };
+          return r.ok ? { docs: r.ujDocs, figyelmeztetes: r.figyelmeztetes } : { hiba: r.hiba };
+        })();
+
+  // `ceg-javaslat` D6: the live company details and Claude's proposal over them (the view is built here, on the server).
+  const cegMost = await readCeg(store);
+  const cegJavaslat = cegJavaslatNezet(await readCegJavaslat(store), cegMost);
+
+  const { oldal, indulas, kinezetMunka, kinezetForras } = await indulasAdat();
+
+  // `publish-menu-placement` D5: az Élesítés `menu_hely_kell` válasza ide visz, a lapra célozva.
+  const elhelyezParam = egyErtek(ELHELYEZ_KULCS);
+  const celLap = elhelyezParam === null ? null : await menuCelLap(store, elhelyezParam);
+
+  const panelek: StudioFulPanel[] = [
+              {
+                id: 'indulas',
+                tartalom: (
+                  <>
+                    <IndulasPanel adat={indulas} />
+                    {/* `design-onallo` D9: the newest design job — its state, preview, carry-over and the person's go-live */}
+                    <KinezetPanel munka={kinezetMunka} designForras={kinezetForras} publikalhat={indulas.publikalhat} />
+                    {/* `marka-keszlet` D8: the brand kit — logo, colours, fonts, voice, draft vs live, and the person's go-live */}
+                    <MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} />
+                    {/* `kereshetoseg-mag` D6: the AI-readiness score, streamed so the full store read holds nothing up */}
+                    <Suspense fallback={<p className="mt-4 text-xs text-neutral-500">{resolveCopy('studio.home.searchabilityMeasuring', {}, uiLang)}</p>}>
+                      <KereshetosegPanel store={store} />
+                    </Suspense>
+                    {/* `kereso-konzol` D8: the Search Console state and numbers, streamed (it waits on the central reader) */}
+                    <Suspense fallback={<p className="mt-4 text-xs text-neutral-500">{resolveCopy('studio.home.searchConsoleReading', {}, uiLang)}</p>}>
+                      <KeresoKonzolPanel />
+                    </Suspense>
+                    {/* `port-integrations` D8: the site's measurement (GA4) — the same rows as get_integrations */}
+                    <MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults)} canPublish={indulas.publikalhat} />
+                    {editorsPanel}
+                  </>
+                ),
+              },
+              {
+                // `ceg-javaslat` D6: Claude's proposal, if one waits, pre-fills the form (fresh) or is offered with a warning (stale).
+                id: 'ceg',
+                tartalom: <CegPanel kezdeti={cegMost} elo={oldal.allapot === 'elo'} javaslat={cegJavaslat} />,
+              },
+              {
+                // `social-drafts` D7: the social post drafts; the approval is the person's click here, never the agent's.
+                id: 'kozossegi',
+                tartalom: (
+                  <SocialPosztPanel
+                    posztok={await mindenSocialPoszt({ store })}
+                    cegNev={azonossag.displayName}
+                    logoUrl="/icon.svg"
+                    jovahagyhat={can(subject, 'content.publish')}
+                    rajzolhat={can(subject, 'content.write')}
+                    visszavonhat={subject.origin === 'human' && can(subject, 'editors.manage')}
+                  />
+                ),
+              },
+              {
+                id: 'keret',
+                tartalom: (
+                  <KeretPanel
+                    nyelvek={routing.locales}
+                    adat={Object.fromEntries(
+                      await Promise.all(
+                        routing.locales.map(async (l): Promise<[string, KeretNyelv]> => {
+                          const draft = await keretOlvas(store, l, 'draft');
+                          const publikalt = await keretOlvas(store, l, 'publikalt');
+                          const shadowed = (await frameRedirectsShadowed(store, l, draft ?? publikalt)).map((r) => r.from);
+                          return [l, { szerkesztoi: draft ?? publikalt, vanDraft: draft !== null, vanPublikalt: publikalt !== null, redirectsShadowed: shadowed }];
+                        }),
+                      ),
+                    )}
+                    kezdetiVerzio={tarFej}
+                    publikalhat={can(subject, 'content.publish')}
+                  />
+                ),
+              },
+              {
+                id: 'menu',
+                tartalom: (
+                  <NavSzerkeszto
+                    kezdeti={navDocs}
+                    kezdetiVerzio={tarFej}
+                    lapok={[...menuLapok, ...szakaszCelok]}
+                    celLap={celLap}
+                    sehova={sehova}
+                    javaslat={menuJavaslat}
+                    elokeszitett={elokeszitettMenu}
+                  />
+                ),
+              },
+              {
+                id: 'cikkek',
+                tartalom: (
+                  <>
+                  {/* `first-run-in-desktop` D6: before the first connection, the home points to Claude Desktop */}
+                  {indulas.allapot === 'epul' && indulas.elsoKapcsolat === null ? (
+                    <p className="mb-4 border-l-2 border-sky-500 pl-2 text-sm text-neutral-100" data-desktop-mutato>
+                      {resolveCopy('studio.home.desktopStart', {}, uiLang)}
+                    </p>
+                  ) : null}
+                  {keszletPanel(null)}
+                  <TartalomJegyzek
+                    sorok={sorok}
+                    nezet={nezet}
+                    nemAlapnyelv={locale === routing.defaultLocale ? null : locale}
+                    szerkesztesHref={szerkesztesHref}
+                    cikkHref={cikkHref}
+                    nezetHref={nezetHref}
+                  />
+                  {archivumLista}
+                  </>
+                ),
+              },
+            ];
+
+  // `agent-view-person-steps`: the agent view shows the one requested panel, no tab row, a way back to the overview.
+  const agentPanel = agentFul === null ? null : panelek.find((p) => p.id === agentFul);
+  if (agentPanel) {
+    return (
+      <StudioHatter tema={agentTema}><main>
+        <StudioKeret
+          mod={mod}
+          ismeretlen={ismeretlen}
+          fejlec={fejlec}
+          mezoFa={
+            <div data-agent-panel={agentFul}>
+              <a className="mb-3 inline-block text-xs text-neutral-400 hover:text-neutral-200" href={`${elotag}/studio/?mod=agent`}>
+                {resolveCopy('studio.home.overviewLink', {}, uiLang)}
+              </a>
+              {agentPanel.tartalom}
+            </div>
+          }
+        />
+      </main></StudioHatter>
+    );
+  }
+
+  return (
+    <StudioHatter tema={agentTema}><main>
+      <StudioKeret
+        mod={mod}
+        ismeretlen={ismeretlen}
+        fejlec={fejlec}
+        mezoFa={
+          <StudioTabok
+            kezdeti={aktivTab(egyErtek(TAB_KULCS), lap !== null || ajtoCikk !== null)}
+            lapTerulet={lapTerulet}
+            panelek={panelek}
+          />
+        }
+      />
+    </main></StudioHatter>
+  );
+}

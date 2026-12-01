@@ -1,0 +1,254 @@
+/**
+ * A page's earlier versions, and the restore of one into the draft — `page-version-history` (design D1–D6).
+ *
+ * The versions are the content repo's own git history (`ContentStore.history`); a store without one answers
+ * `nincs_elozmeny_tar` and nothing is invented. The restore writes the DRAFT only, through `mentLapot`, so every
+ * draft-save invariant holds (capability, audit, actor trace, validation, image gate, write scope, language
+ * alignment); the live page changes only when the person publishes the draft („Publikálás…”, principle 9).
+ *
+ * ⚠ The imports are RELATIVE (the studio modules are loaded by Node tests).
+ */
+import { routing, type Locale } from '../../i18n/routing.ts';
+import type { PageDocument } from '../blocks/block-model.ts';
+import { documentKey, draftDocumentKey } from '../blocks/document-key.ts';
+import { validateStoredDocument } from '../blocks/read.ts';
+import type { ContentStore } from '../content-store/contract.ts';
+import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { utNormal } from '../pages/ut-or.ts';
+import type { ApiHibaKod } from './error-codes.ts';
+import { diffPage, type DiffSor } from './lap-diff.ts';
+import { mentLapot, olvasSzerkesztoiForrassal, type MentesFuggosegek } from './lap-mentes.ts';
+import { uiLabelVars } from './tool-katalogus.ts';
+
+/** Which document of the page a version is: the draft, or the published page (design D2). */
+export type PageVersionKind = 'draft' | 'published';
+
+export type PageVersion = {
+  readonly oid: string;
+  readonly at: string;
+  readonly kind: PageVersionKind;
+  /** The commit's first line: the Studio writes the operation there. */
+  readonly message: string;
+};
+
+export type PageHistoryRefusal = { readonly ok: false; readonly error: ApiHibaKod; readonly message: string };
+
+/** Default and ceiling of versions per call (design D5, a product limit). */
+export const HISTORY_DEFAULT_LIMIT = 10;
+export const HISTORY_MAX_LIMIT = 30;
+/** The store is asked for at most this many (GitHub's connection ceiling); `page × limit` may not exceed it. */
+const HISTORY_WINDOW = 100;
+/** A diff row's old and new value is cut to this many characters. */
+const VALUE_MAX = 160;
+
+type Lang = CopyLang | undefined;
+const t = (key: string, vars: Record<string, string | number>, lang: Lang) => resolveCopy(`mcp.pageHistory.${key}`, vars, lang);
+const refuse = (error: ApiHibaKod, message: string): PageHistoryRefusal => ({ ok: false, error, message });
+
+/** The shared argument checks. A refusal, or the normalised path and locale. */
+function target(
+  store: ContentStore,
+  k: { path: string; locale?: string },
+  lang: Lang,
+): PageHistoryRefusal | { path: string; locale: Locale; history: NonNullable<ContentStore['history']> } {
+  const locale = (k.locale ?? routing.defaultLocale) as Locale;
+  if (!routing.locales.includes(locale)) {
+    return refuse('ismeretlen_nyelv', t('unknownLocale', { locale: k.locale ?? '', known: routing.locales.join(', ') }, lang));
+  }
+  const path = utNormal(k.path);
+  if (path.length === 0) return refuse('bad_request', t('noPath', {}, lang));
+  if (store.history === undefined) return refuse('nincs_elozmeny_tar', t('noHistoryStore', {}, lang));
+  return { path, locale, history: store.history };
+}
+
+const isOid = (oid: string) => /^[0-9a-f]{7,64}$/i.test(oid);
+
+/**
+ * The page's versions in one language, newest first (design D2). The store returns, per commit, the keys it touched
+ * and the keys present; the kind is derived here: the draft present → `draft`, else the published page present →
+ * `published`, neither (a discard, an archive) → dropped, there is no document to show.
+ */
+export async function listPageVersions(
+  store: ContentStore,
+  k: { path: string; locale?: string; limit?: number; page?: number },
+  lang?: CopyLang,
+): Promise<
+  | {
+      ok: true;
+      path: string;
+      locale: Locale;
+      page: number;
+      limit: number;
+      versions: PageVersion[];
+      more: boolean;
+      /** Today's editor document: the draft, the published page, or none (the page is gone). */
+      today: PageVersionKind | null;
+    }
+  | PageHistoryRefusal
+> {
+  const pageRef = target(store, k, lang);
+  if ('ok' in pageRef) return pageRef;
+  const limit = Math.max(1, Math.min(HISTORY_MAX_LIMIT, Math.floor(k.limit ?? HISTORY_DEFAULT_LIMIT)));
+  const maxPage = Math.max(1, Math.floor(HISTORY_WINDOW / limit));
+  const page = Math.floor(k.page ?? 1);
+  if (page < 1 || page > maxPage) return refuse('bad_request', t('badPage', { max: maxPage, limit }, lang));
+
+  const pub = documentKey(pageRef.path, pageRef.locale);
+  const draft = draftDocumentKey(pageRef.path, pageRef.locale);
+  const { entries, more } = await pageRef.history.versionsOf([pub, draft], page * limit);
+  const slice = entries.slice((page - 1) * limit, page * limit);
+  const versions: PageVersion[] = [];
+  for (const e of slice) {
+    const kind: PageVersionKind | null = e.present.includes(draft) ? 'draft' : e.present.includes(pub) ? 'published' : null;
+    if (kind !== null) versions.push({ oid: e.oid, at: e.at, kind, message: e.message });
+  }
+  const today = await olvasSzerkesztoiForrassal(store, pageRef.path, pageRef.locale);
+  return {
+    ok: true,
+    path: pageRef.path,
+    locale: pageRef.locale,
+    page,
+    limit,
+    versions,
+    more: more || entries.length > page * limit,
+    today: today?.forras ?? null,
+  };
+}
+
+/** Reads and parses one version's document. A refusal names why it cannot be shown. */
+async function readVersion(
+  history: NonNullable<ContentStore['history']>,
+  k: { path: string; locale: Locale; oid: string; kind: PageVersionKind },
+  lang: Lang,
+): Promise<{ ok: true; doc: PageDocument } | PageHistoryRefusal> {
+  if (!isOid(k.oid)) return refuse('bad_request', t('badOid', {}, lang));
+  const key = k.kind === 'draft' ? draftDocumentKey(k.path, k.locale) : documentKey(k.path, k.locale);
+  const bytes = await history.readAt(key, k.oid);
+  if (bytes === null) return refuse('not_found', t('noSuchVersion', { oid: k.oid.slice(0, 7), kind: k.kind }, lang));
+  try {
+    return { ok: true, doc: JSON.parse(new TextDecoder().decode(bytes)) as PageDocument };
+  } catch {
+    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+  }
+}
+
+const cut = (v: unknown): string | undefined => {
+  if (v === undefined) return undefined;
+  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  return s.length > VALUE_MAX ? `${s.slice(0, VALUE_MAX - 1)}…` : s;
+};
+
+/** One row of a version's difference: `today` is today's value, `version` the version's (design D3). */
+export type VersionChange = {
+  readonly kind: DiffSor['fajta'];
+  readonly block?: string;
+  readonly field?: string;
+  readonly today?: string;
+  readonly version?: string;
+};
+
+/**
+ * What differs between today's editor document and one version, in blocks and fields: `diffPage(today, version)`, so
+ * `blokk-uj` is a block the version has and today lacks — what a restore would bring back.
+ */
+export async function pageVersionDiff(
+  store: ContentStore,
+  k: { path: string; locale?: string; oid: string; kind: PageVersionKind },
+  lang?: CopyLang,
+): Promise<
+  | { ok: true; path: string; locale: Locale; oid: string; kind: PageVersionKind; today: PageVersionKind | null; changes: VersionChange[] }
+  | PageHistoryRefusal
+> {
+  const pageRef = target(store, k, lang);
+  if ('ok' in pageRef) return pageRef;
+  const v = await readVersion(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid, kind: k.kind }, lang);
+  if (!v.ok) return v;
+  const today = await olvasSzerkesztoiForrassal(store, pageRef.path, pageRef.locale);
+  let rows: DiffSor[];
+  try {
+    rows = diffPage(today?.lap ?? null, v.doc, pageRef.locale);
+  } catch {
+    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+  }
+  return {
+    ok: true,
+    path: pageRef.path,
+    locale: pageRef.locale,
+    oid: k.oid,
+    kind: k.kind,
+    today: today?.forras ?? null,
+    changes: rows.map((r) => ({
+      kind: r.fajta,
+      ...(r.blokk !== undefined ? { block: r.blokk } : {}),
+      ...(r.mezo !== undefined ? { field: r.mezo } : {}),
+      ...(r.regi !== undefined ? { today: cut(r.regi) } : {}),
+      ...(r.uj !== undefined ? { version: cut(r.uj) } : {}),
+    })),
+  };
+}
+
+/**
+ * The version as the next draft: its content, today's identity and visibility. `path`, `publishAt`, `menuKivetel` and
+ * `createdBy` are not content (the go-live, the menu placement and the author stay what they are today); the rest —
+ * template, allow list, blocks, seo, header, corner card — is the version's. `updatedBy` is set by the save.
+ */
+export function versionAsDraft(version: PageDocument, today: PageDocument): PageDocument {
+  const {
+    path: _p,
+    publishAt: _pa,
+    menuKivetel: _mk,
+    createdBy: _cb,
+    updatedBy: _ub,
+    ...content
+  } = version;
+  return {
+    ...content,
+    path: today.path,
+    ...(today.publishAt !== undefined ? { publishAt: today.publishAt } : {}),
+    ...(today.menuKivetel !== undefined ? { menuKivetel: today.menuKivetel } : {}),
+    ...(today.createdBy !== undefined ? { createdBy: today.createdBy } : {}),
+    ...(today.updatedBy !== undefined ? { updatedBy: today.updatedBy } : {}),
+  } as PageDocument;
+}
+
+/** Restores one version into the page's draft (design D4). The live page is untouched. */
+export async function restorePageVersion(
+  f: MentesFuggosegek,
+  k: { path: string; locale?: string; oid: string; kind: PageVersionKind },
+): Promise<
+  | { ok: true; path: string; locale: Locale; oid: string; replacedDraft: boolean; languages: string[]; message: string }
+  | PageHistoryRefusal
+> {
+  const lang = f.lang;
+  const pageRef = target(f.store, k, lang);
+  if ('ok' in pageRef) return pageRef;
+  const v = await readVersion(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid, kind: k.kind }, lang);
+  if (!v.ok) return v;
+  const today = await olvasSzerkesztoiForrassal(f.store, pageRef.path, pageRef.locale);
+  if (today === null) return refuse('nincs_lap', t('noSuchPage', { path: pageRef.path, locale: pageRef.locale }, lang));
+
+  const next = versionAsDraft(v.doc, today.lap);
+  // Checked BEFORE the save, so a version from before a block type was removed is refused by name, not as a failed
+  // save; `validateStoredDocument` (not bare `validatePage`) heals a stale allow list the way the read does.
+  try {
+    validateStoredDocument(next, pageRef.path, pageRef.locale);
+  } catch {
+    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+  }
+
+  const saved = await mentLapot(f, { lap: next, locale: pageRef.locale, expectedVersion: await f.store.head(), forras: { oid: k.oid } });
+  if (!saved.ok) {
+    return refuse(saved.hiba === 'konfliktus' ? 'draft_conflict' : (saved.hiba as ApiHibaKod), saved.uzenet ?? '');
+  }
+  const replacedDraft = today.forras === 'draft';
+  return {
+    ok: true,
+    path: pageRef.path,
+    locale: pageRef.locale,
+    oid: k.oid,
+    replacedDraft,
+    languages: saved.nyelvek ?? [pageRef.locale],
+    message:
+      t('restored', { oid: k.oid.slice(0, 7) }, lang) + (replacedDraft ? ` ${t('replacedDraft', {}, lang)}` : '') + ` ${t('liveUntouched', uiLabelVars(lang ?? 'hu'), lang)}`,
+  };
+}

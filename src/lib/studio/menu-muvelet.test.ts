@@ -1,0 +1,334 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { createFileStore } from '../content-store/store-file.ts';
+import { LOCALES, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
+import type { NavDocument } from '../nav/nav-document.ts';
+import { createMemoryAuditBackend } from './audit/index.ts';
+import { MAR_MENTVE, menuElokeszites, menuSzerkeszt, type MenuMuvelet } from './menu-muvelet.ts';
+import { agentPanelTab, menuTervOlvas, menuTervParam, menuTervUrl, tervNelkuliUrl } from './studio-tab.ts';
+
+// F29: ezek a tesztek kétnyelvű menüt mérnek; csak magyar bérlő fáján kimaradnak (a csak magyar eset: `src/lib/nav/csak-magyar.test.ts`).
+const KETNYELVU = { skip: LOCALES.includes('en') ? false : 'a bérlőnek nincs angol nyelve (F29)' };
+import { mentNavot, type NavMentesFuggosegek } from './nav-mentes.ts';
+import type { Subject, SubjectOrigin } from './types.ts';
+import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
+
+// SELFTEST — `site-structure-and-menu` 1.4. A valódi menü (content/nav.*.json) egy eldobható tárban.
+
+const alany = (origin: SubjectOrigin): Subject => ({
+  origin,
+  editor: { id: 'ember-1', kind: 'human', email: 'a@pelda.hu', displayName: 'Próba', role: 'admin', status: 'active', tokenVersion: 1, secrets: [] },
+});
+
+const REJTETT = '/megoldasok/proba-rejtett';
+const LATHATO = '/megoldasok/proba-lathato';
+
+function kornyezet(origin: SubjectOrigin = 'human') {
+  const gyoker = mkdtempSync(join(tmpdir(), 'itstudio-menu-'));
+  for (const l of ['hu', 'en']) writeFileSync(join(gyoker, `nav.${l}.json`), readFileSync(`tests/fixtures/tar/nav.${l}.json`));
+  mkdirSync(join(gyoker, 'pages'));
+  // A valódi menü TÁR-LAPRA is mutathat (2026-09-30: `/termekek`) — ezek dokumentuma is átjön,
+  // különben a menü-validáció „nem létező lapra mutatna" hibával minden írást elutasítana.
+  // PUBLIKÁLTKÉNT jön át: a próba a menü-műveletet méri, nem a valódi lapok láthatóságát —
+  // a láthatóságot a saját `proba-rejtett` / `proba-lathato` pár méri.
+  const navHrefek = (JSON.parse(readFileSync('tests/fixtures/tar/nav.hu.json', 'utf8')) as NavDocument).entries
+    .map((e) => e.href)
+    .filter((h): h is string => typeof h === 'string' && h !== '/');
+  for (const href of navHrefek) {
+    for (const l of ['hu', 'en']) {
+      const fajl = `${href.slice(1).replace(/\//g, '__')}.${l}.json`;
+      if (existsSync(join('tests/fixtures/tar', 'pages', fajl))) {
+        const { publishAt: _rejtett, ...doc } = JSON.parse(readFileSync(join('tests/fixtures/tar', 'pages', fajl), 'utf8'));
+        writeFileSync(join(gyoker, 'pages', fajl), JSON.stringify(doc));
+      }
+    }
+  }
+  for (const l of ['hu', 'en']) {
+    writeFileSync(join(gyoker, 'pages', `megoldasok__proba-rejtett.${l}.json`), JSON.stringify({ path: 'megoldasok/proba-rejtett', publishAt: null, blocks: [] }));
+    writeFileSync(join(gyoker, 'pages', `megoldasok__proba-lathato.${l}.json`), JSON.stringify({ path: 'megoldasok/proba-lathato', blocks: [] }));
+  }
+  const store = createFileStore(gyoker);
+  const audit = createMemoryAuditBackend();
+  const f: NavMentesFuggosegek = { store, subject: alany(origin), audit: { backend: audit } };
+  const nav = (l: string): NavDocument => JSON.parse(readFileSync(join(gyoker, `nav.${l}.json`), 'utf8'));
+  return { store, f, audit, nav, gyoker, takarit: () => rmSync(gyoker, { recursive: true, force: true }) };
+}
+
+const BESZUR: MenuMuvelet = { fajta: 'beszur', szulo: '/megoldasok', href: LATHATO, label: { hu: 'Próba', en: 'Trial' } };
+
+test('MENU-TERV terv-azonosító nélkül TERV jön, és a tár NEM változik', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const elotte = [k.nav('hu'), k.nav('en')];
+    const fej = await k.store.head();
+    const v = await menuSzerkeszt(k.f, { muveletek: [BESZUR] });
+    assert.equal(v.ok && v.fazis, 'terv', JSON.stringify(v));
+    assert.deepEqual([k.nav('hu'), k.nav('en')], elotte, 'a terv írt');
+    assert.deepEqual(await k.store.head(), fej);
+    if (!v.ok || v.fazis !== 'terv') return;
+    assert.deepEqual(v.terv.nyelvek, ['hu', 'en']);
+    assert.equal(v.terv.sorok.length, 2, 'nyelvenként egy sor');
+    assert.match(v.terv.figyelmeztetes, /„Próba" \(\/megoldasok\/proba-lathato\) → Megoldások, a végére/);
+    assert.match(v.terv.figyelmeztetes, /„Trial"/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-EGESZ-VAGY-SEMMI egy hibás művelet az egész listát elveti — kóddal és sorszámmal', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const elotte = k.nav('hu');
+    const v = await menuSzerkeszt(k.f, { muveletek: [BESZUR, { fajta: 'torol', cel: '/megoldasok' }] });
+    assert.equal(!v.ok && v.kod, 'gyerekes-torles', JSON.stringify(v));
+    assert.equal(!v.ok && v.index, 1);
+    assert.match(!v.ok ? v.hiba : '', /2\. művelet.*A teljes lista elutasítva/s);
+    assert.deepEqual(k.nav('hu'), elotte);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-CIMZES felirat-út (magyar ÉS angol) és nyelvenkénti térkép ugyanarra a szülőre old fel; az {id} elutasítva', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    for (const szulo of ['Megoldások', 'Solutions', { hu: 'Megoldások', en: 'Solutions' }]) {
+      const v = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, szulo }] });
+      assert.ok(v.ok && v.fazis === 'terv', `${JSON.stringify(szulo)}: ${JSON.stringify(v)}`);
+      assert.equal(v.ok && v.terv.sorok[0].szulo, 'Megoldások');
+    }
+    const id = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, szulo: { id: 'x' } }] });
+    assert.equal(!id.ok && id.kod, 'ervenytelen-keres');
+    assert.match(!id.ok ? id.hiba : '', /nincs id-ja/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-FELIRAT a hiányzó nyelvű felirat `hianyzo-felirat`, nem kitalált', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const v = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, label: { hu: 'Csak magyar' } }] });
+    assert.equal(!v.ok && v.kod, 'hianyzo-felirat', JSON.stringify(v));
+    assert.match(!v.ok ? v.hiba : '', /hiányzó felirat: en/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-REJTETT a nem látható lapra mutató beszúrás terve kimondja: felül link nélkül, almenüben és láblécben nem látszik', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const rejtett = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, href: REJTETT }] });
+    assert.ok(rejtett.ok && rejtett.fazis === 'terv');
+    assert.match(rejtett.ok ? rejtett.terv.figyelmeztetes : '', /Nem látható lap a menüben: \/megoldasok\/proba-rejtett.*link NÉLKÜL.*almenüben és a láblécben nem látszik/s);
+    const lathato = await menuSzerkeszt(k.f, { muveletek: [BESZUR] });
+    assert.doesNotMatch(lathato.ok ? lathato.terv.figyelmeztetes : '', /Nem látható lap/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-VALTOZATLAN ha a lista után a menü ugyanaz, nincs commit (verzio: null)', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const m: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', label: { hu: 'Megoldások', en: k.nav('en').entries.find((e) => e.href === '/megoldasok')!.label } };
+    const terv = await menuSzerkeszt(k.f, { muveletek: [m] });
+    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
+    const fej = await k.store.head();
+    const v = await menuSzerkeszt(k.f, { muveletek: [m], tervAzonosito: terv.tervAzonosito });
+    assert.equal(v.ok && v.fazis === 'alkalmazva' && v.verzio, null, JSON.stringify(v));
+    assert.deepEqual(await k.store.head(), fej);
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── `design-import-complete` 3.1: a section target must name a block of its page (draft or published) ──
+test('MENU-HORGONY a section of an existing block plans and saves; an unknown block is refused at the plan and at the save', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    // the page gets a block `ar` in its DRAFT only: the save accepts either layer
+    const lap = { path: 'megoldasok/proba-lathato', blocks: [{ id: 'ar', type: 'x', props: {} }] };
+    for (const l of ['hu', 'en']) {
+      await k.store.commit([{ op: 'put', path: `pages-draft/megoldasok__proba-lathato.${l}.json`, bytes: new TextEncoder().encode(JSON.stringify(lap)) }], { message: 't', expectedVersion: await k.store.head() });
+    }
+    const jo = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, href: `${LATHATO}#ar` }] });
+    assert.ok(jo.ok && jo.fazis === 'terv', JSON.stringify(jo));
+    const rossz = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, href: `${LATHATO}#nincs-ilyen` }] });
+    assert.equal(!rossz.ok && rossz.kod, 'nincs-blokk');
+    assert.match(!rossz.ok ? rossz.hiba : '', /nincs-ilyen/);
+    const nemLap = await menuSzerkeszt(k.f, { muveletek: [{ ...BESZUR, href: '/nincs-ilyen-lap#ar' }] });
+    assert.equal(!nemLap.ok && nemLap.kod, 'nincs-lap');
+
+    // the save (the Studio panel's path) checks the same, whatever the client sent
+    const docs = (href: string): NavDocs =>
+      Object.fromEntries(LOCALES.map((l) => [l, { entries: [{ href, label: l === 'hu' ? 'Ár' : 'Price', order: 1 }] }]));
+    const ment = await mentNavot(k.f, { docs: docs(`${LATHATO}#nincs-ilyen`), expectedVersion: await k.store.head() });
+    assert.equal(!ment.ok && ment.hiba, 'rossz_argumentum');
+    assert.match(!ment.ok ? ment.uzenet : '', /nem létező szakaszra mutatna: \/megoldasok\/proba-lathato#nincs-ilyen/);
+    const ok = await mentNavot(k.f, { docs: docs(`${LATHATO}#ar`), expectedVersion: await k.store.head() });
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+    assert.ok(k.nav('hu').entries.some((e) => e.href === `${LATHATO}#ar`));
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── `design-import-complete` 3.3: the design's menu proposal ──
+test('MENU-JAVASLAT the proposal is read, never live; a save from it writes the menu and marks it applied in one commit', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const { menuJavaslatOlvas } = await import('../nav/menu-javaslat.ts');
+    const javaslat = (l: string) => ({ entries: [{ href: LATHATO, label: l === 'hu' ? 'Próba' : 'Trial', order: 1 }] });
+    await k.store.commit(
+      LOCALES.map((l) => ({ op: 'put' as const, path: `design/menu-javaslat.${l}.json`, bytes: new TextEncoder().encode(JSON.stringify(javaslat(l))) })),
+      { message: 'install', expectedVersion: await k.store.head() },
+    );
+    const hu = await menuJavaslatOlvas(k.store, 'hu');
+    assert.deepEqual(hu, javaslat('hu'));
+    const elotte = JSON.stringify(k.nav('hu'));
+    assert.ok(!elotte.includes(LATHATO), 'ignoring the proposal leaves the live menu unchanged');
+
+    const fej = await k.store.head();
+    const docs = Object.fromEntries(LOCALES.map((l) => [l, javaslat(l)])) as NavDocs;
+    const v = await mentNavot(k.f, { docs, expectedVersion: fej, javaslatbol: true });
+    assert.equal(v.ok, true, JSON.stringify(v));
+    assert.deepEqual(k.nav('hu'), javaslat('hu'));
+    const utana = await menuJavaslatOlvas(k.store, 'hu');
+    assert.match(utana?.alkalmazva ?? '', /^\d{4}-\d{2}-\d{2}T/);
+    // one commit: the head moved exactly once past `fej`, and a stale save of the same is a conflict
+    const ujra = await mentNavot(k.f, { docs, expectedVersion: fej, javaslatbol: true });
+    assert.equal(!ujra.ok && ujra.hiba, 'konfliktus');
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── agent-view-person-steps ─────────────────────────────────────────────────
+
+test('AV-01 the agent view knows its person-step panels; nothing else becomes one', () => {
+  assert.equal(agentPanelTab('menu'), 'menu');
+  assert.equal(agentPanelTab('kozossegi'), 'kozossegi');
+  assert.equal(agentPanelTab('ceg'), 'ceg');
+  assert.equal(agentPanelTab('keret'), 'keret', 'the frame publish is a person step (page-redirects 4.2)');
+  for (const t of ['seo', 'lapok', '', null, 'menu ', 'x']) assert.equal(agentPanelTab(t as string | null), t === 'menu ' ? 'menu' : null);
+});
+
+test('AV-02 the plan parameter round-trips accented labels and refuses garbage', () => {
+  const m = [{ fajta: 'beszur', szulo: null, href: '/teli-faultetes', label: 'Téli faültetés' }];
+  assert.deepEqual(menuTervOlvas(menuTervParam(m)), m);
+  assert.match(menuTervParam(m), /^[A-Za-z0-9_-]+$/, 'not URL-safe');
+  assert.equal(menuTervOlvas('nem-base64-json!!'), null);
+  assert.equal(menuTervOlvas(menuTervParam({} as never)), null, 'an object is not a list');
+  assert.match(menuTervUrl('https://x.hu/', m), /^https:\/\/x\.hu\/studio\/\?tab=menu&mod=agent&menuTerv=/);
+});
+
+test('AV-03 the pre-fill plans with the edit_menu core, writes nothing, and names a bad list', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const fej = await k.store.head();
+    const r = await menuElokeszites(k.store, [BESZUR]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    if (!r.ok) return;
+    const t = await menuSzerkeszt(k.f, { muveletek: [BESZUR] });
+    assert.ok(t.ok && t.fazis === 'terv');
+    if (t.ok && t.fazis === 'terv') assert.equal(r.figyelmeztetes, t.terv.figyelmeztetes, 'not the same warning as edit_menu');
+    assert.ok(JSON.stringify(r.ujDocs).includes(LATHATO));
+    assert.deepEqual(await k.store.head(), fej, 'the pre-fill wrote');
+    const rossz = await menuElokeszites(k.store, [{ fajta: 'robbant' }]);
+    assert.equal(rossz.ok, false);
+    const nincs = await menuElokeszites(k.store, [{ fajta: 'torol', cel: '/nincs-ilyen' }]);
+    assert.equal(nincs.ok, false);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('AV-04: a saved plan leaves the link, and a reopened link says it is saved', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const link = menuTervUrl('https://x.hu', [BESZUR]);
+  const tiszta = tervNelkuliUrl(link);
+  assert.ok(!tiszta.includes('menuTerv='), tiszta);
+  assert.match(tiszta, /tab=menu&mod=agent$/);
+  assert.equal(tervNelkuliUrl('https://x.hu/studio/?tab=menu'), 'https://x.hu/studio/?tab=menu', 'no plan: unchanged');
+  const k = kornyezet();
+  try {
+    // The saved state: the menu the plan produced is the live menu now.
+    const elso = await menuElokeszites(k.store, [BESZUR]);
+    assert.ok(elso.ok, JSON.stringify(elso));
+    if (!elso.ok) return;
+    for (const [l, doc] of Object.entries(elso.ujDocs)) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify(doc));
+    const ujra = await menuElokeszites(k.store, [BESZUR]);
+    assert.deepEqual(ujra, { ok: false, hiba: MAR_MENTVE });
+    const nincs = await menuElokeszites(k.store, [{ fajta: 'torol', cel: '/nincs-ilyen' }]);
+    assert.ok(!nincs.ok && nincs.hiba !== MAR_MENTVE, 'a different failure is not called saved');
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── studio-i18n-en 5.1: the menu answers in the reader's language ─────────────────────────────
+
+const HU_BETU_RE = /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/;
+// The fixture menu's own Hungarian labels are content, not our copy: taken out before the letter test.
+const HU_BETU = { test: (s: string) => HU_BETU_RE.test(s.replaceAll('Megoldások', '')) };
+const ASCII_BESZUR: MenuMuvelet = { fajta: 'beszur', szulo: '/megoldasok', href: LATHATO, label: { hu: 'Proba', en: 'Trial' } };
+
+test('ML-01 the pre-fill speaks the editor’s UI language: the warning and the refusals in English', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const r = await menuElokeszites(k.store, [ASCII_BESZUR], new Date(), 'en');
+    assert.ok(r.ok, JSON.stringify(r));
+    if (!r.ok) return;
+    assert.ok(!HU_BETU.test(r.figyelmeztetes), r.figyelmeztetes);
+    assert.match(r.figyelmeztetes, /^The MENU changes/);
+    assert.match(r.figyelmeztetes, /\+ "Proba" \(/, 'English quote marks');
+    const rossz = await menuElokeszites(k.store, [{ fajta: 'robbant' }], new Date(), 'en');
+    assert.ok(!rossz.ok && !HU_BETU.test(rossz.hiba), JSON.stringify(rossz));
+    // A refusal from `menu-ops` (no such entry) comes through its catalogue key, in English too.
+    const nincs = await menuElokeszites(k.store, [{ fajta: 'torol', cel: '/nincs-ilyen' }], new Date(), 'en');
+    assert.ok(!nincs.ok && !HU_BETU.test(nincs.hiba), JSON.stringify(nincs));
+    assert.match(nincs.ok ? '' : nincs.hiba, /operation 1: .*\/nincs-ilyen/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('ML-02 edit_menu speaks the language it is given; Hungarian stays the old sentence', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const en = await menuSzerkeszt(k.f, { muveletek: [] }, new Date(), 'en');
+    assert.ok(!en.ok && !HU_BETU.test(en.hiba), JSON.stringify(en));
+    const hu = await menuSzerkeszt(k.f, { muveletek: [] }, new Date(), 'hu');
+    assert.equal(hu.ok ? '' : hu.hiba, "[menu] a `muveletek` nem üres tömb: [{ fajta: 'beszur' | 'atnevez' | 'mozgat' | 'torol', … }].");
+    const nincsHu = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'torol', cel: '/nincs-ilyen' }] }, new Date(), 'hu');
+    assert.equal(nincsHu.ok ? '' : nincsHu.hiba, '[menu] a(z) 1. művelet: nincs ilyen menüpont: /nincs-ilyen A teljes lista elutasítva, a menü nem változott.');
+    const terv = await menuSzerkeszt(k.f, { muveletek: [ASCII_BESZUR] }, new Date(), 'en');
+    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
+    if (terv.ok) assert.ok(!HU_BETU.test(terv.terv.figyelmeztetes), terv.terv.figyelmeztetes);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('KT-01 a top-level entry on the contact page warns that Contact would show twice; another entry does not', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, 'pages', `kapcsolat.${l}.json`), JSON.stringify({ path: 'kapcsolat', blocks: [] }));
+    // A small bar, so the seat cap does not refuse the insert before the warning is built.
+    for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify({ entries: [{ href: LATHATO, label: l === 'hu' ? 'Próba' : 'Trial', order: 1 }] }));
+    const kapcsolat = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: null, href: '/kapcsolat', label: { hu: 'Kapcsolat', en: 'Contact' } }]);
+    assert.ok(kapcsolat.ok, JSON.stringify(kapcsolat));
+    if (kapcsolat.ok) assert.match(kapcsolat.figyelmeztetes, /már van egy Kapcsolat gomb/);
+    const masik = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'Próba 2', en: 'Trial 2' } }]);
+    assert.ok(masik.ok && !/Kapcsolat gomb/.test(masik.figyelmeztetes), JSON.stringify(masik));
+    const en = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: null, href: '/kapcsolat', label: { hu: 'Kapcsolat', en: 'Contact' } }], new Date(), 'en');
+    assert.ok(en.ok && /Contact would show twice/.test(en.figyelmeztetes), JSON.stringify(en));
+  } finally {
+    k.takarit();
+  }
+});

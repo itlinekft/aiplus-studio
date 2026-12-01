@@ -1,0 +1,492 @@
+@import "tailwindcss" source(none);
+
+/* Explicit sources only (hosted-tenants, 2026-10-04). Automatic detection read the
+   whole repo — scripts/, services/, licensing tooling — and turned every log prefix
+   shaped like [name:value] into a junk arbitrary-property rule in the public CSS
+   (33 of them, e.g. the internal script names). The UI lives under src/; tests are
+   not UI. Earlier note (D9/2.9): auto-detection also MISSED files under app/ + src/,
+   so the sources were already partly explicit. */
+@source "../../../**/*.{ts,tsx,mdx}";
+@source not "../../../**/*.test.{ts,tsx}";
+
+/* === Design tokens — ported verbatim from src/tenant/layout/styles/global.css @theme (2.10) === */
+@theme {
+  /* === B IRÁNY — sötét, piros akcentussal (márka-brief §4/B) =========
+     Döntés: 2026-08-19. A felület marad, az akcentus a MÁRKASZÍN lesz.
+     A brief maga nevezi meg a kockázatot: „sötét + egy élénk akcentus
+     önmagában felismerhető sablon" — ezért a megkülönböztetést a
+     SZERKEZETNEK kell vinnie (vonalfejes blokk, gerinc), nem a színnek.
+
+     ⚠ AZ ALAP 2026-08-29-én VÁLTOTT: #0a0a0f → #16161c („szerkesztő-szürke").
+     Tulajdonosi döntés nyolc jelölt — négy sötét, négy pasztell — élő
+     összehasonlítása után. Az ok nem kontraszt volt: mind a nyolc átment. A
+     #0a0a0f a képernyő feketéjéhez tapadt, és ettől a lap ürességnek olvasódott
+     felület helyett; a #16161c-nek van tónusa, tehát a rajta ülő sötét blokkok
+     (bg-secondary, bg-card) is elválnak tőle.
+
+     ⚠ AMI VELE MOZDULT, ÉS AMI NÉLKÜL HIBÁS LETT VOLNA: a `text-muted`. A régi
+     #7a7a8e ezen az alapon már csak 4,29 — BUKJA az AA-t. Ez a token volt a
+     szűk keresztmetszet az egész döntésben (a régi alapon is épphogy átment,
+     4,70-nel), és az összehasonlító lap mérte ki jelöltenként.
+
+     Minden arány a #16161c-en ÚJRAMÉRVE (nem átszámolva), 2026-08-29:       */
+  --color-bg-primary: #16161c;
+  --color-bg-secondary: #1d1d25;
+  --color-bg-card: #26263a;
+
+  /* Az akcentus = a MOZGÓ piros: a vonal, ami rajzol, a fej, ami halad,
+     a kiemelt állítás. NEM felület és NEM törzsszöveg (brief §3).
+     A világos felületek kedvenc értéke a #C81E1E — az sötéten csak 3,4:1,
+     tehát itt nem használható; sötéthez saját érték kell.
+
+     ⚠ 2026-08-28: #FF5C5C volt (a §4/B értéke). A tulajdonos „sárgásnak" nevezte,
+     és mérve igaza lett: az 64% szaturáció — lazac, nem piros. A mérés azt is
+     megmutatta, hogy a lazacosságot NEM a kontraszt kényszerítette ki: sötét
+     alapon még a tiszta #FF0000 is 4,94:1. A régi érték nem tűnt el, hanem
+     szerepet váltott — most ő a hover. Gépi mérés: `npm run check:figures`. */
+  --color-accent: #FF2B2B;        /* 4,8:1 — AA törzsszövegre is · 83% szaturáció */
+  --color-accent-hover: #FF5C5C;  /* 6,0:1 — hoveren VILÁGOSABB: aktívabb */
+
+  --color-text-primary: #f0f0f0;  /* 15,8:1 */
+  /* ⚠ 2026-08-19: #8b8b9e volt (5,9:1). Az AA-t átvitte, a brief §7 panasza
+     mégis jogos volt — nem a kontraszt, hanem a SÚLY: a törzsszöveg
+     képaláírásnak olvasódott. 130 előfordulás .tsx-ben, 14 szekcióban. */
+  --color-text-secondary: #a9a9bc; /* 7,8:1 */
+  --color-text-muted: #7e7e91;     /* 4,5:1 — csak metaadatra, nem törzsre.
+                                      ⚠ #7a7a8e volt; az új alapon 4,29, tehát
+                                      BUKOTT. Az érték nem ízlésből mozdult. */
+  --color-border: #2a2a3e;         /* 1,3:1 — suttogó vonal, szándékosan */
+
+  /* A hibajel NEM lehet piros, ha a piros a márkaszín (brief §4/B). */
+  --color-signal: #FBBF24;         /* 10,8:1 — borostyán */
+  /* ⚠ #00ff88 volt: pontosan a brief §7 tiltott „acid-zöldje"
+     (hacker-terminál klisé). Ugyanaz a szerep, higgadtabb érték. */
+  --color-success: #34d399;        /* 10,3:1 */
+
+  /* === Campaign accent — e-mail order-intake product pages ===
+     Carried over from the sales material those pages transpose
+     (docs/promotion_docs/*.pdf in the client project's repo) so the page, the PDF and
+     the sales conversation read as one campaign. Scoped by usage, not by
+     cascade: only the product pages reach for these; the site accent stays
+     blue everywhere else. */
+  --color-campaign: #c2610c;
+  --color-campaign-hover: #9a4d09;
+  --color-campaign-soft: #f5a05a;
+
+  /* Line-item decision states in the approval illustration. Not the raw
+     traffic-light hues: these are stepped for the dark surface. Every state
+     also carries a distinct shape and a text label, so colour is never the
+     only channel that distinguishes them. */
+  --color-state-ready: #34d399;
+  --color-state-choice: #fbbf24;
+  --color-state-none: #f87171;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* === Article reading tokens — article-* namespace (2.11) ===
+     Ported from public/articles/style.css :root (orange/serif long-form
+     treatment, design D5). Consumed by the shared article layout in Phase 6. */
+  --color-article-fg: #e8e7e4;
+  --color-article-fg-soft: #c8c6c0;
+  --color-article-fg-muted: #8e8b84;
+  --color-article-bg: #15161a;
+  --color-article-bg-soft: #1d1f24;
+  --color-article-accent: #e88b54;
+  --color-article-accent-soft: #3a2a1f;
+  --color-article-border: #2a2c32;
+  --color-article-code-bg: #1d1f24;
+  --color-article-link: #7eaeff;
+  --color-article-link-visited: #c19dff;
+
+  --font-article-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --font-article-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --font-article-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* A VARRAT színe — a kettős felület két fele közti vonal. Szándékosan NEM
+     `--color-accent`: az felületenként más értéket vesz fel, a varrat viszont
+     EGY vonal, ami mindkét felületen átfut (brief §3: „a vonal az egyetlen,
+     ami mindkét felületen folytatódik"). Ezért a `.surface-human` scope sem
+     írja felül. Mérve: a #16161c-en 4,8:1, a #FBFBF9-en 3,6:1 — mindkettő
+     fölötte a nem-szöveg 3:1-es küszöbnek (WCAG 1.4.11). */
+  --color-seam: #FF2B2B;
+}
+
+/* A bérlő márka-tokenjei (akcentus, varrat, betűk) — felülírják a fenti @theme alapértékeit. */
+@import "../../brand.css";
+
+/* ═══ EMBER-FELÜLET — a kettős felület világos fele ═══════════════════════════
+   Arculati döntés 2026-08-28 (00-dontesek.md §10, brief §4). A szabály, amit
+   ez a scope megvalósít:
+
+     SÖTÉT  = amit a RENDSZER csinál  (hero, mért adat, leszállított bizonyíték)
+     VILÁGOS = amit az EMBER lát és eldönt (a saját helyzete, a döntése)
+
+   Nem stílus-váltás: a felület maga jelent valamit. Ezért nem `dark:`/`light:`
+   variánsokkal dolgozunk, hanem a TOKENEKET írjuk felül egy scope-on belül —
+   így minden meglévő komponens változtatás nélkül helyes marad, feltéve hogy
+   token-alapú osztályt használ. (Mérve 2026-08-28: a négy világosra kerülő
+   szekció — PersonaPicker, Solutions, NotForYou, FAQ — EGYETLEN hardcode-olt
+   színt sem tartalmaz, ezért a scope elég.)
+
+   Minden arány a #FBFBF9-en MÉRVE, nem becsülve:                            */
+.surface-human {
+  --color-bg-primary: #FBFBF9;
+  --color-bg-secondary: #F2F1EC;
+  --color-bg-card: #FFFFFF;
+
+  --color-text-primary: #141414;   /* 17,8:1 */
+  --color-text-secondary: #55554E; /*  7,3:1 */
+  /* ⚠ #7a7970 volt a jelölt (a C irány értéke) — az itt csak 4,2:1, tehát
+     BUKJA az AA-t. A sötét oldali párja (#7e7e91) 4,5:1, vagyis a szerep
+     ugyanaz, a szám nem lehet gyengébb. */
+  --color-text-muted: #726F68;     /*  4,8:1 — csak metaadatra, nem törzsre */
+  /* A border szándékosan suttog, ugyanúgy, ahogy sötéten a #2a2a3e (1,4:1). */
+  --color-border: #DEDCD4;         /*  1,3:1 — nem információhordozó */
+
+  /* A jel felület szerint két értéket kap (brief §3, §4). A #FF2B2B itt csak
+     3,7:1 volna, törzsszövegre kevés — világoson a márkapiros a helyes érték. */
+  --color-accent: #C81E1E;         /*  5,5:1 */
+  /* Sötéten a hover VILÁGOSABB, itt SÖTÉTEBB — a közös elv nem az irány,
+     hanem hogy hoveren ERŐSEBB a jel. */
+  --color-accent-hover: #9A1E1D;   /*  7,9:1 */
+
+  /* A hibajel. A borostyán #FBBF24 világos alapon csak 1,6:1 — a `check:figures`
+     kapu ezt gépileg is kimondta, amint a második felület megjelent. Ugyanaz a
+     szerep, világos alapra mért érték. */
+  --color-signal: #92400E;         /*  6,8:1 */
+
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+/* A hibajel világos felületen. A borostyán #FBBF24 itt csak 1,6:1 — a
+   `check:figures` kapu ezt gépileg is kimondta, amint a második felület
+   megjelent. Ugyanaz a szerep, világos alapra mért érték.
+   ⚠ A `--color-success` szándékosan marad felülírás nélkül: a négy világosra
+   kerülő szekció egyike sem használja (mérve 2026-08-28). Ha egy későbbi
+   szekció ide kerül és használja, a kapu ugyanígy szólni fog. */
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* ⚠ A brief §6/5 szabálya: `prefers-reduced-motion` alatt minden ilyen
+   animáció kimarad, nem enyhébb animáció, hanem nincs animáció. A `scroll-behavior`
+   ez alól eddig kimaradt, pedig a lap épp EBBE tereli a forgalmat: a hero CTA-ja,
+   a Services CTA-ja és a PersonaPicker mind a lapon belüli horgonyra ugrik.
+   Vesztibuláris zavarnál a sima görgetés pontosan az a mozgás, ami rosszul esik —
+   és a látogató nem tud kikapcsolni valamit, amiről nem tud. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+}
+
+/* A címsor szón belül NEM törik (`first-tenant-fixes` D7): mérve 2026-10-29, egy generált témán
+ * a nagy címsor „vállalkozásokna-k"-ra tört. Nincs automatikus elválasztás és nincs bárhol-törés a
+ * címsoron; a szó egészben kerül a következő sorba. A törzsszöveg 390 px-es védelme (a `body`
+ * szabálya, ahol van) a bekezdéseken marad. A T8 kapu ezt a szabályt keresi a generált témában. */
+h1,
+h2,
+h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* === Custom utilities — ported verbatim from global.css (2.12) === */
+
+.section-highlight {
+  animation: highlight-fade 2s ease-out;
+}
+
+@keyframes highlight-fade {
+  0% { box-shadow: 0 0 0 2px var(--color-accent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+/* Scroll reveal: content is visible by default; JS opts in .animate-pending to
+   hide, then IntersectionObserver / timeout fallback adds .animate-in. Always
+   visible under bfcache / back-nav / JS failure. */
+[data-animate] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 600ms ease-out, transform 600ms ease-out;
+}
+
+/* ⚠ 2026-08-19 — a FELÚSZÁS KIKAPCSOLVA. Ez volt a főoldal legnagyobb
+   tömegű slop-jele: MÉRVE 63 `[data-animate]` elem, ebből 49 staggerelt
+   késleltetéssel (TechEcosystem 33 csempe, PersonaPicker 5, MaturityLevels 4,
+   MetricsCounters 4).
+
+   Miért ez a helyes vágás, és nem „finomítsuk": a tulajdonos slop-definíciója
+   (2026-08-18) nem színről szól, hanem mozgásról — „az összes vizuális elem,
+   ami becsúszik, kicsúszik, átcsúszik, bejön, kimegy". Egy oldal, ahol MINDEN
+   érkezik valahonnan, pont ez. A brief §0 külön kimondja: „Egy sorban felúszó
+   kártyalista dekoráció → tilos", mert nincs mögötte állítás.
+
+   Ami a helyére lép, az nem semmi: a szignatúra-vonal rajzolása. Ott a
+   mozgásnak ÁLLÍTÁSA van (a folyamat, a gyártósor), és a görgetés hajtja.
+
+   A szabály nem törlődik, hanem no-op lesz: a `data-animate` attribútum 25
+   komponensben ül, és azok külön-külön kerülnek át a vonalfejes szerkezetre. */
+[data-animate].animate-pending {
+  opacity: 1;
+  transform: none;
+}
+
+[data-animate].animate-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-animate] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-animate].animate-pending {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) {
+  .card-hover {
+    transition: box-shadow 300ms ease, transform 300ms ease, border-color 300ms ease;
+  }
+
+  /* ⚠ 2026-08-19 — a kék fényudvar + megemelés KIVÉVE (43 elem a főoldalon).
+     Két baja volt: a `rgba(59,130,246,…)` a RÉGI kék akcentust égette be
+     literálként (a tokencserét túlélte volna), a `translateY(-2px)` pedig
+     ugyanaz a „minden elem mozog valahova" gesztus, mint a felúszás.
+     A hover-jel a szignatúra lesz: az alsó él akcentusra vált — a vonal
+     jelöl, nem a doboz emelkedik. (mozgaskatalogus 08/B, K3) */
+  .card-hover:hover {
+    border-color: var(--color-accent);
+  }
+}
+
+/* ═══ A SZÖVEGMÉRTÉK ═══════════════════════════════════════════════════════
+   `measure` — a prózaoszlop szélessége. Ez váltja ki a `max-w-3xl`-t az egész
+   lapon (133 előfordulás, 2026-08-28).
+
+   ⚠ MIÉRT `ch` ÉS NEM `rem`. A `max-w-3xl` 48rem = 768 px, FIX pixelben. A
+   sorhossz viszont nem a doboztól függ, hanem a betűmérettől — ugyanaz a 768 px
+   16 px-es szövegnél sokkal több karaktert fogad be, mint 20 px-esnél. MÉRVE a
+   saját lapjainkon, 1440 px-es ablakban:
+
+     /hu hero lead (20 px) ····· 71 kar/sor  ✓
+     /hu törzsbekezdés (18 px) · 88 kar/sor
+     /hu/oktatas (16–18 px) ···· 87–88 kar/sor
+     /hu/mibe-kerul (16 px) ···· 85–95 kar/sor
+     /hu/megoldasok (16 px) ···· 91–102 kar/sor
+
+   A tipográfiai sáv 45–75 karakter (optimum ~65). Egyetlen bekezdésünk sem
+   fért bele a hero leadjén kívül — és a hiba pont azért volt láthatatlan, mert
+   a doboz „ugyanolyan széles" volt mindenhol.
+
+   A `ch` a `0` glyph szélessége, tehát a doboz a SAJÁT betűméretéhez igazodik.
+
+   ⚠ AZ ÉRTÉK MÉRÉSBŐL JÖN, NEM A `ch` NÉVBŐL. Az első kiadás 62ch-t írt abban
+   a hitben, hogy „62ch ≈ 62 karakter". Nem az: az Inter `0`-ja 16 px-en ~10 px,
+   az ÁTLAGOS karakter viszont ~7,6 px — a 62ch (620 px) így 81 karaktert
+   fogadott be, tehát a sávon KÍVÜL maradt. A 148 bekezdés végigmérése fogta el.
+   56ch = 560 px, ami 16 px-es szövegnél ~73 karakter; nagyobb betűnél kevesebb.
+
+   ⚠ Ha ez `<div>`-en ül és a gyerek szövege nagyobb betűs, a mérték a DIV
+   betűméretéhez igazodik, nem a szövegéhez. Prózára tedd magára a bekezdésre. */
+@utility measure {
+  max-width: 56ch;
+}
+
+.hero-dot-grid {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-dot-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black 20%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black 20%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (max-width: 639px) {
+  .hero-dot-grid::before {
+    background-size: 32px 32px;
+  }
+}
+
+/* Vanta-net canvas host: fills the hero on sm+, fixed 16:9 centered box on
+   mobile portrait to preserve aspect on narrow phones. */
+.vanta-net-host {
+  inset: 0;
+}
+@media (max-width: 639px) {
+  .vanta-net-host {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 140%;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ⚠ 2026-08-19 — a gradiens KIVÉVE, nem finomítva.
+   A slop első és legkonkrétabb definíciója (2026-08-18 délelőtt):
+   a lilás-kékes gradiens a slop tipikus jele.
+   Ez a szabály `#3b82f6 → #00ff88` volt — kék gradiens az acid-zöldbe —,
+   és a főoldal LCP-elemének, a hero H1-ének a MÁSODIK SORÁN futott.
+   Az osztály megmarad (3 hely hivatkozik rá), de már sima akcentus. */
+.gradient-text {
+  color: var(--color-accent);
+}
+
+/* === E-mail order-intake product pages === */
+
+/* Campaign-accented card hover, mirroring .card-hover but amber. */
+@media (hover: hover) {
+  .eoi-card-hover {
+    transition: box-shadow 300ms ease, transform 300ms ease, border-color 300ms ease;
+  }
+
+  .eoi-card-hover:hover {
+    box-shadow: 0 0 20px rgba(194, 97, 12, 0.15);
+    transform: translateY(-2px);
+    border-color: rgba(194, 97, 12, 0.5);
+  }
+}
+
+/* Card hover lifts the card 2px over 300ms, and the scroll-reveal reduce rules
+   above do not cover it: .card-hover is a different selector. This block must
+   come AFTER both @media (hover: hover) blocks — at equal specificity the later
+   rule wins, and placed earlier it was silently overridden. Found by the Phase
+   9.7 gate, which counted 33 elements still animating under reduce. The colour
+   and shadow change may stay (not motion); the movement and the timing go. */
+@media (prefers-reduced-motion: reduce) {
+  .card-hover,
+  .eoi-card-hover {
+    transition: none;
+  }
+  .card-hover:hover,
+  .eoi-card-hover:hover {
+    transform: none;
+  }
+}
+
+/* ROI slider — restyled from the UA default so it is legible on the dark
+   surface, with a larger thumb on coarse pointers. */
+.eoi-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  outline-offset: 4px;
+}
+
+.eoi-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-campaign);
+  border: 2px solid var(--color-bg-primary);
+  cursor: pointer;
+}
+
+.eoi-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-bg-primary);
+  border-radius: 50%;
+  background: var(--color-campaign);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .eoi-slider::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+  .eoi-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* FAQ accordion — JavaScript-free grid-rows transition */
+.faq-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms ease-out;
+}
+
+details[open] > .faq-content {
+  grid-template-rows: 1fr;
+}
+
+.faq-content-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-content {
+    transition: none;
+  }
+}
+
+/* ═══ SectionBackdrop — generált raszter az aloldalak üres jobb hasábjában ═══
+   A PageSection 2026-08-29-es mérése óta az aloldalak jobb 41%-a üres. Ebbe a
+   sávba ül a kép — a próza balra horgonyzott, a kép a jobb szélen tónusodik.
+   A képek földje a lap földje (#16161c), középső sávjuk sötét és üres, ezért
+   a réteg nem világít: a lapban ül, nem rajta (cikk-hero-irany.md 1. szabája).
+
+   - `z-index: -1` + a tartalmazó szekció `relative isolate`: a kép a szekció
+     saját háttere FELETT, minden tartalom ALATT van. Isolate nélkül a -1 az
+     ős-kontextusba esne, és a kép néma eltűnik.
+   - A bal maszk a prózoszlopot védi; a kép soha nem fut a szöveg alá.
+   - Ember-felületen (.surface-human) nem jelenik meg: ez gépfelületi eszköz.
+   - lg alatt nem jelenik meg: mobilon egy hasáb van, a szövegnek adjuk a
+     teljes szélességet — és a 10-60 KB WebP letöltése sem ingyenes. */
+.section-backdrop {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: min(760px, 62%);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 48%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 48%);
+}
+
+.surface-human .section-backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .section-backdrop {
+    display: none;
+  }
+}

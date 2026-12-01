@@ -1,0 +1,419 @@
+# AI+ Studio
+
+Agent-vezérelt weboldal Studióval. / An agent-driven website with a Studio.
+
+Ebből a repóból a saját weboldaladat állítod be a saját GitHub- és Vercel-fiókodon. Az oldal egy Vercel-címen fut
+(később a saját domaineden is), és a Studióban Claude-dal beszélgetve szerkeszted. / From this repository you set up
+your own website on your own GitHub and Vercel accounts. It runs at a Vercel address (later at your own domain too),
+and you edit it in the Studio by talking to Claude.
+
+English: [Set up your own site with Claude](#set-up-your-own-site-with-claude).
+
+## Beállítás Claude-dal
+
+### 0. Előfeltételek
+
+1. **Fizetős Claude-csomag:** Pro, Max, Team vagy Enterprise ([a csomagok](https://claude.com/pricing)). Az ingyenes
+   csomaggal nem működik.
+2. **Claude, amelyben a beállítás fut:**
+   - az alapút a Claude Desktop Code füle ([letöltés](https://claude.com/download), Windows és macOS), ezt mértük végig. Magához a Claude-hoz nem
+     kell Node.js, a beállításhoz igen (4. pont). Linuxon a Claude Desktop béta: Ubuntu 22.04 vagy újabb, illetve Debian 12 vagy
+     újabb, az Anthropic apt-tárolójából, `sudo`-val ([leírás](https://code.claude.com/docs/en/desktop-linux));
+   - vagy a Claude Code egy terminálban, ezt még nem mértük ([leírás](https://code.claude.com/docs/en/setup)): macOS-en és Linuxon
+     `curl -fsSL https://claude.ai/install.sh | bash`, Windows PowerShellben `irm https://claude.ai/install.ps1 | iex`.
+3. **Fiókok:** [GitHub](https://github.com/signup) és [Vercel](https://vercel.com/signup). Cégnek készülő vagy pénzért
+   beállított oldalhoz a Vercel Pro csomagja kell, mert a Vercel feltételei szerint a Hobby csomag csak személyes, nem
+   kereskedelmi használatra való.
+4. **Programok:** [Node.js](https://nodejs.org/en/download) 24 vagy újabb, [git](https://git-scm.com/downloads) és a
+   [GitHub CLI](https://cli.github.com/) (`gh`). Ami hiányzik, azt Claude a beállítás elején felajánlja telepíteni,
+   és csak az igened után telepíti (Windowson `winget`, macOS-en Homebrew). A telepítéshez rendszergazdai jog
+   kellhet: Windowson a felugró jóváhagyást te adod meg.
+   - macOS-en a [Homebrew](https://brew.sh) kell hozzá. Ha nincs, egy terminálban te telepíted, és a Mac jelszavadat
+     kéri: `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`. Homebrew nélkül kézzel: a Node.js .pkg telepítője a nodejs.org oldalról, a `gh`
+     .pkg csomagja (`gh_<verzió>_macOS_universal.pkg`) a [GitHub CLI kiadásai](https://github.com/cli/cli/releases)
+     közül.
+   - Linuxon (Debian, Ubuntu) ezeket te futtatod, mert `sudo` kell hozzájuk. A git a disztribúcióból jön, a `gh` a
+     GitHub saját apt-tárolójából, a Node.js 24 a NodeSource-ból, mert a disztribúció saját Node.js-e régebbi a
+     24-esnél. Csak a hiányzó sorát futtasd. Más disztribúción a saját csomagkezelőd megfelelőjét használd.
+
+     ```sh
+     sudo apt install -y git
+     (type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y
+     ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns
+     ```
+
+   Ha a beállítás később azt írja, hogy a Chromium le van töltve, de nem indul, Linuxon a klón mappájában futtasd:
+   `npx playwright install-deps chromium` (a jelszavadat kéri).
+
+   A futtatókörnyezetek Claude általi telepítése új, még nem mértük végig ([docs/MEASURED.md](docs/MEASURED.md)).
+
+5. **A letöltéshez git kell** (1. lépés). Ha még nincs a gépeden:
+   - Windows: `winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements`
+   - macOS: `brew install git`, vagy futtasd a `git --version` parancsot, és fogadd el a felugró ablakban a
+     „command line developer tools” telepítését
+   - Linux: `sudo apt install git`
+
+   Ezt Claude is megteszi a Code fülön egy üres mappában, ha megkéred, és igent mondasz a parancsra.
+6. **Újraindítás:** egy telepítés után lépj ki teljesen a Claude Desktopból, és indítsd újra, vagy nyiss új terminált.
+   Addig a régi beállításokkal fut, és nem találja az új programokat.
+7. **Idő és hely:** a mért beállítás Windowson 2 óra 37 percig tartott ([docs/MEASURED.md](docs/MEASURED.md)), ezért
+   számolj 2–3 órával. Nagyjából 1,5 GB szabad hely kell: az oldal csomagjai kb. 620 MB, a Chromium a fejetlen
+   változatával együtt kb. 700 MB (mérve, [docs/MEASURED.md](docs/MEASURED.md)).
+8. **Gyors ellenőrzés** egy terminálban: `node --version; git --version; gh --version`.
+
+### 1. A repó letöltése
+
+A Claude Desktop Code fülén nyiss meg egy új, üres mappát (például `sajat-oldal`), és kérd: „Klónozd ebbe a mappába:
+https://github.com/itlinekft/aiplus-studio.git”. Claude megmutatja a parancsot, és az igened után futtatja. Terminálban
+ugyanez:
+
+    git clone https://github.com/itlinekft/aiplus-studio.git sajat-oldal
+
+Ne a ZIP-et töltsd le (Code › Download ZIP): abban nincs git-előzmény, és a beállítás a `repos` lépésnél megáll.
+
+### 2. Indítás
+
+Kezdj új munkamenetet a Claude Desktop Code fülén abban a mappában, amelyben a `README.md` van, hogy a beállítás
+skillje betöltődjön (terminálban: `cd sajat-oldal`, aztán `claude`), és írd be: „Állítsd be az oldalamat.” Ha
+Claude nem ismeri a beállítást, a skill nem töltődött be: kezdj új munkamenetet ugyanebben a mappában. Hogy hol tart a
+beállítás, bármikor megnézheted: `node scripts/setup/check-step.mjs resume --lang hu`. A `studio-setup` skill lépésenként végigvezet a beállításon a saját GitHub- és
+Vercel-fiókodon, és minden lépés után ellenőrzi, hogy rendben van-e. Ha közben abbahagyod, onnan folytatja, ahol
+abbamaradt. Ha egy lépés megáll, a [TROUBLESHOOTING.md](TROUBLESHOOTING.md) segít: keresd benne az eredménysor
+`key` mezőjét.
+
+- Minden bejelentkezést és jóváhagyást te végzel: a GitHubot, a Vercelt, a tokeneket és a Studio első belépését.
+  Claude soha nem kér jelszót vagy tokent. Ha mégis beillesztesz egy tokent a beszélgetésbe, azt nem használja: vond
+  vissza, és csinálj helyette újat.
+- A beállítás nem ír titkot a lemezre. Két bejelentkezés marad a gépeden, ahogy az eszközök maguk tárolják: a GitHub
+  CLI-é (`gh`, a rendszer kulcstartójában) és a Vercel CLI-é (a saját bejelentkezési fájljában). A
+  `gh auth logout` és a klón mappájában futtatott `node scripts/setup/vercel-login.mjs --logout` megszünteti őket.
+- A beállítás angolul vagy magyarul beszél. Az oldal első nyelve a magyar, a második az angol.
+
+A Cowork nem tudja futtatni: a parancssorában nincs `gh`, nem éri el a Vercel API-ját, és nem tudja megnyitni a
+böngésződet. A sima csevegés sem, mert nincs parancssora.
+
+### A szerkesztő-bővítmény
+
+A Claude a Studióval a connectorán át dolgozik, ezt a beállítás `connect` lépése veszi fel (Customize › Connectors ›
+Add custom connector). A szerkesztéshez ez magában elég, így mértük 2026-11-21-én. A Studio szerkesztő-bővítménye
+(`aiplus-studio`) még nincs a nyilvános [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
+marketplace-en. A `connect` lépés minden futáskor megnézi, és ha már ott van, szól. Felvenni így
+lehet majd:
+
+- Claude Desktopban: Customize › Plugins › Add › Add marketplace, ide írd: `itlinekft/aiplus-plugins`, aztán a
+  bővítménynél Add;
+- Claude Code-ban (2.1.292 vagy újabb): `claude plugin install aiplus-studio --marketplace itlinekft/aiplus-plugins`.
+
+A menük nevét 2026-11-30-án néztük meg. A Claude a saját nyelveden is mutathatja őket.
+
+### Cégnek, több szerkesztővel
+
+Team vagy Enterprise csomagon a szervezet tulajdonosa egyszer veszi fel a Studio connectorát mindenkinek
+(Organization settings › Connectors › Add › Custom › Web, ugyanazzal a címmel és OAuth-klienssel, mint a `connect`
+lépésben; a menük nevét 2026-11-30-án néztük meg). A tagok a saját Customize › Connectors oldalukon csatlakoznak, a saját Studio-belépésükkel, a további
+szerkesztőket pedig a Studióban hívod meg. Ha a bővítmény megjelenik, a Claude Code felügyelt beállításai
+(`extraKnownMarketplaces`, `enabledPlugins`) mindenkinek felveszik a marketplace-t és a bővítményt
+([leírás](https://code.claude.com/docs/en/plugins/org)).
+
+## Set up your own site with Claude
+
+### 0. Before you start
+
+1. **A paid Claude plan:** Pro, Max, Team or Enterprise ([the plans](https://claude.com/pricing)). The free plan does
+   not work.
+2. **Claude, where the setup runs:**
+   - the default route is the Code tab of Claude Desktop ([download](https://claude.com/download), Windows and macOS), the one measured end to end. Claude itself needs no
+     Node.js; the setup does (item 4). On Linux, Claude Desktop is a beta: Ubuntu 22.04 or newer, or Debian 12
+     or newer, from Anthropic's apt repository, with `sudo` ([guide](https://code.claude.com/docs/en/desktop-linux));
+   - or Claude Code in a terminal, not measured yet ([guide](https://code.claude.com/docs/en/setup)): on macOS and Linux
+     `curl -fsSL https://claude.ai/install.sh | bash`, in Windows PowerShell `irm https://claude.ai/install.ps1 | iex`.
+3. **Accounts:** [GitHub](https://github.com/signup) and [Vercel](https://vercel.com/signup). A site for a business,
+   or one set up for pay, needs Vercel's Pro plan: Vercel's terms allow the Hobby plan for personal, non-commercial use
+   only.
+4. **Programs:** [Node.js](https://nodejs.org/en/download) 24 or newer, [git](https://git-scm.com/downloads) and the
+   [GitHub CLI](https://cli.github.com/) (`gh`). Claude offers to install the missing ones at the start of the setup,
+   and installs them only after your yes (`winget` on Windows, Homebrew on macOS). Installing may need administrator
+   rights: on Windows you answer the prompt that appears.
+   - On macOS this needs [Homebrew](https://brew.sh). If it is missing, you install it in a terminal, and it asks for
+     your Mac password: `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`. Without Homebrew, by hand: the Node.js .pkg installer from nodejs.org, the
+     `gh` .pkg package (`gh_<version>_macOS_universal.pkg`) from the
+     [GitHub CLI releases](https://github.com/cli/cli/releases).
+   - On Linux (Debian, Ubuntu) you run these yourself, since they need `sudo`. git comes from the distribution,
+     `gh` from GitHub's own apt repository, Node.js 24 from NodeSource, since the distribution's own Node.js is older
+     than 24. Run only the lines of what is missing. On another distribution, use your own package manager's
+     equivalent.
+
+     ```sh
+     sudo apt install -y git
+     (type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y
+     ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns
+     ```
+
+   If the walk later says Chromium is downloaded but does not start, run this in the clone's folder on Linux:
+   `npx playwright install-deps chromium` (it asks for your password).
+
+   Claude installing the runtimes is new and not measured end to end yet ([docs/MEASURED.md](docs/MEASURED.md)).
+
+5. **The download needs git** (step 1). If it is not on your machine yet:
+   - Windows: `winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements`
+   - macOS: `brew install git`, or run `git --version` and accept the window that offers the command line developer
+     tools
+   - Linux: `sudo apt install git`
+
+   Claude does this too, in the Code tab in an empty folder, if you ask it and say yes to the command.
+6. **Restart:** after an install, quit Claude Desktop fully and start it again, or open a new terminal. Until then it
+   runs with the old settings and does not find the new programs.
+7. **Time and disk:** the measured setup took 2 h 37 min on Windows ([docs/MEASURED.md](docs/MEASURED.md)), so allow
+   2–3 hours. You need about 1.5 GB free: the site's packages take about 620 MB, Chromium with its headless shell about
+   700 MB (measured, [docs/MEASURED.md](docs/MEASURED.md)).
+8. **A quick check** in a terminal: `node --version; git --version; gh --version`.
+
+### 1. Get the repository
+
+In the Code tab of Claude Desktop, open a new, empty folder (for example `my-site`) and ask: "Clone
+https://github.com/itlinekft/aiplus-studio.git into this folder." Claude shows the command and runs it after your yes.
+The same in a terminal:
+
+    git clone https://github.com/itlinekft/aiplus-studio.git my-site
+
+Not the ZIP (Code › Download ZIP): it has no git history, and the setup stops at the `repos` step.
+
+### 2. Start
+
+Start a new session in the Code tab of Claude Desktop in the folder that holds `README.md`, so the setup's skill
+loads (in a terminal: `cd my-site`, then `claude`), and type: "Set up my site." If Claude does not know the setup,
+the skill did not load: start a new session in the same folder. To see where the setup stands at any time:
+`node scripts/setup/check-step.mjs resume --lang en`. The `studio-setup` skill walks you through it on your own GitHub and Vercel accounts, one step at a
+time, and checks each step before the next. If you stop, it goes on where it left off. If a step stops,
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md) helps: look up the `key` of the result line there.
+
+- You sign in and approve everything yourself: GitHub, Vercel, the tokens and the Studio's first sign-in. Claude never
+  asks for a password or a token. If you paste a token into the chat, it is not used: revoke it and make a new one.
+- The walk writes no secret to disk. Two sign-ins stay on your machine, kept by the tools themselves: the GitHub CLI's
+  (`gh`, in the system keyring) and the Vercel CLI's (in its own login file). `gh auth logout` and
+  `node scripts/setup/vercel-login.mjs --logout`, run in the clone's folder, end them.
+- The walk speaks English or Hungarian. The site's first language is Hungarian, and English is the second.
+
+Cowork cannot run the walk: its shell has no `gh`, cannot reach Vercel's API and cannot open your browser. Chat cannot
+either: it has no shell.
+
+### The editor plugin
+
+Claude works with the Studio through its connector, which the setup's `connect` step adds (Customize › Connectors ›
+Add custom connector). That alone is enough for editing; we measured it on 2026-11-21. The Studio's editor plugin
+(`aiplus-studio`) is not in the public [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
+marketplace yet. The `connect` step looks each time it runs, and says so once it is there. You will add it
+like this:
+
+- in Claude Desktop: Customize › Plugins › Add › Add marketplace, enter `itlinekft/aiplus-plugins`, then Add on the
+  plugin;
+- in Claude Code (2.1.292 or newer): `claude plugin install aiplus-studio --marketplace itlinekft/aiplus-plugins`.
+
+The menu labels were last checked on 2026-11-30; Claude may show them in your own language.
+
+### For a company with several editors
+
+On a Team or Enterprise plan the organisation's owner adds the Studio connector once for everyone (Organization
+settings › Connectors › Add › Custom › Web, with the same address and OAuth client as in the `connect` step; labels
+last checked on 2026-11-30). Members
+connect on their own Customize › Connectors page with their own Studio sign-in, and you invite more editors in the
+Studio. Once the plugin is out, Claude Code's managed settings (`extraKnownMarketplaces`, `enabledPlugins`) add the
+marketplace and the plugin for everyone ([guide](https://code.claude.com/docs/en/plugins/org)).
+
+<!-- studio-setup:tested -->
+## Tested so far / Eddig tesztelve
+
+Each line rests on an entry of [docs/MEASURED.md](docs/MEASURED.md). / Minden sor mögött a [docs/MEASURED.md](docs/MEASURED.md) egy bejegyzése áll.
+
+| Surface / Felület | Windows | macOS | Linux |
+|---|---|---|---|
+| Claude Desktop, Code tab | the full walk measured to go-live once (2026-11-21, v0.11.0 and the four fixes this release carries); this release not walked again / a teljes beállítás egyszer mérve az élesítésig (2026-11-21, v0.11.0 és a négy javítás, amely ebben a kiadásban benne van); ezzel a kiadással még nem futott végig | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Claude Code in a terminal / terminálban | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Node.js, git and gh installed by Claude; the Vercel sign-in helper (`vercel-login.mjs`) / a Node.js, a git és a gh telepítése Claude-dal; a Vercel-bejelentkezés segédje | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Cowork | measured: cannot run the walk / mérve: nem tudja futtatni | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Chat | cannot run it: no shell / nem tudja futtatni: nincs parancssora | cannot run it / nem tudja futtatni | cannot run it / nem tudja futtatni |
+<!-- /studio-setup:tested -->
+
+## What the setup downloads / Mit tölt le a beállítás
+
+| What / Mi | From / Honnan | Who / Ki |
+|---|---|---|
+| Node.js 24 or newer | nodejs.org (`winget`, Homebrew) | Claude after your yes, or you / Claude az igened után, vagy te |
+| git | git-scm.com (`winget`, Homebrew, apt) | you before the clone, or Claude after your yes / te a letöltés előtt, vagy Claude az igened után |
+| GitHub CLI (`gh`) | cli.github.com (`winget`, Homebrew, GitHub's apt repository) | Claude after your yes, or you / Claude az igened után, vagy te |
+| the site's packages (`npm ci`), about 620 MB / az oldal csomagjai, kb. 620 MB | the npm registry, registry.npmjs.org | the walk, after your yes / a beállítás, az igened után |
+| Vercel CLI 66.6.0 (pinned in `scripts/setup/vercel-cli.json`) | the npm registry | the walk, after your yes / a beállítás, az igened után |
+| Chromium and its headless shell, about 700 MB: the `site` step draws the site's favicons and share image with it / a Chromium és a fejetlen változata, kb. 700 MB: a `site` lépés ezzel rajzolja meg az oldal ikonjait és megosztási képét | Playwright's download: cdn.playwright.dev, playwright.download.prss.microsoft.com | the walk, after your yes / a beállítás, az igened után |
+
+## Az oldal felépítése
+
+Agent-vezérelt weboldal Studióval, üres projektként. Egy cég saját oldal-repója ebből a repóból indul, és a mag
+kiadásait `git merge`-dzsel kapja (`upstream` remote, `vX.Y.Z` tag). A csomag neve `studio-core`.
+
+- **Mag** (`tulajdon.json` → `mag`, `magEgyeb`): a saját oldal nem módosítja, a hibája egy új kiadásban javul.
+- **Bérlő-réteg** (`tulajdon.json` → `berlo`, a `.gitattributes`-ban `merge=ours`): `src/tenant/**`,
+  `messages/berlo/**`, `berlo.json`, `public/**`, `content/**`. Ezek az oldal tulajdonosáé, a mag-merge nem írja felül őket.
+- A minta-oldal a kitalált „Példa Kft."; minden `MINTA:`/`SAMPLE:` szöveget élesítés előtt ki kell cserélni.
+
+Fejlesztőknek: [START.md](START.md). Változások: [CHANGELOG.md](CHANGELOG.md).
+
+**Licenc.** A mag az Apache License 2.0 alatt érhető el, a szövege a [LICENSE](LICENSE) fájlban van. A
+[NOTICE](NOTICE) leírja, mi tartozik egy kiadáshoz: egy valódi oldalon a minta-oldal helyére kerülő saját fájlok a
+tulajdonosuké, ezekre a kiadás licence nem vonatkozik.
+
+## Frissítés
+
+Ha az oldalt az ITLine üzemelteti, a frissítést is az ITLine végzi.
+
+Saját telepítésnél a nyilvános repó a klónod `upstream` remote-ja: a beállítás `repos` lépése nevezte át erre
+(`git remote -v` mutatja). Ha nincs ilyen remote, vedd fel:
+`git remote add upstream https://github.com/itlinekft/aiplus-studio.git`. Egy kiadás tagjét csak akkor olvaszd be,
+ha a `git tag -v` elfogadta az aláírását:
+
+    git config merge.ours.driver true
+    git fetch upstream --tags
+    git tag -v vX.Y.Z
+    git merge vX.Y.Z
+
+A `git tag -v` az aláíró kulcsot egy `allowed_signers` fájlból veszi (`git config gpg.ssh.allowedSignersFile
+<fájl>`). A kulcs sora a [SECURITY.md](SECURITY.md) „Verifying a release” részében van (angol nyelvű).
+
+## Évente egyszer: a tartalom-tokenek megújítása
+
+A beállítás `tokens` lépésében készült két GitHub-token egy évig érvényes. A lejárat napját a beállítás feljegyzi
+(`.studio-setup/state.json`, `tokenExpiry`), és ha 14 napon belül újra futtatod a `check-step.mjs`-t, figyelmeztet.
+Ha lejártak, az oldal nem olvassa a tartalmat, és a Studio nem ment. Tegyél egy emlékeztetőt a naptáradba a lejárat elé,
+és akkor kérd meg Claude-ot: „újítsd meg a tartalom-tokeneket”. Claude végigvezet az új tokeneken és a
+`check-step.mjs renew-token` parancson.
+
+## Once a year: renew the content tokens
+
+The two GitHub tokens made in the setup's `tokens` step are valid for one year. The setup records the expiry date
+(`.studio-setup/state.json`, `tokenExpiry`) and warns when you run `check-step.mjs` again within 14 days of it.
+Once they expire, the site no longer reads its content and the Studio does not save. Put a reminder in your calendar
+before the date, and then ask Claude: "renew the content tokens". Claude walks you through the new tokens and the
+`check-step.mjs renew-token` command.
+
+## Az oldal megszüntetése saját telepítésnél
+
+Saját telepítésnél semmi nem jár le és semmi nem zárolódik: az oldal és a Studio addig fut, amíg a GitHub- és a
+Vercel-fiókod fenntartja, és senki nem kapcsolja ki helyetted. Ha megszüntetnéd, töröld, amit a beállítás létrehozott.
+Minden lépést te végzel, Claude végigvezet rajtuk, ha megkéred, hogy szüntesse meg az oldalt.
+
+1. A Vercelen az oldal projektjét (a projekt beállításai között: Delete Project) és a hozzá kötött Blob store-t (a
+   Storage fülön).
+2. A GitHubon a két tartalom-tokent (Settings › Developer settings › Personal access tokens › Fine-grained tokens), és
+   a Vercel GitHub-alkalmazásának hozzáférését (Settings › Applications › Installed GitHub Apps › Vercel: vedd ki a két
+   repót, vagy távolítsd el az alkalmazást, ha másra nem használod a Vercelt).
+3. A két privát repót, az oldalét és a tartalomét, ha a tartalomra sincs már szükséged. Előtte tölts le róluk egy
+   másolatot, ha később még kellhet.
+4. A Claude-ban a Studio connectorát (Customize › Connectors), és az `aiplus-studio` bővítményt, ha felvetted.
+5. A gépeden a két bejelentkezést, még a klón mappájának törlése előtt: `gh auth logout`, és a klón mappájában
+   `node scripts/setup/vercel-login.mjs --logout`. Ha a mappát már törölted, a Vercel CLI bejelentkezése egy fájl:
+   Linuxon `~/.local/share/com.vercel.cli/auth.json`, Windowson és macOS-en a `com.vercel.cli` nevű mappában (ezt
+   még nem mértük). A klón mappájával együtt törlődik a
+   beállítás állapotfájlja (`.studio-setup/`) és a Claude-nak felvett tiltó szabályok is
+   (`.claude/settings.local.json`). A Chromium a klónon kívül van, a Playwright mappájában: Windowson
+   `%LOCALAPPDATA%\ms-playwright`, macOS-en `~/Library/Caches/ms-playwright`, Linuxon `~/.cache/ms-playwright`.
+6. Az npm gyorsítótára, ha másra nem használod: `npm cache clean --force`.
+7. Ha a Node.js-t, a gitet vagy a `gh`-t csak ehhez telepítetted: Windowson `winget uninstall --id <azonosító>`
+   (`OpenJS.NodeJS.LTS`, `Git.Git`, `GitHub.cli`), macOS-en `brew uninstall node git gh`, Linuxon
+   `sudo apt remove nodejs gh git`, és a felvett apt-források a kulcsaikkal:
+   `sudo rm -f /etc/apt/sources.list.d/github-cli.list /etc/apt/sources.list.d/nodesource.sources
+   /etc/apt/keyrings/githubcli-archive-keyring.gpg /usr/share/keyrings/nodesource.gpg`. A Homebrew-t a saját
+   eltávolító szkriptjével veszed le ([brew.sh](https://brew.sh)), ha csak ehhez telepítetted.
+
+## Taking your own site down
+
+On your own installation nothing lapses and nothing locks: the site and the Studio run as long as your GitHub and
+Vercel accounts keep them, and nobody switches them off for you. To take the site down, remove what the setup made.
+You do each step yourself; Claude can walk you through them (ask it to take the site down).
+
+1. On Vercel: the site's project (Delete Project, in the project's settings) and the Blob store bound to it (the
+   Storage tab).
+2. On GitHub: the two content tokens (Settings › Developer settings › Personal access tokens › Fine-grained tokens),
+   and the Vercel GitHub app's access (Settings › Applications › Installed GitHub Apps › Vercel: remove the two
+   repositories, or uninstall the app if you use Vercel for nothing else).
+3. The two private repositories, the site's and the content's, if you no longer need the content. Download a copy
+   first if you may want it later.
+4. In Claude: the Studio's connector (Customize › Connectors), and the `aiplus-studio` plugin if you added it.
+5. On your machine, before you delete the clone's folder: the two sign-ins, with `gh auth logout` and, in the
+   clone's folder, `node scripts/setup/vercel-login.mjs --logout`. If the folder is already gone, the Vercel CLI's
+   sign-in is a file: `~/.local/share/com.vercel.cli/auth.json` on Linux, in a folder named `com.vercel.cli` on
+   Windows and macOS (not measured yet). Deleting the clone's folder also
+   removes the setup's state file (`.studio-setup/`) and the deny rules it added (`.claude/settings.local.json`).
+   Chromium sits outside the clone, in Playwright's folder: `%LOCALAPPDATA%\ms-playwright` on Windows,
+   `~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux.
+6. npm's cache, if you use npm for nothing else: `npm cache clean --force`.
+7. If you installed Node.js, git or `gh` only for this: `winget uninstall --id <id>` on Windows
+   (`OpenJS.NodeJS.LTS`, `Git.Git`, `GitHub.cli`), `brew uninstall node git gh` on macOS, and on Linux
+   `sudo apt remove nodejs gh git` plus the apt sources added and their keys:
+   `sudo rm -f /etc/apt/sources.list.d/github-cli.list /etc/apt/sources.list.d/nodesource.sources
+   /etc/apt/keyrings/githubcli-archive-keyring.gpg /usr/share/keyrings/nodesource.gpg`. Homebrew comes off with its own
+   uninstall script ([brew.sh](https://brew.sh)) if you installed it only for this.
+
+## Saját telepítés kézzel (referencia, nem telepítési út): egy oldal a saját GitHub- és Vercel-fiókodon
+
+Ez nem egy második telepítési út. A fenti beállítás lépéseit írja le kézzel, fejlesztőknek és ellenőrzéshez; a
+sorrendet, a Vercel-importot és a Blob store-t a `studio-setup` skill adja meg. Claude nélkül a lenti parancsok
+futnak, a lépések közötti ellenőrzés és a folytatás nem. Előbb a klón mappájában: `npm ci`. Enélkül a `studio:admin`
+el sem indul.
+
+A mag üzemeltető nélkül is fut egy oldalként: a kód és a tartalom két külön, saját GitHub-repóban van, a Vercel-projekt
+a sajátod. A tartalom-tárat egy finomhangolt személyes hozzáférési token (PAT) éri el. A Studio-ágra író PAT kell
+(Contents írás), a Productionre elég egy csak olvasó.
+
+**Milyen env-sorok kellenek.** A pontos listát a mag adja, környezetenként (a kimenete angol fejlesztői szöveg):
+
+    node scripts/check-env.mjs --list-line all
+
+Ez kiírja a kötelező és a választható sorokat a céljukkal és a titok-jelölésükkel, a claude.ai OAuth-kliens értékét,
+és külön azokat a sorokat, amelyek csak az üzemeltetői vonalé, és a saját telepítésen nem szabad beállítani. Egy
+`mind` hatókörű sor a Vercelben két sor: egy Production, és egy Preview a `dev` ágra. A `STUDIO_ENABLED` csak a
+Preview-n, a `dev` ágon áll, különben a Studio a nyilvános címen nyílna meg. Titkot a Vercelben `sensitive`
+típussal tárolj. A `BLOB_READ_WRITE_TOKEN` kivétel: ezt a Blob-store bekötése írja egyetlen sorba, Productionre és
+minden Preview-ágra, `sensitive` típussal, és az ellenőrzés így fogadja el.
+
+**Az env-lista ellenőrzése.** A Vercel-projekt env-listáját JSON-ban add át, soronként csak a `key`, `target`,
+`type` és `gitBranch` mezővel. Egy Vercel-tokennel így kérheted le. A token egy 0600 jogú fejléc-fájlban van, egyetlen
+`Authorization: Bearer …` sorral, így nem kerül a parancssorba, és a `jq` az értékeket eldobja, mielőtt bármi
+lemezre kerülne:
+
+    mkdir -m 700 -p ~/.cache/studio-env && umask 077
+    curl -s -H @<fejléc-fájl> "https://api.vercel.com/v10/projects/<projekt>/env" \
+      | jq '[.envs[] | {key, target, type, gitBranch}]' > ~/.cache/studio-env/env-lista.json
+
+Csapat alatti projektnél az URL végére `?teamId=<csapat-azonosító>` kell.
+
+    npm run selfhost:check -- --target preview ~/.cache/studio-env/env-lista.json
+    npm run selfhost:check -- --target production ~/.cache/studio-env/env-lista.json
+
+Csak azt nézi, hogy a sorok megvannak-e és jó helyen vannak-e, az értékeket soha nem olvassa. Egy nevet csak akkor ír
+ki, ha változónévnek látszik. Egy névként beillesztett tokent nem ismétel meg. `--json` gépi kimenetet ad, az ellenőrzés
+után pedig töröld az env-lista fájlját.
+
+**A tartalom-tár feltöltése és az első szerkesztő.** A tár elérését egy env-fájlból olvassa, amely csak a tiéd, 0600
+jogú, és nem symlink. Titkot soha ne adj át parancssori kapcsolóként.
+
+    npm run studio:admin -- seed-content --env-file <fájl> [--locales hu,en]
+    npm run studio:admin -- first-admin --env-file <fájl> --email <cím> --name <név>
+
+A `seed-content` egy üres tartalom-repóba írja a kezdő lapokat és az oldal állapotát. Ha a tár már fel van töltve,
+nem változtat semmin. A nyelveket a `--locales` vagy a `berlo.json` adja. A `first-admin` egyetlen aktív
+adminisztrátort hoz létre, és a jelszót kétszer kéri a terminálban, vagy a bemenet első sorából olvassa. Ha már van
+szerkesztő-lista, nem ír felül semmit, és megmondja, melyik paranccsal állíthatsz jelszót.
+
+**Mi megy ki az oldalról.** Minden közzétételkor egy IndexNow-értesítés a keresőknek. A Google Fonts betűi a
+buildkor, és a közösségi képek rajzolásakor futás közben. Más külső szolgáltatást a mag nem hív, amíg be nem állítod.
+
+**Claude.** A Studio a Claude-ban egyéni connectorként csatlakozik, ehhez fizetős Claude-előfizetés kell.
+
+**Kilépési kódok** (`aiplus-exit-codes v1`, a `selfhost:check` és a `studio:admin` parancsé):
+
+| Kód | Jelentés |
+|---|---|
+| 0 | rendben |
+| 1 | hiba: az ellenőrzés hiányt talált, vagy a tár nem volt elérhető |
+| 2 | használati hiba: rossz kapcsoló, olvashatatlan bemenet vagy env-fájl |
+| 4 | elutasítva: a tár állapota nem engedi, például már fel van töltve, vagy már van szerkesztő |
+| 130 | megszakítva |

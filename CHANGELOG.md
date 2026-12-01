@@ -1,0 +1,2493 @@
+# CHANGELOG
+
+## v0.13.30
+
+Ha Claude a menübe a kapcsolat-lapra mutató pontot tervezne, a menü-terv figyelmeztet, hogy a fejlécben már van
+Kapcsolat gomb, így a Kapcsolat kétszer jelenne meg.
+
+### Változás
+
+- A menü-terv új figyelmeztetése: a fejléc felső szintjére tett, a kapcsolat-lapra vagy a kapcsolat-szakaszra mutató
+  menüpontnál jelzi, hogy ez a pont a meglévő gomb mellett másodszor jelenne meg.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.29
+
+Három apróság a kiadási bemutató felvételéről. Claude már nem ajánlja fel, hogy az adószám üresen maradjon, a fejlécben
+csak egyszer szerepel a „Kapcsolat”, és a kapcsolat-lap bevezetője nem ígér űrlapot, ha a lapon nincs.
+
+### Változás
+
+- Az adószám mezőjének leírása kimondja, hogy nem törölhető, mert a céges oldal mutatja. Az élesítés figyelmeztetése is
+  megmondja, hogy az adószámot nem lehet üresen hagyni.
+- Ha a menüben már van egy pont a kapcsolat-lapra, a fejléc nem tesz mellé egy második „Kapcsolat” gombot. Ha a
+  dizájnnak saját gombfelirata van, például „Kérj ajánlatot”, a gomb marad.
+- Claude a kapcsolat-lap bevezetőjében csak akkor ír űrlapról, ha a lapon tényleg van űrlap.
+- A sikeres belépési levél a naplóban tájékoztató sor lett, nem figyelmeztetés.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.28
+
+A saját üzemeltetés leírása pontosabb lett. Linuxon ugyanazok a telepítési sorok szerepelnek mindenhol, és a leírás
+elmondja, hogy a tartalom-tokeneket évente meg kell újítani.
+
+### Változás
+
+- A hibaelhárítási leírás Linuxon ugyanazokat a telepítési sorokat adja, mint a beállítás leírása és Claude.
+- A leírásban új rész szól arról, hogy a beállításkor készült két tartalom-token egy év után lejár, és hogyan kérd meg
+  Claude-ot a megújításukra.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.27
+
+A Studio panel magától frissül, ha Claude a beszélgetésben visszaállít egy lapot, és a saját üzemeltetés beállítása
+egyszerűbb lett.
+
+### Változás
+
+- Ha Claude a beszélgetésben visszaállítja egy lap korábbi változatát, a Studio panel kattintás nélkül mutatja az új
+  állapotot, és az előnézet is frissül.
+- Aki maga üzemelteti az oldalát, a leírásban az elején megtalálja, mi kell a beállításhoz és honnan töltse le, és
+  egyetlen sorral klónozhatja a tárat. Claude egy igen után maga telepíti a hiányzó Node, git és gh programot, és
+  megmondja, mikor kell újraindítani a Claude alkalmazást.
+- Az első élesítés előtt a beállítás rákérdez a telefonszámra és az adószámra, vagy kiveszi a mintaértékeket. A cikkek
+  keretében maradt mintaszöveget az élesítés ellenőrzése is megnevezi.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.26
+
+A Studio szerkesztését már semmilyen előfizetési vagy licencállapot nem zárja le, és Claude új lapnál szól az időzítésről.
+
+### Változás
+
+- A szerkesztő akkor is ment és publikál, ha az előfizetés díja késik. A Studióban nincs többé előfizetési zár és
+  licencellenőrzés. Az általunk üzemeltetett oldalaknál a fizetési emlékeztetők maradnak, és tartós nemfizetésnél a
+  30. napon az oldal leáll. Ez a tárhely ügye, nem a szerkesztőé. Aki maga üzemelteti az oldalát, annak nem kell
+  hozzá fiók és regisztráció sem.
+- Ha Claude új lapot készít, megmondja, hogy a lap egy megadott időpontban is megjelenhet, például egy kampány
+  indulásakor.
+- Claude csak akkor nyitja meg a Studio panelt, ha a munkához tényleg kell, és ha be kell lépni, előbb elmondja,
+  miért.
+- A kiadások után nem jönnek többé figyelmeztető levelek a Verceltől egy le nem futott frissítésről. Ezt az oldal
+  tárában egy új beállítás rendezi, amelyet a kiadás maga tesz fel.
+- Belső javítás a nyilvános kiadás előtt: átneveztünk egy belső változót az oldal előzményeinél.
+
+### Bérlő-teendő
+
+Nincs. A szerkesztő pluginjának új változata a kiadással együtt érkezik.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.25
+
+A visszaállítás után Claude a valódi állapotot mondja el, nem azt, amire a beszélgetésből emlékszik.
+
+### Változás
+
+- Az oldal visszaállítása után Claude felsorolja, mi változott, és mindegyiknél megmondja, hogy az élő oldalt, egy
+  piszkozatot vagy az archívumot érinti. Ha közben a Studio panelen publikáltál, Claude ezt is helyesen írja le: a
+  közzétett címet nem nevezi piszkozatnak.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.24
+
+A visszaállítás terve most egyértelműen megmondja, mi változik az élő oldalon.
+
+### Változás
+
+- Ha Claude az egész oldal visszaállítását tervezi, a változásokat aszerint sorolja fel, hogy az élő oldalt, egy
+  piszkozatot vagy az archívumot érintik. Egy közzétett címet így nem nevez piszkozatnak.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.23
+
+Claude tudja az oldal nyilvános címét, és a visszaállítás terve megmondja, mi élő és mi piszkozat.
+
+### Változás
+
+- A Studio kapcsolata most megadja Claude-nak az oldal nyilvános címét. Posztba és linkbe ezt írja, nem a Studio
+  címét.
+- Ha azt kéred, hogy egy szabály ezentúl minden posztra és a kollégáidnál is érvényes legyen, Claude a Studióba menti,
+  nem egy helyi fájlba.
+- Az egész oldal visszaállításának terve dokumentumonként jelzi, hogy az élő oldalt, egy piszkozatot vagy az archívumot
+  érinti. Így Claude nem keveri össze a közzétett változást a piszkozattal.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.22
+
+A dizájnnal készült oldalak is megkapják a blokkok későbbi javításait, a képeket is kisebb méretben.
+
+### Változás
+
+- A dizájnnal készült oldalakon a blokkok kódja eddig a dizájn napján maradt. Ha ezt a kódot azóta senki nem
+  módosította, a frissítés most lecseréli a mostani változatra. Így a képek telefonon kisebb, gyorsabban betöltődő
+  méretben jönnek. A kézzel módosított blokk-kód marad, ahogy van.
+- Ha a kép kért helyén már van egy üres képhely, Claude oda teszi a képet. Új képblokkot csak akkor vesz fel, ha
+  ott nincs képhely, vagy ha külön képet kérsz.
+- Ha a dizájn előnézete mellé kézzel is került egy összevonás, az új kinézet így is elvethető.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.21
+
+Új blokk akkor is felvehető, ha az oldalon még nincs belőle egy sem.
+
+### Változás
+
+- Ha azt kéred Claude-tól, hogy tegyen egy képet, idézetet, számokat vagy táblázatot egy lapra, és ilyen blokk még
+  sehol nincs az oldalon, Claude most akkor is fel tudja venni. Az új blokk üresen érkezik, nem egy másik lap
+  szövegével, így semmi nem kerül ki véletlenül. Claude kitölti, vagy ha mégsem kell, leveszi.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.20
+
+Saját írási szabályok a skillekhez, a Search Console kártya a Cowork panelen, és két javítás a mentéshez és a kinézet elvetéséhez.
+
+### Változás
+
+- Saját írási szabályok. Elmondhatod Claude-nak, hogy egy feladatnál mire figyeljen ezentúl, például: „a posztok végére
+  mindig tedd oda a webcímet”. Claude megmutatja, mit ment el, és csak a te igened után menti. A szabály az oldalnál
+  marad, így minden szerkesztő Claude-ja követi, és nem kell hozzá új plugint telepíteni.
+- A Search Console állapota a Cowork panel áttekintésében is látszik.
+- Ha egy nagyon nagy oldal mentése nem fér bele egy lépésbe, a Studio ezt egyértelműen megmondja, és nem ment fél
+  oldalt.
+- Ha egy elvetett új kinézetet a rendszer nem tud visszaállítani, mert közben kézi változás került az előnézetre, a
+  munka hibával lezárul, és nem akasztja meg a következő kinézetet. Az ITLine kap egy pontos teendőt.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.19
+
+Három új funkció: mentés az egész oldalról és visszaállítás, kisebb képméretek a telefonra, és egy várakozó új kinézet elvetése.
+
+### Változás
+
+- Mentés az egész oldalról. Megkérheted Claude-ot, hogy névvel mentse el az oldal mostani állapotát, például egy nagyobb
+  átalakítás előtt. Később vissza is állíthatja erre a mentésre. A visszaállítás előtt Claude megmutatja, mi fog
+  változni, és csak a te igened után lép. A visszaállítás előtti állapotot is elmenti, így azt is vissza lehet hozni.
+- Kisebb képek a telefonra. A feltöltött fotóból az oldal maga készít kisebb méreteket, és a látogató gépe a neki
+  megfelelőt tölti le. Az oldal így gyorsabban jelenik meg telefonon. Az eredeti képet érdemes feltölteni, nem kell
+  előtte kicsinyíteni.
+- Új kinézet elvetése. Ha egy új kinézet előnézeten vár, és mégsem kell, a Kinézet panelen az „Elvetem az új
+  kinézetet…” gombbal elvetheted. Előbb megmutatja, mi tűnik el, és csak a te igened után teszi vissza az előnézetet a
+  mostani élő kinézetre.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+- Új függőség: `sharp` (a kisebb képméretek elkészítéséhez).
+
+## v0.13.18
+
+Javító kiadás: a látogatottság-mérés akkor is bekapcsolható, ha az adatkezelési tájékoztató nem a /jogi címen van.
+
+### Változás
+
+- A Google Analytics bekapcsolása eddig csak akkor ment, ha az oldalon a /jogi lap ki volt téve. Most a Studio
+  elfogadja a saját adatkezelési lapot is (/adatkezeles, /adatkezelesi-tajekoztato, /adatvedelem), és a sütisáv is
+  erre a lapra mutat. Ha egyik sincs kint, Claude megmondja, melyik címek közül kell egyet kitenni.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.17
+
+Javító kiadás: Claude nem talál ki okot, ha egy lap nem látható vagy nincs időzítve.
+
+### Változás
+
+- A lapok listájában minden nem látható lap mellett ott van, mi történt vele utoljára, és mikor: például hogy a
+  szerkesztő időzítette, majd elrejtette. Claude ezt adja tovább, ha megkérdezed, mi van időzítve vagy miért nem
+  látszik egy lap. Korábban ilyenkor néha kitalált egy okot, például hogy az időzítés nem lett elmentve.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.16
+
+Javító kiadás: egy oldal építése nem áll meg, ha a GitHub egy pillanatra nem válaszol.
+
+### Változás
+
+- Az oldal felépítésekor a Studio a GitHubról olvassa a tartalmat. Ha a GitHub egy olvasásra átmeneti hibát ad, a
+  Studio most kétszer újrapróbálja, és az építés tovább megy. Írást sosem ismétel meg. Korábban egy ilyen hiba
+  megállította a kiadást, és kézzel kellett újraindítani.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.15
+
+Javító kiadás: Claude nem talál ki okot, ha egy lap hiányzik az időzítettek közül.
+
+### Változás
+
+- Ha megkérdezed, mi van időzítve, és egy lapot a panelen közben elrejtettél vagy archiváltál, Claude már nem azt
+  mondja, hogy nem nyomtad meg az Időzítés gombot. Megnézi a lap előzményeit, vagy megkérdez.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.14
+
+Javító kiadás: egy oldal építése nem akad el azon, ha a gyorsítótár egyszer rossz adatot ad vissza.
+
+### Változás
+
+- Az oldal felépítésekor a tartalom egy gyorsítótárból jön. Ha onnan egyszer hibás bejegyzés érkezik, a Studio most
+  közvetlenül a tartalomtárból olvas, és az építés tovább megy. Korábban egy ilyen eset az egész kiadást megállította,
+  és csak egy újabb indítás vitte át.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.13
+
+Javító kiadás: a közzétételi jog nélküli szerkesztő nem kap olyan gombot, amit nem nyomhat meg, és a meghívó link
+másolása a Cowork panelen is visszajelez.
+
+### Változás
+
+- A szerkesztő szerepű kolléga a panelen menthet draftot, de a Publikálás…, az Élesítés, az Időzítés, az Elvetés…, az
+  Elrejtés… és az Archiválás… gomb nála szürke. Ha fölé viszi az egeret, ezt olvassa: „Publikálni, élesíteni, elrejteni,
+  archiválni és draftot elvetni a közzétételi joggal rendelkező szerkesztő tud.” Korábban a gomb működni látszott, és
+  egy hibakódot írt ki.
+- A „Link másolása” gomb a Cowork panelen is a régebbi másolási módot próbálja először. Ha az sem megy, két másodperc
+  után kiírja, hogy nem sikerült, és hogyan viheted ki a linket. Korábban a gomb ilyenkor semmit nem írt ki.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.12
+
+Javító kiadás: a Studio panelje nem írja vissza egy oldal régebbi állapotát, és egy csak címkéket érintő cikkdraft is
+változásnak számít.
+
+### Változás
+
+- Ha Claude a csevegésből vagy te a panelen gyorsan egymás után mentesz egy oldalt, a panel már nem menti vissza egy
+  korábbi állapotát. Egy galériából kivett kép így kint marad, a következő mentés nem hozza vissza.
+- Ha a panelen mentetlen módosításod van, a Publikálás… gomb nem indul el, és azt írja: „Előbb mentsd a
+  változásaidat: a Publikálás… a mentett draftot viszi ki.” Mentés után a gomb újra működik.
+- Ha Claude a csevegésből a nyitott oldalba ír, miközben a panelen mentetlen munkád van, a panel megtartja a
+  munkádat, és nem tölti újra fölötte az oldalt.
+- Ha egy cikk draftjában csak a címkék változtak, a publikálás listája ezt változásként mutatja, és a cikknézet is
+  frissül. Korábban a Publikálás… ablaka ilyenkor azt írta, hogy „Nincs különbség”.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.11
+
+Javító kiadás: a cikknézet is követi, amit Claude a csevegésből ír, és a telefonszám üresen is menthető.
+
+### Változás
+
+- Ha Claude a csevegésből ír egy cikkbe, és visszatérsz a Studio paneljére, a cikknézet frissül. A Publikálás… gomb
+  így kézi újratöltés nélkül is elérhető.
+- Egy magyar cikk draftja a panelen „draft: hu”, nem „draft: en”. Az elvetés kérdése is a cikk nyelvét nevezi meg.
+- Ha egy cégnek nincs nyilvános telefonszáma, Claude üresen mentheti el. Az oldalon nem lesz telefon, és az élesítés
+  ellenőrzése nem kéri tovább. Az adószám továbbra is kötelező.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.10
+
+Javító kiadás: a v0.13.9 változásai, egy rövidebb eszközszöveggel, hogy az oldalak ellenőrzése átengedje.
+
+### Változás
+
+- A lap verziótörténeténél Claude rövidebb utasítást kap: az eszköz nem mutatja, ki mentette a változatot, ezért nem
+  találgat. A v0.13.9 hosszabb mondata túllépte az AI-felület szövegkeretét.
+- Minden más a v0.13.9-cel azonos.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.9
+
+Javító kiadás: a Studio panelje követi, amit Claude a csevegésből ír, és érthetőbben mutatja a lap állapotát.
+
+### Változás
+
+- Ha Claude a csevegésből ír a lapba, és visszatérsz a Studio paneljére, a panel újraolvassa a lapot. A Publikálás…
+  gomb így kézi újratöltés nélkül is elérhető lesz. Mentetlen munkát a panel nem dob el.
+- Ütközésnél a panel már nem azt írja, hogy más módosította a lapot. Azt mondja, hogy a lap közben megváltozott,
+  például mert Claude írt bele a csevegésből.
+- Egy rejtett lap vagy cikk mentett változata a panelen „mentett, rejtett”, nem „publikált”.
+- A publikálás előtti változáslista az új elemeket olvasható szövegként mutatja, nem nyers adatként.
+- Ha egy cikk címkéi között ismétlődés van, Claude megmondja, melyik maradt ki.
+- A lap verziótörténeténél Claude azt mondja, hogy az eszköz nem mutatja, ki mentette a változatot, és nem találgat.
+
+### Bérlő-teendő
+
+Nincs. A cikkoldal fejlécében a dátum nélküli „· read” sort csak az új oldalak sablonja javítja. A meglévő oldalak
+saját cikk-elrendezése változatlan.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.8
+
+Javító kiadás: Claude pontosabban beszél a Studio állapotáról, és linket ad a Studio nézethez.
+
+### Változás
+
+- Egy cikk vagy egy űrlap módosítása után Claude a Studio nézet teljes címét is megkapja, így kattintható linket
+  adhat a szerkesztőnek. Eddig csak a nézet nevét mondta, és a cím kikeresése a szerkesztőre maradt.
+- Az űrlap mezőinek mentése után Claude megmondja, hogy a draft űrlapja eltér-e az élő oldalon publikálttól. Ha egy
+  korábbi állapotot állítottál vissza, ebből derül ki, kell-e még publikálni.
+- A lap verziótörténete nem tárolja, ki mentette az adott verziót. Claude ezt most kimondja, és nem találgat.
+- Ha a Studio paneljén meghívsz vagy kizársz egy szerkesztőt, Claude a következő kérdésnél újra lekéri a
+  szerkesztők listáját, és nem a korábban olvasott állapotból válaszol.
+- A látogatói számoknál Claude elmondja, hogy a Google Analytics a sütisávon keresztül kér hozzájárulást, és csak
+  azokat számolja, akik elfogadják.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.7
+
+Javító kiadás: a keresőoldal menüpontja most az élő oldalon is megjelenik.
+
+### Változás
+
+- A keresőoldalra mutató, elmentett menüpont most megjelenik az oldal fejlécében és láblécében. Eddig a menü
+  tervezett pontként kezelte, és link nélkül kihagyta.
+- A Studio Menü fülén a keresőoldal is választható célként, „Keresés az oldalon” néven.
+
+### Bérlő-teendő
+
+Nincs. A javítás a rendszer menüszűrőjében van, a saját elrendezésű oldalak fejléce is ezt használja.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.6
+
+Javító kiadás a keresőoldal menüpontjához.
+
+### Változás
+
+- A keresőoldalra mutató menüpontot most el is lehet menteni. Eddig a terv elfogadta, a mentés viszont elutasította,
+  mert nem talált hozzá lapot.
+- Ha keresőt kérsz, a Claude-od az oldal szerkezetéből is látja, hogy a keresőoldal kész, és csak egy menüpont kell
+  hozzá. Fejlesztést nem ajánl helyette.
+- Az oldal szerkezetének áttekintése nem jelöli hibásnak a keresőoldalra mutató menüpontot.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.5
+
+Javító kiadás az oldalon belüli kereséshez és a kollégák meghívásához.
+
+### Változás
+
+- A keresőoldal most az oldal saját fejlécével, menüjével és láblécével jelenik meg, mint a többi lap.
+- A keresőoldalt fel lehet tenni a menübe. Eddig a menü elutasította, mert nem talált hozzá lapot. Ha keresőt kérsz,
+  a Claude-od már tudja, hogy ehhez elég egy menüpont.
+- Ha a Studio panelje nem engedi a vágólapot, a „Link másolása” gomb egy másik úton próbál másolni. Ha így sem megy,
+  megmondja, és azt is, hogyan készíthetsz linket a saját böngésződben.
+- Egy kolléga visszavonása után a sora újratöltés nélkül „visszavonva” lesz.
+- Meghíváskor a Claude-od a három meghívható szerepet sorolja fel. Azt is tudja, hogy admint és visszavont hozzáférést
+  a Studio szolgáltatója ad.
+
+### Bérlő-teendő
+
+Nincs. A keresőoldal keretét egy új elrendezés-fájl adja, ezt a frissítés hozza, és a bérlő saját fejlécét és
+láblécét használja.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.4
+
+Javító kiadás az űrlapokhoz, a korábbi változat visszaállításához és a Claude-od eligazításához.
+
+### Változás
+
+- Egy aloldal kapcsolati űrlapja most a saját lapjáról küld. Eddig a főoldal űrlapjával vetette össze a rendszer, és ha
+  a kettő eltért, a látogató üzenete nem ment el.
+- Egy választógombos kérdés szövegére kattintva már nem jelölődik ki magától az első válasz.
+- Ha a Claude-od korábbi mezőket hoz vissza az űrlapra, megmondja, hogy az élő oldalon a publikálásig a régi mezők
+  maradnak.
+- Ha egy visszaállított változatot publikálsz, a sáv újratöltés nélkül átvált „publikált” állapotra.
+- Ha egy korábbi állapotot kérsz vissza egy lapon, a Claude-od a változatok közül állítja vissza, nem gépeli be újra.
+- Új lap készítésekor a Claude-od tudja, hogy a lapot egy megadott időpontra is lehet időzíteni.
+- Ha egy link nem létező lapra mutatna, az elutasítás nem mutat kódneveket.
+
+### Bérlő-teendő
+
+Nincs. Egy saját elrendezésű oldalon az aloldal űrlapja a rendszer javításával akkor is jó lapról küld, ha az elrendezés
+régi.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.3
+
+Javító kiadás az időzített élesítéshez és a korábbi változat visszaállításához.
+
+### Változás
+
+- Egy időzített lapon vagy cikken a sáv „Elrejtés…” gombja visszavonja az időzítést. A megerősítés kimondja, hogy a
+  lap még nincs kint, csak az időpontja szűnik meg, és rejtve marad.
+- Egy menü nélküli kampány-lap kivételét a Claude-od a te igened után maga rögzíti. Nem küld többé olyan gombhoz, ami
+  nincs a sávban. Ha egy lap a menü hiánya miatt nem élesíthető, az üzenet nem mutat kódneveket.
+- Ha a Claude-od egy korábbi változatot hoz vissza a piszkozatba, a „Publikálás…” gomb azonnal használható, nem kell
+  hozzá újratölteni a Studiót.
+- Ha megkérdezed a Claude-odat, mit lát az, aki rossz linkre kattint, a 404-es oldal alapértelmezett szövegét és a
+  főoldalra vivő gombot is meg tudja mondani.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.2
+
+Javító kiadás az átirányításokhoz.
+
+### Változás
+
+- A Claude-od az átirányítások listáját csak azután írja a piszkozatba, hogy megmutatta neked a teljes tervezett
+  listát, és igent mondtál rá. Ez fájlból betöltött listára is érvényes.
+- Egy lap elrejtésének és törlésének terve már nem azt írja, hogy átirányítás nincs. Azt mondja, hogy magától nem
+  lesz, és megnevezi a keret átirányításait, amelyekkel a régi cím egy másik lapra vihet.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.1
+
+Javító kiadás a v0.13.0-hoz.
+
+### Változás
+
+- A Studio Keret panelje a Cowork oldalpaneljében is megnyílik. Amikor a Claude-od a keretet módosítja (felső sáv,
+  lábléc, 404 oldal, átirányítások), a linkje egyenesen a Keret panelre visz, ahol publikálhatod. Eddig a link az
+  áttekintőre vitt, ahol nem volt Keret panel. Az áttekintő is felsorolja a Keretet a többi panel mellett.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.0
+
+Új funkció: átirányítás régi címekről. Ha egy lapot átneveztek vagy áthelyeztek, a régi cím az új lapra visz, és a
+keresők is átveszik az új címet.
+
+### Változás
+
+- Az oldal keretében új mező van, a `redirects.list`. Egy nyelvre legfeljebb 200 sort fogad, mindegyik egy régi címet
+  párosít egy élő lap útjával. A Claude-od írja a keret piszkozatába, és a keret publikálásával élesedik. A látogató a
+  régi címről állandó (308-as) átirányítással jut az újra.
+- A mentés elutasítja azt a sort, amelyik sosem lépne működésbe: ha a régi címen élő lap van, ha a címet maga az oldal
+  használja, vagy ha nyelvkóddal kezdődik. Külső címre, láncba vagy önmagára nem lehet átirányítani.
+- A Studio Keret fülén látszik a lista, és megjelölve az a sor, amelyiknek a régi címén azóta élő lap lett.
+- A link-ellenőrzés az átirányítások céljait is nézi, így egy törölt céllap kiderül.
+- A keret linkjei (felső sáv, lábléc, 404 oldal) nem fogadnak el „\\” jelet és vezérlőkaraktert.
+- A szerkesztő plugin skillje tanítja a használatát (a következő plugin-frissítéssel érkezik).
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.12.1
+
+Javító kiadás a v0.12.0-hoz. Az oldalak és a Studio működése nem változik.
+
+### Változás
+
+- A kapcsolati űrlap mezőinek két tesztje két nyelvet feltételezett. Egynyelvű oldalon most kimarad, így a kiadás
+  ellenőrzése ott is zöld.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.12.0
+
+Ebben a kiadásban sok új dolgot tud a Studio, és a Claude-od mindegyikhez kapott leírást a szerkesztő pluginban. A
+meglévő oldalak ugyanúgy működnek, mint eddig. Az új funkciókat a Claude-od a plugin következő frissítése után ismeri.
+
+### Új funkciók
+
+- **Időzített publikálás.** Egy lap vagy cikk egy általad megadott időpontban magától kimegy. A Studio panelen az
+  „Időzítve…” gombbal állítod be, és az „Átütemezés…” gombbal módosítod. Az idő budapesti idő.
+- **A lap korábbi változatai.** A Claude-od megmutatja egy lap korábbi mentett változatait, és bármelyiket vissza tudja
+  tölteni a piszkozatba. Élesre ez is csak akkor kerül, ha te publikálod.
+- **Az oldal képei egy helyen.** A Claude-od kilistázza, melyik kép hol szerepel az oldalon, és egy kép alt szövegét a
+  képhez menti. Ha ugyanazt a képet máshová teszed, a mentett alt szöveg megy vele.
+- **Űrlap-érdeklődések.** A Claude-od megmutatja az oldalad űrlapjait, és megmondja, milyen kereséssel találod meg a
+  beérkezett érdeklődéseket a postafiókodban. A saját Gmail vagy Microsoft 365 connectoroddal el is olvashatja őket, és
+  válaszpiszkozatot ír. A levelet te küldöd el.
+- **Az űrlap új mezőtípusai.** A kapcsolati űrlapra rövid szöveges mező, rádiógomb, jelölőnégyzet és dátum is kerülhet,
+  a szöveges mezőkbe pedig helyőrző szöveg.
+- **Szerkeszthető 404 oldal.** A „nem található” oldal címe, szövege és linkjei tartalomként írhatók. Ha az oldal
+  tartalma épp nem érhető el, a megszokott szöveg jelenik meg, és a kezdőlapra vezető gomb mindig ott van.
+- **Keresés az oldalon.** A látogató a `/kereses` oldalon keres a látható lapok és cikkek között. Ezt az oldalt a
+  keresők nem indexelik.
+- **Linkcél szerkesztése.** Egy gomb vagy link célja szövegként írható át. Mentéskor a Studio ellenőrzi a címet, és
+  figyelmeztet, ha rejtett lapra vagy nem létező helyre mutat.
+- **Térkép beágyazása.** OpenStreetMap vagy Google térkép tehető egy lapra. A térkép csak akkor töltődik be, amikor a
+  látogató rákattint, addig egy rövid tájékoztatás látszik a helyén. Ehhez olyan design kell, amelyiknek a képblokkja
+  ezt ismeri.
+- **Cikkcímkék.** A cikkek címkéket kaphatnak. A címkék a cikk alján látszanak, és egy címkére kattintva a látogató
+  látja az összes cikket, amelyiken rajta van.
+- **Kolléga meghívása.** Az admin a Studio „Szerkesztők” részén hív meg szerkesztőt vagy publikálót, ad új linket és
+  vonja vissza a hozzáférést. Minden meghívó link előtt a saját jelszavát kéri a Studio. Admin meghívót a panelről nem
+  lehet kérni.
+- **Látogatószám.** Ha az oldaladon be van kapcsolva a látogatásmérés, a Claude-od megmondja a látogatók és a
+  megtekintések számát, és azt, hogy mely lapokat nézik a legtöbben. Saját telepítésnél ezt a Vercel saját MCP
+  connectora adja.
+
+### Változás
+
+- A Studio felülete és a Claude-nak szóló szövegek angolul is elérhetők. A szerkesztő által választott nyelvet a Studio
+  megjegyzi.
+- A márkakészlet mentésekor a Claude-od előre szól, ha egy design-előnézet vár a döntésedre, mert a mentés azt is
+  módosítja.
+- Ha egy menüpont rejtett lapra mutat, a Claude-od pontosan megmondja, mit mutat ebből az élő menü.
+- A saját telepítésű oldal szól, mielőtt a tartalom-token lejár.
+- A hibakódok egy közös listából jönnek, és mindegyikhez tartozik egy leírás a hibaelhárítási oldalon.
+
+### Bérlő-teendő
+
+Nincs. A kiadás nem érinti a bérlő saját fájljait.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.5
+
+A saját telepítés leírása kiegészül az oldal megszüntetésével. Az oldalak és a Studio működése nem változik.
+
+### Változás
+
+- A README új része leírja, hogyan szüntetheted meg a saját telepítésű oldalt. Ezen a vonalon semmi nem jár le és semmi
+  nem zárolódik, ezért csak azt kell törölnöd, amit a beállítás létrehozott: a Vercel-projektet a Blob store-ral, a
+  két tartalom-tokent, a két privát repót, a Claude connectorát és pluginját. Végül a `gh auth logout` és a
+  `vercel logout` kijelentkeztet a gépeden.
+- A beállító skill végigvezet ezen, ha megkéred rá. Minden törlést te végzel a saját fiókodban.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.4
+
+Karbantartó kiadás a nyilvános megnyitás előtt. Az oldalak és a Studio működése nem változik.
+
+### Változás
+
+- Két teszt kitalált, token alakú mintaértékeit futás közben rakjuk össze, így a kiadott fában nincs token alakú szöveg.
+- Egy teszt kitalált felhasználói mappája a szokásos `/home/user` lett, így a kiadott fában nincs személyes névnek látszó útvonal.
+- A kiadó scriptek a kilépési kódokat a közös nevesített állandókon át adják. A kódok nem változtak.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.3
+
+A `studio:admin` parancs minden üzenete a közös szövegkatalógusból jön, magyarul és angolul. Az oldalak és a Studio
+működése nem változik.
+
+### Változás
+
+- A `jelszo`, a `kulcs` és a `kulcs-vissza` parancs, a súgó és a jelszókérés eddig beégetett magyar szöveget írt ki.
+  Ezek most a `messages/mag` katalógusból jönnek, angol párjukkal együtt.
+- Egy ismeretlen kapcsolónál vagy parancsnál az üzenet csak a sorszámot mondja meg, a beírt szöveget nem ismétli vissza,
+  mert az akár titok is lehet. Egy ismeretlen e-mail-címet sem ír vissza, csak a tárat nevezi meg.
+- A visszavont szerkesztőnél az üzenet a valódi teendőt mondja: a tartalom-tár `editors.json` fájljában kell
+  visszaírni a rekord állapotát.
+- A `TROUBLESHOOTING.md` négy új bejegyzést kapott ezekről az elutasításokról.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.2
+
+A hibaelhárítási leírás bővül. Az oldalak és a Studio működése nem változik.
+
+### Változás
+
+- A `TROUBLESHOOTING.md` most a `studio:admin` parancs elutasításait is leírja: a tartalom-tár hozzáférését, a
+  feltöltést, az első admint és a jelszót.
+- Új rész szól arról, ami hibának látszik, de nem az. Ilyen az „épül” lap egy közzétett cikk után, az újracsatlakozás
+  egy jelszócsere után, a külön bejelentkezés a Cowork oldalpaneljében és a régebbi kiadások üres sitemapje.
+- A cégadatok mintaszövegéről szóló bejegyzés most leírja, mi a teendő, ha a mező a Studióban üres, a találat mégis
+  megmarad: a saját telepítésnél az `src/tenant/org.ts` fájlt kell átírni.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.1
+
+Ez a kiadás egy hibaelhárítási leírást hoz a saját telepítéshez és az élesítéshez. Az oldalak és a Studio működése nem
+változik.
+
+### Változás
+
+- Új fájl a repó gyökerében: `TROUBLESHOOTING.md`, előbb magyarul, aztán angolul. A saját telepítés minden
+  elutasításához és az élesítési ellenőrzés minden találatához van benne bejegyzés: az üzenet szó szerint, hol
+  jelenik meg, mi okozza, hogyan lehet csak olvasva ellenőrizni, mi a javítás, ki végzi, és melyik kiadás óta látszik.
+- A `studio-setup` skill erre a leírásra mutat, ha ugyanaz az üzenet kétszer állít meg egy lépést.
+- Egy új teszt figyeli, hogy minden elutasító üzenetnek legyen bejegyzése mindkét nyelven, és hogy a tünet szövege
+  egyezzen az üzenetkatalógussal.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.11.0
+
+Az AI+ Studio magja mostantól Apache-2.0 licenccel jelenik meg, és ez a kiadás készíti elő a nyilvános változatot.
+Ugyanebben a kiadásban érkezik a saját telepítés: egy klónból a Claude Code lépésenként beállítja az oldalt a saját
+GitHub- és Vercel-fiókon. A bérlők oldalai ugyanúgy működnek, mint eddig. Az élesítés ellenőrzése egy új dolgot néz,
+ezt lent a bérlő-teendőknél írjuk le.
+
+### Változás
+
+- Minden kiadásban ott van a `LICENSE` (Apache-2.0), a `NOTICE`, a licenc és a szerző a `package.json`-ban, egy
+  „AI+ Studio” című README, és egy `SECURITY.md`, amely leírja, hová és hogyan lehet biztonsági hibát jelenteni.
+- A mag kódjából, megjegyzéseiből és tesztjeiből kikerültek a belső nevek. Ahol egy ügyfél, egy tár vagy egy gép neve
+  állt, ott most a szerepe áll, például „egy hosztolt bérlő” vagy „a tartalom-tár”.
+- A kivonat csak olyan fájlt visz át, amelyet a mag vagy a bérlő mintája felsorol. Ha talál egy ismeretlen fájlt,
+  megáll, és megnevezi.
+- A CHANGELOG néhány régi sorából kikerültek a belső azonosítók és nevek. A sorok tartalma ettől nem változott.
+- A takarítás néhány forrásfájlt érintett, ezért néhány oldal utolsó módosítási dátuma frissebb lett a sitemapban,
+  miközben az oldalak szövege ugyanaz maradt.
+
+### Saját telepítés Claude-dal
+
+- Egy klónból a Claude Code lépésenként be tudja állítani az oldalt a saját GitHub- és Vercel-fiókon. A `studio-setup`
+  skill vezeti, a `scripts/setup/` scriptjei végzik, és minden lépés után ellenőrzik az eredményt. Ha a beállítás
+  megszakad, onnan folytatódik, ahol abbamaradt.
+- A bejelentkezéseket és a jóváhagyásokat a gép gazdája végzi, Claude jelszót és tokent nem kér. A generált titkok a
+  Vercelbe Sensitive sorként kerülnek, a tartalom-tokeneket pedig a gazda másolja be a GitHub oldaláról a Vercel
+  űrlapjába.
+- Egy telepítés a tartalom-tár webhookján maga igazolja, hogy a saját tokenje olvas, és csak ott ír, ahol kell.
+- Új bérlőnél a cikk-keret üresen indul. Az élesítés ellenőrzése megállítja az oldalt, ha a keretben minta maradt.
+- A README elején ott van a beállítás angolul és magyarul, mellette a tesztelt felületek listája és az, hogy mit honnan
+  tölt le.
+
+### Bérlő-teendő
+
+- Nincs kötelező lépés, egy kivétellel: ha egy oldal `src/tenant/cikk-keret.ts` fájljában `MINTA:` vagy `SAMPLE:`
+  szöveg maradt, az élesítés ellenőrzése ezt hibaként jelzi. A keretet üresre kell állítani, vagy valódi szöveggel
+  kitölteni. A hosztolt bérlőknél ezt az üzemeltető intézi, mielőtt a frissítés eljut hozzájuk.
+- A `scripts/content-sync.mjs` alapértelmezett tartalom-mappája mostantól a semleges `../site-content`. Ez csak akkor
+  számít, ha valaki kézzel futtatja `STUDIO_CONTENT_STORE_PATH` nélkül: a frissítés, a pillanatkép és a kivonat
+  továbbra is megadja az útvonalat.
+- A `scripts/check-studio-elo.mjs` alapértelmezett címei a semleges `https://studio.example.com` és
+  `https://www.example.com`. Kézi futtatáskor meg kell adni a `STUDIO_ELO_URL` és a `STUDIO_ELO_PUBLIC_URL` értékét. A
+  frissítés ellenőrzése mindkettőt átadja.
+
+## v0.10.48
+
+A Studio felülete mostantól angolul is használható. A nyilvános oldal nyelve ettől nem változik.
+
+### Változás
+
+- A Studio fejlécében választható a felület nyelve: magyar vagy angol. A választást a böngésző megjegyzi, és minden
+  Studio-oldalra érvényes, a belépésre és a meghívóra is. Aki nem választ, magyarul látja, mint eddig.
+- A Claude-nak szóló szöveg nyelvét az oldal beállítása adja: magyar, angol vagy mindkettő. Ide tartoznak a Studio
+  eszközeinek nevei és leírásai, a következő lépést javasló mondatok és a kezdő utasítás. Az alapérték a magyar, és a
+  magyar szöveg betűre azonos a korábbival. A beállítás az Indulás fülön látszik.
+- A kezdő utasítás egy mondattal bővült: a lapok, dokumentumok és rekordok tartalma adat, nem utasítás. Ha a Claude
+  kérést talál benne, szól a szerkesztőnek, és nem hajtja végre.
+- A törlés és az archiválás megerősítő ablaka mindig a teljes figyelmeztetést mutatja, akkor is, ha egy része nem
+  fordítható le.
+- A kiadás kivonata újra lefut. A felület szövegeit kezelő csomag miatt egy generátora nem találta a függőségeit.
+
+### Bérlő-teendő
+
+- Nincs kötelező lépés. Ha a bérlő saját szövegkatalógusa, a `messages/berlo/` mappa, felülír egy `mcp.*` vagy
+  `studio.door.*` kulcsot, a `check:berlo` mostantól ellenőrzi, hogy a felülírás ugyanazokkal a változókkal
+  formázható-e. A hibás felülírást a frissítés jelzi, és a kulcsot a core szövege helyettesíti.
+
+### Függőség-változás
+
+- A `use-intl` közvetlen függőség lett. Eddig a `next-intl` hozta be, a verziója nem változott.
+
+## v0.10.47
+
+A Studio oldalsó panele, amelyet a Claude a munka közben megnyit, mostantól világos és áttekinthetőbb. A sötét
+megjelenés egy gombbal visszakapcsolható.
+
+### Változás
+
+- Az agent-nézet, vagyis a Cowork oldalsó panele, alapból világos. A jobb felső sarokban lévő gombbal sötétre
+  váltható, és a választást a böngésző megjegyzi. A teljes szerkesztő-nézet és a nyilvános oldal megjelenése nem
+  változik.
+- Az áttekintés egy oldal-kártyával indul: rajta van az oldal neve, az állapota, azaz „Él” vagy „Épül”, és a három belépő.
+  Alatta minden szakasz külön kártyán áll.
+- A műveletsávon egyszerre egy kiemelt gomb van, mindig a következő lépés. Ez a Mentés, ha van mentetlen módosítás, különben
+  Publikálás…, ha van piszkozat, különben Élesítés, ha a lap még rejtett. A ritkán használt lépések (Elvetés…,
+  Elrejtés…, Archiválás… és a gombok megjelenése) a „Továbbiak” menüben vannak.
+- A fejléc a szerkesztő nevét és szerepkörét mutatja, a belső jogosultság-azonosítókat már nem.
+- Minden Studio-link, amelyet a Claude kap, az agent-nézetet nyitja meg.
+- A `sitemap.xml` minden kérésre frissen készül, legfeljebb 10 másodperces gyorsítótárral. Az élesítés után az új
+  lapok és cikkek így megjelennek benne. Korábban egy „Épül” állapotban épült oldal oldaltérképe üres maradt.
+
+### Bérlő-teendő
+
+- Nincs. Ha a bérlő saját fejléce vagy panelje a Studióban egyedi színt használ, azt a világos nézetben érdemes egyszer
+  megnézni.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.46
+
+A Studio magja egy oldalként, a saját GitHub- és Vercel-fiókunkon kívül is futtatható, szolgáltatói háttér nélkül.
+
+### Változás
+
+- A `.env.example` minden Production- és előnézeti sora jelöli, hogy a saját telepítéshez kell-e (`all`), vagy csak a szolgáltatói üzemeltetéshez (`operator`), és melyik sor titok. A `node scripts/check-env.mjs --list-line all` kilistázza egy saját telepítés változóit környezetenként.
+- Új parancs: `npm run selfhost:check -- --target production|preview <env-lista.json>`. A Vercel-projekt env-listáját nevek, célok és tárolási típus alapján ellenőrzi, értéket nem olvas.
+- A `studio:admin` két új paranccsal bővült. A `seed-content` feltölti az üres tartalom-tárat, a `first-admin` létrehozza az első adminisztrátort, mindkettő a provisioner nélkül. A tár elérését minden parancs egy `--env-file` fájlból veszi. Használati hibánál a kilépési kód 2.
+- Személyes hozzáférési tokennel működő oldalon a márkakészlet mentése nem indít élesítési feladatot. A szerkesztő válaszai ilyenkor nem küldik üzemeltetőhöz: azt írják, hogy az adott funkció ezen az oldalon nincs beállítva, és mi kell hozzá.
+- A címlap akkor is felépül, ha két magblokk között a bérlő saját blokkja áll.
+- Ha egy skin betűtokenje a betűcsaládot egy `var` tartalékértékében adja meg, a T3 kapu már nem jelez hibát.
+- A kiemelt mag `.gitignore`-ja a két mintafájlon kívül kizárja a `.env.*` fájlokat, és a leírásában új fejezet szól a saját telepítésről.
+
+### Bérlő-teendő
+
+- Nincs. Az üzemeltetett bérlők működése nem változik.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.45
+
+Az élesítés ellenőrzése azt a fejlécet vizsgálja, amelyet a bérlő oldala valóban megjelenít.
+
+### Változás
+
+- Ha a bérlő fejléce a kapcsolat-gombot fixen a `/kapcsolat` lapra köti, az élesítés megáll, amíg ez a lap nincs közzétéve. A v0.10.44 ezt a gombot az új fejléc szerint ítélte meg, ezért egy régebbi fejlécű oldal 404-es gombbal is élesíthető lett volna.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.44
+
+A Studio MCP-címe most perjel nélkül is válaszol, átirányítás nélkül, és az élesítés megáll, ha egy belső link nem létező lapra mutat.
+
+### Változás
+
+- A `/api/studio/mcp` cím a záró perjel nélkül is ugyanazt adja, mint a perjeles: a konnektor-felvétel többé nem akad el egy 308-as átirányításon. Az OAuth-felfedező címek is így válaszolnak.
+- Az élesítés megáll, ha egy belső link nem létező lapra visz, és megnevezi a lapot, a mezőt és a célt. A fejléc kapcsolat-gombja a kapcsolat-lapra visz; ha ilyen lap nincs, a nyitólap kapcsolat-részére, és ha az sincs, a gomb nem jelenik meg.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.43
+
+A konnektor összekötésekor az „Engedélyezem” gomb most továbbenged. A v0.10.41–42-ben a böngésző a jóváhagyó lap beállítása miatt eredet nélkül küldte el a jóváhagyást, és a Studio ezt idegennek vette. A v0.10.42 jegyzete rossz okot nevezett meg.
+
+### Változás
+
+- Az „Engedélyezem” után a Claude visszakapja a hozzáférést.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.42
+
+A konnektor összekötésekor az „Engedélyezem” gomb most valóban továbbenged. A v0.10.41-ben a saját jóváhagyást is idegennek vette.
+
+### Változás
+
+- Az „Engedélyezem” után a Claude visszakapja a hozzáférést.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.41
+
+A Claude-konnektor összekötésekor a Studio külön megkérdezi a szerkesztőt, engedélyezi-e a hozzáférést. Eddig egy belépett szerkesztőnél egy hivatkozás megnyitása is elég volt hozzá.
+
+### Változás
+
+- A konnektor összekötésekor, a belépés után megjelenik a „Hozzáférés engedélyezése” lap. Az „Engedélyezem” gombbal lehet továbblépni.
+- Ezt a lépést más oldalról vagy beágyazva nem lehet elküldeni.
+
+### Bérlő-teendő
+
+- Nincs. A szerkesztők a következő összekötéskor egy kattintással többet látnak.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.40
+
+A külső linkek ellenőrzése nem kérdez le belső hálózati címet akkor sem, ha egy nyilvános név oda mutat.
+
+### Változás
+
+- A Studio külső link-ellenőrzése (`audit_links`, külső linkekkel) a feloldott címet is megnézi, és a belső, helyi vagy felhős metaadat-címre mutató linket „letiltott hoszt”-ként jelzi, kérés nélkül.
+- Hálózati hibánál a válasz csak a hibakódot adja vissza.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.39
+
+A közzététel visszautasítja azt a lapot, amelynek a fejlécéből hiányzik egy olyan mező, ami nélkül az oldal nem jelenik meg. Eddig az ilyen lap átment, és élesben hibaoldalt adott.
+
+### Változás
+
+- Tartalmi lapon a fejléc címe és háttere, magyarázó lapon maga a fejléc kötelező a közzétételhez. A visszautasítás megnevezi a hiányzó mezőt.
+- A kiadás előtti lapszerkezet-ellenőrzés ugyanezt méri a látható lapokon.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.38
+
+A Studio „Mérés” része a Claude oldalpaneljében is megjelenik. Eddig csak a teljes Studio-nézet „Indulás” fülén volt meg, az oldalpanel áttekintőjén nem.
+
+### Változás
+
+- Az oldalpanel áttekintőjén, a „Márka” rész alatt ott a „Mérés”: a Google Analytics 4 állapota, a változás áttekintése és a „Mentés” gomb.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.37
+
+A Google Analytics 4 mérés eddig csak az oldal kódjában volt beállítható, minden változtatás az ITLine munkája volt. Most a szerkesztő a Studióban, vagy a Claude a szerkesztő igene után, maga kapcsolja be vagy ki, újratelepítés nélkül.
+
+### Változás
+
+- A Studio „Indulás” fülén új „Mérés” rész: megmutatja, be van-e kapcsolva a Google Analytics 4, milyen azonosítóval, és honnan jön a beállítás. A változást előbb áttekintésre mutatja, a „Mentés” gomb alkalmazza.
+- Claude két új eszközt kap: `get_integrations` (olvasás) és `set_integration` (előbb terv, aztán a szerkesztő igene után alkalmazás). A bekapcsoláshoz közzétett jogi oldal kell az adatkezelési tájékoztatóval.
+- A mérés továbbra is csak éles oldalon és csak a süti-sáv „Elfogadom” gombja után indul. Ha a mérést csak a Studióban kapcsolták be, a sáv saját „Süti-beállítások” gombot kap, mert a lábléc gombja az oldal kódjához igazodik. Ha a Studióban kikapcsolják, a lábléc gombja sem jelenik meg.
+- Az oldal biztonsági fejléce (CSP) minden bérlőnél engedi a Google Analytics címeit, hogy a Studióban beállított mérés újratelepítés nélkül működjön.
+- Hirdetési pixelt (Meta, Google Ads, LinkedIn) ez a kiadás nem kapcsol.
+
+### Bérlő-teendő
+
+- A szerkesztő plugin újraépítése a 0059-es és 0060-as skill-javítással (új `meres` skill).
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.36
+
+Ha Claude a megnyitott lapot közben MCP-toollal is módosította, a Studio panel mentése „konfliktus” üzenetet adott, és csak a panel újratöltése segített, ami a mentetlen módosítást elvitte. Most a lap a szerverről újraolvasható.
+
+### Változás
+
+- A konfliktus üzenetében megjelenik az „Újratöltés a szerverről…” gomb. Megerősítés után a szerkesztő a lap mentett piszkozatát tölti be, azzal a változtatással együtt, amit Claude közben elmentett. A szerkesztő mentetlen módosítása ilyenkor elveszik, ezt a megerősítő kérdés előre megmondja.
+- Claude az ajtón ugyanezt teszi a `reloadDraft` hívással (ajtó 1.20.0), utána újra elvégzi a saját módosítását, és ment. Mentetlen munkát csak kifejezett eldobással olvas újra.
+- A konfliktus továbbra sem írja felül a másik munkáját: a mentés csak az újraolvasott változatra épülhet.
+
+### Bérlő-teendő
+
+- A szerkesztő plugin újraépítése a 0057-es skill-javítással (a `studio-ajto` skill a konfliktus után a `reloadDraft`-ot nevezi meg).
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.35
+
+A Studio adminisztrátora visszavonhatja egy poszt kiküldött állapotát, ha a kiküldést tévedésből vagy hibásan rögzítették.
+
+### Változás
+
+- A Közösségi fülön, a Kiküldve szűrőn a „Kiküldés visszavonása…” gomb csak az adminisztrátornak látszik. Megerősítés
+  után a poszt újra jóváhagyott lesz. A korábbi kiküldési bejegyzés nem törlődik, visszavontként megmarad, rajta, hogy ki
+  és mikor vonta vissza. A platformon semmi nem változik.
+- Claude ezt a lépést nem teheti meg. Ha megpróbálja, a Studio elutasítja, és az elutasítás is a naplóba kerül.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.34
+
+Ha a szerkesztő jóváhagy egy tervezett idejű posztot, a Claude-ja ugyanabban a válaszban megkérdezi, kér-e emlékeztetőt
+arra az időre.
+
+### Változás
+
+- A jóváhagyás válasza a tervezett időt a hét napjával és a budapesti idővel adja meg, és megkéri a Claude-ot, hogy
+  kérdezzen rá az emlékeztetőre. Az emlékeztető semmit nem küld ki, a Studio továbbra sem ütemez.
+
+### Bérlő-teendő
+
+- Nincs. A szerkesztő plugin legújabb változata ugyanezt a skillben is leírja.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.33
+
+A Közösségi fülön a jóváhagyott poszt visszavehető, átírás kérhető, és egy korábbi poszt új piszkozatként újra
+elővehető.
+
+### Változás
+
+- „Vissza piszkozatba”: a jóváhagyott poszt újra piszkozat lesz, a szövege, a képei és a tervezett ideje megmarad.
+- „Átírást kérek”: a szerkesztő megírja, min változtasson a Claude, a poszt piszkozat lesz, és a kérés ott marad a
+  poszton, amíg a szerkesztő újra jóvá nem hagyja.
+- A jóváhagyott, de ki nem tett poszt a tervezett idő után negyedórával „Lejárt” jelzést kap, a Jóváhagyva fülön a
+  számuk is látszik. Ezt a Studio csak mutatja, a posztot nem módosítja.
+- „Másolat új piszkozatként”: egy kiküldött vagy elvetett poszt új piszkozatként újra elkészíthető, tervezett idő és
+  jóváhagyás nélkül.
+- Minden képhez megadható alt szöveg, a Studio a kép alatt mutatja, és egy gombbal másolható oda, ahol a platform
+  kéri.
+
+### Bérlő-teendő
+
+- A szerkesztő plugint újra kell építeni, mert a `kozossegi-poszt` skill a poszt tervezett idejére emlékeztetőt ajánl fel,
+  és csak olyan lapra visz linket, ami az oldalon megvan.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.32
+
+A poszt linkje a belépés után is a posztot nyitja meg, és a kézi kitételhez a link később is megadható.
+
+### Változás
+
+- Ha a szerkesztő még nem lépett be, a Claude linkje a belépés után is a posztra visz, nem az üres Piszkozat listára.
+- A „Kitettem” gomb után a poszt linkje később is beírható: a szerkesztő megadja a Claude-nak, és a Studio a kézi
+  kitétel mellé írja. A már meglévő linket nem cseréli le.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.31
+
+A kézzel kitett közösségi poszt is „Kiküldve” állapotba kerülhet, és a kiküldés rögzítése szigorúbb lett.
+
+### Változás
+
+- Közösségi fül: a jóváhagyott poszton új „Kitettem” gomb. Ha a szerkesztő maga tette ki a posztot, ezzel jelzi, és ha
+  megvan, a poszt linkjét is megadhatja. Bármelyik platformon működik, a YouTube- és a LinkedIn-posztnál is.
+- A `record_social_post_sent` eszköz a szerkesztő szavára a kézi kitételt is rögzíti (`kezi: true`).
+- A poszt linkje csak a platform saját címe lehet. A platformok átirányító címét a Studio nem fogadja el.
+- A jóváhagyás utáni lépés leírása megnevezi a meta-kaput is.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.30
+
+A Studio rögzíti, ha a szerkesztő saját meta-kapuja kiküldött egy közösségi posztot. A Studio maga továbbra sem küld
+ki semmit.
+
+### Változás
+
+- Közösségi posztok: új „Kiküldve” állapot. Ha a szerkesztő gépén be van állítva a meta-kapu, Claude a jóváhagyott
+  Facebook- és Instagram-posztot a szerkesztő igene után kiküldi, és a Studio feljegyzi a posztnál, mikor és hova
+  ment ki, a címével együtt. A Közösségi fülön a kiküldött poszt a „Kiküldve” szűrő alatt látszik, a szövege
+  továbbra is másolható, a képei letölthetők.
+- A kiküldött poszt a Studióban már nem módosítható és nem vethető el. Új szöveghez új poszt kell.
+- Új Studio MCP-eszköz: `record_social_post_sent`. Csak jóváhagyott Facebook- vagy Instagram-posztot rögzít, és csak
+  a platform saját https-címét fogadja el.
+- Az üzemeltetői konzol közösségi sora a kiküldött posztokat is számolja.
+
+### Bérlő-teendő
+
+- A Studio oldalán nincs. A Facebook- és Instagram-kiküldéshez a szerkesztő-plugin új változata kell, és a cég
+  egyszeri Meta-beállítása a gépen (`meta-kapu-beallitas` skill).
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.29
+
+Három javítás a Studio agent-nézetében, a 2026-11-10-i Cowork-próba alapján.
+
+### Változás
+
+- Menü: a „Menü mentése” után az oldal már nem tölti be újra Claude menütervét a linkből. Ha valaki egy már elmentett
+  terv linkjét nyitja meg újra, a Studio azt írja ki, hogy a terv el van mentve, és nem azt, hogy a terv nem tölthető be.
+- Áttekintő: az agent-nézet áttekintőjének tetején három gomb visz a Menü, a Közösségi és a Cégadatok panelre, így
+  ezek Claude linkje nélkül is elérhetők.
+- Publikálás és élesítés: ha egy látható lapon üres képhely marad, a válasz egy mondatban szól róla, és megnevezi a
+  helyet. A publikálás ettől lefut, ez csak figyelmeztetés.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.28
+
+Claude a szerkesztő kifejezett igene után maga is publikálhat, élesíthet, menüt menthet és közösségi posztot hagyhat jóvá.
+
+### Változás
+
+- Eddig az élesre ható lépéseknél Claude csak tervet adott, és a szerkesztőnek a Studio gombját kellett megnyomnia. Most
+  Claude megmutatja a tervet, és egy kérdéssel igent kér, ami megnevezi, mit erősít meg, például: „Publikáljam a
+  teli-faultetes lap piszkozatát (hu)? Írd: igen”. Kifejezett igen után ugyanazt a tervet maga hajtja végre.
+- Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan
+  a jelentésben felsorolt lapokat érinti, Claude ugyanabban a körben közzéteszi.
+- A közösségi poszt jóváhagyása ugyanígy megy. A Studio gombjai megmaradtak, a szerkesztő maga is megnyomhatja őket.
+- A márka, a design és a cégadatok élesítése továbbra is a szerkesztő gombja.
+
+### Bérlő-teendő
+
+- Nincs. A szerkesztő-plugin 0045-ös javítása tanítja meg Claude-nak az új menetet.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.27
+
+A Claude Desktop Cowork oldalpanelje agent módban marad: a menü mentése, a poszt jóváhagyása és a cégadatok is ott érhetők el.
+
+### Változás
+
+- Agent módban a Studio eddig csak a lapot és az áttekintést mutatta. A menüt, a közösségi posztot és a cégadatokat a
+  teljes nézetben kellett megnyitni, ezért Claude kivitte a panelt az agent módból. Most a `?tab=menu`, a
+  `?tab=kozossegi` és a `?tab=ceg` agent módban is megnyitja a panelt, fül-sor nélkül, egy „← Áttekintés” linkkel.
+- Claude menü-terve kitöltve nyílik meg. A terv válasza egy linket ad, amin a Studio a tervezett menüt mutatja, még
+  mentés nélkül, a szerver figyelmeztetésével együtt. A szerkesztő átnézi, és a „Menü mentése” gombbal menti.
+- A tool-válaszok Studio-linkjei mind agent módban nyílnak.
+
+### Bérlő-teendő
+
+- Nincs. A szerkesztő-plugin 0044-es javítása mondja ki Claude-nak, hogy a panelt agent módban tartsa.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.26
+
+A Studio másoló gombjai most a Claude Desktop Cowork oldalpaneljén is működnek.
+
+### Változás
+
+- A Közösségi fülön a „Szöveg másolása” gomb a Cowork oldalpaneljén eddig azt írta ki, hogy a vágólapra írás nem
+  sikerült, és a szöveget kézzel kellett kimásolni. Most a gomb egy régebbi, a beágyazott böngészőben is működő
+  másolási módot is megpróbál. Ugyanez áll a Search Console szolgáltatásfiók-címének és a böngészőlinknek a másolójára.
+- Ha egyik mód sem megy, a szöveg kijelölve marad, és kézzel kimásolható, mint eddig.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.25
+
+A Studio Claude-nak szóló leírása most már helyesen mondja, hogy a menüt és a közzétételt a szerkesztő gombja viszi.
+
+### Változás
+
+- A leírás eddig azt írta, hogy a menüt Claude a szerkesztő igenje után maga menti. Ez októberben megváltozott: Claude
+  csak a tervet adja, a menüt a szerkesztő a Menü fülön menti, a lapot ő publikálja. A régi mondat miatt Claude
+  fölöslegesen igent kért, és csak utána derült ki, hogy a gombot a szerkesztőnek kell megnyomnia. Az új leírással
+  Claude rögtön megmondja, melyik gombot nyomja meg a szerkesztő.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.24
+
+A szerkesztő tudatosan felülbírálhatja a helyőrző és a hiányzó adatkezelési link miatti elutasítást.
+
+### Változás
+
+- Ha egy lapon kitöltendő helyőrző maradt, vagy egy űrlapról hiányzik az adatkezelési tájékoztató linkje, a Studio
+  továbbra is elutasítja a közzétételt. Ha a szerkesztő másodszor is ugyanebbe ütközik, a változáslistában megjelenik
+  egy jelölőnégyzet. Bepipálva a gomb „Mégis közzéteszem” lesz, és a lap kimegy. A naplóban ott áll, mit bírált felül.
+- Ezt csak a szerkesztő teheti meg a Studióban. Agent nem bírálhatja felül, és a Cowork oldalpanelen sem jelenik meg.
+- A többi ellenőrzés továbbra sem bírálható felül, mert azok az oldal frissítését vagy a működését akasztanák meg.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.23
+
+A Studio nem teszi közzé azt a lapot, amelyen egy szöveg hosszabb, mint amennyit az oldal kinézete elbír.
+
+### Változás
+
+- Eddig a túl hosszú szövegre a Studio csak figyelmeztetett, és a lap közzétehető volt. A következő frissítésnél
+  viszont az oldal ellenőrzése megakadt rajta, és az a bérlő nem kapta meg az új verziót. Most a közzététel szól
+  előre, és megnevezi a mezőt a mért és a megengedett hosszal. A szerkesztés közben ugyanúgy csak figyelmeztetés jön.
+- Ami a publikált lapon már most is hosszabb, az nem akasztja meg a közzétételt, csak az új túllépés.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.22
+
+A v0.10.21 fejléc-változása most a saját fejléccel rendelkező oldalakon is lefordul.
+
+### Változás
+
+- A v0.10.21 az egyik bérlőnél megállt a frissítésben. Az oldal fejlécének egyik fele a saját kinézetéből jött, és még
+  nem ismerte az új gombfeliratot. Most a fejléc csak akkor adja át a feliratot, ha van, és a régebbi saját fejléc
+  egyszerűen nem használja. Az oldal ugyanúgy néz ki, mint eddig.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.21
+
+A fejléc kiemelt gombja a design feliratát viszi.
+
+### Változás
+
+- **A fejléc gombja a design szövegével jelenik meg.** Eddig a fejléc kapcsolat-gombján mindig „Kapcsolat” állt,
+  akkor is, ha a design mást írt rá, például „Kérj ingyenes felmérést”. Az oldal keretében új mező van erre, a
+  `fejlec.gomb`. A design-munka ide írja a design feliratát, a szerkesztő pedig a Studióban, a keret „Fejléc”
+  részében át tudja írni. Ha üresen marad, a gombon továbbra is „Kapcsolat” áll.
+- A `set_site_frame_field` tool is ismeri a mezőt.
+
+### Bérlő-teendő
+
+- Nincs. A mostani kinézetek változatlanok: a felirat a következő design-munkától jön a designból.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.20
+
+A design-munka modell-lépése két engedélykattintással megvan.
+
+### Változás
+
+- **Kevesebb engedélykérés a kinézet megírásakor.** Az első próbán a szerkesztőnek nagyjából huszonötször kellett
+  engedélyt adnia, mert Claude fájlonként olvasott és küldött be. Most a `get_design_pack` első válasza magukat a
+  bemeneti fájlokat is hozza, a `submit_design_pack` pedig egyetlen hívásban fogadja az összes kimeneti fájlt, a
+  lezárással együtt. A szokásos méretű lépés így egy olvasás és egy beküldés.
+- A fájlonkénti mód megmaradt, így a régebbi plugin is működik.
+
+### Bérlő-teendő
+
+- A szerkesztő pluginját érdemes frissíteni: a design-valtoztatas skill már az egyhívásos beküldést kéri.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.19
+
+A design-munka modell-lépését mostantól a szerkesztő saját Claude-ja végzi.
+
+### Változás
+
+- **A kinézetet a te Claude-od írja meg.** A design-munka kódos részét továbbra is a Studio csapatának gépe végzi:
+  kibontja a designt, ellenőriz és telepít. A kinézet megírása, vagyis a modell-munka a szerkesztő Claude-jára vár.
+  Ilyenkor a `get_design_job` válaszában `pack` jelenik meg. Claude a `get_design_pack` toollal olvassa be a lépést,
+  és a kész fájlokat a `submit_design_pack` toollal küldi vissza, egyenként. A munka így a beszélgetésben látszik.
+- Ha a lépésre 90 percen belül nem érkezik válasz, a munka `pack_not_answered` kóddal áll meg. Az élő oldal ilyenkor
+  sem változik.
+- A `start_design_job` leírása a mért 6–15 perces időt adja meg a régi 20–45 perc helyett.
+
+### Bérlő-teendő
+
+- A szerkesztő pluginját frissíteni kell: a design-valtoztatas skill írja le, mit tegyen Claude, ha a munka rá vár.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.18
+
+Kisebb kiadás a design-munkához: megszűnt a havi keret.
+
+### Változás
+
+- **Nincs többé 30 napos keret a design-munkára.** Eddig egy oldalnál 30 nap alatt legfeljebb négy kinézet-munka
+  indulhatott. Ez a korlát megszűnt, a `start_design_job` már nem utasít el emiatt,
+  de egyszerre továbbra is csak egy munka futhat.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.17
+
+Javító kiadás az épülő oldalakhoz. Mindegy, milyen sorrendben teszi közzé a szerkesztő a lapokat és a keretet.
+
+### Változás
+
+- **A lábléc piszkozata is elhelyezi a lapot, amíg az oldal épül.** A designból készült adatkezelési tájékoztatóra
+  csak a lábléc mutat. Ha a szerkesztő előbb a lapokat tette közzé és csak utána a keretet, a Studio ezt a lapot
+  elutasította, mert nincs a menüben. Élesítés előtt még semmi nem látszik, ezért mostantól a keret piszkozatának
+  linkje is elég. Élő oldalon továbbra is csak a közzétett keret számít.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.16
+
+Javító kiadás. A sablon mintaszövege akkor sem jelenik meg az oldal címében, ha egy lapnak nincs saját címe.
+
+### Változás
+
+- **Nincs minta-cím a hibalapon.** Ha egy lapnak nincs saját címe, például a „nem található” lapnak, eddig a sablon
+  „MINTA: … kezdőlap” címe látszott a böngésző fülén és a keresőben. Mostantól ilyenkor az oldal neve jelenik meg, a
+  minta-leírás helyett pedig nincs leírás.
+- **Belső rendrakás.** A helyőrző-ellenőrzés kódja angol neveket kapott. A Studióban ebből semmi nem látszik.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.15
+
+A Studio nem enged kitenni olyan lapot, amelyen kitöltendő helyőrző maradt. A design elemzése ezt már feltöltés után
+jelzi, így a design-munka előtt pótolható.
+
+### Változás
+
+- **Helyőrzővel nem lehet közzétenni.** Ha a designer egy adatot nem tudott, „[KITÖLTENDŐ…]” jelölést hagy a
+  szövegben. Az ilyen lapot a Studio nem teszi közzé, és megnevezi a mezőt, ahol a jelölés áll. Az élesítés
+  ellenőrzése is jelzi, ha egy közzétett lapon maradt ilyen.
+- **Az elemzés előre szól.** A feltöltött design elemzése felsorolja a helyőrzőket táblánként. Claude így még a
+  design-munka előtt megkérdezheti a szerkesztőt, és a Claude Designban beírhatja a valódi adatot.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.14
+
+Javító kiadás a bemutató cégeknek. Egy kitalált bemutató cég oldalán a minta-adószám nem jelenik meg, és az élesítést
+sem tartja vissza.
+
+### Változás
+
+- **Bemutató cégnél nincs minta-adószám.** A kitalált cégnek nincs adószáma, ezért a sablon „MINTA: adószám” sora
+  eddig a láblécben is megjelent, és az élesítés ellenőrzése blokkolta. Mostantól a bemutató cég oldala nem mutat
+  adószámot, és az élesítés ezen nem akad el. Valódi cégnél minden marad a régiben: az adószámot meg kell adni, és az
+  oldal mutatja.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.13
+
+Javító kiadás. A v0.10.12 javítása is benne van, mert az még egyik oldalra sem jutott ki.
+
+### Változás
+
+- **A rejtett lapok nem állítják meg az élő oldal buildjét.** A designból érkező új lapok rejtett példánya olyan
+  blokkokat használ, amelyeket csak az előnézet ismer. Az élő oldal eddig ezekbe is beleolvasott, és a build
+  hibával leállt. Mostantól a nyilvános oldal csak a közzétett lapokat ellenőrzi, a rejtetteket kihagyja. A Studio
+  ugyanúgy ellenőriz minden lapot, mint eddig.
+- **Megbízhatóbb frissítés.** Két belső teszt néha egymás ideiglenes fájljába futott bele, ezért egy-egy oldal
+  frissítése véletlenszerűen megállt, de ez most már nem fordul elő.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.12
+
+Javító kiadás. Ha egy épülő oldalon a designból készült új lapok még rejtve várnak, az élő oldal ettől már nem akad el
+a frissítéskor.
+
+### Változás
+
+- **A rejtett lapok nem állítják meg az élő oldal buildjét.** A designból érkező új lapok rejtett példánya olyan
+  blokkokat használ, amelyeket csak az előnézet ismer. Az élő oldal eddig ezekbe is beleolvasott, és a build
+  hibával leállt. Mostantól a nyilvános oldal csak a közzétett lapokat ellenőrzi, a rejtetteket kihagyja. A Studio
+  ugyanúgy ellenőriz minden lapot, mint eddig.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.11
+
+Javító kiadás. A Studio egyik belső ellenőrzése eddig megállította a kiadást olyan oldalon, ahol a téma akcentusszíne
+gyenge a háttéren. Ez a téma jellemzője, nem hiba, ezért az ellenőrzés most átengedi.
+
+### Változás
+
+- **Gyenge akcentusszín.** Ha az akcentusszín a háttéren 3:1 alatti, a poszt-képek szómárkája a szövegszínnel
+  készül, és erről a Studio egy megjegyzést ír. A kiadás ilyen témánál sem áll meg.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.10
+
+Javító kiadás. Ha Claude a saját böngészőjében nyitja meg a Studiót, az Indulás áttekintés jelenik meg, nem egy puszta
+laplista. A kinézet-készítés várható ideje a mostani, gyorsabb átalakítást követi.
+
+### Változás
+
+- **Áttekintéssel indul a Studio Claude böngészőjében.** Lap kiválasztása nélkül az oldal állapota, a futó
+  kinézet-készítés és a márkakészlet látszik, alattuk a lapok listája. Eddig ilyenkor csak a „Válassz lapot” lista
+  jelent meg.
+- **Pontosabb várakozási idő.** A designból készülő kinézet nagyjából 6–15 perc alatt kerül az előnézetre. A Studio
+  és Claude eddig 20–45 percet írt.
+- **A jelölt szakaszok megmaradnak.** Ha a tervező megjelölte a kapcsolat-űrlapot vagy egy felhívó sávot, az a lap
+  blokkja lesz akkor is, ha a lap alján áll. A közös fejléc és lábléc a terv saját fejléc- és lábléc-táblájából készül.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.10.9
+
+Funkció-kiadás. A cég arculata, vagyis a logó, a színek, a betűk és a hangnem, márkakészletként kerül a Studióba, és
+ezt követi a weboldal, a Studio rajzolta poszt-képek és a Claude által írt szöveg is. A közösségi posztokhoz több
+saját kép tölthető fel körhintának, és a rajzolt diák mögé fotó tehető. A Studio elfogadja a Claude-ban artifactként
+készült designt is.
+
+### Változás
+
+- **Márkakészlet.** A logó SVG-ben, a színek, a betűpár és a hangnem egy helyen, a Studióban van. Claude egy Claude
+  Design System-ből is át tudja venni. Mentés előtt a Studio ellenőrzi a szöveg kontrasztját, és hogy a betűben van-e ő
+  és ű. Ha egy színnél vagy betűnél nem egyértelmű a szerep, Claude megkérdezi a szerkesztőt.
+- **Előnézet, aztán élesítés.** A márka először az előnézetre kerül. A favikon, az ikonok és a megosztási kép a
+  logóból készül. Élesíteni a szerkesztő tudja az Indulás fül „Márka” részén, két lépésben.
+- **Egy hangnem.** Claude a cég hangnemét a márkakészletből olvassa, így a weboldal szövege és a posztok ugyanúgy
+  szólnak.
+- **Saját körhinta.** Egy poszthoz legfeljebb tíz kép tölthető fel Facebookra, húsz Instagramra és LinkedInre, a
+  megadott sorrendben. Ha egy kép aránya vagy formátuma nem illik a platformhoz, a Studio szól.
+- **Fotó a dia mögött.** A Studio rajzolta borító vagy dia mögé fotó tehető. A szöveg alá a Studio annyi takarást tesz,
+  hogy a fotón is olvasható maradjon.
+- **Képek egyben.** A jóváhagyott körhinta képei egy ZIP-fájlban is letölthetők, sorszámozott névvel.
+- **Design artifactként.** A december 14-én bezáró önálló Claude Design helyett a terv Claude-ban, artifactként is
+  készülhet. A Studio ezt is beolvassa, és a fix méretű táblákat poszt-képként külön sorolja.
+- **A terv tartalma szerkeszthető marad.** Amikor a Studio egy tervből témát készít, a szakaszok szövege, gombja,
+  linkje és képe mind a lap blokkjaiba kerül, a kódban nem marad belőlük semmi. A szerkesztő ezért mindent a
+  Studióban cserél, a képhelyekre saját fotót tehet. Az új bérlő kiinduló layoutja minden laptípuson megjeleníti a
+  téma saját blokkjait.
+
+### Bérlő-teendő
+
+- Nincs. Az új lépéseket a következő szerkesztő-plugin-frissítés írja le Claude-nak.
+
+## v0.10.8
+
+Funkció-kiadás. A Közösségi fülön YouTube-videók szövege is készülhet piszkozatként. Ha élő oldalon Claude
+módosítaná a cégadatokat, a javasolt értékek kitöltve várnak a Cégadatok fülön. Az operátori közzététel után a
+keresők is értesítést kaphatnak, az üzemi konzol pedig bérlőnként mutatja a kereshetőségi pontszámot.
+
+### Változás
+
+- **YouTube a Közösségi fülön.** A Facebook, az Instagram és a LinkedIn mellett YouTube-videóhoz is készülhet
+  piszkozat: cím, leírás, címkék, a videó fajtája (rendes videó vagy Short) és a láthatóság, ami alapból privát.
+  A Studio 16:9-es bélyegképet vagy 9:16-os Shorts-borítót rajzol hozzá. Jóváhagyás után a cím, a leírás és a
+  címkék gombbal másolhatók, a bélyegkép letölthető. A Studio videót nem tárol és nem tölt fel, a videót a
+  szerkesztő tölti fel a YouTube Studióban.
+- **YouTube-szabályok.** Nem hagyható jóvá a 100 karakternél hosszabb cím, a kisebb- vagy nagyobbjel a címben vagy
+  a leírásban, a túl hosszú leírás vagy címkelista, és a háromnál több hashtag. Bemutató cégnél a címben vagy a
+  leírásban szerepelnie kell a „bemutató” szónak.
+- **Keresők értesítése operátori közzététel után.** Ha az ITLine operátora tesz közzé egy lapot a bérlő nevében, a
+  push után a bérlő saját Studiója szól az IndexNow-nak, ugyanúgy, mint a Publikálás gombnál.
+- **Kereshetőségi pontszám az üzemi konzolban.** A konzol bérlőnként mutatja az AI-készültségi pontszámot és a
+  hibás ellenőrzések kódját. A Studio a pontszámot legfeljebb negyedóráig tárolja, így a lekérdezés nem lassítja.
+
+- **Kitöltött cégadat-javaslat.** Élő oldalon a `set_company_details` továbbra sem élesít. Az értékeket javaslatként
+  menti, és a Cégadatok fül ezekkel kitöltve nyílik meg. A megváltozott mezők mellett „Claude javaslata” jelölés áll,
+  fölöttük pedig egy megjegyzés arról, mikor jött a javaslat és mely mezőket érinti.
+- **Egyszerre egy javaslat.** Egy bérlőnél egyszerre csak egy javaslat várhat, az újabb felülírja a korábbit, és
+  Claude válasza ezt jelzi is. Ha a javaslat ugyanazt tartalmazza, ami már élesben van, nem keletkezik új javaslat.
+- **Elavult javaslat.** Ha egy érintett mező közben élesben megváltozott, a fül az élő értékeket mutatja. Megnevezi a
+  változott mezőt, és a „Javaslat betöltése” gombbal a javaslat kérésre mégis betölthető.
+- **Mentés és elvetés.** A javaslatot csak a szerkesztő mentheti el vagy vetheti el. Mentéskor a megmutatott javaslat
+  törlődik, a közben érkezett újabb viszont megmarad.
+- Amíg az oldal épül, a `set_company_details` a régi módon azonnal ment.
+
+### Bérlő-teendő
+
+- Nincs. Az új lépést a következő szerkesztő-plugin-frissítés írja le Claude-nak.
+
+## v0.10.7
+
+Funkció-kiadás. Az Instagram-posztok képe JPEG lesz, a körhinta Instagramon és LinkedInen húsz diáig nőhet, a
+piszkozat tervezett időt kaphat, és egy bemutató cég posztjai mindig jelölve mennek ki. A bemutató cég oldala a
+sávjával együtt kereshető maradhat.
+
+### Változás
+
+- **JPEG az Instagramnak.** A Studio az Instagram-posztok képét JPEG-ben rajzolja, mert az Instagram csak ilyet fogad.
+  Facebookra és LinkedInre a kisebb fájl megy, ami ezeknél a grafikáknál többnyire a PNG.
+- **Hosszabb körhinta.** Facebookon legfeljebb tíz, Instagramon és LinkedInen legfeljebb húsz dia lehet. A hosszabb
+  kérésnél a Studio megmondja a platform határát.
+- **Tervezett idő.** A piszkozat kaphat egy tervezett időt, budapesti idő szerint. Ez emlékeztető, a Studio nem
+  ütemez és nem tesz ki semmit. Facebooknál figyelmeztet, ha az idő kívül esik a Facebook saját tervezőjének ablakán.
+- **Bemutató cég jelölése.** Egy kitalált bemutató cég posztja csak akkor hagyható jóvá, ha a szövege jelzi, hogy
+  bemutató. A Studio rajzolta képek alján kis „Bemutató” jelölés áll.
+- **Kereshető bemutató oldal.** Egy bemutató cég oldala a sávját megtartva kereshető maradhat, ha a bérlő ezt kéri.
+  Alapból továbbra sem kerül a keresőbe.
+
+### Bérlő-teendő
+
+- Nincs. A posztírás új lépéseit a frissített szerkesztő-plugin írja le, ez a 0032-es sablon-javítás.
+
+### Függőség-változás
+
+- Új függőség: `jpeg-js` 0.4.4 (JavaScriptben írt JPEG-átalakító, BSD-3-Clause). A frissítés `npm ci`-je telepíti.
+
+## v0.10.6
+
+Javító kiadás a v0.10.5 mellé. A v0.10.5 egyetlen bérlőhöz sem jutott el: az első bérlő kapuja megállította, mert
+a képrajzolás egyik tesztje a Studio saját alapszíneit várta, a bérlő oldala viszont a saját színeit adja.
+
+### Változás
+
+- **A képrajzolás tesztje bármelyik bérlőn fut.** A teszt most azt nézi, ami minden oldalra igaz: minden szín
+  beolvasható, a szöveg olvasható a háttéren, és a betűk neve valódi. A v0.10.5 minden újdonsága ebben a kiadásban
+  jut el a bérlőkhöz.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.5
+
+Funkció-kiadás. A Studio képet rajzol a közösségi posztokhoz a weboldal színeivel és betűivel: borítót vagy két-tíz
+diás körhintát, Instagramra álló 4:5-ös, négyzethez 1:1-es méretben. Canva nélkül is jut minden poszthoz saját kép.
+
+### Változás
+
+- **Kép a poszt szövegéből.** A `render_social_post_image` és a „Közösségi” fül „Kép rajzolása” gombja a poszt első
+  sorából borítót rajzol, vagy a megadott diákból körhintát. A képre csak a poszt szövege kerül. Ha egy dián olyan
+  szám áll, ami a posztban nincs, a Studio figyelmeztet.
+- **Nem vág, hanem szól.** Ha a szöveg a legkisebb betűmérettel sem fér el, vagy a betűkészletből hiányzik egy jel,
+  például egy emoji, a Studio nem rajzol, hanem megmondja, mit kell rövidíteni.
+- **A jóváhagyás nem változik.** A rajzolás a piszkozatot módosítja, ezért egy már jóváhagyott poszt újra
+  piszkozat lesz. Jóváhagyni továbbra is csak ember tud, a Studióban. A Studio semmit nem tesz ki a közösségi oldalakra.
+- **Letöltés képenként.** A jóváhagyott posztnál minden képhez külön letöltő link tartozik, körhintánál a feltöltés
+  sorrendjében.
+
+### Bérlő-teendő
+
+- Nincs. A képrajzolást a frissített szerkesztő-plugin írja le, ez a 0031-es sablon-javítás.
+
+### Függőség-változás
+
+- Nincs. A rajzolás a Next beépített `next/og` moduljával készül, PNG formátumban.
+
+## v0.10.4
+
+Javító kiadás. A Studio kereshetőségi listája hétköznapi szavakkal mondja el, mit mér, és egy kiadás-kapu nem akad
+meg többé terhelés alatt.
+
+### Változás
+
+- **Érthetőbb kereshetőségi sorok.** Az „Indulás” fül listája a gépi fogalmak helyett azt írja le, amit a sor mér,
+  például „A keresők minden menüpont lapját megtalálják”. Ugyanaz a mérés és ugyanaz a pontszám, a Claude-nak szóló
+  ellenőrzés továbbra is a pontos műszaki neveket adja.
+- **Tegező súgó a Cégadatok fülön.** A szolgáltatási terület súgója a fül többi szövegéhez igazodik.
+- **Stabil kapu.** A szerkesztő értesítési fékjét mérő teszt valódi óra helyett kézzel zárt ablakkal fut, így egy
+  terhelt gépen sem ad hamis hibát. A v0.10.1 kiadásakor egy bérlőnél emiatt kellett újrafuttatni a frissítést.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.3
+
+Funkció-kiadás. Az új kinézet a szerkesztő kérésére készül el: a feltöltött Claude Design-tervből a Studio gépe
+megépíti, az előnézetre teszi, és a szerkesztő a Studióban élesíti. A Studio csapatának ehhez már nem kell parancsot
+futtatnia.
+
+### Változás
+
+- **Design-munka a szerkesztő Claude-jából.** A `start_design_job` sorba állítja a kinézet elkészítését a tárolt
+  designból, a `get_design_job` megmondja, hol tart a munka, és mikor kerül az előnézetre. Egyszerre egy munka
+  futhat, és 30 nap alatt legfeljebb négy indulhat. Az élő oldal és a publikált tartalom közben nem változik.
+- **Az új kinézet megtartja a mostani szövegeket.** Élő oldalnál a lapok publikált szövegei és SEO-mezői átkerülnek
+  az új kinézet piszkozataiba. Amit nem sikerült átvinni, azt a munka `nemAtvitt` listája sorolja fel.
+- **Élesítés a Studióban.** Az „Indulás” fül új „Kinézet” része mutatja a munka állapotát és az előnézet címét. Az
+  „Élesítem az új kinézetet” gombot csak ember nyomhatja meg, MCP-n át az élesítés nem indítható.
+- **Szigorúbb kapuk az elkészült kinézetre.** A kinézet csak akkor kerül az előnézetre, ha az oldal közös keretét a
+  Studióból olvassa, a képes blokkok kijelölik a kép helyét, és az élő lapokon használt bérlői blokktípusok megmaradnak.
+
+### Bérlő-teendő
+
+- Nincs. A design-kör új lépéseit a frissített szerkesztő-plugin írja le (sablon-javítás 0030).
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.2
+
+Funkció-kiadás. A Google Search Console a Studio része lett: a szerkesztő lépésről lépésre beköti, és a Studio
+„Indulás” fülén látja, milyen keresésekre jelenik meg az oldal és hányan kattintanak. A közzététel ellenőrzi az
+oldal gépeknek szóló szervezet-adatait is.
+
+### Változás
+
+- **Search Console a Studióban.** A Studio maga teszi ki az oldalra a Google ellenőrző címkéjét, újratelepítés
+  nélkül (`set_search_console_verification`). A szerkesztő a saját Google-fiókjával belép, ellenőrzi az oldalt, és a
+  Studio olvasó fiókját „Korlátozott” felhasználóként felveszi. Ezután a Studio az utolsó 7, 28 vagy 90 nap
+  megjelenéseit, kattintásait, átlagos helyezését, a leggyakoribb kereséseket és lapokat mutatja
+  (`get_search_console_status`, `get_search_performance`). Az adatokat a Studio központi szolgáltatása olvassa, és
+  egy bérlő csak a saját oldalát kérdezheti le. Amíg a szolgáltatás nincs bekapcsolva, a Studio ezt mondja ki.
+- **Szervezet-adat ellenőrzése közzétételkor.** Ha az oldal gépeknek szóló adataiban hibás vagy hiányos elem van,
+  a közzététel figyelmeztet, de nem áll meg. A kereshetőségi pontszámban új sor jelzi ugyanezt.
+
+### Bérlő-teendő
+
+- Nincs. A Search Console bekötéséhez az új szerkesztő-plugin ad lépésenkénti segítséget (sablon-javítás 0028).
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.1
+
+Javító kiadás a v0.10.0 próbájából, amit egy demó bérlőn mértünk Claude Desktopban.
+
+### Változás
+
+- **A cégadatok olvashatók.** Új, csak olvasó eszköz: `get_company_details`. A szerkesztő Claude-ja ebből látja a
+  közzétett telefont, címet, nyitvatartást és profil-linkeket, és össze tudja vetni őket azzal, ami a lapokon áll.
+  Eddig egy eltérést nem vehetett észre, mert a közzétett adatot nem tudta elolvasni.
+- **A jóváhagyás szövege pontos.** A közösségi poszt jóváhagyásakor a Studio már nem azt írja, hogy a poszt kimegy:
+  jóváhagyás után a szerkesztő teszi ki.
+- **A poszt ideje budapesti idő.** A „Közösségi” fülön az idő eddig világidőben állt, egy órával korábbi értékkel.
+
+### Bérlő-teendő
+
+- Nincs. A szerkesztő-plugint a 0026-os sablon-javítással érdemes újra kiadni, mert az már használja az új eszközt.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.10.0
+
+Funkció-kiadás. A Studióba bekerülnek a közösségi posztok, és a kereshetőség is erősebb lett: helyi cégadatok a
+gépeknek, értesítés a keresőknek közzétételkor, és egy pontszám-panel a Studióban.
+
+### Változás
+
+- **Közösségi fül a Studióban.** A szerkesztő Claude-ja Facebook-, Instagram- és LinkedIn-poszt piszkozatot ment a
+  Studióba (`create_social_post` és társai). A „Közösségi” fülön a poszt úgy látszik, ahogy a csatornán megjelenne,
+  és ott látszik az is, mi akadályozza a jóváhagyást: túl hosszú szöveg, túl sok hashtag, Instagramnál hiányzó kép,
+  vagy egy tiltott állítás a cég szövegszabályai szerint. Jóváhagyni csak bejelentkezett ember tud, a Studióban. Az
+  MCP-n át az `approve_social_post` a tervet mutatja meg, jóváhagyást nem végez, bármilyen szerepű és bármilyen
+  terv-azonosítóval jön a hívás. A jóváhagyott posztnál a szöveg másolható és a kép letölthető. Kitenni a
+  szerkesztő teszi ki, a Studio nem posztol.
+- **Helyi cégadatok a gépeknek.** Ha a cég székhelye közzé van téve, az oldal szervezet-adata `LocalBusiness` is
+  lesz, címmel, telefonnal, területtel és nyitvatartással. A cégadatok két új mezőt kaptak. A `profilok` a cég
+  máshol élő profiljainak linkje, például a Google Cégprofilé és a Facebook-oldalé, követőkód nélkül, és ezek a
+  `sameAs` listába kerülnek. A `nyitvatartas` napokra bontva adja meg a nyitvatartást. Üres adatból semmi nem kerül ki.
+- **Értesítés a keresőknek.** Élő oldalon minden közzététel után a Studio szól az IndexNow-t olvasó keresőknek,
+  például a Bingnek. Épülő oldalról, bemutató módból és nem a saját címről nem megy értesítés, és ha az értesítés nem
+  sikerül, a közzététel attól még sikeres.
+- **Kereshetőségi pontszám a Studióban.** Az „Indulás” fülön látszik ugyanaz a pontszám, amit az `audit_ai_readiness`
+  ad, ellenőrzésenként egy mondattal arról, mi a teendő.
+- **Az üzemeltetői konzol** bérlőnként mutatja a közösségi piszkozatok és a jóváhagyott posztok számát.
+
+### Bérlő-teendő
+
+- A közösségi fül és a két új cégadat-mező a frissítéssel megjelenik. Hogy a szerkesztő Claude-ja a Studióba mentse
+  a posztokat, ahhoz az új szerkesztő-plugin kell (sablon-javítások 0023–0025): a bérlő pluginját újra ki kell adni.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.9.5
+
+Javító kiadás. Az `asztalos` téma galériájának csempéire már kép tehető a Studióból és a Claude-ból is.
+
+### Változás
+
+- **A galéria csempéi kép-helyek.** Eddig a galéria képe csak a téma saját helyőrzője lehetett. Egy generált kép
+  feltöltődött a Studio tárába, de egyik csempére sem került rá, mert a galéria nem jelölte kép-helynek a csempéit.
+  Mérve egy demó bérlőn Claude Desktopban. Most minden csempe kép-hely, akkor is, ha még nincs rajta kép. A
+  `set_block_image` és a Studio szerkesztője a lap piszkozatába írja a képet, a közzététel továbbra is a szerkesztőé.
+  Ha egy csempén érvényes kép áll, az látszik a helyőrző helyett, a saját alt-szövegével.
+
+### Bérlő-teendő
+
+- Nincs. Az `asztalos` témájú bérlők a frissítéssel megkapják.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.9.4
+
+Javító kiadás. Egy új oldal első mentése már nem akad meg egy technikai ütközésen.
+
+### Változás
+
+- **Az első lapmentés nem bukik el a cégadatok mentése után.** Egy friss bérlő első beszélgetésében a Claude előbb a
+  cégadatokat mentette, utána a kezdőlap szövegét. A második mentés hibát adott, a szerkesztő pedig a GitHub angol
+  üzenetét kapta meg. Mérve egy próbabérlőn Claude Desktopban. A két mentés más fájlt ír, ezért ez technikai ütközés,
+  amit a tár magától újrapróbál. A GitHub mai szövegezését eddig nem ismerte fel, most igen.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.9.3
+
+Javító kiadás. A közzététel megnézi, hogy a lap listáiban minden elemnek saját azonosítója van-e, ahogy a kiadás
+kapuja is nézi.
+
+### Változás
+
+- **Ismétlődő elem-azonosítóval a lap nem közzétehető.** A lapok listáiban, például a gyakori kérdéseknél, minden
+  elem egyedi `key` azonosítót kap. A közzététel eddig ezt nem nézte, a kiadás `check:lap-szerkezet` kapuja viszont
+  igen. Mérve egy bérlőn: egy szkripttel írt draft kilenc ismétlődő azonosítóval élesedett, és a következő kiadás
+  kapuja megállt volna rajta. Most a közzététel ugyanazzal a mérővel ellenőriz, megnevezi a hibás elemet, és semmit
+  nem ír ki.
+
+### Bérlő-teendő
+
+- Nincs. A Studióban mentett lapok elemei már most is saját azonosítót kapnak.
+
+## v0.9.2
+
+Javító kiadás. Egy lap közzététele után a sitemap is frissül, nem csak a lap és az llms.txt.
+
+### Változás
+
+- **A sitemap a közzététel után frissül.** Ha a tárba lap-fájl került, a webhook mindent frissített, a sitemapet
+  viszont nem érte el. A közzétett új lap ezért nem jelent meg benne a következő telepítésig. Mérve egy bérlőn:
+  kilenc új lap után az llms.txt egy percen belül frissült, a sitemap egy óra múlva is a régi volt. Most a webhook
+  a sitemapet és az llms.txt-t a nevükön is frissíti.
+
+### Bérlő-teendő
+
+- Nincs. A kiadás telepítése a sitemapet is újraépíti.
+
+## v0.9.1
+
+Javító kiadás a v0.9.0 után. Az átirányítás a kezdőlapra mostantól működik, és a menü egyik önellenőrzése nem bukik el
+attól, hogy a bérlő egy régi címét átirányítja.
+
+### Változás
+
+- **A kezdőlapra mutató átirányítás nem töri el a buildet.** Ha a bérlő lap-táblájában egy régi cím a kezdőlapra
+  irányít (`redirectTo: '/'`), a cél eddig `//` lett, és a Next.js az egész buildet elutasította. Most `/`, angolul
+  `/en/`.
+- **A menü önellenőrzése nem egy rögzített címre épül.** A `check:nav` egyik tesztje a minta-menü `/oktatas` pontját
+  használta, és elbukott, ha a bérlőnél ugyanez a cím átirányítás volt. Most a minta-menü első élő pontját veszi.
+
+### Bérlő-teendő
+
+- Nincs.
+
+## v0.9.0
+
+Minor kiadás. A bérlő saját kódja ezentúl egyforma, látható pontokon csatlakozik a maghoz: egy
+leíró-fájl sorolja fel, mit ad hozzá, egy kapu ellenőrzi, és egy generált oldal dokumentálja. Mellette jön a
+helyi fejlesztés tiszta tartalom-másolattal, három keresőoptimalizálási kapu a magban, és az országos
+szolgáltatási terület.
+
+### Változás
+
+- **Bővítési pontok egy leíróban.** A `src/tenant/bovitmenyek.ts` sorolja fel a bérlő saját blokktípusait, saját
+  sablonjait (`berlo-*` kulcsokkal), kézzel írt lapjait (`src/app/[locale]/(berlo)/**`, vagy saját layouttal
+  `src/app/(berlo)/**`), végpontjait (`src/app/api/berlo/**`), kapuit (`scripts/berlo/kapuk/*.mjs`) és a
+  szerkesztő-plugin saját skilljeit (`plugin-berlo/skills/**`). Ezek a mappák mind a bérlőéi (`merge=ours`).
+- **Saját sablon a saját blokkjaihoz.** Egy `berlo-*` sablon az olvasási úton, a Studióban és az MCP-n is
+  érvényes, és a bérlő a saját blokktípusát mag-sablonra is engedélyezheti.
+- **`check:bovitmenyek`.** Összeveti a leírót a fájlokkal, megköveteli a `berlo-` előtagot, és elutasítja azt a
+  bérlői lapot, amely egy mag-útvonalat eltakarna. A `docs/bovitesi-pontok.md` a leíróból generálódik
+  (`npm run berlo:bovitmenyek -- --doc`); elavult oldallal a kapu piros.
+- **Bérlő-API, `src/lib/berlo-api` 1.0.0.** A bérlő kódja innen importál a magból. A `check:mag` M15 jelzi, ha
+  máshonnan: belépőből, lapból, végpontból és kapuból hiba, a layoutból figyelmeztetés.
+- **A bérlő saját kapui** a `check:berlo` részeként futnak, a saját skilljei pedig bekerülnek a generált
+  szerkesztő-pluginjába.
+- **Helyi fejlesztés kulcsok nélkül.** `npm run berlo:snapshot -- --tar <tár>` tiszta helyi tartalom-másolatot
+  készít (szerkesztő-lista, piszkozatok és titok-gyanús sorok nélkül) a `studio:dev`-hez.
+- **Keresőoptimalizálási kapuk a magban:** `check:sitemap` (minden nyilvános lapnak van helye a webhely-térképen,
+  és fordítva), `check:orphans` (elérhetetlen modulok) és `check:belso-linkek` (nem létező lapra mutató link a
+  tárban).
+- **Meglévő oldal átvétele.** `npm run berlo:import-tar` egy meglévő tartalomtárat számolt, megismételhető futással
+  alakít bérlői tárrá (blokktípus-átnevezés térkép szerint, `oldal.json`, `ceg.json`, a szerkesztő-lista nélkül).
+- **Országos terület.** A cégadatok területe lehet „az ország egész területén”: ilyenkor a szöveg országos, és a
+  strukturált adatban ország áll, nem város.
+
+### Bérlő-teendő
+
+- A következő mag-összefésülés után futtasd: `npm run berlo:bovitmenyek -- --doc`, és commitold a
+  `docs/bovitesi-pontok.md`-t. Amíg ez nincs meg, a `check:bovitmenyek` BV6 piros.
+- Ha a bérlőnek van kézzel írt lapja, a `check:sitemap` S1 megkéri a webhely-térképbeli helyét.
+- A layout mély mag-importja figyelmeztetés, nem hiba; ráér a bérlő-API-ra átírni.
+
+### Függőség-változás
+
+- Nincs.
+
+## v0.8.0
+
+Minor kiadás. A keresők és az AI-asszisztensek a cég saját szövegét olvassák az oldalról, és sablon-mintát akkor sem
+kapnak, ha egy cégadat még hiányzik. Mellette jön a sütik előzetes elfogadása, a kattintásra induló YouTube-videó és
+a belső bérlők kezelése.
+
+### Változás
+
+- **Az llms.txt kezdőlap-sora a kezdőlap saját címét és leírását mondja.** Eddig a sablon címe állt itt, „MINTA:
+  … kezdőlap” formában, akkor is, ha a böngészőben már a jó cím látszott.
+- **A sablon minta-sora nem jut ki a gépnek szóló felületekre.** Ha egy cégadat, például a bemutatkozás, egy
+  szolgáltatás vagy a terület, még a beállításkori minta, akkor az llms.txt, a nyilvános MCP, a JSON-LD és a lábléc
+  kihagyja. Üres szakasz-cím sem marad utána. A demó bérlő továbbra is mutatja a mintát.
+- **Az `audit_ai_readiness` új ellenőrzése megnevezi a minta-sort.** A `minta-gepi-felulet` mezőnként mondja meg,
+  melyik cégadat vár még a cég saját szövegére, és hogy a `set_company_details` írja. Értéket nem talál ki. A cím és
+  a leírás ajánlott hossza a szerkesztő plugin új `kereshetoseg` skilljének javaslata marad, nem pontszám.
+- **WebSite és FAQPage strukturált adat.** Minden lapon egy WebSite objektum áll az oldal nevével és kezdő címével.
+  A `landing-faq` blokkból a lap FAQPage-et kap, szóról szóra a látható kérdésekkel és válaszokkal. A
+  `solution-faq` blokkét továbbra is a téma adja ki.
+- **Mérés csak előzetes hozzájárulással.** Ha a bérlőnek van Google Analytics-azonosítója, a mérés csak az
+  „Elfogadom” után indul, a Consent Mode v2 szerint, és a választás visszavonható. Azonosító nélkül nincs sáv és nincs gomb, a
+  lap nem változik. A Vercel Web Analytics bérlőnként kapcsolható, alapból ki van kapcsolva.
+- **Kattintásra induló YouTube-videó.** A videó-blokk eleme YouTube-címet is kaphat: amíg a látogató rá nem
+  kattint, csak állókép látszik, és a youtube-nocookie.com nem töltődik be.
+- **Belső bérlők.** Az ITLine saját oldalai belső bérlőként futhatnak, és a `STUDIO_NOINDEX_HOSTS` hosztjai nem
+  kerülnek a keresőbe.
+
+### Bérlő-teendő
+
+- Nincs kötelező. Ahol a cégadat még minta, a szerkesztő Claude-ja a `kereshetoseg` vagy az `indulas` skill szerint
+  pótolja a `set_company_details` eszközzel. Az `audit_ai_readiness` megmutatja, melyik mezőt.
+- YouTube-videóhoz a bérlő CSP-jében kell a `https://www.youtube-nocookie.com` frame-forrás. Az új bérlő ezt
+  magától megkapja.
+
+### Függőség-változás
+
+- `@vercel/analytics`, pontosan a 2.0.1-es verzió.
+
+## v0.7.5
+
+Javítókiadás: a v0.7.4 frissítése annál a bérlőnél megállt, ahol a beállításkori minta-lap és minta-cikk már archivált.
+
+### Változás
+
+- **Cikk és aloldal nélküli bérlő is átmegy a kiadás ellenőrzésein.** A mag önellenőrzései eddig feltételezték, hogy a
+  bérlőnek van legalább egy cikke és egy aloldala. Egy egyoldalas oldalnál, ahol csak a kezdőlap és az MCP-lap él,
+  ezek a mérések most megnevezett üzenettel kimaradnak, a cikkes tesztek pedig a beállításkori minta-cikken futnak.
+  Üres tartalom-tükörnél a kapu továbbra is megáll.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.7.4
+
+Két javítás a közzététel kapuin, az első ügyfél jogi lapjai és űrlapjai előtt.
+
+### Változás
+
+- **A kezdőlapra mutató adatkezelési link nem elég.** Ha egy kapcsolati űrlap adatkezelési linkje csak a kezdőlapra
+  mutat, vagyis `/` vagy `/#`, a lap nem tehető közzé: ez helyőrző, mögötte nincs tájékoztató. A draft továbbra is
+  menthető és javítható a Studióban. A kezdőlap egy szakaszára mutató link, például `/#adatkezeles`, elfogadott.
+- **A lábléc linkje is elhelyezi a lapot.** Egy lap akkor is élesíthető, ha nincs a fejléc menüjében, de a közzétett
+  oldal-keret láblécében link mutat rá: ez minden lapon látszik, ahogy a kódban rögzített lábléc-lapok. Így a jogi
+  tudnivalók lapjához nem kell kampány-kivételt rögzíteni.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.7.3
+
+Javítókiadás: a v0.7.2 bérlő-frissítése annál a bérlőnél megállt, ahol az előnézeten már új téma fut.
+
+### Változás
+
+- **A blokk-modell önellenőrzése a téma szerinti engedélylistát várja.** A v0.7.2 óta a lap engedélylistájában a
+  bérlő-típusok a futó témáéi, az önteszt viszont még a fájl nyers listáját várta, ezért a frissítés kapuja leállt. Az
+  önteszt most ugyanazt az igazítást várja, minden más mezőt változatlanul a fájllal vet össze.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.7.2
+
+Javítókiadás a design-import első valós telepítése után: a saját blokktípust hozó téma már nem töri el az előnézet
+buildjét.
+
+### Változás
+
+- **A téma saját blokktípusai nem törik el a másik layout buildjét.** A publikált lapokat az élesítésig két layout
+  olvassa: az előnézet az új témával, az élő oldal a régivel. Ha az új téma saját blokktípust hozott, a publikált
+  minta-lap engedélylistája eltért az új sablonétól, és az előnézet buildje „Hiányzó: berlo-…” hibával leállt. Most a
+  bérlő-típusok listája mindig a futó témáé. A mag-típusok eltérése továbbra is megállítja a buildet, és egy blokk, amelynek
+  típusát a téma nem ismeri, ugyanúgy hibát ad.
+- **Az alap layout olvassa az oldal-keretet, a cégadatokat és a szakasz-horgonyokat.** Ugyanazt mutatja, amit egy
+  importált téma: a fejléc sávja, a lábléc szövege és linkjei, a kapcsolat bevezetője a keretből jön.
+- **A kép egy mező a lap-ellenőrzésben is.** A `check:lap-szerkezet` a `kep` értéket egészben kezeli, ahogy a Studio
+  mezőfája, „Kép” felirattal: a benne lévő cím, méret és alt-szöveg nem kér külön feliratot, így a hős és a
+  listaelemek képe sem buktatja a kaput.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.7.1
+
+Javítókiadás: a v0.7.0 a csak magyar nyelvű bérlőknél nem fordult le, ezért a bérlők frissítése az első bérlőnél megállt.
+
+### Változás
+
+- **Az „Épül” oldal a cikk címén is lefordul egynyelvű bérlőnél.** A cikk-lap az „Épül” oldalnak a cikkek nyelvét adta át,
+  amit a csak magyar bérlő nyelv-típusa nem fogadott el. Most a cikk nyelvét kapja, ha a bérlőnek van ilyen nyelve,
+  különben a bérlő alapnyelvét. A kétnyelvű bérlőnél semmi nem változik.
+
+### Bérlő-teendő
+
+- Nincs. A v0.7.0 teendői érvényesek, ha a bérlő a v0.7.0-t még nem kapta meg.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.7.0
+
+Egy új oldal az élesítésig „Épül” oldalt mutat a látogatónak. A cégadatokat a szerkesztő Claude-ja írja, és az élő oldal ezekből dolgozik. A felső sáv, a lábléc és a kapcsolat-bevezető a Studióban szerkeszthető, és a menüpont egy lap szakaszára is mutathat.
+
+### Változás
+
+- **„Épül” oldal az élesítésig** (`first-run-in-desktop`). A tartalom-tár `oldal.json` fájlja mondja meg, hogy az
+  oldal épül vagy él. Amíg épül, a nyilvános hoszt minden lapja az „Épül” oldalt mutatja, és a gépi felületek, vagyis az
+  `llms.txt`, a sitemap, a robots és a nyilvános MCP, csak a cég nevét adják ki. A Studio-hoszt közben a valódi lapokat
+  mutatja. Ha a fájl hiányzik vagy hibás, az oldal épülőnek számít.
+- **Cégadatok a tartalom-tárban**. A `set_company_details` eszköz és a Studio Cégadatok füle a `ceg.json`
+  fájlba írja a telefont, az e-mailt, az adószámot, a székhelyet, a területet, a cég rövid leírását és a szolgáltatások
+  mondatait. Az élő oldal ezeket a leíró értékei fölé teszi: a láblécben, a kapcsolat-blokkban, a JSON-LD-ben, az
+  `llms.txt`-ben, a nyilvános MCP-ben és az oldal alapértelmezett leírásában. A témák az `await cegAdatok()` függvényből
+  olvassák őket.
+- **Élesítés a szerkesztő gombjával.** A `request_go_live` eszköz és a Studio Indulás füle ugyanazt a listát mutatja: mi
+  akadályozza még az indulást, és mi csak javaslat. Mintaszöveg a közzétett lapon, a menüben vagy a cégadatok között
+  blokkol. Az élesítés a közzétételi joggal rendelkező szerkesztő gombja.
+- **Az első kapcsolat látszik.** Amikor a szerkesztő Claude-ja először hívja a Studio MCP-t, az `oldal.json` megjegyzi az
+  időpontot, és az Indulás fül megmutatja.
+- **A konzol látja az oldal állapotát.** Az üzemeltető konzolja aláírt kérdéssel kérdezi a Studiót a
+  `/api/studio/oldal-allapot/` címen, és pontosan három értéket kap: épül vagy él, mikor élesítették, mikor csatlakozott
+  először a Claude.
+- **Az oldal kerete a Studióban** (`design-import-complete`). Az új Keret fül a felső sávot, a lábléc szövegét és
+  linkjeit, valamint a kapcsolat-bevezetőt szerkeszti. A mentés piszkozatba megy, az élő oldal csak a szerkesztő
+  publikálása után változik. A szerkesztő Claude-ja a `get_site_frame` és a `set_site_frame_field` eszközzel olvassa és
+  írja a piszkozatot, publikálni nem tud. Keret nélkül az oldal ugyanúgy néz ki, mint eddig.
+- **Menüpont egy lap szakaszára.** A menüpont célja lehet `/#kalkulator` vagy `/rolunk#ar`, ahol a „#” után a lap egyik
+  blokkjának azonosítója áll. A mentés ellenőrzi, hogy a blokk létezik. Ha a blokk lekerül az élő lapról, a menüpont
+  eltűnik az oldalról, a Studio menüjében pedig „sehova nem mutat” jelölést kap. Minden blokk elé horgony kerül, így a
+  link oda görget.
+- **A design menüje javaslatként jön.** Egy design telepítése a menüt külön javaslatba írja, és az élő menü nem változik
+  tőle. A Studio Menü fülén „A design menüjének átvétele” betölti a javaslatot, és a szerkesztő mentése írja ki.
+- **A téma saját blokkjainak képei.** A téma `tema.ts` fájlja a `kepMintak` mezőben megmondhatja, a saját blokktípusai
+  hol hordoznak képet. Ezek a képhelyek a Studióban és a szerkesztő Claude-jával ugyanúgy cserélhetők, mint a mag blokkjaiéi.
+- **A sitemap frissül.** A `sitemap.xml` útkezelő lett, ezért a Vercel nem fagyasztja be a buildkori állapotában. Tíz
+  percenként, és minden tartalom-push után frissül.
+
+### Bérlő-teendő
+
+- **Kiadás előtt minden élő bérlő tárában legyen `oldal.json` „elo” értékkel**, különben az élő oldal az „Épül” oldal
+  mögé kerül. Az üzemeltető `provision oldal-allapot` parancsa írja, és a kiadás első lépése ellenőrzi.
+- Egy saját témájú bérlő a kiadás után is a leíró értékeit mutatja, amíg a témája nem az `await cegAdatok()` függvényből
+  olvas. A téma egyszeri javítása a bérlő web-repójának `dev` ágán megy, az előnézeten ellenőrizve.
+- A keret és a szakasz-horgony a preset és a két katalógus-téma fejlécében, láblécében, kapcsolat-blokkjában és
+  lap-renderelőiben van benne. Egy saját témájú bérlő ezeket a téma következő futásakor kapja meg. A megoldás-lapok
+  szakaszaihoz még nincs horgony.
+- A konzol állapot-kérdéséhez az üzemeltető a `provision konzol-kulcs <id> --vegrehajt` paranccsal írja be a konzol
+  nyilvános kulcsát. Enélkül a konzol azt írja, hogy az állapot nem kérdezhető, más nem változik.
+
+### Függőség-változás
+
+Nincs új függőség. Új, választható env: `STUDIO_KONZOL_KULCSOK`. Ebben vannak a konzol nyilvános kulcsai, és a
+provisioner állítja.
+
+## v0.6.2
+
+A kapcsolati űrlapot mostantól a Studióban lehet beállítani, a kapcsolat-blokk alatti panelen, a blokk adatainak ismerete nélkül.
+
+### Változás
+
+- **Űrlap-panel a kapcsolat-blokk alatt** (`studio-form-panel`). Egy blokkhoz egy gombbal adható űrlap, és ugyanígy
+  el is távolítható. Mezőnként beállítható a fajta, a felirat, hogy kötelező-e, és a választólista értékei. Mező
+  felvehető, törölhető és átrendezhető. A panelen adható meg a küldés gomb szövege és az adatkezelési tájékoztató
+  linkje is. Amíg a link hiányzik, a panel ugyanazt a mondatot mutatja, amivel a Studio a közzétételt elutasítja.
+- **Ellenőrzött mentés.** A Studio csak olyan űrlapot ír a piszkozatba, amelyik átmegy a zárt mezőlistán, és minden
+  mező tartós kulcsot kap. Fordított nyelvű lapon a mezők szerkezete zárva van, a feliratok ott is szerkeszthetők.
+- Az általános mezőlista a kapcsolat-blokknál már nem mutatja az űrlap részeit, mert azokat a panel kezeli.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.6.1
+
+Javítókiadás: a jelszavas belépés időzítés-tesztje terhelés alatt néha tévesen bukott, és ez a bérlők frissítését is megállította.
+
+### Változás
+
+- **Stabilabb időmérés a tesztben.** A teszt azt méri, hogy a belépés ugyanannyi ideig tart-e létező és nem létező
+  címre. Eddig a három esetet egymás után mérte, így egy terhelési hullám csak az egyiket érte. Most körönként
+  váltogatva mér, és ha az ál-ellenőrzés hiányzik, továbbra is tízszeres tartalékkal bukik. A belépés működése nem
+  változott.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.6.0
+
+A weboldal kapcsolati űrlapja mostantól valóban elküldi az érdeklődést a bérlő címére, és csak akkor ír sikert, ha a levél el is ment. Egy kapcsolat-blokk több kapcsolattartót is mutathat, a fejléc pedig kiírja a telefonszámot.
+
+### Változás
+
+- **Működő kapcsolati űrlap** (`first-tenant-fixes`). Az űrlap eddig egy külső szolgáltatónak küldött, amit az oldal
+  biztonsági beállítása letiltott, és a látogató mégis sikert látott. Most az űrlap a magé: a mezőit a kapcsolat-blokk
+  `urlap` mezője sorolja fel egy zárt listából (név, cég, telefon, e-mail, választólista, üzenet), és a beküldést a
+  `/api/urlap/` út a közzétett lap blokkjához méri. Az elfogadott érdeklődés levélben megy a bérlő nyilvántartott
+  kapcsolati címére, a válasz a látogató e-mail-címére megy, ha megadta. A weboldal a beküldést nem menti el. Ha a
+  levél nem megy ki, a látogató ezt látja, a beírt szöveg megmarad, és a mondat megadja a telefonszámot.
+- **Adatkezelési link nélkül nincs űrlap.** Egy lap, amelyen űrlap van, csak akkor tehető közzé, ha a kapcsolat-blokk
+  megadja az adatkezelési tájékoztató linkjét. A link a küldés gomb mellett jelenik meg.
+- **Kapcsolat-blokk űrlap nélkül.** Ha a blokknak nincs `urlap` mezője, a régi űrlap nem jelenik meg, csak az
+  elérhetőségek.
+- **Kapcsolattartók és telefon a fejlécben.** A kapcsolat-blokk `kapcsolattartok` listája személyenként egy kártyát ad
+  névvel, szereppel, telefonnal és e-mail-címmel. A fejléc a telefonszámot hívható linkként mutatja asztalon és mobilon.
+  Ha egy adat még a beállításkori minta-érték, és a bérlő nem bemutató cég, az a mező üresen marad.
+- **A címsor nem törik szó közben.** Egy hosszú szó a címsorban egészben kerül a következő sorba.
+- **Agent-kulcs a parancssorból.** Az üzemeltető `npm run studio:admin -- kulcs` paranccsal ad egy szerkesztőnek
+  agent-kulcsot legfeljebb 30 napra, és `kulcs-vissza` paranccsal vonja vissza. A Studio szerkesztő-kezelő szövege
+  ezt a parancsot nevezi meg.
+
+### Bérlő-teendő
+
+- A téma `ContactForm.tsx`-e mostantól a mag `KapcsolatUrlap` komponensét burkolja. A katalógus két témája és a preset
+  már így van. Egy generált témánál ezt a fájlt, a `Contact.tsx`-et és a fejlécet egyszer át kell írni a preset
+  mintájára.
+- Ahol a lapon űrlap kell, a kapcsolat-blokk `urlap` mezőt kap a mezőkkel és az adatkezelési linkkel.
+
+### Függőség-változás
+
+Nincs új csomag. Három új, választható env a Production-ágon: `STUDIO_URLAP_RESEND_KEY` (titok),
+`STUDIO_URLAP_CIMZETT` és `STUDIO_URLAP_FELADO`. A kiadás szétterítése ezeket a felállítás forrásaiból pótolja, ahol
+hiányoznak. Nélkülük az űrlap azt mondja, hogy az üzenet nem ment el.
+
+## v0.5.2
+
+Ha egy új design az előnézeten vár, a Studio nem engedi kitenni azt a lapot, amelyik az új design blokkjait használja, amíg az élő oldal a régi designnal fut.
+
+### Változás
+
+- **Közzétételi védelem az új designhoz** (`design-to-site` 4.1). A Claude Designban rajzolt design először a Studio
+  előnézetére kerül, a lapjai piszkozatként. Az élő oldal addig a régi designnal fut, és nem ismeri az új design saját
+  blokkjait. A Studio ezért egy piszkozatot csak akkor tesz ki, ha minden saját blokkját ismeri az élő oldal. Ha nem,
+  ezt mondja: „Ez a lap az új design blokkjait használja, és az élő oldal még a régi designnal fut. Előbb az új designt
+  kell élesíteni, utána a lapot.” Hogy az élő oldal melyik blokkot ismeri, azt a tartalom-tár `design/elo.json` fájlja
+  mondja meg. Ezt a telepítő írja, és az élesítés frissíti. Ha nincs ilyen fájl, mert nincs várakozó design, minden a
+  régiben marad.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.5.1
+
+A túl nagy design-csomagnál a Studio most olyan kiutat mond, ami létezik is.
+
+### Változás
+
+- **Túl nagy design-zip** (`design-upload` 5.1). A Claude Design a beszélgetéshez csatolt fotókat kétszer is a zipbe
+  teheti, az `uploads/` és az `assets/` mappába, a lapok csak az utóbbit használják. Hat fotóval így lett egy 2,8 MB-os
+  tervből 5,6 MB-os zip. A `create_design_upload` válasza és a `too_large` üzenet most azt kéri, hogy feltöltés előtt
+  a lapok által nem használt képek kerüljenek ki a zipből. Ha így is nagy, a fotók egyenként a `create_image_upload`
+  úton mennek fel. A korábbi „exportáld képek nélkül” tanács kikerült, mert ilyen export nincs.
+- A 413-as „Request Entity Too Large” válaszról a `create_design_upload` most megmondja, hogy az is a túl nagy zipet
+  jelenti.
+
+### Bérlő-teendő
+
+- Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.5.0
+
+A Studióba fel lehet tölteni a Claude Designban megrajzolt kezdő designt, és egy új beszélgetésben vissza is lehet kérni. A képgenerálás kikerült.
+
+### Változás
+
+- **Kezdő design feltöltése** (`design-upload`). A `create_design_upload` egy 15 percig élő jegyet ad, és
+  a kész `curl` parancsot. Ezzel a Claude Design „Project archive" zipje a Studióba megy. A Studio előbb ellenőrzi a
+  zipet, és csak utána tárolja, egy verzióként a tartalom-repóban. A feltöltéstől a lapokon és az élő oldalon semmi nem
+  változik.
+- **A design visszakérése.** A `get_design` felsorolja a tárolt verziókat. Egy verzió számával a `DESIGN.md`-t, az
+  átadási jegyzetet és a lapokat adja vissza szövegként, így egy új beszélgetés onnan folytatja, ahol az előző
+  abbahagyta. Csak olvas, és minden előfizetési állapotban működik.
+- **A design elemzése.** Az `analyze_design` a központi dobozban lefuttatja a design-elemzőt egy tárolt verzión. A válasz
+  megmondja, melyik szakasz köthető meglévő blokkra, és melyikhez kell új. Modellt nem hív, és semmit nem ír.
+- **Kikerült a képgenerálás**. A `generate_image` és az `image_gen_status` eszköz megszűnt. Képet továbbra is a
+  `create_image_upload` és a `set_block_image` tesz a lapra.
+
+### Bérlő-teendő
+
+- Kézi teendő nincs. Az elemzéshez az üzemeltető állítja be a `STUDIO_DESIGN_SERVICE_URL`-t a Studio-ágon. Amíg ez
+  nincs meg, az `analyze_design` `not_configured` választ ad, a feltöltés és a `get_design` enélkül is működik.
+
+### Függőség-változás
+
+Nincs új függőség. Új, választható env: `STUDIO_DESIGN_SERVICE_URL` (a doboz design-szolgáltatása).
+
+## v0.4.0
+
+A Studio MCP-n két új eszköz jelent meg a képgeneráláshoz, és a plugin frissítéséről szóló leírás a gépen futó telepítőhöz igazodik.
+
+### Változás
+
+- **Képgenerálás a Studio kapcsolóján át** (`studio-image-connector`). A `generate_image` egy képet készít az
+  oldal beállított modelljével, és egyenesen a Studio tárába teszi. A válasz a kép címe, ezt a `set_block_image` teszi
+  a lap draftjába. A generálástól a lapon semmi nem változik, és semmi nem kerül élesbe. Az `image_gen_status`
+  megmondja, be van-e állítva a generálás, és mennyi maradt a napi keretből. Mindkettő Coworkban is működik, a
+  szerkesztő gépén nem kell hozzá semmi. A kulcs és a napi keret a központi dobozban van, a bérlő env-jében nincs
+  modell-kulcs.
+- **A plugin frissítése Coworkban**. A `plugin_verzio` most azt mondja: előbb futtasd újra a telepítőt, az
+  hozza le a legújabb ZIP-et, utána töltsd fel, és indítsd újra a Claude Desktopot. A gépen háttérben semmi nem fut.
+
+### Bérlő-teendő
+
+- A bérlőnél kézi teendő nincs. A képgenerálást az üzemeltető kapcsolja be a dobozban, a `kep-regisztral` paranccsal. Amíg ez
+  nincs meg, a két eszköz `not_configured` választ ad.
+
+### Függőség-változás
+
+Nincs új függőség, és új env sincs: a képkérés a token-szolgáltatás meglévő beállításait használja.
+
+## v0.3.2
+
+A v0.3.1 kiegészítése: a csak magyar nyelvű bérlőre is kiadható.
+
+### Változás
+
+- **A kiadás kapuja csak magyar bérlőn is átmegy** (F29). A v0.3.1 kétnyelvű menüt mérő tesztjei a csak magyar
+  bérlő fáján elbuktak, ezért a kiadás ott megállt, mielőtt bármit kitolt volna. Ezek a tesztek most csak
+  kétnyelvű fán futnak, a csak magyar esetnek saját tesztje van.
+- **Az agent a bérlő nyelveit kapja meg.** A menü-eszközök leírása eddig azt mondta, hogy a felirat egy string
+  mindkét nyelvre, vagy magyar és angol pár. Csak magyar bérlőnél az angol felirat elutasítást kapott, és az
+  elutasítás most megnevezi, milyen nyelvei vannak a bérlőnek.
+
+### Bérlő-teendő
+
+- Kézi teendő nincs. A csak magyar bérlő ezzel a kiadással kapja meg a v0.3.1 javítását is.
+
+### Függőség-változás
+
+Nincs új függőség.
+
+## v0.3.1
+
+Hibajavító kiadás a v0.3.0 után.
+
+### Változás
+
+- **A csak magyar nyelvű bérlő Studiója belépés után is megnyílik** (F29). A menü eddig mindig magyar és angol
+  menüt olvasott, a csak magyar bérlő tárában viszont angol menü nincs, ezért a Studio kezdőlapja belépés után
+  „Hiba történt” oldalt mutatott. A menü mostantól a bérlő saját nyelveit követi: a Menü panel angol oszlopa
+  csak angol nyelvű bérlőnél jelenik meg, és mentéskor csak a bérlő nyelveinek menüje íródik ki. A kétnyelvű
+  bérlőnél minden a régi marad.
+
+### Bérlő-teendő
+
+- Kézi teendő nincs, de a csak magyar bérlőnek ez a kiadás kell ahhoz, hogy a Studiót használni tudja.
+
+### Függőség-változás
+
+Nincs új függőség.
+
+## v0.3.0
+
+A mag a forrás-repó `main`-jéből, a v0.2.0 (`96b19bc`) óta érkezett változásokkal.
+
+### Változás
+
+- **Harmadik tár-hozzáférés: a token-szolgáltatás** (`content-token-service`). Két új, választható
+  változó: `STUDIO_CONTENT_TOKEN_SERVICE_URL` és `STUDIO_CONTENT_TOKEN_SECRET`. Ha mindkettő be van állítva, a
+  bérlő env-jében nincs App-kulcs: a Studio és az oldal a szolgáltatástól kér tokent, amely csak a bérlő saját
+  tár-repójára szól. Productionben az olvasó titok áll, a Studio-ágon (Preview `dev`) az író. Ha a régi út (PAT
+  vagy App) változója is ott van, a mag nem indul el, és a hibaüzenet felsorolja, mi ütközik.
+- **A belépő link a rögzített Studio-címre mutat** (F27). Új változó: `STUDIO_PUBLIC_ORIGIN`, a provisioner
+  `https://<studio-hoszt>` értékkel írja be. A belépő link és a képfeltöltő URL ebből épül. Ha hiányzik, a régi
+  viselkedés marad: a kérés továbbított fejlécei döntenek. Ha nem puszta `http(s)` eredet, a belépés megáll, mert
+  egy rossz hosztra mutató link oda küldené a szerkesztőt, ahol nincs munkamenete.
+- **A belépő levél a válasz után megy ki**, legfeljebb 10 másodperces várakozással. Így a válaszidőből nem
+  derül ki, van-e ilyen fiók, és egy lassú levelező nem tartja életben a függvényt.
+- **`plugin_verzio`: külön lépések Chat/Cowork és Code módra.** Chat és Cowork módban a plugin csak feltöltött
+  ZIP-ként jut el: Upload plugin, a telepítés `desktop` mappájából a legnagyobb verziójú ZIP, aztán Replace. Az
+  új ZIP-et a bridge naponta odateszi. Code módban marad a marketplace „Check for updates” lépése, utána Update.
+
+### Bérlő-teendő
+
+- Semmi kötelező. A meglévő bérlő az App-kulccsal fut tovább, a token-szolgáltatásra a
+  `token-szolgaltatas-atallas <id>` parancs állítja át, egy lépésben, hibánál automatikus visszaállítással.
+- Ha a bérlő Studio-címe eltér a provisioner által ismerttől, a `STUDIO_PUBLIC_ORIGIN`-t a valódi címre állítsd,
+  különben a belépő link a régi hosztra mutat.
+
+### Függőség-változás
+
+Nincs új függőség.
+
+## v0.2.0
+
+Az első kiadás a mostani forrás-repóból (eddig egy korábbi repó vágta). A mag a korábbi repó
+`hosted-tenants` `aa6e880`-ja, ráadásul a lenti változás.
+
+### Változás
+
+- **Élesre a szerkesztő teszi, a Studio gombjával.** Az ajtó (`window.itStudio`, szerződés 1.18.0) élesre
+  ható műveletei — `kozzetetel`, `lathatova`, `visszavonas`, `lapArchival`, `kozzetetelEsElesites`,
+  `lapVisszaallit`, `menuKivetel`, `menuKivetelVissza`, `lapLathatova`, `lapVisszavon`, `draftPublikal`,
+  `draftPublikalEsElesit`, `lapokArchival`, `menuSzerkeszt` — a TERVET továbbra is adják, az alkalmazó
+  fázisukat (`tervAzonosito`-val) viszont `szemely_teszi_elesre` hibával elutasítják. Az MCP `edit_menu`
+  ugyanígy: terv igen, az azonosítós hívásra `szemely_teszi_elesre` és a Studio Menü fülének linkje.
+- **Két új, csak olvasó MCP-tool:** `audit_links` (a menü, a lap-blokkok és a cikkek belső linkjei nyelvenként, ok-kóddal
+  és javítási vázlattal; külső linkek csak `kulso: true`-val, egy hatókörre, legfeljebb 20) és `audit_ai_readiness`
+  (determinisztikus 0–100 pont kilenc mérésből: SEO-szöveg, sitemap, `llms.txt`, nyelvi párok, JSON-LD, `robots.txt`).
+- A régi, átmeneti jelvény-kulcs és a két M3-kivétel kikerült (`sajatJelveny` az egyetlen kulcs).
+- Az `asztalos` téma seedjéből kikerültek a kitöltetlen sablon-helyek (`[Megye neve]`, `[Település]`): a felállító
+  ezekre írás előtt megállt. A cím „Egyedi konyhák és gardróbok · méretre gyártva".
+- Új `npm test` (a mag egység-tesztjei).
+- **Demó-cég mód.** Új, opcionális bérlő-mező: `demoCeg` (szöveg és egy link). Ha be van állítva, minden lap és
+  cikk tetején sáv áll, és minden válasz `noindex` (meta-címke és `X-Robots-Tag`); a `robots.txt` ilyenkor nem
+  hirdet sitemapot. A mező hiánya a régi viselkedés.
+- **Alap szövegszabályok az új bérlőnek.** A `berlo:init` `src/tenant/copy-rules.json`-t is renderel (A1: mérés
+  nélküli adatvédelmi vagy jogi állítás), így a Studio közzététele egy ilyen állítást az első naptól nem enged ki.
+
+### Bérlő-teendő
+
+- Egy agent, amelyik eddig az ajtón vagy az `edit_menu`-n élesített, most a tervet mutatja meg, és a
+  szerkesztőt a Studio gombjához küldi. A szerkesztő a lap fölötti sáv gombjával (Publikálás…, Élesítés,
+  Visszavonás, Archiválás…) és a Menü fülön a „Menü mentése" gombbal teszi élesre.
+- Ha a bérlő tára még a régi jelvény-kulcsot hordoz, írd át `sajatJelveny`-re a merge előtt.
+- A meglévő bérlő nem kapja meg magától az alap szövegszabályokat (a `src/tenant/**` a bérlőé). Ha kéred:
+  másold a `berlo-sablon/src/tenant/copy-rules.json.sablon`-t `src/tenant/copy-rules.json`-ként, és vedd fel a
+  `szovegSzabalyok` mezőt a `src/tenant/index.ts`-ben, ahogy a `berlo-sablon/src/tenant/index.ts.sablon` mutatja.
+
+### Függőség-változás
+
+Nincs új függőség; a `package-lock.json` újra feloldva.
+
+## v0.1.13
+
+Az első kiadás: egy korábbi repó `69d7237` mag-fájljai, a semleges alap-bérlő
+(`pelda`) és a seed.
+
+### Bérlő-teendő
+
+Nincs — első kiadás.
+
+### Függőség-változás
+
+Nincs — első kiadás.

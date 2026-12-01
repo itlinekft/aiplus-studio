@@ -1,0 +1,207 @@
+{
+  "path": "szolgaltatasok/minta",
+  "template": "l2-solution",
+  "allow": [
+    "solution-definition",
+    "solution-situation",
+    "solution-why-separate",
+    "solution-build",
+    "solution-modules",
+    "solution-prose",
+    "solution-video",
+    "solution-cases",
+    "solution-not-included",
+    "solution-figure",
+    "solution-proof",
+    "solution-faq",
+    "solution-cta"
+  ],
+  "header": {
+    "title": "“The backup supposedly runs, but we've never tried restoring it”",
+    "eyebrow": "Solutions",
+    "branchName": "S/01",
+    "backdrop": "circuit",
+    "surfaceStart": "plain"
+  },
+  "seo": {
+    "title": "Managed backup with restore testing",
+    "description": "We back up your servers, cloud accounts and laptops, and we test restoring them regularly. If a backup is missed, we tell you."
+  },
+  "blocks": [
+    {
+      "id": "definition",
+      "type": "solution-definition",
+      "props": {
+        "def": {
+          "serviceName": "Managed backup with restore testing",
+          "text": "We back up your servers, cloud accounts and laptops, and we test restoring them regularly. If a backup is missed, we tell you."
+        }
+      }
+    },
+    {
+      "id": "helyzet",
+      "type": "solution-situation",
+      "props": {
+        "title": "[XX] machines, files scattered in three places",
+        "emphasis": "The server backs up to an external disk at night, nobody backs up the laptops, and you assume the provider keeps the cloud accounts safe. Nobody has checked whether it works.",
+        "paragraphs": [
+          "A lost laptop takes [X] days of work with it if the files lived only there.",
+          "Ransomware, a failed disk, an accidentally deleted folder. The problem surfaces when you need to restore.",
+          "When the external disk fills up, the backup quietly stops.",
+          "Colleagues don't want new habits. They work where they always have, and they will keep doing so."
+        ]
+      }
+    },
+    {
+      "id": "amit-epitunk",
+      "type": "solution-build",
+      "props": {
+        "title": "A backup routine between your machines and off-site storage",
+        "emphasis": "Your colleagues don't have to change anything. They keep working where they did before.",
+        "items": [
+          "Assesses — Server, laptops, cloud accounts and shared folders.",
+          "Backs up — Daily, encrypted, to one local and one remote store.",
+          "Checks — A log for every backup, an alert for every failure.",
+          "**Test** — Every month we restore a random sample and check that it opens.",
+          "Reports — A monthly summary of what was backed up, what wasn't and how much space is left."
+        ]
+      }
+    },
+    {
+      "id": "modulok",
+      "type": "solution-modules",
+      "layout": {
+        "inline": true
+      },
+      "props": {
+        "items": [
+          "Integration — With your existing server, NAS and cloud accounts, via an installed backup client or a share.",
+          "Restore screen — A simple list of the saved versions, searchable by date.",
+          "Log — For every backup you see what went in, how long it took and whether it succeeded."
+        ]
+      }
+    },
+    {
+      "id": "esetek",
+      "type": "solution-cases",
+      "props": {
+        "title": "Where it already runs this way",
+        "cases": [
+          {
+            "id": "alkatresz",
+            "key": "alkatresz",
+            "who": "Industrial parts wholesaler",
+            "status": "delivered",
+            "statusLabel": "Live",
+            "body": "[XX] workstations, [X] sites, one shared server.",
+            "statusNote": "All of the last [XX] monthly restore tests succeeded."
+          },
+          {
+            "id": "elelmiszer",
+            "key": "elelmiszer",
+            "who": "Food distributor",
+            "status": "quoted",
+            "statusLabel": "Rolling out",
+            "body": "Overnight warehouse system, [XX] GB a day.",
+            "statusNote": "The backup runs outside working hours; the warehouse system doesn't slow down."
+          },
+          {
+            "id": "epitoanyag",
+            "key": "epitoanyag",
+            "who": "Building materials retailer",
+            "status": "quoted",
+            "statusLabel": "Pilot",
+            "body": "[XX] field laptops, rarely connected to the office.",
+            "statusNote": "A [X]-week trial in one department, on real machines."
+          }
+        ]
+      }
+    },
+    {
+      "id": "merve",
+      "type": "solution-proof",
+      "props": {
+        "block": {
+          "heading": "Before and after",
+          "figures": [
+            {
+              "key": "rogzitesi-ido",
+              "value": "[X] h → [X] min",
+              "label": "Restoring one deleted file"
+            },
+            {
+              "key": "hibas-tetelek",
+              "value": "[X]% → [X]%",
+              "label": "Share of faulty backups"
+            },
+            {
+              "key": "visszaigazolas",
+              "value": "[X] days → [X] min",
+              "label": "Until a backup failure is noticed"
+            },
+            {
+              "key": "munkaora",
+              "value": "[XXX] h → [XX] h",
+              "label": "Lost work hours per year"
+            }
+          ],
+          "basis": "SAMPLE: what, where and when we measured — the basis of the measurement goes here after rollout."
+        }
+      }
+    },
+    {
+      "id": "gyik",
+      "type": "solution-faq",
+      "props": {
+        "title": "What people usually ask first",
+        "items": [
+          {
+            "key": "hibazik",
+            "q": "What happens if a backup run fails?",
+            "a": "Monitoring alerts us the same day, and we rerun or fix it the next workday. Every missed backup shows in the monthly report."
+          },
+          {
+            "key": "rendszer",
+            "q": "Which systems can you back up?",
+            "a": "Windows and Linux servers, NAS devices, laptops and the common cloud office accounts. We look at yours on the first visit."
+          },
+          {
+            "key": "bevezetes",
+            "q": "How long does the rollout take?",
+            "a": "The first full backup typically runs within [X] weeks; we close with a test restore."
+          },
+          {
+            "key": "adatok",
+            "q": "Where is our data?",
+            "a": "On your premises and in an EU data centre, encrypted. You hold a copy of the encryption key too."
+          },
+          {
+            "key": "ar",
+            "q": "How much does it cost?",
+            "a": "It depends on the number of machines and the amount of data. After the first visit we quote a fixed monthly fee."
+          }
+        ]
+      }
+    },
+    {
+      "id": "nincs-benne",
+      "type": "solution-not-included",
+      "props": {
+        "title": "To be clear about what we don't do",
+        "items": [
+          "We don't replace your machines while they still work.",
+          "We don't ask your colleagues for a new program or way of working.",
+          "We don't decide for you which data to keep and for how long.",
+          "We don't recover data from broken disks."
+        ]
+      }
+    },
+    {
+      "id": "cta",
+      "type": "solution-cta",
+      "props": {
+        "text": "Does your backup only supposedly run too?"
+      }
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+/* A SAROKKÁRTYA — `sarokkartya` change (openspec/changes/sarokkartya), a komponens: Sarokkartya.tsx.
+ * Tulajdonosi döntések 2026-09-30: a brief §7 kimondott felülírása egy elemre — a kártya ajánlatot
+ * hordoz, a mozgása a látogató műveletét követi (hover, görgetés), nem díszít.
+ *
+ * A MECHANIKA: legyezett kártya. A kártya a képernyő síkjában marad, és CSAK a síkban forog
+ * (`rotate`, a Z tengely körül) — nincs 3D-dőlés, nincs eltolás. A forgáspont a kártya jobb alsó
+ * sarka, PONTOSAN a képernyő jobb szélén. Behajolva (`--sk-in`, az óramutató irányába) a kártya
+ * nagy része a jobb szél mögé fordul, és csak a bal alsó sarka lóg be, rajta a jel. Kihajolva
+ * balra fordul, 0°-ra: egyenes, és egészében látszik.
+ *
+ * A szín: a `--sk-jel-szin` a JEL tulajdona (`jelek.tsx`), a komponens inline adja. A piros a
+ * márkáé (nyíl, alcím) — ugyanaz, mint a lap többi következő lépésénél. */
+.sk {
+  --sk-in: 60deg;
+  /* Valódi kártya-arány: álló, 5:7 (kártyalap), 152 × 208 px. */
+  --sk-w: 9.5rem;
+  --sk-h: 13.3rem;
+  /* A kártya átlója = a bejárt negyedkör sugara (a hover-fogó mérete). */
+  --sk-r: 16.5rem;
+  position: fixed;
+  right: 0;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  /* A burkoló a kártya FORGATATLAN dobozát foglalja a sarokban — átlátszó, de kattintást nyelne a lapról
+   * (mérve 2026-09-30, e2e: a jobb alsó 152 × 208 px-en a lap nem volt kattintható). Mutatót csak a kártya
+   * és — hover alatt — a fogó kap; a `:hover` a leszármazottakról így is feljut ide. */
+  pointer-events: none;
+}
+
+.sk__card {
+  position: relative;
+  width: var(--sk-w);
+  height: var(--sk-h);
+  transform-origin: 100% 100%;
+  transform: rotate(var(--sk-in));
+  transition: transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--sk-jel-szin);
+  border-radius: 0.75rem;
+  box-shadow: -10px 12px 28px rgb(0 0 0 / 0.35);
+  will-change: transform;
+  pointer-events: auto;
+}
+
+.sk__link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.875rem 0.875rem 1rem 1rem;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.sk__link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -4px;
+  border-radius: 0.5rem;
+}
+.sk__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.sk__label {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.sk__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-accent);
+}
+.sk__sub svg {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sk__link:hover .sk__sub svg {
+  transform: translateX(3px);
+}
+
+/* A jel. */
+.sk__jel {
+  flex: none;
+  align-self: flex-start;
+  margin-top: auto;
+}
+.sk__jel-hatter {
+  color: var(--sk-jel-szin);
+}
+.sk__jel-nyil {
+  stroke: var(--color-accent);
+}
+.sk__jel-ablak {
+  fill: var(--color-bg-secondary);
+  stroke: var(--color-text-primary);
+}
+.sk__jel-vonal {
+  stroke: var(--color-text-primary);
+}
+.sk__jel-kiemeles {
+  fill: var(--color-accent);
+}
+.sk__jel-halvany {
+  fill: var(--color-text-muted);
+}
+
+/* Elrejtés: kicsi, de 24 px-es cél (WCAG 2.5.8), a kártya bal felső sarkán (kint állva). */
+.sk__close {
+  position: absolute;
+  top: -0.625rem;
+  left: -0.75rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.sk__close:hover {
+  color: var(--color-text-primary);
+}
+.sk__close:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ── ASZTALI GÉP: hoverre / fókuszra kihajol ─────────────────────────────── */
+@media (hover: hover) {
+  /* A forgó kártya kifordulna a mutató alól, és a hover elveszne — oda-vissza lengés egyetlen
+   * mutató-állásnál. Ezért egy láthatatlan fogó-mező fedi le a kártya TELJES bejárt útját: a
+   * forgáspont körüli negyedkört, a kártya átlójával mint sugárral. A kártya minden szögben
+   * ezen belül van, tehát a hover nem veszhet el, amíg a mutató a pályán áll. Csak MÁR hoverelt
+   * állapotban fog mutatót (`pointer-events`), így nyugalomban nem takar ki semmit a lapból. */
+  .sk::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: var(--sk-r);
+    height: var(--sk-r);
+    border-top-left-radius: 100%;
+    pointer-events: none;
+  }
+  .sk:hover::before {
+    pointer-events: auto;
+  }
+  .sk:hover .sk__card,
+  .sk:focus-within .sk__card {
+    transform: rotate(0deg);
+  }
+  .sk:hover .sk__close,
+  .sk:focus-within .sk__close {
+    opacity: 1;
+  }
+  /* WCAG 1.4.13: Esc-re visszahajlik, amíg a mutató el nem hagyja. */
+  .sk[data-escaped='true'] .sk__card {
+    transform: rotate(var(--sk-in));
+  }
+  .sk[data-escaped='true'] .sk__close {
+    opacity: 0;
+  }
+  /* A munkamenetenkénti egyetlen bekukucskálás. */
+  .sk[data-peek='true']:not(:hover):not(:focus-within) .sk__card {
+    animation: sk-peek 1400ms cubic-bezier(0.3, 0.7, 0.3, 1) 1;
+  }
+}
+@keyframes sk-peek {
+  0%,
+  100% {
+    transform: rotate(var(--sk-in));
+  }
+  45%,
+  60% {
+    transform: rotate(calc(var(--sk-in) - 22deg));
+  }
+}
+
+/* ── ÉRINTŐKÉPERNYŐ: a kihajlás a görgetéssel egyenesen arányos ─────────────
+ * 0% görgetés → behajolva · 37,5% → félig · 75% → teljesen kint. Lineáris idővonal,
+ * tehát a szög a görgetés lineáris függvénye. Visszafelé görgetve visszahajol. */
+@media (hover: none) {
+  @supports (animation-timeline: scroll()) {
+    .sk__card {
+      animation: sk-lean linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0% 75%;
+      transition: none;
+    }
+    .sk__close {
+      animation: sk-close-show linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0% 75%;
+      transition: none;
+    }
+  }
+  /* Idővonal nélküli böngészőben (Firefox) a kártya félig kint áll: a szöveg olvasható,
+   * a jel látszik, és a × elérhető. */
+  @supports not (animation-timeline: scroll()) {
+    .sk__card {
+      transform: rotate(calc(var(--sk-in) / 2));
+    }
+    .sk__close {
+      opacity: 1;
+    }
+  }
+}
+@keyframes sk-lean {
+  from {
+    transform: rotate(var(--sk-in));
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+@keyframes sk-close-show {
+  0%,
+  70% {
+    opacity: 0;
+    pointer-events: none;
+  }
+  100% {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Brief §6/5: csökkentett mozgásnál NINCS mozgás — a kártya kint áll, a végállapotban. */
+@media (prefers-reduced-motion: reduce) {
+  .sk__card,
+  .sk__card[class] {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+  .sk__close {
+    animation: none;
+    opacity: 1;
+  }
+  .sk__sub svg {
+    transition: none;
+  }
+}

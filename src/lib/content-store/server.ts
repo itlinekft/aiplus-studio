@@ -1,0 +1,107 @@
+/**
+ * A TÁR PRODUKCIÓS BELÉPÉSI PONTJA — `content-store-activation` 2.3.
+ *
+ * ## ⚠ MIÉRT NEM AZ `index.ts`-BEN
+ *
+ * Az `index.ts` kimondott szabálya, hogy csak a SZERZŐDÉS és a feloldó látszik
+ * rajta — `export *` nélkül, hogy a `file`-úton futó fejlesztés ne vigye magával a
+ * git-kódot a bundle-ba. Ez a modul viszont FUTÁSIDEJŰ importot hoz
+ * (`@vercel/blob` a `transport-blob.ts`-en át), tehát az `index.ts`-be téve MINDEN
+ * hívó bundle-jébe bekerülne — pont az, amit az a fájl megtilt.
+ *
+ * Ezért: `index.ts` = szerződés, `server.ts` = a produkció összeszerelése. Aki a
+ * tárat HASZNÁLJA, ezt importálja; aki csak a TÍPUSOKAT, az az `index.ts`-t.
+ *
+ * ⚠ **SZERVER-OLDALI.** A transportok titkot olvasnak `process.env`-ből; ez a modul
+ * kliens-komponensbe nem kerülhet.
+ *
+ * ## A transportok CSAK a `git`-ágon születnek
+ *
+ * Szándékos: a `createGitHubTransport` és a `createVercelBlobTransport` hiányzó
+ * tokenre DOB (D5). Ha a `file`-ágon is megépítenénk őket, a lokális fejlesztés
+ * elhasalna egy olyan titok hiányán, amire semmi szüksége.
+ */
+import {
+  gitCoordinates,
+  resolveBackend,
+  type ResolveOptions,
+  type ResolvedBackend,
+} from './backend-resolve.ts';
+import { CACHE_PREFIX, createCachedStore, resolveL2 } from './l2-cache.ts';
+import { nextL2 } from './l2-next.ts';
+import { createGitHubTransport } from './transport-github.ts';
+import { createVercelBlobTransport } from './transport-blob.ts';
+
+let source: ResolvedBackend | null = null;
+let assembled: ResolvedBackend | null = null;
+
+/**
+ * A NYILVÁNOS deploy olvasási cache-e — `public-read-cache` D1. A `git`-ágon, és CSAK ott, ahol a Studio
+ * NINCS bekapcsolva (`STUDIO_ENABLED` nem pontosan `true`): a Studio olvasásai (draftok, a commit előtti
+ * olvasás, a szerkesztő-tár) frissek maradnak, a nyilvános oldal pedig nem kérdezi a GitHubot laponként.
+ * A kulcs az ágat is viszi (D3). `STUDIO_TAR_L2=off` kikapcsolja az L2-t, deploy nélkül.
+ */
+function nyilvanosCache(env: Record<string, string | undefined>, src: ResolvedBackend): ResolvedBackend {
+  if (src.kind !== 'git' || env.STUDIO_ENABLED?.trim() === 'true') return src;
+  const { branch } = gitCoordinates(env);
+  const cached = createCachedStore(src.store, { l2: resolveL2(env, nextL2), prefix: `${CACHE_PREFIX}${branch}:` });
+  return { ...src, store: cached.store };
+}
+
+/**
+ * A folyamat tára. MEMOIZÁLT — egy invokáción belül egy tár.
+ *
+ * ⚠ A memoizálás nem teljesítmény-fogás: a `file`-backend `computeHead()`-je és a
+ * `git`-ág L1-cache-e is PÉLDÁNY-szintű állapot. Két példány két külön fej-képet
+ * vinne, és a kettő elcsúszása némán régi tartalmat szolgálna ki.
+ */
+export function contentStore(): ResolvedBackend {
+  if (assembled) return assembled;
+  assembled = nyilvanosCache(process.env as Record<string, string | undefined>, contentStoreSource());
+  return assembled;
+}
+
+/**
+ * A tár CACHE NÉLKÜL, a forrásig — `public-read-cache` D1. A szerkesztő-tár (`studio-editor-identity` 7.5:
+ * visszavont szerkesztő soha nem jöhet cache-ből) ezt olvassa, hogy a védelem ne a `STUDIO_ENABLED`
+ * helyességén múljon. Memoizált, ugyanúgy, mint a `contentStore()`.
+ */
+export function contentStoreSource(): ResolvedBackend {
+  if (source) return source;
+
+  const env = process.env as Record<string, string | undefined>;
+  const git = env.STUDIO_CONTENT_BACKEND?.trim() === 'git';
+
+  let options: ResolveOptions = {};
+  if (git) {
+    // ⚠ A koordináták és a hitelesítés ELLENŐRZÉSE a transport ELŐTT: a hiány és a „PAT és App
+    // egyszerre" konfliktus ugyanazzal a szöveggel álljon meg, mint a `resolveBackend`-ben.
+    const { repo, auth } = gitCoordinates(env);
+    options = {
+      gitTransport: createGitHubTransport(
+        auth.kind === 'pat'
+          ? { token: auth.token }
+          : auth.kind === 'app'
+            ? { app: { appId: auth.appId, privateKey: auth.privateKey, repo } }
+            : // content-token-service D2: a Studio ír, a nyilvános oldal olvas — ugyanaz a kapcsoló, mint a cache-é
+              { tokenService: { url: auth.url, secret: auth.secret, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } },
+      ),
+      blobTransport: createVercelBlobTransport({ token: env.BLOB_READ_WRITE_TOKEN ?? '' }),
+    };
+  }
+
+  source = resolveBackend(env, options);
+  return source;
+}
+
+/**
+ * A memoizálás eldobása — KIZÁRÓLAG teszthez.
+ *
+ * ⚠ Enélkül egy teszt, ami a `file`-ágat méri, örökre rögzítené a tárat a
+ * következő teszt elől is. Produkciós kódból hívni HIBA: a futó tár eldobása a
+ * fej-képet is eldobja.
+ */
+export function resetContentStoreForTests(): void {
+  assembled = null;
+  source = null;
+}

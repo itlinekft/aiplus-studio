@@ -1,0 +1,60 @@
+{
+  "$schema": "./berlo.schema.json",
+  "id": "pelda",
+  "displayName": "Példa",
+  "legalName": "Példa Kft.",
+  "wordmark": {
+    "accent": "Pél",
+    "rest": "da"
+  },
+  "nyelvtan": {
+    "nevelo": "a",
+    "nevRol": "Példáról",
+    "nevOn": "Példán"
+  },
+  "domain": "pelda.hu",
+  "studioHost": "studio.pelda.hu",
+  "locales": [
+    "hu",
+    "en"
+  ],
+  "aiSurfaceLanguage": "hu",
+  "brand": {
+    "accent": "#2E9E8F",
+    "fonts": {
+      "sans": "Source Sans 3",
+      "mono": "Source Code Pro"
+    }
+  },
+  "org": {
+    "foundingYear": 2010,
+    "contactEmail": "info@pelda.hu",
+    "serviceArea": [
+      "Budapest"
+    ]
+  },
+  "analytics": {
+    "ga4": null
+  },
+  "siteVerification": {
+    "google": [],
+    "bing": null
+  },
+  "github": {
+    "org": "pelda-kft",
+    "repos": {
+      "web": "pelda-web",
+      "content": "pelda-content",
+      "editor": "pelda-editor"
+    }
+  },
+  "vercel": {
+    "team": "pelda",
+    "project": "pelda-web",
+    "region": "fra1"
+  },
+  "firstAdmin": {
+    "email": "admin@pelda.hu",
+    "displayName": "Példa Admin"
+  }
+}

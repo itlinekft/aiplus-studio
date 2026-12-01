@@ -1,0 +1,255 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact"
+  ],
+  "seo": {
+    "title": "IT operations, cloud and helpdesk for small and mid-sized companies",
+    "description": "We look after your servers, backups and network so you don't have to. When something breaks, a familiar person picks up."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "IT operations and helpdesk · Győr and around",
+        "tagline1": "IT operations and cloud",
+        "tagline2": "for small and mid-sized companies",
+        "subtitle": "We look after your servers, backups and network so you don't have to. When something breaks, a familiar person picks up.",
+        "beliefs": [],
+        "cta": "Let's look at your systems →"
+      }
+    },
+    {
+      "id": "helyzetek",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "What people come to us with",
+        "cards": [
+          {
+            "key": "h01",
+            "name": "S/01",
+            "situation": "“The backup supposedly runs, but we've never tried restoring it”",
+            "build": "See the solution →",
+            "href": "/szolgaltatasok/minta"
+          },
+          {
+            "key": "h02",
+            "name": "S/02",
+            "situation": "“We have no sysadmin; the youngest colleague fixes things”",
+            "build": "Let's talk about it →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h03",
+            "name": "S/03",
+            "situation": "“The office wifi keeps dropping every afternoon”",
+            "build": "Let's talk about it →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h04",
+            "name": "S/04",
+            "situation": "“The server sits in a corner of the warehouse, and only one person knows the password”",
+            "build": "Let's talk about it →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h05",
+            "name": "S/05",
+            "situation": "“A suspicious email came in, and nobody knows who clicked it”",
+            "build": "Let's talk about it →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "mas",
+            "name": "S/??",
+            "situation": "Something else hurting?",
+            "build": "Tell us in one sentence →",
+            "href": "/#kapcsolat"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fiok",
+      "type": "landing-persona",
+      "props": {
+        "heading": "What keeps slipping?",
+        "options": [
+          {
+            "key": "arajanlat",
+            "href": "#kapcsolat",
+            "label": "Cloud move",
+            "description": "So you reach your documents securely from anywhere, not just the file server."
+          },
+          {
+            "key": "partnerportal",
+            "href": "#kapcsolat",
+            "label": "Safe sign-in",
+            "description": "So a leaked password alone can't open the mailbox."
+          },
+          {
+            "key": "tudastar",
+            "href": "#kapcsolat",
+            "label": "Device and licence list",
+            "description": "So you know each machine's licences and when its warranty ends."
+          },
+          {
+            "key": "riport",
+            "href": "#kapcsolat",
+            "label": "Server replacement",
+            "description": "It has been “next year” for three years, and it keeps getting louder."
+          },
+          {
+            "key": "webshop",
+            "href": "#kapcsolat",
+            "label": "VPN between your sites",
+            "description": "So the second site can reach the shared files without trouble."
+          }
+        ],
+        "secondaryLinks": [],
+        "bypass": "Every company has a list of IT jobs there was never time or budget for. They typically look like this:"
+      }
+    },
+    {
+      "id": "folyamat",
+      "type": "landing-workflow",
+      "props": {
+        "heading": "How we work",
+        "keyMessage": "",
+        "steps": [
+          {
+            "key": "megertjuk",
+            "title": "We take stock",
+            "description": "We walk through the office, inventory the machines and see what runs where."
+          },
+          {
+            "key": "specifikalunk",
+            "title": "We plan it",
+            "description": "We write down what we fix first, what later and what it costs. You approve it."
+          },
+          {
+            "key": "agentek",
+            "title": "We set it right",
+            "description": "We set up backups, updates and monitoring outside working hours."
+          },
+          {
+            "key": "ellenorzes",
+            "title": "Restore testing",
+            "description": "We check that everything really comes back from the backup."
+          },
+          {
+            "key": "kesz",
+            "title": "Monitoring",
+            "description": "Then we watch the systems; the helpdesk is there every workday."
+          }
+        ],
+        "photo": {
+          "alt": "",
+          "caption": ""
+        },
+        "figure": {
+          "alt": "",
+          "before": "",
+          "now": "",
+          "spec": "",
+          "build": "",
+          "bottleneck": "",
+          "caption": ""
+        },
+        "paradigmShift": "",
+        "moreLink": ""
+      }
+    },
+    {
+      "id": "szamok",
+      "type": "landing-metrics",
+      "props": {
+        "heading": "In numbers",
+        "tagline": "",
+        "items": [
+          {
+            "key": "rendszerek",
+            "value": "[XX]",
+            "suffix": "",
+            "label": "managed workstations"
+          },
+          {
+            "key": "elso-verzio",
+            "value": "[X]",
+            "suffix": " minutes",
+            "label": "average response time to a helpdesk ticket"
+          },
+          {
+            "key": "visszatero",
+            "value": "[XX]",
+            "suffix": "%",
+            "label": "renewed contracts"
+          },
+          {
+            "key": "fejlesztok",
+            "value": "[XX]",
+            "suffix": "",
+            "label": "administrators and helpdesk staff in Győr"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rolunk",
+      "type": "landing-about",
+      "props": {
+        "heading": "Small team, direct contact",
+        "lead": "You talk to the administrator who knows your machines. No call centre, no ticket maze.",
+        "body": "",
+        "claim": "",
+        "partners": "",
+        "timelineHeading": "",
+        "timeline": [
+          {
+            "key": "kezdet",
+            "label": "Start",
+            "title": "Csendes Szerver started in Győr, looking after the machines of local offices.",
+            "source": "SAMPLE: invented sample text (theme sample)"
+          },
+          {
+            "key": "novekedes",
+            "label": "Growth",
+            "title": "Our first multi-site clients arrived, and the team grew to [XX] people.",
+            "source": "SAMPLE: invented sample text (theme sample)"
+          },
+          {
+            "key": "fordulat",
+            "label": "Turn",
+            "title": "We introduced our own monitoring, so we see most faults before anyone reports them.",
+            "source": "SAMPLE: invented sample text (theme sample)"
+          },
+          {
+            "key": "ma",
+            "label": "Today",
+            "title": "We run servers, cloud accounts and networks for a fixed monthly fee.",
+            "source": "SAMPLE: invented sample text (theme sample)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kapcsolat",
+      "type": "landing-contact",
+      "props": {
+        "heading": "Tell us in one sentence what bothers you"
+      }
+    }
+  ]
+}

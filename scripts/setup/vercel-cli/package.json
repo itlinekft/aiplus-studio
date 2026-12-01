@@ -1,0 +1,8 @@
+{
+  "name": "studio-setup-vercel-cli",
+  "private": true,
+  "description": "The Vercel CLI the setup walk installs, with its whole dependency tree locked (npm ci --ignore-scripts).",
+  "dependencies": {
+    "vercel": "66.6.0"
+  }
+}

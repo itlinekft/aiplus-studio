@@ -1,0 +1,441 @@
+@import "tailwindcss";
+
+/* Tailwind 4 auto-detection misses files under Next's app/ + src/ layout
+   (design D9/2.9). Declare the content sources explicitly so arbitrary-value
+   classes (e.g. min-h-[78vh]) are never silently dropped. */
+@source "../**/*.{ts,tsx,mdx}";
+
+@theme {
+  /* === TÉMA: „technologia" — meleg sötét, egy narancs akcentussal ===========
+     Forrás: `.tema/export/*.dc.html` (Claude Design) és `.tema/elemzes/design-tokens.json`.
+     A terv két földet váltogat (#131210 / #1a1916), a vonalak #2e2c28-ak, a
+     sarkok szögletesek; a díszítés helyett a mono címke és a szegély tagol.
+
+     Kontraszt a #131210-on (WCAG relatív fénysűrűség, számolva):
+       text-primary   #f2efe8  16,3:1
+       text-lead      #cfcac0  11,6:1   (hero- és bevezető-bekezdés)
+       text-secondary #a29d92   6,9:1   (a terv fő szürkéje, törzsre is)
+       text-muted     #8a857b   5,1:1   (a #1a1916-on 4,8:1 — csak metaadat)
+       accent         #e5582b   5,1:1   (a terv mérte; törzsszövegre is AA)
+     Az akcentuson álló szöveg a föld színe (#131210 a #e5582b-n 5,1:1). */
+  --color-bg-primary: #131210;
+  --color-bg-secondary: #1a1916;
+  --color-bg-card: #1e1c19;
+  /* A lábléc földje — a terv egyetlen, a fő földnél sötétebb felülete. */
+  --color-bg-deep: #0b0a09;
+
+  --color-accent: #e5582b;
+  /* Hoveren VILÁGOSABB (sötét alapon ez az erősebb jel): 6,6:1. */
+  --color-accent-hover: #ee7a52;
+
+  --color-text-primary: #f2efe8;
+  --color-text-lead: #cfcac0;
+  --color-text-secondary: #a29d92;
+  --color-text-muted: #8a857b;
+  --color-border: #2e2c28;
+  /* Az erősebb vonal: űrlapmező, szaggatott elválasztó (#3d3a35 a tervben). */
+  --color-border-strong: #3d3a35;
+
+  /* A hibajel nem lehet narancs, ha a narancs a márkaszín: meleg borostyán. */
+  --color-signal: #e8b04a;         /* 9,9:1 */
+  --color-success: #8fc79a;        /* 10,2:1 */
+
+  /* A kampány-akcentus a témában nem külön szín: ugyanaz a narancs. */
+  --color-campaign: #e5582b;
+  --color-campaign-hover: #ee7a52;
+  --color-campaign-soft: #f19a78;
+
+  /* Döntés-állapotok az ábrákon — sötét felületre lépcsőzve, a narancstól elkülönülve.
+     Minden állapot alakot és feliratot is visz, a szín sosem az egyetlen csatorna. */
+  --color-state-ready: #8fc79a;
+  --color-state-choice: #e8b04a;
+  --color-state-none: #e98a7c;
+
+  /* A terv betűi: IBM Plex Sans (címsor ÉS törzs) és IBM Plex Mono (címke, adat).
+     A változókat a `src/tenant/fonts.ts` `next/font` hívása tölti. */
+  --font-sans: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+  /* A címsor-betű a tervben azonos a törzzsel — saját változó, hogy szétválasztható legyen. */
+  --font-heading: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+
+  /* A betű-súlyok: a terv 400/500/600-at tölt be. A `font-bold` (700) betöltetlen vágás
+     volna — a böngésző műfélkövért rajzolna —, ezért a témában 600-at jelent. */
+  --font-weight-bold: 600;
+
+  /* A terv sarkai szögletesek — a lekerekítés-skála nullázva (a `rounded-full` marad). */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+
+  /* === Cikk-tokenek — a téma földjén, betűjével és akcentusával === */
+  --color-article-fg: #f2efe8;
+  --color-article-fg-soft: #cfcac0;
+  --color-article-fg-muted: #a29d92;
+  --color-article-bg: #131210;
+  --color-article-bg-soft: #1a1916;
+  --color-article-accent: #e5582b;
+  --color-article-accent-soft: #3a2116;
+  --color-article-border: #2e2c28;
+  --color-article-code-bg: #1a1916;
+  --color-article-link: #ee7a52;          /* 6,6:1 */
+  --color-article-link-visited: #d6a184;  /* 8,4:1 */
+
+  --font-article-serif: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+  --font-article-sans: var(--font-ibm-plex-sans), 'IBM Plex Sans', Helvetica, Arial, sans-serif;
+  --font-article-mono: var(--font-ibm-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* A varrat a témában nem rajzoló vonal, hanem a szakasz-határ: a szegély színe. */
+  --color-seam: #2e2c28;
+}
+
+/* A bérlő márka-tokenjei (akcentus, varrat, betűk) — felülírják a fenti @theme alapértékeit. */
+@import "../../brand.css";
+
+/* ═══ A MÁSODIK FÖLD ═══════════════════════════════════════════════════════════
+   A preset világos „ember-felülete" a témában a terv második sötét földje
+   (#1a1916): a tervben ezen állnak a „fiók", a „folyamat", az „amit építünk" és a
+   „mérve" szakaszok. A scope a TOKENEKET írja felül, így minden token-alapú
+   komponens változtatás nélkül helyes marad rajta.
+   Kontraszt a #1a1916-on: text-primary 15,4:1 · text-secondary 6,5:1 ·
+   text-muted 4,8:1 · accent 4,8:1. */
+.surface-human {
+  --color-bg-primary: #1a1916;
+  --color-bg-secondary: #131210;
+  --color-bg-card: #131210;
+  --color-border: #34312c;
+
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ═══ A TÉMA KÖZÖS ELEMEI ═══════════════════════════════════════════════════════
+   A terv ismétlődő gesztusai osztályként, hogy minden blokk ugyanazt mondja. */
+
+/* A szakasz mono címkéje — „01 — Helyzetek". A sorszám CSS-számláló: a renderelő
+   minden szakaszt `tema-szakasz`-nak jelöl, a számot a sorrend adja, nem a tartalom. */
+main { counter-reset: tema-szakasz; }
+.tema-szakasz { counter-increment: tema-szakasz; }
+.tema-eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-accent);
+  margin-bottom: 16px;
+}
+.tema-eyebrow::before {
+  content: counter(tema-szakasz, decimal-leading-zero);
+}
+
+/* A szakaszcím — a terv h2-je. */
+.tema-h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.tema-h2--sm { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; }
+
+/* A bevezető-bekezdés a cím mellett/alatt. */
+.tema-intro {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  max-width: 56ch;
+  text-wrap: pretty;
+}
+
+/* A tartalmi sáv — 1240 px, a terv oldalsó levegőjével. */
+.tema-wrap {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 48px);
+}
+.tema-pad { padding-block: clamp(56px, 8vw, 104px); }
+
+/* A gombok: tömör akcentus, tömör tinta és körvonalas. Sarok nincs. */
+.tema-btn {
+  display: inline-block;
+  padding: 16px 24px;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.2;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.tema-btn--accent { background: var(--color-accent); color: #131210; }
+.tema-btn--accent:hover { background: #f2efe8; color: #131210; }
+.tema-btn--ink { background: #131210; color: #f2efe8; }
+.tema-btn--ink:hover { background: #f2efe8; color: #131210; }
+.tema-btn--ghost { border: 1px solid currentColor; padding: 15px 23px; }
+.tema-btn--ghost:hover { background: #f2efe8; border-color: #f2efe8; color: #131210; }
+.tema-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+/* A „hézag-rács": 1 px-es rés a szegély színén — a terv kártyarácsainak vonala. */
+.tema-racs {
+  display: grid;
+  gap: 1px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border);
+}
+
+/* Az akcentus-sáv (felhívás): a földön sötét tinta áll. */
+.tema-sav {
+  background: var(--color-accent);
+  color: #131210;
+}
+.tema-sav .tema-eyebrow { color: #131210; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-btn { transition: none; }
+}
+
+/* === Custom utilities — ported verbatim from global.css (2.12) === */
+
+.section-highlight {
+  animation: highlight-fade 2s ease-out;
+}
+
+@keyframes highlight-fade {
+  0% { box-shadow: 0 0 0 2px var(--color-accent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+/* Scroll reveal: a felúszás a témában is no-op — a tartalom mindig látszik. */
+[data-animate] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 600ms ease-out, transform 600ms ease-out;
+}
+
+[data-animate].animate-pending {
+  opacity: 1;
+  transform: none;
+}
+
+[data-animate].animate-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-animate] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-animate].animate-pending {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) {
+  .card-hover {
+    transition: background-color 200ms ease, border-color 200ms ease;
+  }
+
+  /* A terv hover-jele: a kártya földje egy fokkal világosodik, a keret akcentusra vált. */
+  .card-hover:hover {
+    border-color: var(--color-accent);
+  }
+}
+
+/* ═══ A SZÖVEGMÉRTÉK ═══════════════════════════════════════════════════════
+   `measure` — a prózaoszlop szélessége (`ch`, mert a sorhossz a betűmérettől függ). */
+@utility measure {
+  max-width: 56ch;
+}
+
+.hero-dot-grid {
+  position: relative;
+  overflow: hidden;
+}
+
+/* A pont-rács a témában nincs: a terv heroja sík föld. */
+.hero-dot-grid::before {
+  content: none;
+}
+
+.vanta-net-host {
+  inset: 0;
+}
+@media (max-width: 639px) {
+  .vanta-net-host {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 140%;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+.gradient-text {
+  color: var(--color-accent);
+}
+
+/* === E-mail order-intake product pages === */
+
+@media (hover: hover) {
+  .eoi-card-hover {
+    transition: border-color 200ms ease;
+  }
+
+  .eoi-card-hover:hover {
+    border-color: var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-hover,
+  .eoi-card-hover {
+    transition: none;
+  }
+  .card-hover:hover,
+  .eoi-card-hover:hover {
+    transform: none;
+  }
+}
+
+/* ROI slider — a sötét felületen olvasható, durva mutatón nagyobb fogóval. */
+.eoi-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 0;
+  background: var(--color-border-strong);
+  outline-offset: 4px;
+}
+
+.eoi-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: var(--color-accent);
+  border: 2px solid var(--color-bg-primary);
+  cursor: pointer;
+}
+
+.eoi-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-bg-primary);
+  border-radius: 0;
+  background: var(--color-accent);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .eoi-slider::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+  .eoi-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* FAQ accordion — JavaScript-free grid-rows transition */
+.faq-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms ease-out;
+}
+
+details[open] > .faq-content {
+  grid-template-rows: 1fr;
+}
+
+.faq-content-inner {
+  overflow: hidden;
+}
+
+/* A lenyíló jele: + / − mono akcentusban (a terv GYIK-je). */
+.tema-faq summary { list-style: none; cursor: pointer; }
+.tema-faq summary::-webkit-details-marker { display: none; }
+.tema-faq summary .tema-faq-jel::before { content: '+'; }
+.tema-faq details[open] summary .tema-faq-jel::before { content: '−'; }
+.tema-faq summary:hover { color: var(--color-accent); }
+.tema-faq summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-content {
+    transition: none;
+  }
+}
+
+/* ═══ SectionBackdrop — generált raszter az aloldalak üres jobb hasábjában ═══
+   A témában halkabb: a terv sík földet mutat, a kép csak tónus marad. */
+.section-backdrop {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: min(760px, 62%);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 48%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 48%);
+}
+
+.surface-human .section-backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .section-backdrop {
+    display: none;
+  }
+}
+
+/* Egy hosszú magyar összetett szó (pl. „Rendszerüzemeltetés") a nagy mondatban 390 px-en kilógna:
+ * a szöveg CSAK akkor tör szón belül, ha másképp nem fér el (`hosted-tenants` 5.9, mérve: T5 a
+ * katalógusból telepített technologia-témán, 395 px). A `body`-n, öröklődve: a hero nagy mondata
+ * `<p>`, nem címsor (a h1 a kis SEO-címke), egy címsor-szabály nem érte el (mérve). */
+body {
+  overflow-wrap: break-word;
+}
+
+/* A címsor szón belül NEM törik (`first-tenant-fixes` D7): mérve 2026-10-29, egy generált témán
+ * a nagy címsor „vállalkozásokna-k"-ra tört. Nincs automatikus elválasztás és nincs bárhol-törés a
+ * címsoron; a szó egészben kerül a következő sorba. A törzsszöveg 390 px-es védelme (a `body`
+ * szabálya, ahol van) a bekezdéseken marad. A T8 kapu ezt a szabályt keresi a generált témában. */
+h1,
+h2,
+h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}

@@ -1,0 +1,22 @@
+{
+  // A TESZTEK TÍPUSELLENŐRZÉSE — külön projekt, és ez nem szépészet.
+  //
+  // ⚠⚠ A `tsconfig.json` `exclude`-ja KIZÁRJA a `tests/`-et, tehát az `npx tsc --noEmit`
+  // MA NEM LÁTJA a 29 teszt-fájlt. Ez mért hézag volt, nem feltevés: a fő projekt
+  // `--listFiles`-ja nulla `tests/` fájlt sorol.
+  //
+  // ⚠ Miért KÜLÖN fájl, és miért nem a fő `include` bővítése: a `tsconfig.json`-t a
+  // Next.js build olvassa. A teszt-fa Playwright- és `node:test`-típusokat húz be,
+  // amiknek az alkalmazás-fordításban semmi keresnivalójuk — egy közös projekt a
+  // build-et lassítaná és idegen globálisokat engedne a `src/`-be.
+  //
+  // ⚠ A `types: ["node"]` KIMONDOTT: enélkül a `node:test`/`node:assert` importok
+  // feloldatlanok. A Playwright a saját `@playwright/test` moduljából hozza a típusait.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["tests/**/*.ts"],
+  "exclude": ["node_modules"]
+}

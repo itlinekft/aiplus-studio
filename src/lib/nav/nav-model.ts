@@ -1,0 +1,253 @@
+import { HORGONY_RE } from '../oldal-keret/keret.ts';
+import { siteMap, type SiteNode } from '../site-map.ts';
+
+// A NAV-MODELL — a nav-dokumentum típusai, validátora és a menü-származtatás, `node:fs` NÉLKÜL
+// (`studio-menu-structure` 3.2). ⚠ Azért külön fájl: a Studio menü-szerkesztője kliens-komponens,
+// és a `menu-ops` → `nav-document` import a `node:fs`-t a böngésző-csomagba húzta (mérve: 500 a
+// /studio/-n). A fájl-olvasó `loadNavDocument` a `nav-document.ts`-ben marad, ami ezt re-exportálja.
+
+export type NavEntry = {
+  /**
+   * Kanonikus, nyelv-független útvonal — ugyanaz az alak, mint a `SiteNode.path`
+   * (záró per-jel nélkül, a gyökér `'/'`). Az URL-alakot az `urlFor()` állítja elő.
+   *
+   * ⚠ HIÁNYZIK, ha az entry `planned` — a tervezett menüpontnak nincs lapja, és
+   * épp ez a lényege (D2). Egy `href`-fel bíró tervezett entry ellentmondás.
+   */
+  href?: string;
+  /** A felirat EBBEN a nyelvben. A nyelvet a fájlnév mondja meg, nem egy mező. */
+  label: string;
+  /**
+   * A lenyíló fejében álló „összes" elem felirata. Csak ott van, ahol az entry-nek
+   * gyereke van. A régi `nav.<navKey>All` üzenetkulcs helyett — az is menü-felirat.
+   */
+  allLabel?: string;
+  /**
+   * A MENÜBELI szülő útvonala, nem az URL-szülőé. A `/kinek-nem-valo` a
+   * `/hogyan-dolgozunk` lenyílójában ül, miközben az útvonala a gyökérben marad.
+   */
+  parent?: string;
+  /** Sorrend a testvérek között. Kisebb előbb. */
+  order: number;
+  /** Nincs még lapja: látható jelöléssel jelenik meg, `<a>` NÉLKÜL (D2). */
+  planned?: true;
+};
+
+export type NavDocument = { entries: NavEntry[] };
+
+/**
+ * A menu target split at `#` — `design-import-complete` 3.1, D4. `/#kalkulator` → `{ ut: '/', blokk: 'kalkulator' }`;
+ * a plain path has `blokk: null`. A section target points to a block of a page document.
+ */
+export function horgonyBontas(href: string): { readonly ut: string; readonly blokk: string | null } {
+  const i = href.indexOf('#');
+  return i < 0 ? { ut: href, blokk: null } : { ut: href.slice(0, i) || '/', blokk: href.slice(i + 1) };
+}
+
+/** Egy kész menütétel: a dokumentum alakja + a kódból jövő csomópont. */
+export type MenuItem = {
+  /** `undefined` a tervezett tételnél — nincs hova mutatnia. */
+  href?: string;
+  label: string;
+  allLabel?: string;
+  /** A kanonikus útvonal, amin az aktív-állapot illeszkedik. Tervezettnél nincs. */
+  match?: string;
+  planned: boolean;
+  children: MenuItem[];
+};
+
+
+
+/**
+ * VALIDÁL — és DOB, ha a dokumentum törött.
+ *
+ * Nem „elnéző olvasás": egy hiányzó `label` vagy egy `href`-fel bíró tervezett entry
+ * programozói hiba, és némán rossz menüt adna. A kapu a FÁT méri, ez a FUTÁST —
+ * ugyanaz a kettősség, amit a `validatePage` fejléce indokol.
+ */
+export function validateNavDocument(doc: unknown, where: string): NavDocument {
+  if (!doc || typeof doc !== 'object' || !Array.isArray((doc as NavDocument).entries)) {
+    throw new Error(`[nav] ${where}: a dokumentumnak 'entries' tömböt kell vinnie.`);
+  }
+  const entries = (doc as NavDocument).entries;
+  const seen = new Set<string>();
+
+  for (const [i, e] of entries.entries()) {
+    const at = `${where} #${i}`;
+    if (typeof e.label !== 'string' || e.label.trim() === '') {
+      throw new Error(`[nav] ${at}: hiányzó vagy üres 'label'.`);
+    }
+    if (typeof e.order !== 'number' || !Number.isFinite(e.order)) {
+      throw new Error(`[nav] ${at} (${e.label}): az 'order' szám kell legyen.`);
+    }
+    if (e.planned === true) {
+      if (e.href !== undefined) {
+        throw new Error(
+          `[nav] ${at} (${e.label}): tervezett menüpontnak NEM lehet 'href'-je — ` +
+            `épp az a lényege, hogy nincs még lapja (D2).`,
+        );
+      }
+    } else if (typeof e.href !== 'string' || !e.href.startsWith('/')) {
+      throw new Error(`[nav] ${at} (${e.label}): a 'href' '/'-rel kezdődő útvonal kell legyen.`);
+    } else if (e.href.includes('#') && !HORGONY_RE.test(horgonyBontas(e.href).blokk ?? '')) {
+      throw new Error(`[nav] ${at} (${e.label}): a(z) ${e.href} célban a „#” után egy blokk azonosítója kell (betű, szám, - és _).`);
+    }
+    if (e.href !== undefined) {
+      if (seen.has(e.href)) throw new Error(`[nav] ${at}: duplikált 'href' — ${e.href}`);
+      seen.add(e.href);
+    }
+  }
+
+  // A szülőnek léteznie kell a dokumentumban. Enélkül egy elgépelt `parent` némán
+  // eltüntetné a menüpontot: nem lenne se legfelső szintű, se gyerek.
+  for (const e of entries) {
+    if (e.parent !== undefined && !seen.has(e.parent)) {
+      throw new Error(
+        `[nav] ${where}: a(z) '${e.label}' szülője '${e.parent}', ami nincs a dokumentumban.`,
+      );
+    }
+  }
+  return { entries };
+}
+
+/** Beolvassa és validálja EGY nyelv nav-dokumentumát. */
+/**
+ * A nav-dokumentum a LEMEZRŐL.
+ *
+ * ⚠⚠ **EZ MÁR NEM A PRODUKCIÓS ÚT — 2026-09-24 óta.** A `Header`, a `Footer`, a
+ * `sitemap` és az `llms.txt` a TÁR-SZERZŐDÉSEN olvas (`nav-read.ts`
+ * `readNavDocument()`), ahogy a `content-store-activation` 3.3 előírja. Ennek a
+ * függvénynek MA EGYETLEN produkciós hívója sincs.
+ *
+ * Miért maradt mégis, szemben a `blocks/load.ts`-szel, ami kiesett: a nav SELFTESTJEI
+ * (`nav-document.test.ts`, `menu-ops.test.ts` — 11 hívás) SZINKRON módon a REPÓBELI
+ * fát mérik a `siteMap` ellen, és épp a repóbeli fáról szólnak. A 0.3 döntés óta az a
+ * fa KARBANTARTOTT TÜKÖR, amit a `check:content-mirror` hash-szinten a tárhoz köt —
+ * tehát amit ezek a tesztek olvasnak, az bizonyítottan a tár tartalma.
+ *
+ * ⚠ Aki produkciós kódból hívná: NE. A `readNavDocument()` a szerződéses út, és a
+ * követelmény („a produkciós kód MUST NOT olvasson dokumentumot közvetlen
+ * fájlrendszer-hívással") rá is vonatkozik.
+ */
+
+const byOrder = (a: NavEntry, b: NavEntry) => a.order - b.order;
+
+/** A csomópont szerepe a KÓDBÓL. `undefined`, ha az entry tervezett. */
+const nodeOf = (e: NavEntry): SiteNode | undefined =>
+  e.href === undefined ? undefined : siteMap.find((n) => n.path === e.href);
+
+/**
+ * A menü egy felszínre (`nav` = fejléc-sáv, `footer` = lábléc), kész alakban.
+ *
+ * A szűrés a KÓDBELI `role`-ra megy, a sorrend és a felirat a DOKUMENTUMBÓL — ez a
+ * D1 szétválasztása, működés közben. A tervezett tételek a fejléc-sávban jelennek
+ * meg (nincs csomópontjuk, tehát nincs role-juk), a láblécben nem.
+ */
+export type MenuOpciok = {
+  /**
+   * ÉL-E egy TÁR-LAP (`studio-page-create` D4). A lap-táblában nem szereplő, csak a tárban
+   * létező lapra mutató menüpont csak akkor kap linket, ha a lap publikált — különben
+   * „tervezett"-ként, link nélkül jelenik meg (nem 404-re mutat). Nélküle (selftestek, kapuk)
+   * minden tár-lapot élőnek veszünk.
+   */
+  elo?: (href: string) => boolean;
+};
+
+export function menuFor(doc: NavDocument, surface: 'nav' | 'footer', opciok: MenuOpciok = {}): MenuItem[] {
+  const tops = doc.entries.filter((e) => e.parent === undefined).sort(byOrder);
+  /** Tár-lap: van `href`-je, de nincs lap-tábla-csomópontja. */
+  const tarLap = (e: NavEntry) => e.href !== undefined && nodeOf(e) === undefined;
+  /** Tervezett-e — a dokumentum szerint, VAGY mert egy nem publikált tár-lapra mutat. */
+  const tervezett = (e: NavEntry) =>
+    e.planned === true || (tarLap(e) && opciok.elo !== undefined && !opciok.elo(e.href!));
+  /**
+   * A section entry whose page is not published, or whose block is gone from the published document, is LEFT OUT
+   * (`design-import-complete` 3.2): a „planned" look would promise a section that does not exist.
+   */
+  const rejtettHorgony = (e: NavEntry) => e.href !== undefined && e.href.includes('#') && opciok.elo !== undefined && !opciok.elo(e.href);
+
+  const items: MenuItem[] = [];
+  for (const e of tops) {
+    if (rejtettHorgony(e)) continue;
+    const node = nodeOf(e);
+    const planned = tervezett(e);
+    // ⚠ A tár-lap szerepe a FEJLÉC: a szerkesztő kifejezetten a menübe tette, és a lap-táblában
+    // nincs `role`-ja, ami mást mondana. Enélkül a Studióban létrehozott lap menüpontja némán
+    // eltűnne a fejlécből.
+    const role = node?.role ?? (tarLap(e) ? 'nav' : undefined);
+    // A tervezett tétel csak a fejlécbe kerül: a láblécnek nincs „majd lesz" alakja.
+    if (planned ? surface !== 'nav' : role !== surface) continue;
+
+    const children = doc.entries
+      .filter((c) => c.parent === e.href && !rejtettHorgony(c))
+      .sort(byOrder)
+      .map((c) => {
+        const p = tervezett(c);
+        return {
+          href: p ? undefined : c.href,
+          label: c.label,
+          match: p ? undefined : c.href,
+          planned: p,
+          children: [] as MenuItem[],
+        };
+      });
+
+    items.push({
+      href: planned ? undefined : e.href,
+      label: e.label,
+      allLabel: children.length > 0 ? e.allLabel : undefined,
+      match: planned ? undefined : e.href,
+      planned,
+      children,
+    });
+  }
+  return items;
+}
+
+/**
+ * A menü sorrendje RANGKÉNT: útvonal → sorszám, mélységi bejárásban
+ * (legfelső szintű tétel, majd rögtön a gyerekei, majd a következő tétel).
+ *
+ * Ez az, amivel a GÉPI felszínek (sitemap, llms.txt) a menü sorrendjét követik —
+ * `menu-and-page-lifecycle` 1.7, `seo-metadata` „Complete sitemap coverage".
+ *
+ * ⚠ A RANG NEM DÖNT TAGSÁGRÓL. Hogy egy lap BENNE van-e a sitemapben, azt az
+ * `index` mező dönti el, ami KÓDBAN marad (D1). Ez a függvény csak SORRENDEZ.
+ * A követelmény pont ezt mondja ki: „a sitemap tartalma ugyanaz marad, csak a
+ * sorrend követi a dokumentumot" — a menü átrendezése tehát nem tud lapot
+ * kirakni vagy behozni.
+ *
+ * A tervezett tételek nem kapnak rangot: nincs `href`-jük, és nincs csomópontjuk.
+ */
+export function menuRank(doc: NavDocument): Map<string, number> {
+  const rank = new Map<string, number>();
+  let i = 0;
+  for (const top of doc.entries.filter((e) => e.parent === undefined).sort(byOrder)) {
+    if (top.href === undefined) continue;
+    rank.set(top.href, i++);
+    for (const child of doc.entries.filter((c) => c.parent === top.href).sort(byOrder)) {
+      if (child.href !== undefined) rank.set(child.href, i++);
+    }
+  }
+  return rank;
+}
+
+/**
+ * Egy lista a MENÜ sorrendjében.
+ *
+ * ⚠ A menüben NEM szereplő elemek a végére kerülnek, EGYMÁS KÖZÖTT az eredeti
+ * sorrendben. Ez nem részletkérdés: az indexelhető csomópontok jóval többen vannak,
+ * mint a menüpontok (mérve: 31 csomópont, 21 menüpont), tehát a többség sorsa épp
+ * ez a szabály. A rendezés STABIL — azonos rangú elemek nem cserélnek helyet.
+ */
+export function sortByMenu<T>(
+  items: readonly T[],
+  pathOf: (item: T) => string,
+  doc: NavDocument,
+): T[] {
+  const rank = menuRank(doc);
+  return items
+    .map((item, i) => ({ item, i, r: rank.get(pathOf(item)) ?? Number.POSITIVE_INFINITY }))
+    .sort((a, b) => (a.r === b.r ? a.i - b.i : a.r - b.r))
+    .map((x) => x.item);
+}

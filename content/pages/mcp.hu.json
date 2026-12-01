@@ -1,0 +1,63 @@
+{
+  "path": "mcp",
+  "template": "l5-explainer",
+  "allow": [
+    "explainer-section",
+    "solution-faq",
+    "explainer-cta",
+    "mcp-connector",
+    "contact-section"
+  ],
+  "header": {
+    "title": "MINTA: Model Context Protocol (MCP) végpont AI-ügynököknek",
+    "lede": "MINTA: Ha egy AI-ügynök dolgozik velünk, ne az oldalt olvassa ki találomra. A cég nyilvános MCP-szervert tart fenn: hitelesítés nélkül elérhető, és kizárólag olvas. A válaszok ugyanabból a gondozott tartalomból jönnek, amit ez az oldal is mutat. Nyelvi modell nincs a hurokban, tehát mérőszámot vagy hivatkozást a szerver nem talál ki."
+  },
+  "seo": {
+    "title": "MINTA: MCP-végpont AI-ügynököknek",
+    "description": "MINTA: A cég nyilvános MCP-végpontja hitelesítés nélkül, csak olvasásra felel a cégről, a szolgáltatásokról és a technológiákról. Itt a cím és a beállítás."
+  },
+  "blocks": [
+    {
+      "id": "connector",
+      "type": "mcp-connector",
+      "props": {
+        "endpoint": {
+          "title": "MINTA: A végpont",
+          "body": "MINTA: Streamable HTTP transport. Ugyanez a cím szolgálja ki az initialize hívást, a tool-listát és a tool-hívásokat.",
+          "slash": "MINTA: A záró perjel kell. A perjel nélküli alak 308-cal átirányít ide; a 308 a metódust és a törzset is megőrzi, tehát aki követi, annak működik, körönként egy fölösleges oda-vissza áron. Aki POST-on nem követi az átirányítást, annak nem."
+        },
+        "setup": {
+          "title": "MINTA: Beállítás",
+          "body": "MINTA: A legtöbb kliens JSON-ból olvassa a szerverek listáját. Ez a bejegyzés kerül bele:",
+          "cliTitle": "MINTA: Vagy parancssorból:",
+          "codeLabel": "MINTA: Konfigurációs részlet"
+        },
+        "tools": {
+          "title": "MINTA: Mit kérdezhet az ügynök",
+          "body": "MINTA: A lista a szerver regisztrációiból származik, nem kézzel íródik, ezért nem tud elcsúszni attól, amit a végpont tényleg kiszolgál.",
+          "readOnly": "MINTA: csak olvas"
+        },
+        "limits": {
+          "title": "MINTA: Amit a végpont nem ad",
+          "body": "MINTA: Ezek nem hiányzó funkciók, hanem döntések. Egy ügynök, ami nem tudja, mi hiányzik, a hiányt találgatással tölti ki.",
+          "items": [
+            "MINTA: Árat nem mond: az ajánlat felmérés után, rögzített tartalomra készül.",
+            "MINTA: Megbízót nem nevez meg: az oldal az eseteket cégtípussal írja le, szándékosan, név nélkül.",
+            "MINTA: Címet nem közöl: a székhely nem publikus. A földrajzi válasz a Budapest–Szeged tengely.",
+            "MINTA: Írni nem lehet rajta. A felület nem kínál publikáló vagy szerkesztő műveletet: a közzététel emberi döntés marad.",
+            "MINTA: Ismeretlen kérdésre kimondott „nincs találat” jön, nem valószínű válasz."
+          ]
+        },
+        "load": {
+          "title": "MINTA: Terhelés",
+          "body": "MINTA: A végpont hitelesítetlen, ezért IP-alapú sebesség-korlát véd. Túllépésnél a válasz protokoll-érvényes hiba Retry-After fejléccel, nem hibakép: egy ügynök ebből tudja, mikor térjen vissza."
+        },
+        "otherSurface": {
+          "title": "MINTA: A másik gépi felület",
+          "body": "MINTA: Aki tool-hívást nem tud indítani (egy crawler), az llms.txt-t olvassa: ugyanez a tartalom, egyetlen szöveges fájlban, oldalanként egy sorral. A kettő nem helyettesíti egymást, és egymásra hivatkoznak.",
+          "link": "MINTA: llms.txt megnyitása"
+        }
+      }
+    }
+  ]
+}

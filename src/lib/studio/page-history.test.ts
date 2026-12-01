@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import type { PageDocument } from '../blocks/block-model.ts';
+import type { ContentHistory, ContentHistoryEntry, ContentStore } from '../content-store/contract.ts';
+import { createFileStore } from '../content-store/store-file.ts';
+import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
+import { createMemoryAuditBackend } from './audit/index.ts';
+import type { MentesFuggosegek } from './lap-mentes.ts';
+import { listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft } from './page-history.ts';
+import { getPageHistoryAnswer, oidWithKind, restorePageVersionAnswer } from './page-history-mcp.ts';
+import type { Subject } from './types.ts';
+
+// `page-version-history` 2.2 / 3.1 / 3.2 — the list, the diff and the restore on a throwaway copy of the fixture store,
+// with an in-memory history in place of git (invented data; the git side is `store-git-history.test.ts`).
+
+const UT = 'megoldasok/tartalom-agentekkel';
+const PUB = (l: string) => `pages/${UT.replaceAll('/', '__')}.${l}.json`;
+const DRAFT = (l: string) => `pages-draft/${UT.replaceAll('/', '__')}.${l}.json`;
+const ADMIN: Subject = {
+  origin: 'human',
+  editor: { id: 'e-1', kind: 'human', email: 'a@pelda.hu', displayName: 'Próba', role: 'admin', status: 'active', tokenVersion: 1, secrets: [] },
+};
+const enc = (d: unknown) => new TextEncoder().encode(JSON.stringify(d));
+
+function env() {
+  const root = mkdtempSync(join(tmpdir(), 'itstudio-history-'));
+  cpSync('tests/fixtures/tar/pages', join(root, 'pages'), { recursive: true });
+  for (const l of ['hu', 'en']) cpSync(`tests/fixtures/tar/nav.${l}.json`, join(root, `nav.${l}.json`));
+  mkdirSync(join(root, 'pages-draft'));
+  const file = createFileStore(root);
+  const entries: ContentHistoryEntry[] = [];
+  const blobs = new Map<string, Uint8Array>();
+  const history: ContentHistory = {
+    async versionsOf(keys, first) {
+      const hit = entries.filter((e) => e.touched.some((k) => keys.includes(k)));
+      return { entries: hit.slice(0, first), more: hit.length > first };
+    },
+    async readAt(key, oid) {
+      return blobs.get(`${oid}:${key}`) ?? null;
+    },
+    async treeAt() {
+      throw new Error('the page history does not read trees');
+    },
+  };
+  const store: ContentStore = { ...file, history };
+  const audit = createMemoryAuditBackend();
+  const f: MentesFuggosegek = { store, subject: ADMIN, audit: { backend: audit } };
+  const read = async (key: string) => {
+    const d = await store.read(key);
+    return d === null ? null : (JSON.parse(new TextDecoder().decode(d.bytes)) as PageDocument);
+  };
+  const addVersion = (oid: string, at: string, message: string, docs: Record<string, PageDocument | null>) => {
+    const touched = Object.keys(docs);
+    for (const [k, d] of Object.entries(docs)) if (d !== null) blobs.set(`${oid}:${k}`, enc(d));
+    entries.push({ oid, at, message, touched, present: touched.filter((k) => docs[k] !== null) });
+  };
+  return { store, file, f, audit, read, addVersion, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/** Today's Hungarian page with the first block's text changed: an invented earlier version. */
+async function olderHu(e: ReturnType<typeof env>, text: string): Promise<PageDocument> {
+  const today = (await e.read(PUB('hu')))!;
+  const [first, ...rest] = today.blocks;
+  const props = first.props as { def: Record<string, unknown> };
+  return { ...today, blocks: [{ ...first, props: { ...props, def: { ...props.def, text } } }, ...rest] } as PageDocument;
+}
+
+test('2.2 the list derives the kind, drops a discard, and names today’s document', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const v1 = await olderHu(e, 'Régi szöveg.');
+    e.addVersion('aaaaaaa3', '2026-11-03T10:00:00Z', 'studio: draft ELVETVE', { [DRAFT('hu')]: null });
+    e.addVersion('aaaaaaa2', '2026-11-02T10:00:00Z', 'studio: draft KÖZZÉTÉVE', { [PUB('hu')]: v1, [DRAFT('hu')]: null });
+    e.addVersion('aaaaaaa1', '2026-11-01T10:00:00Z', 'studio: mentve a draftba', { [DRAFT('hu')]: v1 });
+    const r = await listPageVersions(e.store, { path: `/${UT}/` });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.deepEqual(
+      r.versions.map((v) => [v.oid, v.kind]),
+      [
+        ['aaaaaaa2', 'published'],
+        ['aaaaaaa1', 'draft'],
+      ],
+    );
+    assert.equal(r.today, 'published');
+    assert.equal(getPageHistoryAnswer(r).nextStep !== undefined, true);
+  } finally {
+    e.done();
+  }
+});
+
+test('2.2 paging and its bounds; an unknown language is refused', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const v = (await e.read(PUB('hu')))!;
+    for (let i = 9; i >= 1; i--) e.addVersion(`bbbbbbb${i}`, `2026-11-0${i}T10:00:00Z`, `m${i}`, { [PUB('hu')]: v });
+    const p2 = await listPageVersions(e.store, { path: UT, limit: 4, page: 2 });
+    assert.ok(p2.ok);
+    if (p2.ok) {
+      assert.deepEqual(p2.versions.map((x) => x.oid), ['bbbbbbb5', 'bbbbbbb4', 'bbbbbbb3', 'bbbbbbb2']);
+      assert.equal(p2.more, true);
+    }
+    const p3 = await listPageVersions(e.store, { path: UT, limit: 4, page: 3 });
+    assert.ok(p3.ok && p3.more === false && p3.versions.length === 1);
+    const tooFar = await listPageVersions(e.store, { path: UT, limit: 30, page: 4 });
+    assert.equal(!tooFar.ok && tooFar.error, 'bad_request');
+    const lang = await listPageVersions(e.store, { path: UT, locale: 'xx' });
+    assert.equal(!lang.ok && lang.error, 'ismeretlen_nyelv');
+  } finally {
+    e.done();
+  }
+});
+
+test('2.2 a store without history answers nincs_elozmeny_tar, with the way out, and invents nothing', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const r = await listPageVersions(e.file, { path: UT });
+    assert.equal(r.ok, false);
+    if (r.ok) return;
+    assert.equal(r.error, 'nincs_elozmeny_tar');
+    assert.match(r.message, /Git/);
+  } finally {
+    e.done();
+  }
+});
+
+test('2.2 the diff puts today first: a field the version has differently, and a block only the version has', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    const old = await olderHu(e, 'Régi szöveg.');
+    const withoutCta = { ...today, blocks: today.blocks.filter((b) => b.id !== 'cta') } as PageDocument;
+    await e.store.commit([{ op: 'put', path: PUB('hu'), bytes: enc(withoutCta) }], { message: 'mai' });
+    e.addVersion('ccccccc1', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: old });
+    const r = await pageVersionDiff(e.store, { path: UT, oid: 'ccccccc1', kind: 'published' });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    const field = r.changes.find((c) => c.kind === 'mezo' && c.block === 'definition');
+    assert.equal(field?.version, 'Régi szöveg.');
+    assert.ok(r.changes.some((c) => c.kind === 'blokk-uj' && c.block === 'cta'), 'the version has the cta block today lacks');
+    const missing = await pageVersionDiff(e.store, { path: UT, oid: 'ccccccc1', kind: 'draft' });
+    assert.equal(!missing.ok && missing.error, 'not_found');
+    assert.equal(oidWithKind({ oid: 'ccccccc1' }), false);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.1/3.2 a restore writes the DRAFT through the save: live page unchanged, today’s visibility kept, own audit word', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const liveBefore = await e.read(PUB('hu'));
+    const old = { ...(await olderHu(e, 'Régi szöveg.')), publishAt: null, createdBy: 'regi-szerzo' } as PageDocument;
+    e.addVersion('ddddddd1', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: old });
+    const r = await restorePageVersion(e.f, { path: UT, oid: 'ddddddd1', kind: 'published' });
+    assert.ok(r.ok, JSON.stringify(r));
+    if (!r.ok) return;
+    assert.equal(r.replacedDraft, false);
+    const draft = (await e.read(DRAFT('hu')))!;
+    assert.equal((draft.blocks[0].props as { def: { text: string } }).def.text, 'Régi szöveg.');
+    assert.equal(draft.publishAt, liveBefore!.publishAt, 'the version’s hidden state does not come back');
+    assert.equal(draft.createdBy, liveBefore!.createdBy);
+    assert.deepEqual(await e.read(PUB('hu')), liveBefore, 'the live page is untouched');
+    assert.ok(e.audit.entries.some((a) => a.action === 'lap.valtozat'));
+    assert.ok(!e.audit.entries.some((a) => a.action === 'lap.visszaallitas'));
+    const answer = restorePageVersionAnswer(r);
+    assert.equal(answer.savedTo, 'draft');
+    assert.equal(answer.live, false);
+
+    // Again, now over an existing draft: the answer says the draft was replaced.
+    const again = await restorePageVersion(e.f, { path: UT, oid: 'ddddddd1', kind: 'published' });
+    assert.ok(again.ok && again.replacedDraft === true);
+    if (again.ok) assert.match(again.message, /piszkozat/);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 a version with a block type the site no longer has is refused by name, and nothing is written', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    const old = { ...today, blocks: [...today.blocks, { id: 'regi', type: 'megszunt-blokk', props: {} }] } as unknown as PageDocument;
+    e.addVersion('eeeeeee1', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: old });
+    const r = await restorePageVersion(e.f, { path: UT, oid: 'eeeeeee1', kind: 'published' });
+    assert.equal(!r.ok && r.error, 'regi_valtozat_ervenytelen');
+    assert.equal(await e.read(DRAFT('hu')), null);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 another language with an older structure is refused with szerkezet_zarolva', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const en = (await e.read(PUB('en')))!;
+    const older = { ...en, blocks: en.blocks.filter((b) => b.id !== 'cta') } as PageDocument;
+    e.addVersion('fffffff1', '2026-11-01T10:00:00Z', 'm', { [PUB('en')]: older });
+    const r = await restorePageVersion(e.f, { path: UT, locale: 'en', oid: 'fffffff1', kind: 'published' });
+    assert.equal(!r.ok && r.error, 'szerkezet_zarolva');
+    assert.equal(await e.read(DRAFT('en')), null);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 versionAsDraft keeps today’s path, visibility, menu exception and author', () => {
+  const today = { path: 'a', template: 'l2-x', allow: [], blocks: [], publishAt: '2026-12-01T08:00:00Z', menuKivetel: { rejtett: true }, createdBy: 'ma' } as unknown as PageDocument;
+  const version = { path: 'regi', template: 'l2-y', allow: ['b'], blocks: [], publishAt: null, createdBy: 'regi', updatedBy: 'regi' } as unknown as PageDocument;
+  const d = versionAsDraft(version, today);
+  assert.equal(d.path, 'a');
+  assert.equal(d.template, 'l2-y');
+  assert.equal(d.publishAt, '2026-12-01T08:00:00Z');
+  assert.deepEqual(d.menuKivetel, { rejtett: true });
+  assert.equal(d.createdBy, 'ma');
+  assert.equal(d.updatedBy, undefined);
+});

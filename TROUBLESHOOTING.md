@@ -1,0 +1,4791 @@
+# Hibaelhárítás (magyar)
+
+Ez az AI+ Studio hibaelhárítási leírása: a saját telepítés lépéseinek (`scripts/setup/check-step.mjs`, a `studio-setup` skill) és a `studio:admin` parancsnak minden elutasítása, a Studio élesítési ellenőrzésének minden találata, és néhány jelenség, ami hibának látszik, de nem az. Minden hibához egy bejegyzés tartozik: a tünet szó szerint, hol jelenik meg, mi az oka, egy csak olvasó ellenőrzés, a javítás, ki végzi, és melyik kiadás óta látszik.
+
+Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JSON sorral zárul, ennek `key` mezője a bejegyzés üzenetkulcsa: `{"step":"vercel","exit":1,"key":"setup.blobRowMissing"}`.
+
+**Szabályok.**
+
+- Az ellenőrzések nem írnak a GitHubra és a Vercelre. A `check-step.mjs <lépés> --check` csak a beállítás saját állapotfájlját (`.studio-setup/state.json`) frissíti.
+- Tokent, jelszót, e-mailes kódot vagy meghívó linket soha ne másolj a beszélgetésbe, e-mailbe vagy hibajegybe. A `gh auth token`, a `gh auth status -t` és a Vercel CLI bejelentkezési fájljai tilosak; a `prereq` lépés tiltószabályai is ezt védik.
+- A kilépési kódok: 0 rendben, 1 hiba vagy hiányzó eszköz, 2 hiányzó vagy rossz válasz vagy kapcsoló, 4 szándékos elutasítás, 130 a személy megállította (az AI+ család közös kódjai).
+- Egy lépés újrafuttatása biztonságos: minden lépés előbb megnézi, mi van már kész.
+- Ha a javítás nem segít, kérj segítséget a lépés nevével és az eredménysorral. A biztonsági hibát a [SECURITY.md](SECURITY.md) szerint jelezd.
+
+## Tartalom
+
+- **A parancs és a válaszok (exit 2)**: P-1, P-2, P-3, P-4, P-5
+- **Indítás, állapot és zár**: S-1, S-2, S-3, S-4, S-5, S-6, S-7
+- **Előfeltételek: a `prereq` lépés**: E-1, E-2, E-3, E-4, E-5, E-6, E-7, E-8
+- **GitHub: bejelentkezés, repók, szerző**: G-1, G-2, G-3, G-4, G-5, G-6
+- **Vercel: projekt, védelem, telepítés**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
+- **Tokenek, env sorok, webhookok**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8
+- **Oldal, tartalom, admin, Claude, élesítés**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
+- **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
+- **Ami hibának látszik**: B-1, B-2, B-3, B-4
+- **A Studio szerkesztő-ajtaja (hibakódok)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
+- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34
+- **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11
+- **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6
+- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10
+
+## A parancs és a válaszok (exit 2)
+
+### P-1 · Exit 2 · a parancssor hibás
+
+- **Tünet.**
+
+  > Adj meg egy lépést: node scripts/setup/check-step.mjs <lépés>, például prereq.
+  >
+  > A parancs {position}. argumentuma nem ismert lépés. Nézd meg a skill lépéslistáját.
+  >
+  > A parancs {position}. argumentuma nem ismert kapcsoló, így semmi nem változott.
+  >
+  > A {flag} kapcsoló kétszer szerepel. Add meg egyszer.
+  >
+  > A {flag} kapcsoló után hiányzik az érték.
+  >
+  > A {flag} értéke nem jó. Ezek közül válassz: {values}.
+
+- **Üzenetkulcs.** `setup.usage`, `setup.stepUnknown`, `setup.flagUnknown`, `setup.flagRepeated`, `setup.flagValueMissing`, `setup.flagInvalid`
+- **Hol.** A setup walk bármelyik lépése, a `{"step","exit","key"}` eredménysor előtt.
+- **Ok.** A skill rossz lépésnevet vagy kapcsolót adott át, egy kapcsolót kétszer, érték nélkül vagy a megengedett értékeken kívül. A parancs ilyenkor semmit nem változtat.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a skill lépéslistáját (`.claude/skills/studio-setup/SKILL.md`, „The steps, in order”): a lépés neve és a kapcsolók ott vannak.
+- **Javítás.** Futtasd újra a lépést a helyes lépésnévvel és kapcsolókkal. Semmit nem kell visszaállítani.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### P-2 · Exit 2 · hiányzik egy válasz vagy kapcsoló
+
+- **Tünet.**
+
+  > Ehhez a lépéshez kell a {flag} kapcsoló. Kérdezd meg a választ, és add át.
+  >
+  > Hiányzik a válasz: cégnek készül az oldal? Add át így: --business yes vagy --business no.
+  >
+  > Hiányzik a válasz: fizet valakinek a beállításért vagy a karbantartásért? Add át így: --paid yes vagy --paid no.
+  >
+  > Hiányzik a válasz: melyik Vercel-csomagon lesz az oldal? Add át így: --plan hobby vagy --plan pro.
+  >
+  > Hiányzik a régió. Kérdezd meg, hol van a látogatók többsége, és add át így: --region fra1.
+  >
+  > Előbb mondd el a Deployment Protection figyelmeztetését, és csak az igen után add át: --protection-off yes.
+  >
+  > A Vercel-projekt azonosítója hiányzik. Add át így: --project <azonosító>.
+
+- **Üzenetkulcs.** `setup.flagMissing`, `setup.answerBusinessMissing`, `setup.answerPaidMissing`, `setup.answerPlanMissing`, `setup.answerRegionMissing`, `setup.answerProtectionMissing`, `setup.vercelProjectMissing`
+- **Hol.** A `prereq` és a `vercel` lépés, és minden lépés, amelyiknek kell egy kapcsoló.
+- **Ok.** A lépéshez a személy válasza kell (cégnek készül-e az oldal, fizet-e valakinek, melyik Vercel-csomag, melyik régió, kikapcsolható-e a védelem, mi a projekt neve), és a skill nem adta át. A szkriptek soha nem kérdeznek maguk.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a hiányzó kapcsolót. A skill lépéslistája megmondja, melyik kérdés tartozik hozzá.
+- **Javítás.** Claude felteszi a kérdést a beszélgetésben, és a választ a megnevezett kapcsolóval adja át. A Deployment Protectionnél előbb el kell mondania a figyelmeztetést (`setup.protectionNotice`), és csak igen után megy tovább.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### P-3 · Exit 2 · titok vagy sortörés került a parancssorba
+
+- **Tünet.**
+
+  > Egy kapcsoló értéke tokennek látszik, ezért leálltam. Tokent soha ne adj át parancssorban, és ezt a tokent vond vissza a GitHubon.
+  >
+  > Egy titok parancssori argumentumba került volna, ezért leálltam. A titok csak a bemeneten mehet át.
+  >
+  > A(z) {index}. argumentumban sortörés van, ezért nem adtam tovább.
+
+- **Üzenetkulcs.** `setup.secretOnArgv`, `setup.secretInArgv`, `setup.argRefused`
+- **Hol.** Bármelyik lépés, mielőtt bármit elindítana.
+- **Ok.** Egy kapcsoló értéke tokennek látszott, egy generált titok parancssori argumentumba került volna, vagy egy argumentumban sortörés volt. A parancssor más programoknak is látszik, ezért a walk ilyenkor leáll, és semmit nem ad tovább.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni a gépen: a leállás maga a bizonyíték. Ha egy token került a parancsba, az kiégett.
+- **Javítás.** Ha token volt a parancsban, vond vissza a GitHub tokenoldalán (Settings › Developer settings › Fine-grained tokens), és csinálj újat, ami egyenesen a Vercel űrlapjába megy. Utána futtasd újra a lépést token nélkül.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### P-4 · Exit 2 · a Vercel-csapat azonosítója vagy a régió nem jó
+
+- **Tünet.**
+
+  > A Vercel-csapat azonosítója nem jó. Nézd meg a Vercel beállításaiban.
+  >
+  > Ez nem Vercel-régió. Egy ilyet adj meg: fra1.
+
+- **Üzenetkulcs.** `setup.vercelTeamInvalid`, `setup.regionInvalid`
+- **Hol.** A `vercel` lépés.
+- **Ok.** A `--team` értéke nem Vercel Team ID (a csapat neve vagy címe nem az), vagy a `--region` nem Vercel-régió.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Team ID a Vercelen a csapat Settings oldalán, a General alatt látszik, `team_` kezdettel. A régiók listája a Vercel dokumentációjában van; Magyarországhoz a `fra1` (Frankfurt) a legközelebbi.
+- **Javítás.** Futtasd újra a `vercel` lépést a helyes `--team` vagy `--region` értékkel.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### P-5 · Exit 2 · a walk belső védőkorlátja megállt
+
+- **Tünet.**
+
+  > Csak a main és a dev ágat telepítem.
+  >
+  > Régi dev telepítést csak egy sikeres új telepítés után törlök.
+  >
+  > A(z) {name} sort a beállítás nem ismeri, ezért megálltam. Frissítsd a klónt az upstreamről.
+  >
+  > A(z) {name} nem generált titok.
+  >
+  > Egy generált titok túl rövid lett, ezért nem küldtem el. Futtasd újra.
+  >
+  > A(z) {name} sort a beállítás soha nem írja: ez a tiéd vagy a Blob-kötésé.
+  >
+  > Ezt a tárfájlt a beállítás nem olvassa.
+  >
+  > A tartalom-repó neve hiányzik. Futtasd a repos lépést.
+  >
+  > A studio:admin parancsot rossz beállítással hívtam. Frissítsd a klónt az upstreamről.
+
+- **Üzenetkulcs.** `setup.branchInvalid`, `setup.pruneWithoutRedeploy`, `setup.envRowUnmapped`, `setup.envRowNotGenerated`, `setup.generatedSecretInvalid`, `setup.envRowNeverWritten`, `setup.storePathUnknown`, `setup.contentRepoMissing`, `setup.adminCommandUsage`
+- **Hol.** A `vercel`, `env`, `seed`, `admin` lépés, a `renew-token` és a `rotate` parancs.
+- **Ok.** A walk egy belső szabálya megállította a lépést: csak a main és a dev ágat telepíti, régi telepítést csak sikeres új után töröl, csak az általa ismert env sorokat írja, egy generált titok nem lehet rövid, és csak a saját tárfájljait olvassa. Ez a klón régi vagy módosított szkriptjére utal, nem a személy hibájára.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short scripts/setup` (üresnek kell lennie) és `git log -1 --format=%h upstream/main` a `git fetch upstream` után.
+- **Javítás.** Frissítsd a klónt a nyilvános repóból (`git pull upstream main`), aztán futtasd újra a lépést. Az `envRowUnmapped` azt jelenti, hogy a Vercelen olyan sor van, amit ez a verzió nem ismer: a frissítés után ismerni fogja.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Indítás, állapot és zár
+
+### S-1 · Exit 4 · a forrás-repóban nem indul a beállítás
+
+- **Tünet.**
+
+  > Ez a forrás-repó, nem egy saját oldal klónja, ezért itt nem indul a beállítás.
+
+- **Üzenetkulcs.** `setup.sourceRepoRefused`
+- **Hol.** A `resume` parancs, az első lépés előtt.
+- **Ok.** A walk a forrás-repóban fut (ott van a forrás jelölőfájlja), nem egy saját oldal klónjában. Ott nincs mit beállítani, és nem is szabad.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git remote get-url origin`: a forrás-repóra mutat, nem a saját oldal repójára.
+- **Javítás.** Klónozd a nyilvános Studio-repót egy új mappába, és onnan indítsd a beállítást.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-2 · Exit 4 · az oldal már be van állítva
+
+- **Tünet.**
+
+  > Ez az oldal már be van állítva, és nincs félbehagyott beállítás. Egy szolgáltatónál futó oldalt az üzemeltetője kezel.
+
+- **Üzenetkulcs.** `setup.treeAlreadySetUp`
+- **Hol.** A `resume` parancs.
+- **Ok.** A mappában már egy beállított oldal van (a `berlo.json` nem a minta), és nincs félbehagyott beállítás. Egy szolgáltatónál futó oldalt az üzemeltetője kezel, a walk nem nyúl hozzá.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node -e "console.log(require('./berlo.json').id)"`: nem a minta azonosítója; `ls .studio-setup/state.json`: nincs.
+- **Javítás.** Ha új oldalt akarsz, klónozd a nyilvános repót egy új mappába. Ha ez a te oldalad, és egy tokent cserélnél vagy titkot forgatnál, azt a `renew-token` és a `rotate` parancs végzi (a skill „Renewing and rotating” része).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-3 · Exit 1 · a beállítás állapotfájlja hibás vagy nem olvasható
+
+- **Tünet.**
+
+  > A beállítás állapotfájlja (.studio-setup/state.json) hibás. Töröld, és futtasd a resume parancsot.
+  >
+  > Az állapotfájlban ismeretlen mező van. Töröld a fájlt, és futtasd a resume parancsot.
+  >
+  > Az állapotfájlt nem tudom olvasni. Nézd meg a .studio-setup mappa jogait.
+  >
+  > Az állapotfájlba titoknak látszó érték került volna, ezért nem írtam bele.
+
+- **Üzenetkulcs.** `setup.stateInvalid`, `setup.stateUnknownField`, `setup.stateUnreadable`, `setup.stateSecretRefused`
+- **Hol.** Bármelyik lépés indulásakor.
+- **Ok.** A `.studio-setup/state.json` sérült, kézzel módosították, egy újabb vagy régebbi walk írta, vagy a mappa jogai nem engedik olvasni. A `stateSecretRefused` azt jelenti, hogy titoknak látszó érték került volna bele, és a walk ezt nem írta be.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `ls -la .studio-setup/` (a mappa a tiéd, 0700) és `node -e "JSON.parse(require('fs').readFileSync('.studio-setup/state.json','utf8'))"` (hiba nélkül fut le).
+- **Javítás.** Töröld a `.studio-setup/state.json` fájlt, és futtasd a `resume` parancsot: a walk minden lépés ellenőrzését újra lefuttatja, és megmondja, hol folytasd. Az állapot csak segítség, nem bizonyíték; a törlése semmit nem ront el a GitHubon vagy a Vercelen.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-4 · Exit 1 · egy másik beállító parancs fut, vagy a mappába nem lehet írni
+
+- **Tünet.**
+
+  > Egy másik beállító parancs fut ebben a mappában. Várd meg, hogy végezzen. Ha biztosan nem fut másik, töröld a .studio-setup/lock fájlt, és futtasd újra.
+  >
+  > A .studio-setup mappába nem tudok írni. Nézd meg a jogait.
+
+- **Üzenetkulcs.** `setup.lockHeld`, `setup.lockUnwritable`
+- **Hol.** Bármelyik lépés indulásakor.
+- **Ok.** Egyszerre csak egy beállító parancs futhat egy mappában. Egy másik még fut, vagy egy korábbi futás megszakadt, és a zárfájl ott maradt. A `lockUnwritable` azt jelenti, hogy a `.studio-setup` mappába nem lehet írni.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `ps -ef | grep "[c]heck-step.mjs"` (Windowson a Feladatkezelőben a `node` folyamatok) és `ls -la .studio-setup/`.
+- **Javítás.** Várd meg, hogy a másik parancs végezzen. Ha biztosan nem fut másik, töröld a `.studio-setup/lock` fájlt, és futtasd újra. Ha a mappába nem lehet írni, add vissza a saját írásjogodat.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-5 · Exit 1 · egy korábbi lépés adata hiányzik
+
+- **Tünet.**
+
+  > Egy korábbi lépés adata hiányzik ({name}). Futtasd a resume parancsot, az megmondja, hol folytasd.
+
+- **Üzenetkulcs.** `setup.earlierStepMissing`
+- **Hol.** Bármelyik lépés a `prereq` után.
+- **Ok.** A lépésnek kell egy adat, amit egy korábbi lépés jegyez fel (például a repó neve vagy a Vercel-projekt azonosítója), és az nincs az állapotfájlban: a korábbi lépés nem futott le, vagy az állapotfájlt törölték.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs resume --lang hu`: megnevezi a lépést, ahol folytatni kell.
+- **Javítás.** Futtasd a `resume` parancsot, és onnan folytasd, ahol mondja.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-6 · Exit 130 · a lépést megállították
+
+- **Tünet.**
+
+  > Megállítottad a lépést. Futtasd újra, ha folytatnád.
+
+- **Üzenetkulcs.** `setup.interrupted`
+- **Hol.** Bármelyik lépés, Ctrl-C után.
+- **Ok.** A személy megállította a lépést. Amit a lépés addig feljegyzett, megmarad; titok nem marad a gépen.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs resume --lang hu`.
+- **Javítás.** Ha folytatnád, futtasd a `resume` parancsot.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### S-7 · Exit 1 · váratlan hiba
+
+- **Tünet.**
+
+  > A lépés váratlan hibán akadt el. Futtasd újra; ha megint elakad, kérj segítséget.
+
+- **Üzenetkulcs.** `setup.stepFailed`
+- **Hol.** Bármelyik lépés.
+- **Ok.** A lépés olyan hibán akadt el, amire nincs saját üzenete (például a hálózat megszakadt egy kérés közben). A szöveg szándékosan nem mutatja a hiba részleteit, mert azokban titok is lehet.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Futtasd a lépés ellenőrzését: `node scripts/setup/check-step.mjs <lépés> --check --lang hu`.
+- **Javítás.** Futtasd újra a lépést. Ha megint elakad, kérj segítséget, és mondd meg a lépés nevét és az eredménysort (`{"step","exit","key"}`); tokent, jelszót ne küldj.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Előfeltételek: a `prereq` lépés
+
+### E-1 · Exit 1 · hiányzik egy eszköz, vagy túl régi
+
+- **Tünet.**
+
+  > Legalább {major}-es Node.js kell. Telepítsd az aktuális LTS-t a nodejs.org oldalról.
+  >
+  > Az npm nincs meg. Telepítsd újra a Node.js-t a nodejs.org oldalról.
+  >
+  > A git nincs telepítve. Telepítsd a git-scm.com oldalról, aztán futtasd újra.
+  >
+  > A GitHub CLI (gh) nincs telepítve. Telepítsd a cli.github.com oldalról, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.nodeTooOld`, `setup.npmMissing`, `setup.gitMissing`, `setup.ghMissing`
+- **Hol.** A `prereq` lépés (a `gh` hiánya a `signin` lépésben is).
+- **Ok.** A gépen nincs telepítve a Node.js (vele az npm), a git vagy a GitHub CLI, vagy a Node.js régebbi, mint amit az oldal igényel.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node --version`, `npm --version`, `git --version`, `gh --version`.
+- **Javítás.** Claude Windowson és macOS-en az igened után telepíti a hiányzót. Windowson: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (a git: `Git.Git`, a GitHub CLI: `GitHub.cli`), macOS-en: `brew install node git gh`. Linuxon te futtatod ugyanazokat a sorokat, mint a README és a beállítás: a git `sudo apt install -y git`, a GitHub CLI a GitHub saját apt-tárolójából `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, a Node.js 24 a NodeSource-ból `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, mert a disztribúció saját Node.js-e túl régi. Kézzel: nodejs.org, git-scm.com, cli.github.com. Rendszergazdai jog nélkül a gép rendszergazdája futtassa a parancsot, vagy a Node.js-t a nodejs.org ZIP-jéből a saját felhasználódnak telepítsd. Telepítés után lépj ki teljesen a Claude Desktopból és indítsd újra (vagy nyiss új terminált), különben a régi beállításokkal nem találja az új programokat. Aztán futtasd újra a `prereq` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-2 · Exit 1 · a letöltések még nincsenek meg
+
+- **Tünet.**
+
+  > Az oldal csomagjai még nincsenek letöltve. Claude a letöltésekre adott igened után letölti őket.
+  >
+  > A Chromium böngésző még nincs letöltve. Claude a letöltésekre adott igened után letölti.
+  >
+  > A Chromium böngésző le van töltve, de nem indul el. Linuxon ilyenkor rendszerkönyvtárak hiányoznak: ebben a mappában futtasd az npx playwright install-deps chromium parancsot, ez a jelszavadat kéri, aztán kérd Claude-ot, hogy ellenőrizze újra. Windowson és macOS-en indítsd újra a gépet, és utána ellenőriztesd újra.
+  >
+  > A Vercel parancssori eszköze még nincs letöltve. Claude a letöltésekre adott igened után letölti.
+  >
+  > A letöltött Vercel parancssori eszköz nem a rögzített {version} verzió. Claude a letöltésekre adott igened után a rögzítettet tölti le.
+
+- **Üzenetkulcs.** `setup.nodeModulesMissing`, `setup.chromiumMissing`, `setup.chromiumWontStart`, `setup.vercelCliMissing`, `setup.vercelCliVersionWrong`
+- **Hol.** A `prereq` lépés (a `vercelCliMissing` a Vercel-lépésekben is).
+- **Ok.** Az oldal csomagjai, a Playwright Chromiuma vagy a Vercel CLI rögzített változata nincs letöltve, vagy a Vercel CLI más verzióban van meg. A walk csak a személy igenje után tölt le.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs prereq --check --lang hu`: a megmaradt hiányokat sorolja.
+- **Javítás.** Claude elmondja, mit tölt le (`setup.downloadsNotice`), és az igen után futtatja: `prereq --downloads yes`. Ha a Chromium le van töltve, de nem indul (`chromiumWontStart`): Linuxon a személy a klón mappájában futtatja az `npx playwright install-deps chromium` parancsot (a Playwright telepíti a hiányzó rendszerkönyvtárakat, ehhez a jelszót kéri); Windowson és macOS-en a gép újraindítása után `prereq` újra.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-3 · Exit 1 · egy letöltés nem sikerült
+
+- **Tünet.**
+
+  > Az npm ci nem futott le. Nézd meg a hálózatot, aztán futtasd újra.
+  >
+  > A Chromium letöltése nem sikerült. Nézd meg a hálózatot, aztán futtasd újra.
+  >
+  > A Vercel CLI telepítése nem sikerült. Nézd meg a hálózatot, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.npmCiFailed`, `setup.chromiumInstallFailed`, `setup.vercelInstallFailed`
+- **Hol.** A `prereq` lépés, `--downloads yes` mellett.
+- **Ok.** Az npm registry vagy a Playwright letöltője nem volt elérhető, a kapcsolat megszakadt, vagy egy céges proxy vagy tűzfal blokkolta.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm ping` (a registry elérhető) és `node --version`.
+- **Javítás.** Nézd meg a hálózatot (VPN, proxy, tűzfal), aztán futtasd újra a `prereq --downloads yes` lépést. A félbemaradt letöltést a walk újrakezdi.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-4 · Exit 1 · a klón egy szállított fájlja hiányzik vagy hibás
+
+- **Tünet.**
+
+  > A Vercel CLI rögzített verziója (scripts/setup/vercel-cli.json) hiányzik. Frissítsd a klónt.
+  >
+  > A Vercel CLI rögzített verziója hibás. Frissítsd a klónt.
+  >
+  > A Vercel parancssori eszközének zárolt függőséglistája hiányzik vagy hibás a scripts/setup/vercel-cli mappában. Hozd vissza a nyilvános repóból, aztán futtasd újra.
+  >
+  > A tiltólista (scripts/setup/claude-deny.json) hibás. Frissítsd a klónt.
+  >
+  > A tulajdon.json nem olvasható, vagy a berlo listája hibás, ezért nem tudom, mit kell commitolni. Hozd vissza a fájlt a nyilvános repóból, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.vercelPinMissing`, `setup.vercelPinInvalid`, `setup.vercelLockMissing`, `setup.denyListInvalid`, `setup.ownershipUnreadable`
+- **Hol.** A `prereq` és a `site` lépés.
+- **Ok.** A walk a klón saját fájljaiból dolgozik: a Vercel CLI rögzített verziója (`scripts/setup/vercel-cli.json`), annak zárolt függőséglistája (`scripts/setup/vercel-cli/`), a tiltólista (`scripts/setup/claude-deny.json`) és a `tulajdon.json`. Az egyik hiányzik, vagy módosult.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short scripts/setup tulajdon.json` (üresnek kell lennie).
+- **Javítás.** Hozd vissza a fájlt a nyilvános repóból: `git checkout upstream/main -- <fájl>` a `git fetch upstream` után, vagy frissítsd a klónt. Aztán futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-5 · Exit 1 · a tiltószabályok nincsenek a helyükön
+
+- **Tünet.**
+
+  > A .claude/settings.local.json nem érvényes JSON, ezért nem nyúltam hozzá. Javítsd ki, aztán futtasd újra.
+  >
+  > A .claude/settings.local.json nem olvasható. Nézd meg a jogait.
+  >
+  > A Claude tiltó szabályai még nincsenek a .claude/settings.local.json fájlban. Claude a prereq lépés következő futtatásával felveszi őket, neked ehhez nem kell semmit tenned.
+
+- **Üzenetkulcs.** `setup.settingsMalformed`, `setup.settingsUnreadable`, `setup.denyRulesMissing`
+- **Hol.** A `prereq` lépés.
+- **Ok.** A `prereq` a tiltószabályokat a `.claude/settings.local.json` fájlba írja, hogy Claude ne futtathassa a bejelentkezéseket kiolvasó parancsokat. A fájl nem érvényes JSON, nem olvasható, vagy a szabályok még hiányoznak belőle. Hibás fájlhoz a walk nem nyúl.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.local.json','utf8'))"` (hiba nélkül fut le).
+- **Javítás.** Javítsd ki a fájlt (a walk a régiről egy mentést tart a `.studio-setup/` mappában), vagy töröld, ha nem volt benne saját beállításod. Aztán futtasd újra a `prereq` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-6 · Exit 1 · a csomagra vonatkozó válaszok nincsenek rögzítve
+
+- **Tünet.**
+
+  > Még nem válaszoltál a Vercel-csomagról szóló kérdésekre. Claude felteszi őket, és a válaszaiddal futtatja tovább.
+
+- **Üzenetkulcs.** `setup.planAnswersMissing`
+- **Hol.** A `prereq` lépés ellenőrzése, a `resume` is.
+- **Ok.** A `prereq` még nem futott le a három válasszal (cégnek készül-e, fizet-e valakinek, melyik Vercel-csomag), vagy az állapotfájlt törölték.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs prereq --check --lang hu`.
+- **Javítás.** Claude felteszi a kérdéseket, és futtatja: `prereq --business yes|no --paid yes|no --plan hobby|pro`.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-7 · Exit 4 · cégnek vagy pénzért készülő oldalhoz Pro csomag kell
+
+- **Tünet.**
+
+  > Cégnek készülő vagy pénzért beállított oldalhoz a Vercel Pro csomagja kell. Ha a fiók vagy a csapat Pro csomagon van, add át: --plan pro. Ha nem, egy hosztolt szolgáltatás a másik út.
+
+- **Üzenetkulcs.** `setup.proPlanRequired`
+- **Hol.** A `prereq` lépés.
+- **Ok.** A válaszok szerint az oldal cégnek készül, vagy valaki pénzt kap a beállításért vagy a karbantartásért, a Vercel-csomag pedig Hobby. A Vercel feltételei szerint a Hobby csomag csak személyes, nem kereskedelmi használatra való (`setup.vercelPlanTerms`). Ez szándékos elutasítás.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a fiók vagy a csapat Settings › Billing oldala mutatja a csomagot.
+- **Javítás.** Ha a fiók vagy a csapat Pro csomagon van, futtasd újra: `--plan pro`. Ha nem, válts Pro csomagra, vagy válassz hosztolt szolgáltatást. Ezt a walk nem kerüli meg.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### E-8 · Exit 1 · egy eszköz nem indítható
+
+- **Tünet.**
+
+  > Ezt az eszközt a beállítás nem indítja.
+  >
+  > Egy eszközt csak teljes útvonallal indítok, ez most nem volt meg.
+  >
+  > Egy .cmd vagy .bat fájlt nem indítok el.
+  >
+  > Az eszköz nem indult el. Nézd meg, hogy telepítve van-e.
+
+- **Üzenetkulcs.** `setup.unknownTool`, `setup.spawnNotAbsolute`, `setup.spawnShim`, `setup.spawnFailed`
+- **Hol.** Bármelyik lépés, amelyik a gitet, a `gh`-t, az npm-et, a Node.js-t vagy a Vercel CLI-t indítja.
+- **Ok.** A walk csak ismert eszközt indít, teljes útvonallal, shell nélkül, és `.cmd` vagy `.bat` fájlt soha. Az eszköz nincs a PATH-on, csak `.cmd` alakban van meg (Windowson egy régi telepítés), vagy nem indult el.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** macOS-en és Linuxon `command -v git gh npm node`; Windowson `where.exe git gh npm node`. Mindegyikhez egy `.exe` vagy futtatható fájl kell.
+- **Javítás.** Telepítsd újra az eszközt a hivatalos telepítővel (E-1), nyiss új terminált, és futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## GitHub: bejelentkezés, repók, szerző
+
+### G-1 · Exit 1 · nincs GitHub-bejelentkezés, vagy hiányzik egy jog
+
+- **Tünet.**
+
+  > Nem vagy bejelentkezve a GitHubra. Futtasd ezt: gh auth login -h github.com -p https -s user:email --web. A GitHub kérhet egy e-mailben küldött kódot. A végén a „Authenticate Git with your GitHub credentials?” kérdésre válaszolj nemmel.
+  >
+  > A GitHub-bejelentkezésből hiányzik ez a jog: {scopes}. Jelentkezz be újra a gh auth login paranccsal.
+
+- **Üzenetkulcs.** `setup.ghLoginMissing`, `setup.ghScopesMissing`
+- **Hol.** A `signin` lépés.
+- **Ok.** A `gh` nincs bejelentkezve a github.com-ra, vagy a bejelentkezésből hiányzik a `repo` vagy a `user:email` jog.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh api user --jq .login` (a fiók neve) és `gh api -i user 2>/dev/null | grep -i x-oauth-scopes` (a jogok). Tokent ne írass ki: a `gh auth token` és a `gh auth status -t` tilos.
+- **Javítás.** A személy a saját termináljában futtatja: `gh auth login -h github.com -p https -s user:email --web`, jóváhagyja a böngészőben, és a „Authenticate Git with your GitHub credentials?” kérdésre nemmel válaszol. Aztán futtasd újra a `signin` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### G-2 · Exit 1 · a git nem a gh bejelentkezésével tol fel
+
+- **Tünet.**
+
+  > A git még nem a gh bejelentkezésével tol fel ebben a mappában. Futtasd újra a signin lépést.
+  >
+  > A git hitelesítőjét nem tudtam beállítani ebben a mappában.
+
+- **Üzenetkulcs.** `setup.credentialHelperMissing`, `setup.credentialHelperNotSet`
+- **Hol.** A `signin` lépés.
+- **Ok.** A `signin` ebben a mappában a gitet a `gh` bejelentkezésére állítja (`credential.helper`), hogy a feltöltés a te fiókoddal menjen, a gép többi beállítása nélkül. A beállítás hiányzik, vagy nem sikerült.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git config --local --get credential.helper`: `!gh auth git-credential`.
+- **Javítás.** Futtasd újra a `signin` lépést. Ha megint nem sikerül, nézd meg, hogy a `.git/config` írható-e.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### G-3 · Exit 1 · a klón távoli repói nincsenek rendben
+
+- **Tünet.**
+
+  > A klónnak nincs origin távoli repója. Klónozd újra a nyilvános repót.
+  >
+  > Az origin távoli repót nem tudtam upstream névre cserélni.
+  >
+  > Az oldal repóját nem tudtam origin néven felvenni.
+  >
+  > Az upstream távoli repó nem az, ahonnan a klón jött. Nevezd vissza, vagy klónozd újra a nyilvános repót.
+
+- **Üzenetkulcs.** `setup.originMissing`, `setup.remoteRenameFailed`, `setup.remoteAddFailed`, `setup.upstreamWrong`
+- **Hol.** A `repos` lépés.
+- **Ok.** A `repos` a klón eredeti `origin` repóját `upstream` névre cseréli, és a saját oldal repóját veszi fel `origin` néven. A klónnak nincs `origin` repója, a csere nem sikerült, vagy az `upstream` nem oda mutat, ahonnan a klón jött.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git remote -v`: az `upstream` a nyilvános Studio-repó, az `origin` a saját oldal repója.
+- **Javítás.** Ha az `upstream` rossz, nevezd vissza (`git remote rename`), vagy klónozd újra a nyilvános repót egy új mappába, és onnan kezdd: a parancsot a README „1. A repó letöltése” része adja. Ne a ZIP-et töltsd le (Code › Download ZIP), mert abban nincs git-előzmény és `origin` sem. Aztán futtasd újra a `repos` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### G-4 · Exit 1 · a két privát repó nincs rendben
+
+- **Tünet.**
+
+  > A(z) {repo} repó nem érhető el. Futtasd újra a repos lépést.
+  >
+  > A(z) {repo} repó nyilvános. Állítsd privátra a GitHubon (Settings, Danger Zone).
+  >
+  > A(z) {repo} tartalom-repóban még nincs commit. Adj hozzá egy README-t a GitHubon, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.repoMissing`, `setup.repoNotPrivate`, `setup.contentRepoEmpty`
+- **Hol.** A `repos` lépés.
+- **Ok.** Az oldal repója vagy a tartalom-repó nem érhető el a bejelentkezett fiókkal, nyilvános, vagy a tartalom-repóban még nincs egy commit sem (a Studio egy üres repóba nem tud írni).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh repo view <tulajdonos>/<repó> --json visibility,isEmpty`: `PRIVATE`, és a tartalom-repónál `isEmpty: false`.
+- **Javítás.** Hozd létre a repót a GitHubon privátként, állítsd privátra (Settings, Danger Zone), vagy adj a tartalom-repóhoz egy README-t. Aztán futtasd újra a `repos` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### G-5 · Exit 1 · a commitok nem a te nevedben vannak a GitHubon
+
+- **Tünet.**
+
+  > A git szerzőjét nem tudtam beállítani ebben a mappában.
+  >
+  > A git szerzőjének címe nem egy ellenőrzött GitHub-címed. Futtasd újra az author lépést.
+  >
+  > A(z) {branch} ág utolsó commitja nem a te nevedben készült. Futtasd újra az author lépést.
+  >
+  > A commit nem sikerült. Nézd meg a git állapotát, aztán futtasd újra.
+  >
+  > A feltöltés a GitHubra nem sikerült. Nézd meg a hálózatot és a bejelentkezést, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.authorNotSet`, `setup.authorNotVerified`, `setup.headNotAuthored`, `setup.commitFailed`, `setup.pushFailed`
+- **Hol.** Az `author` lépés (a `commitFailed` és a `pushFailed` a `site` lépésben is).
+- **Ok.** A Vercel csak a fiók tulajdonosának commitját telepíti. Az `author` ebben a mappában a gitet a neved és egy ellenőrzött GitHub-címed (vagy a noreply címed) nevére állítja, egy üres commitot tesz a main és a dev ágra, és feltölti. Ezek egyike nem sikerült.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git config --get user.email` (egy ellenőrzött GitHub-címed vagy a `…@users.noreply.github.com` címed), `git log -1 --format=%ae main dev`, `git status`.
+- **Javítás.** Futtasd újra az `author` lépést. Ha a feltöltés akad el, nézd meg a hálózatot és a `signin` lépést (G-1, G-2).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### G-6 · Exit 1 · a GitHub nem fogadta el a kérést
+
+- **Tünet.**
+
+  > A gh parancs nem futott le. Futtasd újra.
+  >
+  > A GitHub nem fogadta el a kérést ({code}). Nézd meg a jogokat, aztán futtasd újra.
+  >
+  > A GitHub válaszát nem tudtam olvasni. Futtasd újra.
+
+- **Üzenetkulcs.** `setup.ghFailed`, `setup.ghApiFailed`, `setup.ghOutputUnreadable`
+- **Hol.** Minden lépés, amelyik a GitHubot hívja.
+- **Ok.** A `gh` parancs nem futott le, a GitHub hibakóddal válaszolt (a kód az üzenetben van: 401 a bejelentkezés, 403 a jog, 404 a repó, 422 a kérés), vagy a válasza nem volt olvasható.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh api user --jq .login` (a bejelentkezés él) és a GitHub állapotoldala (githubstatus.com).
+- **Javítás.** A kódtól függően: 401 esetén jelentkezz be újra (G-1); 403 vagy 404 esetén nézd meg, hogy a fiókod eléri-e a repót; egyébként futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Vercel: projekt, védelem, telepítés
+
+### V-1 · Exit 1 · nincs Vercel-bejelentkezés
+
+- **Tünet.**
+
+  > Nem vagy bejelentkezve a Vercelre. A saját terminálodban futtasd ezt: node scripts/setup/vercel-login.mjs, a böngészőben hagyd jóvá, aztán szólj.
+  >
+  > A Vercel-bejelentkezés nem fejeződött be. Ha a böngészőben nem hagytad jóvá elég gyorsan, a kód lejárt. Futtasd újra a parancsot, és a megnyíló oldalon rögtön hagyd jóvá.
+  >
+  > A Vercel CLI még be van jelentkezve. Futtasd újra a parancsot ebben a mappában. Ha akkor sem sikerül, a TROUBLESHOOTING.md V-1 pontja megmondja, melyik fájlt töröld.
+
+- **Üzenetkulcs.** `setup.vercelLoginMissing`, `setup.vercelLoginNotFinished`, `setup.vercelLogoutNotFinished`
+- **Hol.** A `vercel` lépés.
+- **Ok.** A rögzített Vercel CLI nincs bejelentkezve ezen a gépen.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs vercel --check --lang hu`.
+- **Javítás.** A személy a saját termináljában futtatja a `node scripts/setup/vercel-login.mjs` parancsot, és jóváhagyja a böngészőben (a Vercel e-mailben küldhet egy kódot). A parancs `node`-dal indul, így a PowerShell végrehajtási szabálya sem állítja meg, és kiírja, hogy befejeződött-e a bejelentkezés. Ha a kód lejárt, futtassa újra, és rögtön hagyja jóvá. Claude nem futtat `vercel` parancsot maga. Aztán futtasd újra a `vercel` lépést. Kijelentkezni a `node scripts/setup/vercel-login.mjs --logout` paranccsal lehet; ha a CLI ezután is bejelentkezve marad, töröld a bejelentkezési fájlját: Linuxon `~/.local/share/com.vercel.cli/auth.json`, Windowson és macOS-en a `com.vercel.cli` nevű mappában van (ezt még nem mértük).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-2 · Exit 1 · a Vercel nem fogadta el a kérést
+
+- **Tünet.**
+
+  > A Vercel CLI nem futott le. Futtasd újra a lépést.
+  >
+  > A Vercel nem fogadta el a kérést ({code}). Futtasd újra a lépést; ha megint elakad, nézd meg a projekt beállításait.
+  >
+  > A Vercel-lépés elakadt. Futtasd újra.
+  >
+  > A Vercel válaszát nem tudtam olvasni. Futtasd újra a lépést.
+
+- **Üzenetkulcs.** `setup.vercelCliFailed`, `setup.vercelApiFailed`, `setup.vercelFailed`, `setup.vercelOutputUnreadable`
+- **Hol.** Minden lépés, amelyik a Vercelt hívja.
+- **Ok.** A Vercel CLI nem futott le, a Vercel API hibakóddal válaszolt (a kód az üzenetben van), vagy a válasza nem volt olvasható. Gyakori ok: lejárt bejelentkezés, rossz Team ID, vagy a projekt nem abban a fiókban vagy csapatban van.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs vercel --check --lang hu`, és a Vercel állapotoldala (vercel-status.com).
+- **Javítás.** Futtasd újra a lépést. Ha megint elakad: jelentkezz be újra (`vercel login`), és nézd meg, hogy a projekt abban a fiókban vagy csapatban van-e, amelyiket a `--team` megnevez (P-4).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-3 · Exit 1 · a projekt régiója nincs beállítva
+
+- **Tünet.**
+
+  > A projekt régiója nincs beállítva. Futtasd újra a vercel lépést.
+
+- **Üzenetkulcs.** `setup.regionNotSet`
+- **Hol.** A `vercel` lépés.
+- **Ok.** A walk a megadott régiót a projekt függvényeire állítja; a Vercel nem azt az értéket adta vissza, vagy a beállítás azóta megváltozott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Settings › Functions oldala mutatja a régiót.
+- **Javítás.** Futtasd újra a `vercel` lépést a `--region` kapcsolóval.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-4 · Exit 4 · a Deployment Protection bekapcsolva maradt
+
+- **Tünet.**
+
+  > A Deployment Protection bekapcsolva maradt, ezért itt megállok. Kapcsold ki a projekt beállításaiban (Settings, Deployment Protection), vagy válassz hosztolt szolgáltatást.
+
+- **Üzenetkulcs.** `setup.protectionLeftOn`
+- **Hol.** A `vercel` lépés és az ellenőrzése.
+- **Ok.** A Studio a dev ág címén fut, ehhez a Deployment Protectiont ki kell kapcsolni. A személy nem mondott rá igent, vagy a védelmet azóta visszakapcsolták. Ez szándékos megállás.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Settings › Deployment Protection oldala.
+- **Javítás.** Claude elmondja, mivel jár a kikapcsolás (`setup.protectionNotice`); igen esetén `--protection-off yes` kapcsolóval futtatja újra a `vercel` lépést. Ha a személy nem akarja kikapcsolni, a hosztolt szolgáltatás a másik út.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-5 · Exit 1 · az oldal repójának neve hiányzik
+
+- **Tünet.**
+
+  > Az oldal repójának neve hiányzik. Futtasd a repos lépést.
+
+- **Üzenetkulcs.** `setup.siteRepoMissing`
+- **Hol.** A `vercel` lépés.
+- **Ok.** A `repos` lépés még nem jegyezte fel az oldal repóját, vagy az állapotfájlt törölték.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs resume --lang hu`.
+- **Javítás.** Futtasd a `repos` lépést, aztán a `vercel` lépést újra.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-6 · Exit 1 · a Vercel nem indította el a telepítést
+
+- **Tünet.**
+
+  > A Vercel nem indította el a telepítést. Nézd meg, hogy a Vercel GitHub-alkalmazás látja-e a repót, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.deployNotFound`
+- **Hol.** A `vercel` és az `env` lépés.
+- **Ok.** A feltöltés után nem indult telepítés. Leggyakrabban a Vercel GitHub-alkalmazás csak kiválasztott repókat lát, és ez nincs köztük, vagy a projekt nem ehhez a repóhoz van kötve.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon: Settings › Applications › Vercel › Repository access. A Vercelen: a projekt Settings › Git oldala a kötött repót mutatja.
+- **Javítás.** Add hozzá a repót a Vercel GitHub-alkalmazás hozzáféréséhez (vagy kösd a projektet a repóhoz), aztán futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-7 · Exit 1 · a Vercel blokkolta a telepítést a commit szerzője miatt
+
+- **Tünet.**
+
+  > A Vercel blokkolta a telepítést, mert a commit szerzője nem a fiók tulajdonosa. Futtasd az author lépést, aztán ezt újra.
+
+- **Üzenetkulcs.** `setup.deployBlocked`
+- **Hol.** A `vercel` és az `env` lépés.
+- **Ok.** A legutóbbi commit szerzője nem a Vercel-fiók tulajdonosa (például a nyilvános repó utolsó commitja maradt a csúcson). A Vercel ilyenkor nem telepít.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git log -1 --format=%ae main dev`: a te címed.
+- **Javítás.** Futtasd az `author` lépést (G-5), aztán ezt a lépést újra.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-8 · Exit 1 · a telepítés hibával állt le, vagy nem lett kész időben
+
+- **Tünet.**
+
+  > A telepítés hibával állt le. Nézd meg a build naplóját a Vercelen, aztán futtasd újra.
+  >
+  > A telepítés nem lett kész a várakozási időn belül. Futtasd újra a lépést.
+
+- **Üzenetkulcs.** `setup.deployFailed`, `setup.deployTimeout`
+- **Hol.** A `vercel`, `env` és `site` lépés, a `renew-token` és a `rotate` parancs.
+- **Ok.** A Vercel buildje hibát talált (például egy hiányzó env sor vagy egy kézzel módosított fájl miatt), vagy a telepítés a várakozási időn belül nem lett kész.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Deployments listája: a legutóbbi telepítés állapota és a build naplója.
+- **Javítás.** Ha a build hibát mutat, javítsd (egy kézi módosítást vonj vissza, a hiányzó env sort az `env` lépés pótolja), aztán futtasd újra a lépést. Időtúllépésnél elég újrafuttatni.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-9 · Exit 1 · a dev cím vagy a nyilvános cím nincs meg
+
+- **Tünet.**
+
+  > A dev ág címe nem található. Futtasd újra a vercel lépést.
+  >
+  > A dev ág címe még nem az új telepítésre mutat. Várj egy percet, aztán futtasd újra.
+  >
+  > A projektnek még nincs vercel.app címe. Nézd meg a Domains beállítást a Vercelen.
+  >
+  > A dev cím vagy a nyilvános cím még nincs rögzítve. Futtasd a vercel lépést.
+  >
+  > Nincs kész dev telepítés. Futtasd a vercel lépést.
+  >
+  > A feljegyzett Studio-cím vagy oldalcím nem az, amit a Vercel most mutat, ezért nem küldök rá semmit. Futtasd újra a vercel lépést, az frissíti a címeket.
+
+- **Üzenetkulcs.** `setup.devAliasMissing`, `setup.devAliasNotReady`, `setup.productionHostMissing`, `setup.vercelHostsMissing`, `setup.devDeploymentMissing`, `setup.hostsChanged`
+- **Hol.** A `vercel` lépés, és minden későbbi lépés, amelyik a címekre küld.
+- **Ok.** A Studio a dev ág címén fut, az oldal a projekt vercel.app címén. A dev ágnak még nincs kész telepítése vagy címe, a cím még a régi telepítésre mutat, a projektnek nincs vercel.app címe, vagy a feljegyzett cím nem az, amit a Vercel most mutat. Eltérő címre a walk nem küld semmit.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Domains oldala és a Deployments lista `dev` szűrővel. `node scripts/setup/check-step.mjs vercel --check --lang hu`.
+- **Javítás.** Várj egy percet, aztán futtasd újra a `vercel` lépést: az frissíti a címeket. Ha a projektnek nincs vercel.app címe, add hozzá a Domains oldalon.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-10 · Exit 1 · a régi dev telepítések törlése nem sikerült teljesen
+
+- **Tünet.**
+
+  > A régi dev telepítések törlése nem sikerült teljesen. Futtasd újra a lépést.
+
+- **Üzenetkulcs.** `setup.pruneNotDone`
+- **Hol.** A `vercel` és az `env` lépés, a `renew-token` és a `rotate` parancs.
+- **Ok.** Kikapcsolt Deployment Protection mellett minden dev telepítés címe nyilvános, ezért a walk minden új telepítés után törli a régieket. Egy törlés nem sikerült.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a Deployments lista `dev` szűrővel: a legutóbbin kívül nem maradhat kész dev telepítés.
+- **Javítás.** Futtasd újra a lépést, vagy töröld a régi dev telepítéseket kézzel a Vercelen.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### V-11 · Exit 1 · a Blob-tár nincs a projekthez kötve
+
+- **Tünet.**
+
+  > A Blob-tár nincs a projekthez kötve ({name} hiányzik). A Vercelen a Storage fülön köss hozzá egy nyilvános Blob-tárat.
+
+- **Üzenetkulcs.** `setup.blobRowMissing`
+- **Hol.** A `vercel` lépés ellenőrzése.
+- **Ok.** A képek a projekt Vercel Blob-tárába mennek. A tár még nincs a projekthez kötve, ezért a `BLOB_READ_WRITE_TOKEN` sor hiányzik.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Storage füle: egy Blob-tár kötve. A Settings › Environment Variables listában ott a `BLOB_READ_WRITE_TOKEN` sor (az értékét ne nyisd meg).
+- **Javítás.** A projekt Storage fülén hozz létre és köss hozzá egy nyilvános Blob-tárat, aztán futtasd újra a `vercel` lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Tokenek, env sorok, webhookok
+
+### K-1 · Exit 1 · egy env sorhoz hiányzik egy korábbi lépés adata
+
+- **Tünet.**
+
+  > A(z) {name} sor értékéhez hiányzik egy korábbi lépés adata. Futtasd a resume parancsot.
+
+- **Üzenetkulcs.** `setup.envInputMissing`
+- **Hol.** Az `env` lépés, a `renew-token` és a `rotate` parancs.
+- **Ok.** Egy env sor értéke egy korábbi lépés adatából áll össze (a tartalom-repó neve, a Studio címe), és az nincs az állapotfájlban.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs resume --lang hu`.
+- **Javítás.** Futtasd a `resume` parancsot, és onnan folytasd, ahol mondja.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-2 · Exit 1 · egy env sor hiányzik, kétszer szerepel vagy rossz
+
+- **Tünet.**
+
+  > A(z) {name} sor nem jelent meg a Vercelen. Futtasd újra az env lépést.
+  >
+  > A(z) {name} sor kétszer szerepel ({target}). Töröld az egyiket a Vercel Environment Variables oldalán.
+  >
+  > A(z) {name} sor típusa nem az, aminek lennie kell. Töröld a Vercelen, és futtasd újra az env lépést.
+  >
+  > A(z) {target} környezet ellenőrzése hibát talált: {name} ({code}).
+
+- **Üzenetkulcs.** `setup.envRowMissing`, `setup.envRowDuplicated`, `setup.envRowTypeWrong`, `setup.selfhostFinding`
+- **Hol.** Az `env` lépés ellenőrzése.
+- **Ok.** A walk által írt sor nem jelent meg a Vercelen, egy sor kétszer szerepel ugyanabban a környezetben, egy sor típusa nem az, aminek lennie kell, vagy a saját telepítés szabályai hibát találtak egy környezetben (a `selfhostFinding` megnevezi a sort és a kódot).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Settings › Environment Variables listája, környezetenként (Production, Preview `dev`). Értéket ne nyiss meg. `node scripts/setup/check-step.mjs env --check --lang hu`.
+- **Javítás.** A kétszer szereplő vagy rossz típusú sort töröld a Vercelen, aztán futtasd újra az `env` lépést: az a hiányzót megírja.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-3 · Exit 1 · egy titkos sor hiányzik, vagy nem Sensitive
+
+- **Tünet.**
+
+  > A(z) {name} sor ({target}) nem Sensitive. Töröld, és vedd fel újra a Sensitive bejelöléssel.
+  >
+  > Hiányzik a(z) {name} sor ({target}).
+  >
+  > Néhány titkos sor hiányzik vagy nem Sensitive.
+
+- **Üzenetkulcs.** `setup.secretNotSensitive`, `setup.secretRowMissing`, `setup.secretRowsWrong`
+- **Hol.** A `tokens` és az `env` lépés ellenőrzése.
+- **Ok.** A tartalom-tokenek és a generált titkok sorainak Sensitive típusúnak kell lenniük, hogy a Vercel később senkinek ne mutassa meg az értéküket. Egy sor hiányzik, vagy Sensitive nélkül vették fel.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a Settings › Environment Variables listában a sor mellett a Sensitive jelölés.
+- **Javítás.** A nem Sensitive sort töröld, és vedd fel újra a Sensitive négyzet bepipálásával (`setup.sensitiveBox`). A tokent a GitHub oldaláról egyenesen a Vercel űrlapjába másold, aztán ürítsd ki a vágólapot. Utána futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-4 · Exit 1 · a két tartalom-token fel van cserélve
+
+- **Tünet.**
+
+  > A Production környezetben az írási token van. Cseréld az olvasásira a Vercel env sorában (Sensitive), aztán futtasd a renew-token parancsot --target production kapcsolóval.
+  >
+  > A dev ág Preview környezetében az olvasási token van. Cseréld az írásira a Vercel env sorában (Sensitive), aztán futtasd a renew-token parancsot --target preview kapcsolóval.
+
+- **Üzenetkulcs.** `setup.writeTokenOnProduction`, `setup.readTokenOnPreview`
+- **Hol.** Az `env` lépés ellenőrzése, a `renew-token` parancs.
+- **Ok.** A nyilvános oldal (Production) csak olvas, ezért ott az olvasási token kell; a Studio a dev ág Preview környezetében ír, ott az írási token kell. A két token fel van cserélve. A walk ezt a tokenpróbából látja, az értéket nem olvassa ki.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs env --check --lang hu`: megnevezi, melyik környezetben melyik token van.
+- **Javítás.** Cseréld ki a Vercel env sorában a tokent a megfelelőre (Sensitive), aztán futtasd a `renew-token` parancsot a megnevezett `--target` kapcsolóval.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-5 · Exit 1 · egy tartalom-token nem olvassa a tartalom-repót
+
+- **Tünet.**
+
+  > A(z) {target} tokenje nem olvassa a tartalom-repót ({code}). Csinálj új tokent csak erre a repóra, tedd be a Vercel sorába, aztán futtasd a renew-token parancsot.
+  >
+  > A(z) {target} tokenpróbája nem ment át ({code}). Futtasd újra az env lépést.
+
+- **Üzenetkulcs.** `setup.tokenUnusable`, `setup.probeFailed`
+- **Hol.** Az `env` lépés ellenőrzése, a `renew-token` parancs.
+- **Ok.** A walk minden telepítés után kipróbálja, hogy a környezet tokenje olvassa-e a tartalom-repót. A token lejárt, visszavonták, nem erre a repóra szól, vagy nincs meg a tartalom-olvasási joga (a kód az üzenetben van); vagy a próba maga nem futott le.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a Settings › Developer settings › Fine-grained tokens oldalon a token lejárata, repója és jogai.
+- **Javítás.** Csinálj új fine-grained tokent csak a tartalom-repóra (olvasási, illetve olvasási és írási joggal), tedd be a Vercel sorába Sensitive jelöléssel, aztán futtasd a `renew-token --target production|preview` parancsot. Ha átment, vond vissza a régit.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-6 · Figyelmeztetés · a tartalom-tokenek hamarosan lejárnak (figyelmeztetés)
+
+- **Tünet.**
+
+  > A tartalom-tokenek {date} napon lejárnak. Csinálj újat, és futtasd a renew-token parancsot.
+
+- **Üzenetkulcs.** `setup.tokenExpirySoon`
+- **Hol.** Bármelyik lépés vagy a `resume` indulásakor, a feljegyzett lejárat előtt.
+- **Ok.** A `tokens` lépés feljegyezte a tokenek lejáratát (alapból egy év, vagy a `--token-expiry` értéke), és az közel van. Lejárt token után az oldal nem olvassa a tartalmat, a Studio nem ír.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a Fine-grained tokens oldalon a két token lejárata.
+- **Javítás.** Csinálj új tokent, írd át a Vercel sorát (Sensitive), és futtasd a `renew-token --target production|preview` parancsot; ha átment, vond vissza a régit (K-5).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-7 · Exit 1 · a tartalom-repó webhookja hiányzik, vagy a próba nem ment át
+
+- **Tünet.**
+
+  > A(z) {target} webhookja nincs meg a tartalom-repón. Futtasd újra az env lépést.
+  >
+  > A GitHub nem kézbesítette a próba-pinget. Várj egy percet, aztán futtasd újra.
+  >
+  > A ping válaszát nem tudtam kiolvasni. Futtasd újra.
+
+- **Üzenetkulcs.** `setup.hookMissing`, `setup.pingNotDelivered`, `setup.deliveryUnreadable`
+- **Hol.** Az `env` lépés, a `rotate --secret webhook` parancs.
+- **Ok.** A tartalom-repó két webhookja (a nyilvános oldalé és a Studióé) jelzi az oldalnak, ha a tartalom változott. Egy webhook hiányzik, a GitHub nem kézbesítette a próba-pinget, vagy a ping válasza nem olvasható.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a tartalom-repó Settings › Webhooks oldala: két webhook, a Recent Deliveries alatt a legutóbbi zöld.
+- **Javítás.** Várj egy percet, aztán futtasd újra az `env` lépést: a hiányzó webhookot felveszi, és újra pingel.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-8 · Exit 1 · egy token a beszélgetésbe került
+
+- **Tünet.**
+
+  > Ez a token a beszélgetésbe került, ezért nem használom. Vond vissza a GitHub tokenoldalán, és csinálj helyette újat.
+
+- **Üzenetkulcs.** `setup.tokenPastedInChat`
+- **Hol.** A Claude-beszélgetés, bármelyik lépésnél.
+- **Ok.** Ami a beszélgetésbe kerül, az a beszélgetés része marad. Egy oda bemásolt token kiégett.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: a token kiégett, nem használjuk.
+- **Javítás.** Vond vissza a tokent a GitHub tokenoldalán, csinálj újat, és azt a GitHub oldaláról egyenesen a Vercel űrlapjába másold (`setup.secretRule`). Utána ürítsd ki a vágólapot.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Oldal, tartalom, admin, Claude, élesítés
+
+### O-1 · Exit 1 · az oldal adataiból nem áll össze érvényes leíró
+
+- **Tünet.**
+
+  > Az oldal adataiból nem állt össze érvényes leíró. Ezeket kérdezd meg újra: {fields}.
+  >
+  > A berlo.json nem olvasható. Futtasd újra a site lépést.
+
+- **Üzenetkulcs.** `setup.descriptorInvalid`, `setup.descriptorUnreadable`
+- **Hol.** A `site` lépés.
+- **Ok.** A `site` a személy válaszaiból (név, cégnév, e-mail, telefon, adószám, admin) írja a `berlo.json` leírót. Egy válasz nem felel meg a szabályoknak (az üzenet megnevezi a mezőket), vagy a kész `berlo.json` nem olvasható.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node -e "JSON.parse(require('fs').readFileSync('berlo.json','utf8'))"` (hiba nélkül fut le).
+- **Javítás.** Claude újra megkérdezi a megnevezett mezőket, és futtatja a `site` lépést.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-2 · Exit 1 · az oldal nem készült el a saját adatokkal
+
+- **Tünet.**
+
+  > Az oldal renderelése (berlo:init) nem sikerült. Futtasd újra a site lépést.
+  >
+  > Az arculati képek (berlo:arculat) nem készültek el. Futtasd újra a site lépést.
+  >
+  > Az oldal ellenőrzése hibát talált ({script}). Futtasd újra a site lépést.
+  >
+  > A(z) {file} nem tölthető be. Futtasd újra a site lépést.
+  >
+  > A(z) {file} még mintaszöveget tartalmaz. Futtasd újra a site lépést a cégadatokkal.
+  >
+  > Az oldal kanonikus címe nem az a cím, amelyen a projekt szolgál. Futtasd újra a site lépést.
+  >
+  > A main és a dev ág nem a helyi állapoton áll a GitHubon. Futtasd újra a site lépést.
+
+- **Üzenetkulcs.** `setup.renderFailed`, `setup.brandFailed`, `setup.berloCheckFailed`, `setup.tenantModuleUnreadable`, `setup.sampleLeft`, `setup.siteUrlHostWrong`, `setup.branchesNotPushed`
+- **Hol.** A `site` lépés.
+- **Ok.** A `site` a leíróból elkészíti az oldal saját fájljait (`src/tenant/`), az arculati képeket, lefuttatja az oldal ellenőrzéseit, és feltölti a main és a dev ágat. Ezek egyike nem sikerült, egy fájlban mintaszöveg maradt, az oldal kanonikus címe nem a projekt címe, vagy a két ág nem a helyi állapoton áll a GitHubon.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs site --check --lang hu` és `git status --short`.
+- **Javítás.** Futtasd újra a `site` lépést (a cégadatokkal, ha minta maradt). Ha a `berloCheckFailed` egy szkriptet nevez meg, annak a kimenete mondja meg, melyik fájl hibás.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-3 · Exit 1 · a tartalom-tár nem olvasható, vagy még üres
+
+- **Tünet.**
+
+  > A tartalom-tár egy fájlja nem olvasható. Futtasd újra.
+  >
+  > A tartalom-tárban még nincs oldal-állapot. Futtasd a seed lépést.
+  >
+  > A studio:admin parancs elakadt. Nézd meg a hálózatot és a GitHub-bejelentkezést, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.storeFileUnreadable`, `setup.storeNotSeeded`, `setup.adminCommandFailed`
+- **Hol.** A `seed`, `admin`, `connect` és `golive` lépés.
+- **Ok.** A walk a tartalom-repóból olvassa az oldal állapotát, a szerkesztőket és az első kapcsolatot. Egy fájl nem olvasható, a `seed` még nem töltötte fel a tárat, vagy a `studio:admin` parancs elakadt (hálózat vagy GitHub-bejelentkezés).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh api repos/<tulajdonos>/<tartalom-repó>/contents --jq ".[].name"` (a tár fájljai) és `gh api user --jq .login`.
+- **Javítás.** Ha a tár üres, futtasd a `seed` lépést. Egyébként nézd meg a hálózatot és a GitHub-bejelentkezést (G-1), aztán futtasd újra a lépést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-4 · Exit 1 · a meghívó linkje nem nyílt meg
+
+- **Tünet.**
+
+  > A meghívó linkjét nem tudtam megnyitni. Futtasd a beállítást a Claude Desktop Code fülén, ott a böngésző megnyílik.
+  >
+  > Nem találok böngészőnyitót ezen a gépen. Futtasd a beállítást a Claude Desktop Code fülén.
+  >
+  > A böngészőt nem tudtam megnyitni. Futtasd a beállítást a Claude Desktop Code fülén.
+
+- **Üzenetkulcs.** `setup.inviteNotOpened`, `setup.openerMissing`, `setup.openerFailed`
+- **Hol.** Az `admin` lépés.
+- **Ok.** A walk a meghívó linkjét a gép alapértelmezett böngészőjében nyitja meg, és soha nem mutatja meg Claude-nak. Ezen a gépen nincs böngészőnyitó (például egy távoli terminálban), vagy a böngésző nem nyílt meg.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** macOS-en `command -v open`, Linuxon `command -v xdg-open`, Windowson a `start` parancs mindig megvan.
+- **Javítás.** Futtasd a beállítást a Claude Desktop Code fülén a saját gépeden, ott a böngésző megnyílik. Ha a link rossz böngészőben nyílt meg, futtasd újra az `admin` lépést: az új link a régit érvényteleníti.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-5 · Exit 1 · még nincs aktív admin, vagy a Studio nem válaszol
+
+- **Tünet.**
+
+  > Még nincs aktív admin. Nyisd meg a meghívót, állíts be jelszót, és jelentkezz be; ha a link lejárt, futtasd újra az admin lépést.
+  >
+  > A Studio belépőoldala nem válaszol ({status}). Várj egy percet, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.noActiveAdmin`, `setup.studioUnreachable`
+- **Hol.** Az `admin` lépés ellenőrzése.
+- **Ok.** Az első admin akkor aktív, ha a meghívóval jelszót állított be, és bejelentkezett. Ez még nem történt meg, a link lejárt (7 napig érvényes), vagy a Studio belépőoldala nem 200-zal válaszolt (a kód az üzenetben van).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nyisd meg a Studio címét (a `vercel` lépés pass sora nevezi meg) és a `/studio/belepes/` oldalt.
+- **Javítás.** Nyisd meg a meghívót, állíts be jelszót, és jelentkezz be. Ha a link lejárt, futtasd újra az `admin` lépést. Ha a Studio nem válaszol, várj egy percet, és nézd meg a dev telepítést (V-8, V-9).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-6 · Exit 1 · a Claude még nem csatlakozott a Studióhoz
+
+- **Tünet.**
+
+  > A Claude még nem csatlakozott a Studióhoz. Csatlakoztasd a Claude-ot a Studióhoz, aztán futtasd újra. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel az Organization settings › Connectors alatt, te pedig a saját Connectors oldaladon csatlakozol.
+
+- **Üzenetkulcs.** `setup.notConnected`
+- **Hol.** A `connect` lépés ellenőrzése.
+- **Ok.** A Studio az első MCP-kapcsolatkor jegyzi fel, hogy a Claude csatlakozott. Ez még nem történt meg: a connector nincs felvéve, vagy még nem használták.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Claude-ban a Customize › Connectors listában ott van a Studio connectora, a Studio címével és `/api/studio/mcp/` végződéssel.
+- **Javítás.** Vedd fel a connectort (Customize › Connectors › Add custom connector, „Use your own OAuth client”, client id `aiplus-studio-claude`), jelentkezz be a claude.ai-ra, aztán a Studióba, használd egyszer, és futtasd újra a `connect` lépést. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel (Organization settings › Connectors, a menük nevét 2026-11-30-án néztük meg), te pedig a saját Connectors oldaladon csatlakozol. Ha a connector fel van véve, de a kapcsolata hibát ad, lásd az M-1 bejegyzést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### O-7 · Exit 1 · az oldal még nem élő, vagy nem a saját címével válaszol
+
+- **Tünet.**
+
+  > Az oldal még nem élő. A Studióban töltsd ki a cégadatokat, készítsd el az első lapot, javítsd a jelzett hibákat, és élesítsd.
+  >
+  > A nyilvános oldal nem az oldal címével válaszol ({status}). Várj egy percet, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.notLive`, `setup.siteNotServing`
+- **Hol.** A `golive` lépés ellenőrzése.
+- **Ok.** Az oldal akkor élő, ha a Studióban élesítették (L-csoport: az élesítés minden hibát megnevez), és a nyilvános címe 200-zal, az oldal nevét viselő címmel válaszol. Az élesítés még nem történt meg, vagy a nyilvános cím más tartalmat mutat (a kód az üzenetben van).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje (mit jelez még), és a nyilvános cím a böngészőben.
+- **Javítás.** A Studióban töltsd ki a cégadatokat, készítsd el az első lapot, javítsd a jelzett hibákat (L-1–L-10), és élesítsd. Ha élesítés után a cím nem az oldalt mutatja, várj egy percet, és futtasd újra.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## A `studio:admin` parancs: tartalom-tár, első admin, jelszó
+
+### A-1 · Exit 2 · a parancssor hiányos vagy ellentmondásos
+
+- **Tünet.**
+
+  > Add meg a tartalom-tár hozzáférését egy env fájlban: --env-file <fájl>. A fájlban álljon a STUDIO_CONTENT_BACKEND sor és a hozzá tartozók (git esetén a repó, az ág és a GitHub-token).
+  >
+  > A --store-env és az --env-file együtt nem adható meg: a tár hozzáférése vagy a környezetből jön, vagy a fájlból. Hagyd el az egyiket, és futtasd újra.
+  >
+  > A(z) {command} parancshoz meg kell adni: {option}.
+  >
+  > Az --invite csak a first-admin parancshoz tartozik, a --studio-host pedig a first-admin --invite, az invite-editor és a restore-editor parancshoz. Semmi nem változott.
+  >
+  > A --studio-host értéke nem gépnév. Csak a címet add meg, https:// és útvonal nélkül, például studio.pelda.hu. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.envFileNeeded`, `studioAdmin.storeEnvWithEnvFile`, `studioAdmin.missingOption`, `studioAdmin.inviteOnlyFirstAdmin`, `studioAdmin.studioHostInvalid`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A tár hozzáférése vagy egy env fájlból (`--env-file`), vagy a környezetből (`--store-env`, ezt a setup walk használja) jön, és pontosan az egyikből. Egy parancs kötelező kapcsolója hiányzik, vagy az `--invite` nem a `first-admin` parancshoz került, a `--studio-host` pedig olyan parancshoz, amely nem nyit meg meghívót (`first-admin --invite`, `invite-editor`, `restore-editor`).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a hiányzó vagy rossz kapcsolót; a `scripts/studio-admin.mjs` fejléce sorolja a parancsokat.
+- **Javítás.** Futtasd újra a helyes kapcsolókkal. A `--studio-host` csak a gépnév, `https://` és útvonal nélkül. A setup walkból indítva futtasd újra a lépést.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-2 · Exit 2 · titok került a parancssorba
+
+- **Tünet.**
+
+  > A(z) {flag} értéke nem adható meg parancssorban, mert a parancssor a gép más felhasználóinak is látszik, és a shell-historyba is bekerül. A tár hozzáférése az --env-file fájlba kerül, a jelszót a parancs maga kéri be. Amit most beírtál, azt tekintsd kiszivárogtnak.
+  >
+  > A parancssor {index}. értéke tokennek látszik. Token nem adható meg parancssorban, mert a gép más felhasználói is látják, és a shell-historyba is bekerül. Semmi nem változott. Ezt a tokent tekintsd kiszivárogtnak: vond vissza a GitHubon, és csinálj újat.
+
+- **Üzenetkulcs.** `studioAdmin.secretOnArgv`, `studioAdmin.tokenOnArgv`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A tár hozzáférése, a token vagy a jelszó parancssori argumentumként érkezett. A parancssort a gép más felhasználói is látják, és a shell-historyba is bekerül, ezért a parancs leáll, és semmit nem változtat.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: ami a parancssorba került, kiszivárgottnak számít.
+- **Javítás.** Egy tokent vonj vissza a GitHubon, és csinálj újat; a hozzáférést tedd egy 0600-as env fájlba (`--env-file`). A jelszót a parancs maga kéri be, rejtett bevitellel. Ha a shell-historyban ott maradt, töröld onnan.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-3 · Exit 2 · az env fájl vagy a környezet hozzáférése nem használható
+
+- **Tünet.**
+
+  > Az env fájlt nem tudom használni: {reason}. Semmi nem változott.
+  >
+  > A környezetből kapott tár-hozzáférést nem tudom használni: {reason}. Semmi nem változott. Futtasd újra a beállítás lépését, az átadja a helyes értékeket.
+  >
+  > a fájl nem létezik
+  >
+  > a fájl szimbolikus link, ezt nem követem
+  >
+  > a fájl nem a te felhasználódé
+  >
+  > nem közönséges fájl
+  >
+  > nem nyitható meg
+  >
+  > van benne olyan sor, ami nem NÉV=érték alakú
+  >
+  > a tokenje mintaértéknek látszik, nem valódi kulcsnak
+
+- **Üzenetkulcs.** `studioAdmin.envFileUnusable`, `studioAdmin.storeEnvUnusable`, `studioAdmin.reason_absent`, `studioAdmin.reason_symlink`, `studioAdmin.reason_owner`, `studioAdmin.reason_not-a-file`, `studioAdmin.reason_unreadable`, `studioAdmin.reason_shape`, `studioAdmin.reason_placeholder`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A parancs a hozzáférést csak ellenőrzött helyről olvassa: egy létező, közönséges, a te felhasználódé lévő, nem szimbolikus link fájlból, `NÉV=érték` sorokkal, valódi (nem minta) tokennel. Az üzenet a megnevezett okot mondja; a setup walkból indítva a környezet adatai hibásak.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `ls -l <env fájl>` (a tulajdonos te vagy, `-rw-------`, nem link), és `grep -c "=" <env fájl>`. Az értékeket ne írasd ki.
+- **Javítás.** Javítsd a megnevezett okot (hozd létre a fájlt, cseréld a linket a valódi fájlra, állítsd a tulajdonost és a 0600-as jogot, írd át a sorokat, tegyél be valódi tokent), aztán futtasd újra. A setup walkból indítva futtasd újra a lépést.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-4 · Figyelmeztetés · az env fájl jogai szigorítva (figyelmeztetés)
+
+- **Tünet.**
+
+  > Az env fájlt a gép más felhasználói is olvashatták ({oldMode}). A jogát 0600-ra szigorítottam.
+
+- **Üzenetkulcs.** `studioAdmin.envFileWidened`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** Az env fájlt a gép más felhasználói is olvashatták. A parancs 0600-ra szigorította, és folytatta.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `ls -l <env fájl>`: `-rw-------`.
+- **Javítás.** Ha a gépen más is dolgozik, kezeld úgy, hogy a tokent láthatták: vond vissza, és csinálj újat.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-5 · Exit 2 · a tartalom-tár beállítása hiányos vagy rossz helyre mutat
+
+- **Tünet.**
+
+  > A tartalom-tár beállítása hiányos vagy hibás az env fájlban: {detail}
+  >
+  > A STUDIO_CONTENT_DIR a repó content/ mappájára mutat. Az csak generált tükör, a telepítés nem onnan olvas. Mutass a tartalom-repó klónjára.
+
+- **Üzenetkulcs.** `studioAdmin.storeConfig`, `studioAdmin.mirrorRefused`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** Az env fájlban a `STUDIO_CONTENT_BACKEND` nem `git` vagy `file`, egy hozzá tartozó sor hiányzik (git esetén a repó, az ág és a token, file esetén a `STUDIO_CONTENT_DIR`), vagy a `STUDIO_CONTENT_DIR` a repó `content/` mappájára mutat, ami csak generált tükör.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `grep -o "^[A-Z_]*=" <env fájl>`: a sorok nevei, értékek nélkül.
+- **Javítás.** Pótold a megnevezett sort, vagy mutass a tartalom-repó klónjára, aztán futtasd újra.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-6 · Exit 1 · a tartalom-tár nem érhető el
+
+- **Tünet.**
+
+  > A tartalom-tárat nem értem el, semmi nem változott. Ellenőrizd a hálózatot és a token jogait, aztán futtasd újra.
+
+- **Üzenetkulcs.** `studioAdmin.storeFailed`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A hálózat vagy a GitHub nem válaszolt, vagy a token nem éri el a tartalom-repót (lejárt, visszavonták, más repóra szól, kevés a joga). Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh api repos/<tulajdonos>/<tartalom-repó> --jq .full_name` a saját bejelentkezéseddel, és a GitHub Fine-grained tokens oldalán a token lejárata és repója.
+- **Javítás.** Nézd meg a hálózatot, és ha a token a hibás, csinálj újat (K-5). Aztán futtasd újra.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-7 · Exit 4 · a tartalom-repó üres
+
+- **Tünet.**
+
+  > A tartalom-repó „{branch}” ágán még nincs egyetlen commit sem. Hozz létre benne egy README-t a GitHubon (Add a README), aztán futtasd újra.
+
+- **Üzenetkulcs.** `studioAdmin.emptyRepo`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A tartalom-repó ágán még nincs egy commit sem, és egy üres repóba a tár nem tud írni.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh repo view <tulajdonos>/<tartalom-repó> --json isEmpty`: `true`.
+- **Javítás.** Hozz létre egy README-t a GitHubon (Add a README), aztán futtasd újra.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-8 · Exit 2 · nem derül ki az oldal nyelve, vagy nincs lap a nyelvre
+
+- **Tünet.**
+
+  > Nem derül ki, milyen nyelveken fut az oldal. Add meg így: --locales hu,en, vagy töltsd ki a berlo.json „locales” mezőjét.
+  >
+  > A kezdő tartalomban nincs lap a(z) {locales} nyelvre, ezért nem írtam semmit.
+
+- **Üzenetkulcs.** `studioAdmin.noLocales`, `studioAdmin.noPages`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A `seed-content` a `berlo.json` „locales” mezőjéből vagy a `--locales` kapcsolóból tudja az oldal nyelveit, és a kezdő tartalomban mindegyikhez lap kell. Egyik sincs megadva, vagy a megadott nyelvhez nincs lap.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node -e "console.log(require('./berlo.json').locales)"`.
+- **Javítás.** Add meg a nyelveket (`--locales hu,en`), vagy töltsd ki a `berlo.json` „locales” mezőjét; a kezdő tartalom magyar és angol lapot hoz.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-9 · Exit 4 · a tartalom-tár már fel van töltve
+
+- **Tünet.**
+
+  > A tartalom-tárban már van oldal-állapot (oldal.json), ezért nem írtam bele semmit. Egy feltöltött tárat nem kell újra feltölteni.
+
+- **Üzenetkulcs.** `studioAdmin.seedExists`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A tárban már van oldal-állapot (`oldal.json`). A `seed-content` egy feltöltött tárat nem ír felül, hogy semmi ne vesszen el. Szándékos elutasítás.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh api repos/<tulajdonos>/<tartalom-repó>/contents/oldal.json --jq .path`.
+- **Javítás.** Nincs teendő: a tár kész. A setup walk ezt a `seed` lépés sikerének veszi.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-10 · Exit 4 · már van szerkesztő-lista, vagy más címre szólt a meghívó
+
+- **Tünet.**
+
+  > Ebben a tárban már van szerkesztő-lista, ezért nem hoztam létre új admint, és semmi nem változott. Meglévő szerkesztő jelszavát így állíthatod be: npm run studio:admin -- jelszo --env-file <fájl> --email <cím>
+  >
+  > A tárban már van egy meghívott admin, de másik e-mail-címmel, ezért nem adtam ki új meghívót, és semmi nem változott. Futtasd újra azzal a címmel, amelyre az első meghívó szólt.
+
+- **Üzenetkulcs.** `studioAdmin.editorsExist`, `studioAdmin.inviteOtherEditor`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** Első admint csak egy üres szerkesztő-listába lehet felvenni. Ha már van lista, vagy egy meghívott admin más e-mail-címmel áll benne, a parancs semmit nem változtat. Szándékos elutasítás.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studióban a Szerkesztők lista, vagy `gh api repos/<tulajdonos>/<tartalom-repó>/contents/editors.json --jq .path`.
+- **Javítás.** Egy meglévő szerkesztő jelszavát a `jelszo` parancs állítja be. Új meghívóhoz futtasd újra azzal a címmel, amelyre az első meghívó szólt.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-11 · Exit 2 · a jelszó nem egyezik, üres vagy gyenge
+
+- **Tünet.**
+
+  > A két jelszó nem egyezik. Semmi nem változott.
+  >
+  > Nem kaptam jelszót a bemeneten. Semmi nem változott.
+  >
+  > A jelszó nem elég erős, semmi nem változott:
+
+- **Üzenetkulcs.** `studioAdmin.passwordMismatch`, `studioAdmin.passwordEmpty`, `studioAdmin.passwordWeak`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A két begépelt jelszó eltér, a bemeneten nem jött jelszó, vagy a jelszó nem felel meg az erősségi szabálynak (az üzenet felsorolja, mi hiányzik). Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni; a jelszót soha ne írasd ki.
+- **Javítás.** Futtasd újra, és gépelj be kétszer ugyanazt az erős jelszót. A meghívós út (`first-admin --invite`) jelszó helyett a böngészőben kéri be.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-12 · Exit 1 · a meghívó elkészült, de a böngésző nem nyílt meg
+
+- **Tünet.**
+
+  > A meghívó elkészült ({expires}-ig érvényes), de a böngészőt nem tudtam megnyitni, és a linket biztonsági okból nem írom ki. Futtasd a beállítást a Claude Code-ban, a Claude Desktop Code lapján, ott a böngésző megnyílik. Az újrafuttatás új linket ad, és a mostani megszűnik.
+
+- **Üzenetkulcs.** `studioAdmin.inviteOpenerFailed`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A meghívó linkje biztonsági okból csak a böngészőben nyílik meg, és soha nem íródik ki. Ezen a gépen a böngészőt nem lehetett megnyitni (O-4).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** macOS-en `command -v open`, Linuxon `command -v xdg-open`.
+- **Javítás.** Futtasd a beállítást a Claude Desktop Code lapján a saját gépeden. Az újrafuttatás új linket ad, a mostani megszűnik.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** a saját vonal admin parancsai óta (v0.11.0 előtt)
+
+### A-13 · Exit 2 · ismeretlen parancs vagy kapcsoló
+
+- **Tünet.**
+
+  > A parancssor {index}. értéke nem ismert kapcsoló, vagy egy értékkel több a kelleténél, ezért semmi nem változott. A parancsok és a kapcsolóik:
+  >
+  > Ezt a parancsot nem ismerem, ezért semmi nem változott. A parancsok és a kapcsolóik:
+
+- **Üzenetkulcs.** `studioAdmin.flagUnknown`, `studioAdmin.commandUnknown`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A parancs neve vagy egy kapcsoló elírás, vagy egy értéknek nincs kapcsolója (például a `--email` után két szó áll). Az üzenet csak a sorszámot mondja meg, a beírt szöveget nem ismétli, hiszen az akár titok is lehet. Utána a súgó következik.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run studio:admin -- --help` kiírja a parancsokat és a kapcsolóikat.
+- **Javítás.** Javítsd a sorszámmal megnevezett értéket a súgó szerint, és futtasd újra. A setup walkból indítva futtasd újra a lépést.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.3 óta ezzel a szöveggel; előtte ugyanez a hiba a katalóguson kívüli magyar szöveggel jelent meg
+
+### A-14 · Exit 2 · nincs szerkesztő ezzel a címmel
+
+- **Tünet.**
+
+  > Ebben a tárban nincs szerkesztő a megadott e-mail-címmel ({store}). Nézd meg, jól írtad-e a címet, és futtasd újra. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.editorNotFound`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A `jelszo`, `kulcs`, `kulcs-vissza`, `revoke-editor` vagy `restore-editor` parancs a megadott e-mail-címhez nem talált szerkesztőt ebben a tárban. A kis- és nagybetű nem számít. Jelszót ilyenkor nem is kér, hogy egy elírt címre senki ne gépeljen be jelszót.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a tárat. Nézd meg, hogy jó tárra mutat-e az env fájl. A tartalom-tár klónjában a `jq -r '.editors[].email' editors.json` csak a szerkesztők címét írja ki; a fájlt egészben ne másold a beszélgetésbe, mert jelszó-hash is áll benne.
+- **Javítás.** Futtasd újra a helyes címmel vagy a helyes env fájllal. Ha a tárban még nincs szerkesztő, előbb a `first-admin` parancs kell.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.3 óta ezzel a szöveggel; előtte ugyanez a hiba a katalóguson kívüli magyar szöveggel jelent meg
+
+### A-15 · Exit 4 · a szerkesztő hozzáférése vissza van vonva
+
+- **Tünet.**
+
+  > A(z) {id} szerkesztő hozzáférése vissza van vonva, ezért nem kap jelszót. Ha a személynek újra dolgoznia kell, a restore-editor paranccsal kap új meghívót, és ott állít be új jelszót. Semmi nem változott.
+  >
+  > A(z) {id} szerkesztő hozzáférése vissza van vonva, ezért nem kap kulcsot. Ha a személynek újra dolgoznia kell, előbb a restore-editor paranccsal állítsd vissza. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.editorRevokedNoPassword`, `studioAdmin.editorRevokedNoKey`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A szerkesztő rekordja `revoked` állapotú. A rekord a napló miatt megmarad, de jelszót és agent-kulcsot nem kaphat, mert a belépése és a hívásai úgyis elbuknának. A visszavonást a `revoke-editor` parancs végzi (v0.11.6 előtt csak a tár kézi szerkesztése).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A tartalom-tár klónjában: `jq -r '.editors[] | [.id, .status] | @tsv' editors.json`.
+- **Javítás.** Ha a személynek újra dolgoznia kell: `npm run studio:admin -- restore-editor --env-file <fájl> --email <cím> --studio-host <gépnév>`. Új meghívót kap, ott új jelszót állít be; a régi jelszava, munkamenetei és kulcsai nem élednek fel. Agent-kulcsot utána a `kulcs` parancs ad.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.3 óta ezzel a szöveggel; előtte ugyanez a hiba a katalóguson kívüli magyar szöveggel jelent meg
+
+### A-16 · Exit 2 · a kulcs parancs értéke rossz
+
+- **Tünet.**
+
+  > A --nap értéke 1 és {max} közötti egész szám legyen. Semmi nem változott.
+  >
+  > A(z) {id} szerkesztőnek nincs élő kulcsa a megadott azonosítóval. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.keyDaysInvalid`, `studioAdmin.noLiveKeyWithId`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A `kulcs` parancs `--nap` értéke nem 1 és 30 közötti egész szám, vagy a `kulcs-vissza` parancs `--id` értékével a szerkesztőnek nincs élő kulcsa (elírt azonosító, vagy a kulcsot már visszavonták).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A tartalom-tár klónjában a `jq -r '.editors[] | select(.email == "<cím>") | .secrets[] | select(.revokedAt == null) | .id' editors.json` csak az élő kulcsok azonosítóját írja ki, a hash-üket nem.
+- **Javítás.** Futtasd újra 1 és 30 közötti `--nap` értékkel, vagy a helyes `--id` értékkel. Az `--id` elhagyásával a szerkesztő minden élő kulcsa visszavonódik.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.3 óta ezzel a szöveggel; előtte ugyanez a hiba a katalóguson kívüli magyar szöveggel jelent meg
+
+### A-17 · Exit 2 · a szerepkör értéke rossz, vagy rossz parancshoz került
+
+- **Tünet.**
+
+  > A --role értéke ezek közül lehet: {roles}. Semmi nem változott.
+  >
+  > A --role csak az invite-editor parancshoz tartozik. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.roleInvalid`, `studioAdmin.roleOnlyInviteEditor`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A `--role` csak az `invite-editor` parancshoz tartozik, és csak a Studio szerepköreinek egyike lehet: `admin`, `publikalo`, `szerkeszto`, `olvaso`. Elhagyva `szerkeszto`.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run studio:admin -- --help` kiírja a parancsokat és a kapcsolóikat.
+- **Javítás.** Futtasd újra a felsorolt szerepkörök egyikével, vagy a `--role` nélkül.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.6 óta
+
+### A-18 · Exit 4 · a szerkesztő állapota nem illik a parancshoz
+
+- **Tünet.**
+
+  > Ezzel a címmel már van szerkesztő ({id}), aktív vagy visszavont, ezért új meghívó nem készült. Jelszót a jelszo parancs állít be, a visszavont szerkesztőt a restore-editor hozza vissza. Semmi nem változott.
+  >
+  > A(z) {id} szerkesztő hozzáférése nincs visszavonva, ezért nincs mit visszaállítani. Elfelejtett jelszóra a jelszo parancs való. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.editorExists`, `studioAdmin.editorNotRevoked`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** Az `invite-editor` csak új vagy még meghívott címre ad meghívót: egy aktív vagy visszavont szerkesztőt nem hív meg újra, mert a rekordja a napló miatt megmarad. A `restore-editor` csak visszavont szerkesztőt állít vissza. Szándékos elutasítás, semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A tartalom-tár klónjában: `jq -r '.editors[] | [.id, .email, .status] | @tsv' editors.json`.
+- **Javítás.** Aktív szerkesztő elfelejtett jelszavára a `jelszo` parancs való, visszavont szerkesztőre a `restore-editor`.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.6 óta
+
+### A-19 · Exit 4 · az utolsó aktív admin nem vonható vissza
+
+- **Tünet.**
+
+  > A(z) {id} az oldal egyetlen aktív adminisztrátora. Ha visszavonnád, senki nem tudná kezelni a szerkesztőket, ezért a parancs nem vonja vissza. Előbb hívj meg egy másik admint (invite-editor --role admin), és fogadja el a meghívót. Semmi nem változott.
+
+- **Üzenetkulcs.** `studioAdmin.lastActiveAdmin`
+- **Hol.** Az `npm run studio:admin` parancs (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), és a setup walk `seed` és `admin` lépése, amely ezt futtatja.
+- **Ok.** A `revoke-editor` az oldal egyetlen aktív adminját nem vonja vissza, mert utána senki nem tudná a szerkesztőket kezelni a Studióban. Szándékos elutasítás, semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A tartalom-tár klónjában: `jq -r '.editors[] | select(.role == "admin" and .status == "active") | .id' editors.json`.
+- **Javítás.** Előbb hívj meg egy másik admint (`invite-editor --role admin`), várd meg, hogy beállítsa a jelszavát, és utána futtasd újra a visszavonást.
+- **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
+- **Mióta / javítva.** v0.11.6 óta
+
+## Ami hibának látszik
+
+### B-1 · Nincs hibaüzenet · a cikk közzé van téve, de a nyilvános címen az „épül” lap látszik
+
+- **Tünet.**
+
+  A Studio szerint a cikk közzétéve, a nyilvános oldal minden címe mégis az „épül” lapot mutatja.
+
+- **Hol.** A nyilvános oldal, egy új oldal első napjaiban.
+- **Ok.** Az oldal egésze még nincs élesítve. A `seed` „épül” állapotban indítja, és amíg a Studióban nem nyomják meg az „Élesítem az oldalt” gombot, a nyilvános cím csak ezt mutatja, akármennyi lapot vagy cikket tesznek közzé.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje: ha még listát mutat, az oldal nem élő.
+- **Javítás.** Javítsd a panel találatait (L-csoport), és élesítsd az oldalt.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a saját telepítés óta
+
+### B-2 · Nincs hibaüzenet · jelszócsere után a Claude nem éri el a Studiót
+
+- **Tünet.**
+
+  A Claude Studio-eszközei hibát adnak, vagy a Claude újracsatlakozást kér, közvetlenül egy jelszócsere után.
+
+- **Hol.** A Claude (Desktop, Cowork, claude.ai) a Studio connectorával.
+- **Ok.** A jelszó cseréje (a Studióban vagy a `studio:admin -- jelszo` paranccsal) szándékosan érvényteleníti a szerkesztő minden korábbi Claude-hozzáférését. Így egy kiszivárgott jelszóval szerzett hozzáférés is megszűnik.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Claude Customize › Connectors listájában a Studio connectora.
+- **Javítás.** Bontsd és csatlakoztasd újra a connectort (Disconnect, Connect), jelentkezz be az új jelszóval, és hagyd jóvá.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio OAuth-kapcsolata óta (szándékos működés)
+
+### B-3 · Nincs hibaüzenet · a Cowork oldalpanelben újra be kell jelentkezni
+
+- **Tünet.**
+
+  A Studio a böngészőben be van jelentkezve, a Claude oldalpaneljében mégis a belépőoldal jön.
+
+- **Hol.** A Claude Desktop Cowork oldalpanelje.
+- **Ok.** Az oldalpanelnek saját sütijei vannak, a böngésző bejelentkezését nem látja.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni.
+- **Javítás.** Jelentkezz be a panelben is. A jelszót te írd be a panel mezőjébe; Claude-ot ne kérd meg rá.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Cowork oldalpanel óta
+
+### B-4 · Nincs hibaüzenet · élesítés után a sitemap üres vagy régi
+
+- **Tünet.**
+
+  Az oldal élő, a `/sitemap.xml` mégis üres listát vagy régi állapotot mutat.
+
+- **Hol.** A nyilvános oldal `/sitemap.xml` címe.
+- **Ok.** Régebbi kiadásokban a Vercel a sitemap gyorsítótárazott példányát nem frissítette egy közzététel után.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `curl -sI https://<oldal>/sitemap.xml | grep -i age`: 10 másodperc körüli érték a javított kiadásban.
+- **Javítás.** Frissíts legalább a v0.10.47-re: azóta a sitemap minden kérésre készül, 10 másodperces gyorsítótárral.
+- **Ki.** az oldal gazdája vagy az üzemeltető
+- **Mióta / javítva.** javítva: v0.10.47
+
+## A Studio szerkesztő-ajtaja (hibakódok)
+
+### D-1 · Nincs hibaüzenet · nincs megnyitott lapszerkesztő
+
+- **Tünet.**
+
+  Claude azt írja, hogy nem tud a lapon dolgozni, mert nincs nyitva a szerkesztő.
+
+- **Hibakód.** `nincs_szerkeszto`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A Studióban nincs megnyitva lap, más lap van nyitva, vagy a lap szerkesztője még nem töltődött be.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a Studióban, melyik lap van nyitva: a neve a szerkesztő fejlécében áll.
+- **Javítás.** Nyisd meg a kívánt lapot a Studióban, várd meg, míg betölt, és kérd Claude-ot, hogy próbálja újra.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-2 · Nincs hibaüzenet · a megnevezett blokk, mező vagy kártya nincs a lapon
+
+- **Tünet.**
+
+  Claude egy blokkot, mezőt vagy sarokkártyát akart módosítani, és azt a választ kapta, hogy ilyen nincs, vagy az nem szerkeszthető.
+
+- **Hibakód.** `ismeretlen_blokk`, `ismeretlen_mezo`, `nem_szerkesztheto_mezo`, `ismeretlen_kartya`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** Claude régebbi állapotból dolgozott (a lapot közben átrendezték), elírta az azonosítót, vagy olyan mezőt célzott, amelyik nem szöveg (például egy kép útvonala). Az ismeretlen kártyánál a válasz felsorolja a választhatókat. A lap nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy olvassa újra a lapot (`window.itStudio.allapot()`): ez csak olvas, és megmutatja a lap blokkjait és mezőit.
+- **Javítás.** Claude olvassa újra a lapot, és a friss blokk- és mezőazonosítókkal próbálja újra. Képet a képcsere eszközével lehet cserélni, nem szövegmezőként.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-3 · Nincs hibaüzenet · a hívás alakja rossz, vagy a művelet itt nem végezhető el
+
+- **Tünet.**
+
+  Claude azt jelzi, hogy a szerkesztő elutasította a kérését, és a válasz megnevezi, mi a baj a hívással.
+
+- **Hibakód.** `rossz_argumentum`, `nem_tamogatott`, `nem_szerializalhato`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** Claude rossz alakú adatot küldött, olyan műveletet kért, amelyik ebben a helyzetben nem építhető meg, vagy a válasz nem volt átadható. Ez Claude vagy a szerkesztő-plugin hibája, nem a tartalomé. A lap nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el a válasz `uzenet` mezőjét: megnevezi a hibás részt.
+- **Javítás.** Claude javítsa a hívást az üzenet szerint. Ha ugyanaz a hívás újra elbukik, kérj segítséget az üzenet szövegével; a szerkesztő-plugin frissítése segíthet.
+- **Ki.** Claude; ha nem segít, a támogatás
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-4 · Nincs hibaüzenet · ez a blokktípus erre a lapra nem tehető
+
+- **Tünet.**
+
+  Claude új blokkot akart felvenni, és a szerkesztő azt válaszolta, hogy ez a típus itt nem engedett.
+
+- **Hibakód.** `nem_engedett_blokktipus`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A lap sablonja felsorolja, milyen blokkok kerülhetnek rá, és a kért típus nincs a listán, vagy nincs hozzá minta. A lap nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy olvassa újra a lapot (`window.itStudio.allapot()`): ez csak olvas, és megmutatja a lap blokkjait és mezőit.
+- **Javítás.** Válassz a lapon engedett blokkok közül. Ha valóban új blokktípus kell erre a lapra, az a sablon módosítása, és az üzemeltetőhöz tartozik.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-5 · Nincs hibaüzenet · a lap szerkezetét csak az alapnyelven lehet módosítani
+
+- **Tünet.**
+
+  Claude blokkot vagy kártyát akart felvenni, törölni vagy mozgatni egy idegen nyelvű lapon, és a szerkesztő elutasította.
+
+- **Hibakód.** `szerkezet_zarolva`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A blokkok sorrendje és száma minden nyelven ugyanaz, és az alapnyelvi (magyar) lap mentése igazítja a többit. Idegen nyelvű lapon csak a szöveg szerkeszthető.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a szerkesztő fejlécében, melyik nyelvű lap van nyitva.
+- **Javítás.** Nyisd meg a lap magyar változatát, ott végezd el a szerkezeti módosítást, ments, aztán fordítsd le az új szöveget a többi nyelven.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a nyelvenkénti szerkesztés óta
+
+### D-6 · Nincs hibaüzenet · a mentés nem sikerült
+
+- **Tünet.**
+
+  Claude azt írja, hogy a módosítást nem tudta elmenteni, és idézi a szerver mondatát.
+
+- **Hibakód.** `mentes_sikertelen`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A szerver nem fogadta el a mentést: a tartalom nem ment át az ellenőrzésen, vagy a tartalomtár (a GitHub-repó) épp nem volt elérhető. Az ok a válasz `uzenet` mezőjében áll.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el az üzenetet. Ha elérhetőségről szól, nézd meg a GitHub állapotlapját (githubstatus.com).
+- **Javítás.** Javítsd, amit az üzenet megnevez, és mentsd újra. Elérhetetlenség esetén várj pár percet, és próbáld újra; a szerkesztőben a módosítás addig megmarad.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-7 · Nincs hibaüzenet · nincs mit közzétenni vagy elvetni
+
+- **Tünet.**
+
+  Claude közzé akart tenni vagy el akart vetni egy módosítást, és azt a választ kapta, hogy a lapnak nincs piszkozata.
+
+- **Hibakód.** `nincs_draft`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A lapon nincs elmentett, még közzé nem tett módosítás: vagy már közzétették, vagy el sem mentették.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio lapjainak listája jelöli, melyik lapnak van piszkozata.
+- **Javítás.** Ha a módosítás még a szerkesztőben van, előbb mentsd. Ha már közzé van téve, nincs teendő.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a lap-piszkozatok óta
+
+### D-8 · Nincs hibaüzenet · az új lapnak nincs helye a menüben
+
+- **Tünet.**
+
+  A lap élesítése nem futott le: Claude azt jelzi, hogy előbb el kell helyezni a lapot a menüben.
+
+- **Hibakód.** `menu_hely_kell`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** A lapra se menüpont nem mutat, se kampány-kivételként nincs megjelölve, így élesítés után senki nem találná meg. Az élesítés nem futott le.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Menü fülén nézd meg, szerepel-e a lap.
+- **Javítás.** Válassz neki helyet a menüben, vagy jelöld kampánylapnak, ha szándékosan nincs a menüben. Utána Claude készítsen új tervet, és élesítsd újra.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.16.0 óta
+
+### D-9 · Nincs hibaüzenet · a lap címe (útvonala) nem használható
+
+- **Tünet.**
+
+  Claude új lapot akart létrehozni vagy egy lapot átnevezni, és a szerkesztő elutasította az útvonalat.
+
+- **Hibakód.** `ervenytelen_ut`
+- **Hol.** A Studio szerkesztője (a Claude oldalpaneljében vagy a böngészőben): Claude a lap-szerkesztő ajtaján (`window.itStudio`) dolgozik, és a válasz `hiba` mezőjében kapja a kódot.
+- **Ok.** Az útvonal alakja rossz, már foglalt, ütközik az oldal egy beépített lapjával, vagy a megnevezett lap nem létezik. A válasz megnevezi, melyik. Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el az üzenetet, és nézd meg a Studio lapjainak listáját.
+- **Javítás.** Válassz másik, kisbetűs, ékezet nélküli útvonalat, vagy a meglévő lapot szerkeszd.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a laplétrehozás óta
+
+### D-10 · Nincs hibaüzenet · a szerkesztőnek nincs joga ehhez
+
+- **Tünet.**
+
+  Claude azt írja, hogy a bejelentkezés érvényes, de a művelethez hiányzik egy jog, és megnevezi, melyik.
+
+- **Hibakód.** `nincs_jogosultsag`
+- **Hol.** A Studio szerkesztője, a Claude Studio-eszközei és a Studio panelje: mindenhol, ahol egy művelet jogot kér.
+- **Ok.** A bejelentkezett szerkesztő szerepköre nem engedi a műveletet (például csak az oldal gazdája tehet közzé). Az újrapróbálás nem segít. A Claude-kapcsolat gép-azonosítója sosem tehet közzé: azt mindig a személy teszi.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A szerepköröket a Studio Szerkesztők listája mutatja, vagy a tartalom-tár klónjában: `jq -r '.editors[] | [.email, .role] | @tsv' editors.json`.
+- **Javítás.** Kérd meg az oldal gazdáját, hogy végezze el a műveletet, vagy adjon nagyobb szerepkört. Közzétételt a Studióban a személy nyom meg, nem Claude.
+- **Ki.** az oldal gazdája
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-11 · Nincs hibaüzenet · az előfizetés lejárt: kivezetett kód
+
+- **Tünet.**
+
+  Claude vagy egy régebbi napló az `elofizetes_lejart` kódot említi.
+
+- **Hibakód.** `elofizetes_lejart`
+- **Hol.** A Studio szerkesztője, a Claude Studio-eszközei és a Studio panelje.
+- **Ok.** A Studio 2026. november 30. óta nem zárolja a szerkesztést előfizetés miatt, és ezt a kódot egyetlen út sem adja. Ha mégis megjelenik, a Studio vagy a szerkesztő-plugin régebbi változata fut.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a Studio és a szerkesztő-plugin verzióját.
+- **Javítás.** Frissítsd a Studiót és a szerkesztő-plugint a legújabb kiadásra. Egy régi naplósorral nincs teendő.
+- **Ki.** az oldal gazdája
+- **Mióta / javítva.** a szerkesztő-ajtó 1.17.0 óta, kivezetve az 1.25.0-ban
+
+### D-12 · Nincs hibaüzenet · élesíteni és új kinézetet elvetni a személy tud, Claude nem
+
+- **Tünet.**
+
+  Claude elkészítette az élesítés tervét, de azt írja, hogy alkalmazni nem tudja, és megnevezi a gombot a Studióban.
+
+- **Hibakód.** `szemely_teszi_elesre`, `szemely_veti_el`
+- **Hol.** A Studio szerkesztője és a Claude Studio-eszközei, amikor egy művelet az élő oldalra hatna.
+- **Ok.** Ez szándékos működés: ami az élő oldalt módosítja, azt a személy hagyja jóvá a Studióban. Claude a tervet elkészíti és megmutatja, a gombot a személy nyomja meg.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg Claude válaszában a tervet és a gomb nevét.
+- **Javítás.** Nyisd meg a Studióban a megnevezett panelt, nézd át a tervet, és nyomd meg a gombot (például „Élesítés”, „Publikálás…” vagy „Elvetem az új kinézetet…”).
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.18.0 óta
+
+### D-13 · Nincs hibaüzenet · a lapot közben más is módosította
+
+- **Tünet.**
+
+  Claude azt írja, hogy a mentés ütközött: a lapot közben más is módosította.
+
+- **Hibakód.** `konfliktus`
+- **Hol.** A Studio szerkesztője, a Claude Studio-eszközei és a Studio panelje, mindenhol, ahol tartalmat mentenek.
+- **Ok.** Ugyanazt a dokumentumot két helyről mentették: egy másik szerkesztő, egy másik Claude-beszélgetés vagy egy másik böngészőfül. A második mentés nem írta felül az elsőt.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy olvassa újra a lapot (`window.itStudio.allapot()`): ez csak olvas, és megmutatja a lap blokkjait és mezőit.
+- **Javítás.** Claude olvassa újra a lapot, nézzétek meg a másik módosítást, és a sajátot a friss változatra tegye rá. Vakon ne küldje újra, mert az felülírná a másik munkáját.
+- **Ki.** Claude, a Studio szerkesztőjével
+- **Mióta / javítva.** a szerkesztő-ajtó 1.0.0 óta
+
+### D-14 · Nincs hibaüzenet · az élesítés időpontja nem használható
+
+- **Tünet.**
+
+  Claude vagy a Studio panelje azt írja, hogy az időzített élesítés időpontja már elmúlt, túl közel van, vagy egy évnél messzebb esik.
+
+- **Hibakód.** `idopont_mult`, `idopont_tul_messze`
+- **Hol.** A lap vagy a cikk időzített élesítése: Claude terve és a Studio panel „Időzítve…” gombja.
+- **Ok.** Az időpontnak legalább egy perccel későbbinek kell lennie a mostaninál, és legfeljebb 366 nappal későbbinek. Ha a terv jóváhagyása az időpont után történt, az időpont addigra elmúlt. Semmi nem íródott ki, a lap vagy a cikk állapota nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a válaszban az időpontot, budapesti idő szerint.
+- **Javítás.** Válassz új időpontot, vagy élesítsd most az „Élesítés” gombbal.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az időzített élesítés óta
+
+## A Claude Studio-eszközei és a Studio API-ja (hibakódok)
+
+### M-1 · Nincs hibaüzenet · a Claude-kapcsolat bejelentkezése nem érvényes
+
+- **Tünet.**
+
+  A Claude Studio-eszközei hibát adnak, vagy a Claude újracsatlakozást kér.
+
+- **Hibakód.** `unauthenticated`, `invalid_grant`, `unsupported_grant_type`, `unsupported_challenge_method`, `invalid_request`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A kérés nem hordoz érvényes belépőt: a connector bejelentkezése lejárt, vagy a szerkesztő jelszavát közben lecserélték, illetve a hozzáférését visszavonták (ez szándékosan érvényteleníti a korábbi Claude-kapcsolatokat). A többi kód a connector és a Studio OAuth-párbeszédének hibája.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Claude Customize › Connectors listájában nézd meg a Studio connectorát.
+- **Javítás.** Bontsd és csatlakoztasd újra a Studio connectorát a Claude-ban (Customize › Connectors: Disconnect, majd Connect), jelentkezz be, és hagyd jóvá.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio OAuth-kapcsolata óta
+
+### M-2 · Nincs hibaüzenet · a belépés érvényes, de hiányzik egy jog
+
+- **Tünet.**
+
+  Claude azt írja, hogy a belépés rendben, de a művelethez hiányzik egy jog, és megnevezi.
+
+- **Hibakód.** `missing_capability`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A connector bejelentkezése mögötti szerkesztő szerepköre nem engedi a műveletet. Ugyanaz a helyzet, mint a D-10-ben.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A szerepköröket a Studio Szerkesztők listája mutatja.
+- **Javítás.** Kérd meg az oldal gazdáját, hogy végezze el a műveletet, vagy adjon nagyobb szerepkört.
+- **Ki.** az oldal gazdája
+- **Mióta / javítva.** a Studio MCP-connectora óta
+
+### M-3 · Nincs hibaüzenet · a kérés alakja rossz
+
+- **Tünet.**
+
+  A Studio API vagy egy eszköz azt válaszolja, hogy a kérés nem a várt alakú, túl nagy, vagy ilyen elem nincs.
+
+- **Hibakód.** `bad_request`, `not_found`, `method_not_allowed`, `rossz_keres`, `json_kell`, `tul_nagy`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A hívó rossz utat, rossz metódust vagy rossz alakú törzset küldött, vagy nem létező azonosítóra hivatkozott. Ez a hívó (Claude, a plugin vagy egy saját script) hibája, nem a tartalomé.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el a válasz `message` és `nextStep` mezőjét: megnevezik a hibás részt és a teendőt. Ezek az elutasítások semmit nem írnak a tárba.
+- **Javítás.** A hívó javítsa a kérést az üzenet szerint. Ha a Studio saját gombja adja, frissítsd az oldalt; ha utána is, kérj segítséget az üzenet szövegével.
+- **Ki.** Claude; ha nem segít, a támogatás
+- **Mióta / javítva.** a Studio MCP-connectora óta
+
+### M-4 · Nincs hibaüzenet · ez a szolgáltatás ezen a telepítésen nem érhető el
+
+- **Tünet.**
+
+  Claude azt írja, hogy a Studio egy szolgáltatása (például a logó-feltöltés, a design elemzése, a plugin verziója vagy a bejelentkezés kiadása) itt nem érhető el.
+
+- **Hibakód.** `service_unavailable`, `not_configured`, `server_error`, `no_plugin_repo`, `analysis_refused`, `analysis_unavailable`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A szolgáltatáshoz szükséges beállítás hiányzik ezen a telepítésen, vagy a mögötte álló szolgáltatás épp nem válaszol. A saját telepítésen néhány üzemeltetői szolgáltatás szándékosan nincs bekapcsolva.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A `node scripts/setup/check-step.mjs env --check` sorolja, melyik beállítás hiányzik (csak a nevét, értéket nem ír ki).
+- **Javítás.** Ha a beállítás kell, pótold a Vercel projekt környezeti változói között, és telepítsd újra. Ha a szolgáltatás csak átmenetileg nem válaszol, próbáld újra pár perc múlva.
+- **Ki.** az oldal gazdája vagy az üzemeltető
+- **Mióta / javítva.** a Studio MCP-connectora óta
+
+### M-5 · Nincs hibaüzenet · túl sok kérés rövid idő alatt
+
+- **Tünet.**
+
+  A Studio azt válaszolja, hogy túl sok kérés érkezett rövid idő alatt erről a címről.
+
+- **Hibakód.** `rate_limited`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A Studio fékezi az egy címről jövő túl sűrű kéréseket, hogy egy elszabadult ciklus vagy egy támadás ne terhelje.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: a fék magától felenged.
+- **Javítás.** Várj egy percet, és próbáld újra. Ha Claude ugyanazt a hívást ismétli, kérd meg, hogy álljon meg.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a Studio MCP-connectora óta
+
+### M-6 · Nincs hibaüzenet · a cikk nem található, már létezik, vagy nem írható
+
+- **Tünet.**
+
+  Claude cikket akart olvasni, létrehozni vagy írni, és a Studio azt válaszolta, hogy ilyen cikk nincs, már van ilyen, a szlug rossz alakú, vagy az írás nem sikerült.
+
+- **Hibakód.** `unknown_article`, `unknown_part`, `article_exists`, `invalid_slug`, `iras_sikertelen`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A szlug (a cikk címének útrésze) elírt vagy foglalt, a kért cikkrész nem létezik, vagy a tartalomtár épp nem fogadta az írást.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Cikkek listája mutatja a meglévő cikkeket és a szlugjukat.
+- **Javítás.** Claude a meglévő szluggal dolgozzon, vagy válasszon új, kisbetűs, ékezet nélküli szlugot. Sikertelen írásnál várj pár percet, és próbáld újra.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a cikkszerkesztés óta
+
+### M-7 · Nincs hibaüzenet · a cikk szövegblokkja nem írható így
+
+- **Tünet.**
+
+  Claude egy cikk blokkját akarta átírni, és a Studio elutasította: ilyen blokk nincs, a szövegben üres sor vagy `#` címsor van, vagy képet érintett.
+
+- **Hibakód.** `unknown_block`, `blank_line`, `empty_text`, `h1_heading`, `image_block`, `image_text`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A cikk blokkjait szabályok védik: egy blokk egy bekezdés (üres sor kettévágná), üres szöveg nem töröl, a cikk H1 címét a lap adja, képet szövegírással nem lehet betenni vagy átírni.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el a válasz `message` és `nextStep` mezőjét: megnevezik a hibás részt és a teendőt. Ezek az elutasítások semmit nem írnak a tárba.
+- **Javítás.** Claude olvassa újra a cikket, és a szabály szerint írja újra a blokkot: egy bekezdés, `##` vagy mélyebb címsor, a képhez a képcsere eszköze.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a cikkszerkesztés óta
+
+### M-8 · Nincs hibaüzenet · a lap nem található, nem olvasható, vagy nem hozható létre
+
+- **Tünet.**
+
+  Claude egy lapot akart olvasni vagy létrehozni, és azt a választ kapta, hogy ilyen lap vagy nyelv nincs, a lap dokumentuma hibás, vagy a létrehozás nem sikerült.
+
+- **Hibakód.** `nincs_lap`, `no_such_page`, `ismeretlen_nyelv`, `hibas_dokumentum`, `page_create_failed`, `template_create_failed`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** Az útvonal vagy a nyelvkód elírt, a lap dokumentuma a tárban nem olvasható (például kézi szerkesztés után), vagy a létrehozás egy ellenőrzésen bukott el.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio lapjainak listája mutatja a meglévő lapokat; a `npm run check:pages` a tár lapjait ellenőrzi, csak olvas.
+- **Javítás.** Claude a lista szerinti útvonallal és nyelvvel dolgozzon. Hibás dokumentumnál kérj segítséget az ellenőrzés kimenetével.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a lapolvasás és laplétrehozás óta
+
+### M-9 · Nincs hibaüzenet · a lap nyelvi változata nem hozható létre
+
+- **Tünet.**
+
+  Claude egy lap idegen nyelvű változatát akarta létrehozni, és a Studio elutasította.
+
+- **Hibakód.** `ervenytelen-keres`, `foglalt-valtozat`, `nincs-jog`, `nincs-lap`, `utkozes`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A kérés hiányos, a változat már létezik, a szerkesztőnek nincs joga hozzá, az alaplap nem létezik, vagy a változat útvonala egy meglévő lappal ütközik. Az üzenet megnevezi, melyik.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el a válasz `message` és `nextStep` mezőjét: megnevezik a hibás részt és a teendőt. Ezek az elutasítások semmit nem írnak a tárba.
+- **Javítás.** Javítsd, amit az üzenet megnevez: létező változatnál azt szerkeszd, ütközésnél válassz más útvonalat.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a nyelvi változatok óta
+
+### M-10 · Nincs hibaüzenet · a terv megerősítésre vár, vagy közben elavult
+
+- **Tünet.**
+
+  Claude tervet mutat, és azt írja, hogy megerősítés kell, vagy hogy a terv azóta elavult.
+
+- **Hibakód.** `terv-megerositest-var`, `elavult-terv`, `terv_elavult`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A több lapot vagy az élő oldalt érintő műveletek két lépésben futnak: előbb terv, aztán annak az azonosítójával az alkalmazás. Ha közben a tartalom változott, a régi terv nem alkalmazható.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg Claude válaszában a tervet és az érintett lapokat.
+- **Javítás.** Nézd át a tervet, és ha rendben van, mondd Claude-nak, hogy alkalmazza. Elavult tervnél kérj újat.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kétlépéses műveletek óta
+
+### M-11 · Nincs hibaüzenet · a kép nem tölthető fel vagy nem tehető a lapra
+
+- **Tünet.**
+
+  Claude képet akart feltölteni vagy egy lapra tenni, és a Studio elutasította: hiányzik, túl nagy, nem támogatott típus, a mérete nem állapítható meg, vagy a lapon nincs ilyen képhely.
+
+- **Hibakód.** `kep_kell`, `kep_vagy_kepek`, `bad_base64`, `too_large`, `unsupported_type`, `bad_url`, `meret_ismeretlen`, `no_such_slot`, `draft_conflict`
+- **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
+- **Ok.** A Studio PNG, JPEG, GIF, WebP és AVIF képet fogad (SVG-t nem), a megadott méretkorlátig, és a típust a bájtok döntik el. A képhelyet a lap sablonja adja. Ha a lapnak közben más mentett piszkozatot, a kép nem kerül rá.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Olvasd el a válasz `message` és `nextStep` mezőjét: megnevezik a hibás részt és a teendőt. Ezek az elutasítások semmit nem írnak a tárba.
+- **Javítás.** Használj támogatott, kisebb képet; a képhelyet Claude a lap újraolvasásával válassza ki; ütközésnél előbb olvassa újra a lapot.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a képfeltöltés óta
+
+### M-12 · Nincs hibaüzenet · a közösségi kép nem rajzolható meg
+
+- **Tünet.**
+
+  A „Kép rajzolása” gomb vagy Claude azt jelzi, hogy a poszt képe nem készült el: a szöveg nem fér el, a betűtípus nem töltődött be, vagy egy karaktert a betű nem tud.
+
+- **Hibakód.** `betu_nem_toltheto`, `hianyzo_betu`, `rajzolas_sikertelen`, `szoveg_nem_fer`, `tul_sok_dia`, `hatterkep_formatum`
+- **Hol.** A Studio közösségi posztjainak képrajzolása (a Közösségi fül, és Claude képkészítő eszköze).
+- **Ok.** A dia címe vagy szövege túl hosszú a választott méretre, a weboldal betűje most nem tölthető be, a betűből hiányzik egy karakter, vagy a videóhoz több dia vagy rossz méretű háttérkép tartozik, mint amit a platform elfogad. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a diát és a hibás részt.
+- **Javítás.** Rövidítsd a megnevezett dia szövegét, cseréld a hiányzó karaktert, vagy válassz más képméretet. Betöltési hibánál próbáld újra pár perc múlva.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a közösségi képek óta
+
+### M-13 · Nincs hibaüzenet · a márkakészlet nem menthető vagy nem élesíthető
+
+- **Tünet.**
+
+  Claude a logót vagy a márkakészletet akarta feltölteni, menteni vagy élesíteni, és a Studio elutasította.
+
+- **Hibakód.** `bad_ticket`, `nem_svg`, `nincs_viewbox`, `svg_tiltott`, `ervenytelen_keszlet`, `nincs_keszlet`, `lekepezes_ketseges`, `marka_munka_fut`, `kinezet_fut`, `kinezet_elonezeten`, `nincs_elonezeten`
+- **Hol.** A Studio Márka fülje és Claude márka-eszközei.
+- **Ok.** A logó nem tiszta SVG (nincs `viewBox`, vagy tiltott elemet, például scriptet tartalmaz), a feltöltési jegy lejárt, a készlet hiányos vagy kétes, már fut egy márka- vagy kinézet-munka, vagy nincs előnézeten élesíthető változat. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Márka fül mutatja a készlet és az előnézet állapotát; az üzenet megnevezi az okot.
+- **Javítás.** Tisztítsd meg az SVG-t (viewBox, script nélkül) és töltsd fel újra, várd meg a futó munka végét, vagy előbb tegyél előnézetre egy változatot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a márkakészlet óta
+
+### M-14 · Nincs hibaüzenet · a design feltöltése vagy olvasása nem sikerült
+
+- **Tünet.**
+
+  Claude vagy a Design fül azt jelzi, hogy a feltöltött design-csomag nem fogadható el, vagy a kért verzió vagy fájl nincs meg.
+
+- **Hibakód.** `no_design_page`, `not_a_zip`, `too_many_files`, `unsafe_path`, `conflict`, `ticket_used`, `artifact_layout`, `bad_blob_manifest`, `bad_canvas`, `missing_blob`, `missing_board`, `not_in_whitelist`, `no_such_version`, `no_such_file`, `not_text`
+- **Hol.** A Studio Design fülje és Claude design-eszközei.
+- **Ok.** A csomag nem ZIP, túl sok fájlt vagy nem engedett útvonalat tartalmaz, egy Claude Design artifact csomag szerkezete hiányos (a fájloknak a `project/` mappában kell lenniük), a feltöltési jegy már felhasznált, vagy a kért verzió vagy fájl nincs tárolva. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a hibás fájlt vagy verziót; a Design fül sorolja a tárolt verziókat.
+- **Javítás.** Exportáld újra a designt egyetlen ZIP-be a leírt szerkezettel, és töltsd fel új jeggyel, vagy válassz a tárolt verziók közül.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a design-feltöltés óta
+
+### M-15 · Nincs hibaüzenet · a design-munka nem indul el, vagy a lépésének válasza nem fogadható el
+
+- **Tünet.**
+
+  Claude azt jelzi, hogy a design-munka nem indítható, vagy a munka egy lépésére küldött fájlokat a Studio elutasította.
+
+- **Hibakód.** `design_not_buildable`, `ervenytelen_id`, `job_running`, `no_job`, `no_pack`, `pack_done`, `pack_mismatch`, `no_such_batch`, `no_such_part`, `not_an_output`, `duplicate_file`, `empty_content`, `file_too_large`, `answer_too_large`, `batch_and_file`, `nothing_received`, `nothing_to_submit`
+- **Hol.** A Studio Design fülje és Claude design-munka eszközei.
+- **Ok.** Az elemzés szerint a designból nem építhető oldal, már fut egy munka, nincs munka vagy váró lépés, vagy a lépésre küldött válasz nem illik a lépéshez (rossz köteg vagy rész, nem kért, ismétlődő, üres vagy túl hosszú fájl, vagy semmi nem érkezett). Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Design fül mutatja a munka állapotát és a váró lépést; az üzenet megnevezi a hibás fájlt.
+- **Javítás.** Claude kérje le újra a váró lépést, és pontosan a kért fájlokat küldje, kötegenként. Ha az elemzés szerint a design nem építhető, módosítsd a designt.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a design-munka óta
+
+### M-16 · Nincs hibaüzenet · a Search Console adatai nem olvashatók
+
+- **Tünet.**
+
+  Claude azt írja, hogy a Google Search Console adatait most nem tudja megmutatni, és megnevezi a teendőt.
+
+- **Hibakód.** `nincs_bekapcsolva`, `nem_erheto_el`, `kotes_nem_igazolt`, `nincs_ellenorzo_kod`, `nincs_hozzaferes`
+- **Hol.** Claude Search Console eszköze (keresési teljesítmény).
+- **Ok.** A Search Console kapcsolat ezen a telepítésen nincs bekapcsolva, az olvasó szolgáltatás nem válaszolt, az oldal még nem igazolta a hozzátartozását, nincs ellenőrző kódja, vagy a szolgáltatásfióknak nincs hozzáférése a tulajdonhoz.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz `nextStep` mezője az adott állapot teendőjét mondja.
+- **Javítás.** Kövesd a `nextStep` mondatát. A bekapcsolás és a hozzáférés megadása az üzemeltető dolga; elérhetetlenségnél próbáld újra pár perc múlva.
+- **Ki.** az üzemeltető vagy az oldal gazdája
+- **Mióta / javítva.** a Search Console kapcsolat óta
+
+### M-17 · Nincs hibaüzenet · a közösségi poszt egy mezője hibás
+
+- **Tünet.**
+
+  Claude posztot akart létrehozni vagy módosítani, és a Studio elutasította, mert egy mező üres, rossz alakú vagy a platformhoz nem illik.
+
+- **Hibakód.** `ures_szoveg`, `ures_cim`, `ures_kepek`, `ures_valtozas`, `cim_kell`, `yt_cim_kell`, `csak_youtube`, `ismeretlen_platform`, `mas_platform`, `ido_mult`, `tul_sok_kep`, `ismetlodo_kep`, `kep_nem_talalhato`, `alt_hossz`, `alt_ismeretlen_kep`, `ervenytelen_alt`, `ervenytelen_cel`, `ervenytelen_cimke`, `ervenytelen_fajta`, `ervenytelen_formatum`, `ervenytelen_hashtag`, `ervenytelen_ido`, `ervenytelen_kampany`, `ervenytelen_kategoria`, `ervenytelen_kep`, `ervenytelen_lathatosag`, `ervenytelen_permalink`, `ervenytelen_post_id`, `ervenytelen_video`, `ervenytelen_visszajelzes`
+- **Hol.** A Studio Közösségi fülje és Claude közösségiposzt-eszközei.
+- **Ok.** A poszt mezőit szabályok védik: nem üres szöveg és cím, ismert platform és YouTube-kategória, jövőbeli és Budapesten létező időpont, egyszavas hashtag, vesszőtlen címke, a poszton lévő képekhez tartozó alt szöveg, az oldal egy útjára mutató cél. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet megnevezi a hibás mezőt, és ahol számít, a hibás elemek számát.
+- **Javítás.** Javítsd a megnevezett mezőt, és küldd újra a posztot.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a közösségi posztok óta
+
+### M-18 · Nincs hibaüzenet · a poszt állapota nem engedi a műveletet
+
+- **Tünet.**
+
+  Claude azt írja, hogy a poszttal ezt most nem lehet megtenni: elvetették, már piszkozat, már ki van küldve, még nincs jóváhagyva, vagy ez a személy saját lépése.
+
+- **Hibakód.** `elvetett`, `mar_piszkozat`, `mar_letezik`, `kikuldve`, `mar_kikuldve`, `nincs_kikuldve`, `nincs_jovahagyva`, `nem_kikuldheto`, `csak_ember`
+- **Hol.** A Studio Közösségi fülje és Claude közösségiposzt-eszközei.
+- **Ok.** Minden poszt egy állapotsoron halad (piszkozat, jóváhagyva, kiküldve), és egy művelet csak a megfelelő állapotban végezhető. A kiküldés visszavonása a Studio adminisztrátorának saját lépése. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Közösségi fül mutatja a poszt állapotát.
+- **Javítás.** Az állapotnak megfelelő műveletet válaszd: előbb jóváhagyás, aztán letöltés vagy kiküldés. A visszavonást a Studióban az adminisztrátor végzi.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a közösségi posztok óta
+
+### M-19 · Nincs hibaüzenet · a poszt ellenőrzése blokkolja a jóváhagyást
+
+- **Tünet.**
+
+  A poszt nem hagyható jóvá: a Studio a poszt mellett megnevezi a blokkoló találatot.
+
+- **Hibakód.** `atiras-kert`, `szovegszabaly`, `szoveg-hossz`, `hashtag-szam`, `ido-elmult`, `ido-ablak`, `kep-hianyzik`, `kep-szam`, `kep-darab`, `kep-formatum`, `kep-arany`, `demo-jeloles`, `demo-kep`, `demo-kep-feltoltott`, `yt-cim-hianyzik`, `yt-cim-hossz`, `yt-cimke-hossz`, `yt-tiltott-jel`, `yt-video-hianyzik`, `yt-kep-arany`, `yt-kep-meret`, `yt-ido-lathatosag`
+- **Hol.** A Studio Közösségi fülje (a poszt ellenőrzése) és Claude közösségiposzt-eszközei.
+- **Ok.** A poszt sérti a platform vagy a cég egy szabályát: túl hosszú szöveg vagy cím, túl sok hashtag vagy kép, rossz képarány vagy méret, elmúlt vagy a platform ütemezési ablakán kívüli idő, hiányzó kép vagy videó, tiltott jel, egy szövegszabály, a bemutató cég hiányzó jelölése, vagy a szerkesztő átírást kért. Az első blokkoló találat kódja a válasz `error` mezője.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Közösségi fülön a poszt ellenőrzése sorolja az összes találatot.
+- **Javítás.** Javítsd a találatokat, amíg az ellenőrzés tiszta nem lesz, aztán hagyd jóvá újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a közösségi posztok óta
+
+### M-20 · Nincs hibaüzenet · a nyilvános keresés nem talált semmit
+
+- **Tünet.**
+
+  Az oldal nyilvános MCP-keresője azt válaszolja, hogy a gondozott tartalomban nincs találat.
+
+- **Hibakód.** `nincs-talalat`
+- **Hol.** Az oldal nyilvános MCP-végpontja (`/api/mcp`), amit bármely AI-asszisztens kérdezhet.
+- **Ok.** A keresett kifejezés nem szerepel a nyilvános, közzétett tartalomban. Ez nem hiba: a szerver kimondja, hogy nem tudja, ahelyett hogy kitalálna valamit.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Keresd meg a kifejezést az oldalon.
+- **Javítás.** Próbálj tágabb kulcsszót. Ha a tartalomnak szerepelnie kellene, írd meg és tedd közzé a Studióban.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a nyilvános MCP-végpont óta
+
+### M-21 · Nincs hibaüzenet · a mérés nem kapcsolható be adatkezelési tájékoztató nélkül
+
+- **Tünet.**
+
+  A mérés (például az analitika) nem kapcsolható be, amíg az oldalon nincs közzétett adatkezelési tájékoztató.
+
+- **Hibakód.** `privacy_notice_missing`
+- **Hol.** A Studio Integrációk beállítása és Claude integráció-eszköze.
+- **Ok.** A mérés személyes adatot érinthet, ezért a Studio csak akkor kapcsolja be, ha az oldalon közzétett adatkezelési tájékoztató van. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg, van-e közzétett adatkezelési tájékoztató ezen utak egyikén: /adatkezeles, /adatkezelesi-tajekoztato, /adatvedelem vagy /jogi.
+- **Javítás.** Írd meg és tedd közzé az adatkezelési tájékoztatót, aztán kapcsold be újra a mérést.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az integrációk óta
+
+### M-22 · Nincs hibaüzenet · a lap korábbi változatai nem érhetők el
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy ennek az oldalnak a korábbi változatai nem érhetők el, mert a tartalma nem Git-tárban van.
+
+- **Hibakód.** `nincs_elozmeny_tar`
+- **Hol.** Claude lap-előzmény eszköze (`studio_get_page_history`, `studio_restore_page_version`).
+- **Ok.** A változatokat a tartalom Git-tára őrzi. Egy helyi, fájlba írt tartalom-tárnak (fejlesztői gépen) nincs előzménye. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy kérje le egy másik lap változatait is: ha ugyanezt a választ kapja, az oldal tartalma helyi fájlokban van, nem Git-tárban.
+- **Javítás.** Egy éles oldalon, akár saját telepítésű, akár üzemeltetett, a Git-alapú tár az alapbeállítás, ott a változatok elérhetők. Helyi tárral ez a funkció nem működik.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a lap-előzmény óta
+
+### M-23 · Nincs hibaüzenet · a korábbi változat ma már nem állítható vissza
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a választott korábbi változat a mai oldalon már nem állítható vissza.
+
+- **Hibakód.** `regi_valtozat_ervenytelen`
+- **Hol.** Claude lap-előzmény eszköze (`studio_restore_page_version`, és egy változat eltéréseinél a `studio_get_page_history`).
+- **Ok.** A változat olyan blokkot vagy beállítást tartalmaz, ami az oldalon ma már nincs, ezért a mai ellenőrzésen nem menne át. A piszkozat és az élő oldal nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a változat eltéréseit (`studio_get_page_history` a változat azonosítójával).
+- **Javítás.** Válassz egy újabb változatot, vagy kérd meg Claude-ot, hogy a régi szöveget a mai blokkokba írja át.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a lap-előzmény óta
+
+### M-24 · Nincs hibaüzenet · a kép alt szövege nem menthető
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a kép alt szövege túl hosszú, üres, vagy csak a fájl neve.
+
+- **Hibakód.** `kep_alt_ervenytelen`
+- **Hol.** Claude képlista-eszköze (`studio_set_image_alt`).
+- **Ok.** Az alt szöveg a képet írja le a látássérült látogatónak és a keresőnek, ezért egy rövid mondat kell, nem a fájl neve. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a kép mostani alt szövegeit (`studio_list_images`).
+- **Javítás.** Írd le egy mondatban, mi látható a képen, és kérd meg Claude-ot, hogy ezt mentse el.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a képlista óta
+
+### M-25 · Nincs hibaüzenet · egy link célja nem menthető
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a link nem menthető, és megnevezi a mezőt és az okát.
+
+- **Hibakód.** `link_ervenytelen`
+- **Hol.** Egy lap mentése a Studióban, egy kártya, gomb vagy listaelem linkjének átírása után.
+- **Ok.** A mentés minden megváltozott linket ellenőriz: a cél lapnak, cikknek vagy fájlnak léteznie kell, és csak oldalon belüli út, https://, mailto: vagy tel: cím lehet. A régi, már tárolt linkeket nem nézi. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy sorolja fel a lap linkjeit és a hibásakat (`audit_links`).
+- **Javítás.** Adj meg egy létező lapot, vagy előbb hozd létre a cél lapot, és utána írd át a linket.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a link-szerkesztés óta
+
+### M-26 · Nincs hibaüzenet · egy térkép nem menthető
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a térkép nem menthető, és megnevezi a mezőt és az okát.
+
+- **Hibakód.** `embed_ervenytelen`
+- **Hol.** Egy lap mentése a Studióban, miután egy térkép-blokkba beágyazó kód került.
+- **Ok.** A mentés csak Google Térkép vagy OpenStreetMap térképet enged be, https:// címmel. A beillesztett kódból csak a térkép címét tartja meg. Más cím, egy hiányos cím vagy egy kód cím nélkül nem menthető. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nyisd meg a térképet a Google Térképen vagy az OpenStreetMapen, és nézd meg, hogy a Megosztás alatt a beágyazó kódot másoltad-e ki.
+- **Javítás.** Google Térkép: Megosztás, majd Térkép beágyazása, majd HTML másolása. OpenStreetMap: Megosztás, majd HTML. A teljes kódot add oda Claude-nak.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a térkép-beágyazás óta
+
+### M-27 · Nincs hibaüzenet · a cikk címkéi nem menthetők
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a címkék nem menthetők, és megnevezi az okát.
+
+- **Hibakód.** `invalid_tags`
+- **Hol.** Egy cikk létrehozása címkékkel, vagy egy cikk címkéinek átírása.
+- **Ok.** Egy cikken legfeljebb 8 címke lehet, egy címke legfeljebb 40 karakter, és nem lehet benne # vagy sortörés. Ha egy címke ezt megszegi, a lista egyik eleme sem íródik be. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz megnevezi, melyik szabályt sértette a lista, és melyik címkét.
+- **Javítás.** Kérd Claude-ot, hogy rövidítse vagy vonja össze a címkéket, és a teljes listát küldje el újra. A meglévő címkéket az oldal szerkezete mutatja, azokat érdemes újra használni.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a cikk-címkék óta
+
+### M-28 · Nincs hibaüzenet · egy átirányítás nem menthető
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy az átirányítások listája nem menthető, és megnevezi a sort és az okát.
+
+- **Hibakód.** `redirect_from_unservable`
+- **Hol.** Az oldal keretében a régi címek átirányítása, a redirects.list mező írása.
+- **Ok.** Egy sor sosem lépne működésbe: a régi címen most is élő lap van, a címet maga az oldal használja egy kódbeli laphoz vagy foglalt előtagként, vagy a cím nyelvkóddal kezdődik. Az is ide tartozik, ha az új cím elején nyelvkód áll. A lista egyik sora sem íródott be.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz megnevezi a sort és az okát. Az oldal keretének olvasása (get_site_frame) mutatja a mentett listát.
+- **Javítás.** Élő lapnál előbb rejtsd el vagy archiváld a lapot, utána kérd Claude-ot, hogy mentse újra a listát. Nyelvkódnál a címet nyelvkód nélkül írd, a nyelvet külön add meg. Az oldal saját címéről nem lehet átirányítani: azt a sort hagyd ki.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az átirányítások óta
+
+### M-29 · Nincs hibaüzenet · a megnevezett mentés nem található
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy nincs ilyen azonosítójú mentés az oldalról.
+
+- **Hibakód.** `snapshot_not_found`
+- **Hol.** Claude oldalmentés-eszköze (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Ok.** A visszaállítás a mentés azonosítójával dolgozik, és ilyen azonosítójú mentés nincs. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy sorolja fel a mentéseket (`studio_list_site_snapshots`).
+- **Javítás.** Válaszd ki a mentést a listából a neve alapján, és kérd újra a visszaállítást.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az oldalmentés óta
+
+### M-30 · Nincs hibaüzenet · a mentés neve nem jó
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a mentés neve üres, túl hosszú, vagy több sorból áll.
+
+- **Hibakód.** `snapshot_name_invalid`
+- **Hol.** Claude oldalmentés-eszköze (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Ok.** A mentés neve 1–80 karakter lehet, egy sorban. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Számold meg, hány karakter a név, és nincs-e benne sortörés.
+- **Javítás.** Adj meg egy rövid nevet, például „karácsony előtt”, és kérd újra a mentést.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az oldalmentés óta
+
+### M-31 · Nincs hibaüzenet · a mentés tartalma már nem olvasható
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a mentés tartalma nem olvasható a tartalom-tárból, ezért nem állítható vissza.
+
+- **Hibakód.** `snapshot_unreachable`
+- **Hol.** Claude oldalmentés-eszköze (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Ok.** A mentés a tartalom-tár egy korábbi állapotára mutat, és az az állapot már nem érhető el, például mert a tár történetét kézzel átírták. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy próbáljon egy másik, újabb mentést visszaállítani.
+- **Javítás.** Válassz egy újabb mentést, vagy szólj az oldal üzemeltetőjének, aki a tár történetéből kézzel helyreállíthatja az állapotot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az oldalmentés óta
+
+### M-32 · Nincs hibaüzenet · a visszaállítás túl sok dokumentumot érintene
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a visszaállítás egyszerre túl sok dokumentumot változtatna meg.
+
+- **Hibakód.** `snapshot_too_large`
+- **Hol.** Claude oldalmentés-eszköze (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Ok.** Egy visszaállítás legfeljebb 100 dokumentumot változtat meg egy lépésben, mert minden dokumentumot egy kérésen belül olvas és ellenőriz. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mondja meg, hány dokumentum változna (a válasz megnevezi).
+- **Javítás.** Ekkora visszaállítást az oldal üzemeltetője végez el kézzel. Kisebb változásnál egy-egy lapot a lap korábbi változataiból is vissza lehet hozni.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az oldalmentés óta
+
+### M-33 · Nincs hibaüzenet · a mentés egyik dokumentuma ma már nem érvényes
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a mentés egyik dokumentuma a mai oldalon már nem érvényes, és megnevezi.
+
+- **Hibakód.** `snapshot_invalid_document`
+- **Hol.** Claude oldalmentés-eszköze (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Ok.** A visszaállítás minden dokumentumot ellenőriz, mielőtt bármit írna. A megnevezett dokumentum olyan blokkot vagy mezőt tartalmaz, ami az oldalon ma már nincs. Semmi nem íródott, az élő oldal nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a lap korábbi változatának eltéréseit (`studio_get_page_history`).
+- **Javítás.** Válassz egy újabb mentést, vagy kérd meg Claude-ot, hogy a régi szöveget a mai blokkokba írja át.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az oldalmentés óta
+
+### M-34 · Nincs hibaüzenet · egy skill kiegészítése nem menthető
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a skill kiegészítése nem menthető, és megnevezi az okát.
+
+- **Hibakód.** `ervenytelen-skill`, `nincs-valtozas`, `tiltott-karakter`, `tul-hosszu`, `tul-sok-kiegeszites`
+- **Hol.** Claude kiegészítő eszköze (`studio_set_skill_supplement`), vagy a szabályok lekérése egy skill nevével (`szabalyok`).
+- **Ok.** A skill neve rossz alakú, a szöveg hosszabb 2000 karakternél vagy vezérlőkaraktert tartalmaz, ugyanez a szöveg már el van mentve, vagy már 40 skillnek van kiegészítése. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a skill mostani kiegészítését (`szabalyok`, a skill nevével).
+- **Javítás.** Javítsd, amit a válasz megnevez: rövidítsd a szöveget, vagy egy már nem kellő kiegészítést törölj üres szöveggel. Ha a szöveg már így van mentve, nincs teendő.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a skill-kiegészítések óta
+
+## A Studio paneljének műveletei (hibakódok)
+
+### U-1 · Nincs hibaüzenet · az élesítést egy ellenőrzés blokkolja
+
+- **Tünet.**
+
+  A Studio Élesítés panelje nem élesít, és felsorolja a blokkoló találatokat.
+
+- **Hibakód.** `blokkolva`
+- **Hol.** A Studio Élesítés panelje, az „Élesítem az oldalt” gomb.
+- **Ok.** Az oldal egy élesítés előtti ellenőrzésen elbukott (lásd az L-csoportot). Az élesítés nem futott le, semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az Élesítés panel sorolja a találatokat.
+- **Javítás.** Javítsd a blokkoló találatokat az L-csoport bejegyzései szerint, és nyomd meg újra a gombot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az Élesítés panel óta
+
+### U-2 · Nincs hibaüzenet · a cégadat-javaslat közben megváltozott
+
+- **Tünet.**
+
+  A Studio azt írja, hogy a cégadat-javaslat azóta megváltozott, hogy megnézted, és nem alkalmazta.
+
+- **Hibakód.** `javaslat_valtozott`
+- **Hol.** A Studio Cégadatok panelje, egy javaslat elfogadása vagy elvetése.
+- **Ok.** Amíg a javaslatot nézted, Claude vagy egy másik szerkesztő módosította. A Studio nem alkalmaz olyat, amit nem láttál.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Frissítsd a panelt: a friss javaslat jelenik meg.
+- **Javítás.** Nézd át a friss javaslatot, és döntsd el újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a cégadat-javaslatok óta
+
+### U-3 · Nincs hibaüzenet · a meghívást csak admin indíthatja
+
+- **Tünet.**
+
+  A Studio azt írja, hogy szerkesztőt csak admin hívhat meg, és nem készült link.
+
+- **Hibakód.** `not_allowed`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** A belépett szerkesztő nem admin, vagy a kérés nem a Studio paneljéből jött, hanem Claude-tól. Meghívót csak a panelben, admin készíthet, mert a link belépést ad. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg, ki van belépve a Studióba, és milyen szerepe van.
+- **Javítás.** Kérd meg az oldal egyik adminját, hogy ő hívja meg a kollégát.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-4 · Nincs hibaüzenet · a meghívó adatai hibásak
+
+- **Tünet.**
+
+  A Studio azt írja, hogy a név, az e-mail-cím vagy a szerep nem jó, és nem készült link.
+
+- **Hibakód.** `invalid_name`, `invalid_email`, `invalid_role`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** A név üres vagy túl hosszú, az e-mail-cím nem cím alakú, vagy a szerep nem a négy közül való. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A panel megnevezi, melyik mező a hibás.
+- **Javítás.** Javítsd a mezőt, és nyomd meg újra a gombot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-5 · Nincs hibaüzenet · ezzel a címmel már van szerkesztő
+
+- **Tünet.**
+
+  A Studio azt írja, hogy ezzel az e-mail-címmel már van szerkesztő, és nem készült új meghívó.
+
+- **Hibakód.** `editor_exists`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** A kolléga már aktív szerkesztő, vagy korábban visszavonták a hozzáférését. Egy visszavont szerkesztőt a panel nem hív meg újra. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Keresd meg a címet a szerkesztők listájában, és nézd meg az állapotát.
+- **Javítás.** Aktív szerkesztőnek nem kell meghívó. Egy visszavont szerkesztő visszaállítását a Studio szolgáltatója végzi.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-6 · Nincs hibaüzenet · ennek a szerkesztőnek nincs nyitott meghívója
+
+- **Tünet.**
+
+  A Studio azt írja, hogy a szerkesztő nem található, vagy már nem meghívott állapotú.
+
+- **Hibakód.** `not_invited`, `unknown_editor`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** Közben a kolléga beváltotta a meghívót, vagy egy másik admin visszavonta. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Frissítsd a panelt: a lista a mai állapotot mutatja.
+- **Javítás.** Ha a kolléga már aktív, nincs teendő. Ha visszavonták, az U-5 szerint járj el.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-7 · Nincs hibaüzenet · az utolsó admin nem vonható vissza
+
+- **Tünet.**
+
+  A Studio azt írja, hogy az oldal utolsó aktív adminját nem lehet visszavonni.
+
+- **Hibakód.** `last_active_admin`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** Az oldalnak mindig kell egy admin, különben senki nem kezelhetné a szerkesztőket. Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a listában, van-e másik aktív admin.
+- **Javítás.** Kérd meg a Studio szolgáltatóját, hogy vegyen fel egy másik admint, és amikor az belépett, utána vond vissza a régit.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-8 · Nincs hibaüzenet · túl sok a nyitott meghívó
+
+- **Tünet.**
+
+  A Studio azt írja, hogy túl sok a nyitott meghívó, és nem készült új link.
+
+- **Hibakód.** `too_many_invitations`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése, az „Új link” vagy a „Visszavonás…” gomb.
+- **Ok.** Egy oldalon egyszerre legfeljebb 20 meghívott, még be nem lépett szerkesztő lehet. A lejárt meghívó is beleszámít, magától nem szabadul fel a helye. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a listában a meghívott, még nem belépett szerkesztőket.
+- **Javítás.** A „Visszavonás…” gombbal vond vissza azokat a meghívókat, amelyekre már nincs szükség, a lejártakat is, és próbáld újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-9 · Nincs hibaüzenet · admint a panelről nem lehet meghívni
+
+- **Tünet.**
+
+  A Studio azt írja, hogy admin meghívó linkje a panelről nem készül.
+
+- **Hibakód.** `admin_not_from_pane`
+- **Hol.** A Studio Szerkesztők része: a meghívó link készítése admin szereppel, vagy az „Új link” egy meghívott admin során.
+- **Ok.** Az admin link teljes hozzáférést ad, a szerkesztők kezelését is. A panelt a Claude is kezelheti, ezért ilyen link nem a panelről készül. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg, milyen szerepet választottál, vagy melyik sor „Új link” gombját nyomtad meg.
+- **Javítás.** Szerkesztőt, publikálót vagy olvasót a panelről is meghívhatsz. Egy második admint a Studio szolgáltatója vesz fel.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a kolléga meghívása óta
+
+### U-10 · Nincs hibaüzenet · a jelszó nem egyezik, link nem készült
+
+- **Tünet.**
+
+  A Studio azt írja, hogy a jelszó nem egyezik, és nem készült meghívó link.
+
+- **Hibakód.** `wrong_password`
+- **Hol.** A Studio Szerkesztők része: a meghívó link vagy az „Új link” megerősítése a saját jelszavaddal.
+- **Ok.** Meghívó link csak a belépett admin saját jelszavával készül, mert a panelt a Claude is kezelheti. Néhány rossz próba után a Studio pár percig minden próbát elutasít, a helyeset is. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg, hogy a saját belépési jelszavadat írtad-e be, és nem a kollégáét.
+- **Javítás.** Írd be újra a saját jelszavadat. Ha többször elrontottad, várj öt percet, és próbáld újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a meghívó jelszavas megerősítése óta
+
+### U-11 · Nincs hibaüzenet · nincs jelszavad, link nem készült
+
+- **Tünet.**
+
+  A Studio azt írja, hogy neked még nincs jelszavad, ezért meghívó link nem készülhet.
+
+- **Hibakód.** `password_required`
+- **Hol.** A Studio Szerkesztők része: a meghívó link vagy az „Új link” megerősítése.
+- **Ok.** Meghívó link csak jelszóval készül, és te eddig belépő linkkel léptél be, jelszót nem állítottál. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg, hogy a belépőlapon jelszóval is be tudsz-e lépni.
+- **Javítás.** Kérd meg a Studio szolgáltatóját, hogy állítson be neked jelszót, és utána próbáld újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a meghívó jelszavas megerősítése óta
+
+## Belépés és meghívó (hibakódok)
+
+### J-1 · Nincs hibaüzenet · a belépési link nem használható
+
+- **Tünet.**
+
+  > A link nem tartalmaz belépési tokent. Kérj újat lent.
+  >
+  > Ez a belépési link nem érvényes — lejárt, vagy már felhasználtad. Kérj újat lent.
+
+- **Üzenetkulcs.** `studio.signIn.error.hianyzo-token`, `studio.signIn.error.ervenytelen-link`
+- **Hibakód.** `hianyzo-token`, `ervenytelen-link`
+- **Hol.** A Studio belépőlapja (`/studio/belepes`): a kódot az átirányítás `hiba` paramétere viszi, a lap mondatot mutat belőle.
+- **Ok.** A linkből hiányzik a belépési token, vagy a link lejárt, illetve már felhasználták: egy link egyszer és rövid ideig érvényes.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: a link nem újrahasználható.
+- **Javítás.** Kérj új linket a belépőlapon, és azt nyisd meg, lehetőleg ugyanabban a böngészőben.
+- **Ki.** a belépő személy
+- **Mióta / javítva.** a Studio belépőlapja óta
+
+### J-2 · Nincs hibaüzenet · a megadott adatokkal nem lehet belépni
+
+- **Tünet.**
+
+  > A megadott adatokkal nem tudunk beléptetni.
+
+- **Üzenetkulcs.** `studio.signIn.error.nincs-belepes`
+- **Hibakód.** `nincs-belepes`
+- **Hol.** A Studio belépőlapja (`/studio/belepes`): a kódot az átirányítás `hiba` paramétere viszi, a lap mondatot mutat belőle.
+- **Ok.** Négy okot fed szándékosan: ismeretlen cím, visszavont hozzáférés, a szerkesztőnek nincs jelszava, vagy rossz jelszó. Ha a lap megkülönböztetné őket, kiderülne belőle, kinek van hozzáférése.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az oldal gazdája a tartalom-tár klónjában megnézheti a cím állapotát: `jq -r '.editors[] | [.email, .status] | @tsv' editors.json`.
+- **Javítás.** Ellenőrizd a címet és a jelszót. Ha nem tudod a jelszót, vagy a hozzáférésed visszavonták, kérj új meghívót az oldal gazdájától.
+- **Ki.** a belépő személy; ha nem segít, az oldal gazdája
+- **Mióta / javítva.** a jelszavas belépés óta
+
+### J-3 · Nincs hibaüzenet · hiányzik a cím vagy a jelszó
+
+- **Tünet.**
+
+  > Add meg a címet és a jelszót is.
+
+- **Üzenetkulcs.** `studio.signIn.error.hianyzo-mezo`
+- **Hibakód.** `hianyzo-mezo`
+- **Hol.** A Studio belépőlapja (`/studio/belepes`): a kódot az átirányítás `hiba` paramétere viszi, a lap mondatot mutat belőle.
+- **Ok.** A belépőlap űrlapja üres mezővel ment el.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni.
+- **Javítás.** Töltsd ki mindkét mezőt, és lépj be újra.
+- **Ki.** a belépő személy
+- **Mióta / javítva.** a jelszavas belépés óta
+
+### J-4 · Nincs hibaüzenet · a meghívó link nem érvényes
+
+- **Tünet.**
+
+  > A meghívó-link érvénytelen vagy lejárt — kérj újat.
+
+- **Üzenetkulcs.** `studio.invite.error.ervenytelen`
+- **Hibakód.** `ervenytelen`
+- **Hol.** A meghívó lapja (a meghívó linkje): a kódot az átirányítás `hiba` paramétere viszi.
+- **Ok.** A meghívó ismeretlen, lejárt, már felhasználták, vagy a linkje hibás. Szándékosan egy kód fedi mindet.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az oldal gazdája a tartalom-tár klónjában megnézheti a szerkesztő állapotát: `jq -r '.editors[] | [.email, .status] | @tsv' editors.json`.
+- **Javítás.** Kérj új meghívót az oldal gazdájától (`studio:admin -- invite-editor`).
+- **Ki.** a meghívott személy és az oldal gazdája
+- **Mióta / javítva.** a meghívók óta
+
+### J-5 · Nincs hibaüzenet · a választott jelszó nem fogadható el
+
+- **Tünet.**
+
+  > Add meg a jelszót mindkét mezőben.
+  >
+  > A két jelszó nem egyezik.
+  >
+  > A jelszó nem felel meg a lenti szabályoknak.
+
+- **Üzenetkulcs.** `studio.invite.error.hianyzo-mezo`, `studio.invite.error.nem-egyezik`, `studio.invite.error.gyenge-jelszo`
+- **Hibakód.** `hianyzo-mezo`, `nem-egyezik`, `gyenge-jelszo`
+- **Hol.** A meghívó lapja (a meghívó linkje): a kódot az átirányítás `hiba` paramétere viszi.
+- **Ok.** A jelszó egyik mezője üres, a két mező nem egyezik, vagy a jelszó nem felel meg a lapon írt szabályoknak.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: a lap alatta sorolja a szabályokat.
+- **Javítás.** Írd be ugyanazt a szabályoknak megfelelő jelszót mindkét mezőbe.
+- **Ki.** a meghívott személy
+- **Mióta / javítva.** a meghívók óta
+
+### J-6 · Nincs hibaüzenet · túl sok próbálkozás
+
+- **Tünet.**
+
+  > Túl sok próbálkozás — várj néhány percet, és próbáld újra.
+
+- **Üzenetkulcs.** `studio.invite.error.tul-sok`
+- **Hibakód.** `tul-sok`
+- **Hol.** A meghívó lapja (a meghívó linkje): a kódot az átirányítás `hiba` paramétere viszi.
+- **Ok.** A Studio fékezi a sűrű próbálkozást, hogy a meghívó linkjét ne lehessen végigpróbálgatni.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nincs mit ellenőrizni: a fék magától felenged.
+- **Javítás.** Várj néhány percet, és próbáld újra.
+- **Ki.** a meghívott személy
+- **Mióta / javítva.** a meghívók óta
+
+## Élesítés a Studióban: az ellenőrzés találatai
+
+### L-1 · Blokkolja az élesítést · nincs közzétett főoldal
+
+- **Tünet.**
+
+  > Nincs közzétett főoldal. Tedd közzé a főoldalt a Studióban.
+
+- **Üzenetkulcs.** `studio.golive.findings.nincs_fooldal`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Az alapnyelv főoldala nincs közzétéve; élesítés után a látogató üres oldalt kapna.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Tedd közzé a főoldalt a Studióban, aztán élesíts.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-2 · Blokkolja az élesítést · mintaszöveg közzétett lapon
+
+- **Tünet.**
+
+  > Közzétett lapon mintaszöveg („MINTA:”) maradt. A lap neve után a mező is ott áll, például a seo.title a lap keresőben látszó címe. Írd át, és tedd közzé újra.
+
+- **Üzenetkulcs.** `studio.golive.findings.minta_lapon`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy közzétett lapon „MINTA:” kezdetű szöveg maradt a minta-tartalomból.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Írd át a mintaszöveget a megnevezett lapok megnevezett mezőiben, és tedd közzé újra. A seo.title és a seo.description a lap keresőben látszó címe és leírása: ezek a lap szövegének átírása után is mintán maradhatnak.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-3 · Blokkolja az élesítést · kitöltendő helyőrző közzétett lapon
+
+- **Tünet.**
+
+  > Közzétett lapon kitöltendő helyőrző („[KITÖLTENDŐ…]”) maradt. Írd be a valódi adatot, és tedd közzé újra.
+
+- **Üzenetkulcs.** `studio.golive.findings.placeholder_on_page`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy közzétett lapon „[KITÖLTENDŐ…]” helyőrző maradt, ahová valódi adat kell (például egy cím vagy egy név).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Írd be a valódi adatot a megnevezett lapokon, és tedd közzé újra.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-4 · Blokkolja az élesítést · mintaszöveg a menüben
+
+- **Tünet.**
+
+  > A menüben mintaszöveg („MINTA:”) maradt. Javítsd a Menü fülön.
+
+- **Üzenetkulcs.** `studio.golive.findings.minta_menuben`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A menü egy pontja „MINTA:” kezdetű szöveget visel.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Javítsd a Menü fülön, és mentsd a menüt.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-5 · Blokkolja az élesítést · halott belső link
+
+- **Tünet.**
+
+  > Van belső link vagy gomb, amelyik nem létező, rejtett vagy archivált lapra, vagy hiányzó kapcsolat-szakaszra visz. Javítsd a linket, vagy tedd közzé a céllapot.
+
+- **Üzenetkulcs.** `studio.golive.findings.halott_link`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy belső link vagy gomb nem létező, rejtett vagy archivált lapra, vagy hiányzó kapcsolat-szakaszra visz.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Javítsd a linket, vagy tedd közzé a céllapot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-6 · Blokkolja az élesítést · nincs elérhetőség
+
+- **Tünet.**
+
+  > Nincs megadva telefonszám vagy e-mail cím. Add meg a cégadatoknál.
+
+- **Üzenetkulcs.** `studio.golive.findings.nincs_elerhetoseg`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A cégadatoknál nincs se telefonszám, se e-mail cím.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Add meg legalább az egyiket a Cégadatok fülön.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-7 · Blokkolja az élesítést · mintaszöveg a cégadatokban
+
+- **Tünet.**
+
+  > A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószám viszont nem maradhat üresen, mert a céges oldalon meg kell jelennie.
+
+- **Üzenetkulcs.** `studio.golive.findings.minta_cegadatban`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A cégadatok egy mezője még a minta értékét viseli. Egy üres Studio-mező az oldal saját fájljának (`src/tenant/org.ts`) értékére esik vissza, ezért ha ott „MINTA:” áll (például a telefonszámnál vagy az adószámnál), a Studióban hiába törlöd.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha a mező a Studióban üres, és a találat mégis marad: saját telepítésnél írd át vagy ürítsd ki a mezőt az `src/tenant/org.ts` fájlban (vagy futtasd újra a setup `site` lépését a helyes adatokkal), commitold, és töltsd fel a main és a dev ágat; szolgáltatónál futó oldalnál szólj az üzemeltetőnek.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-8 · Blokkolja az élesítést · mintaszöveg a cikkek keretében
+
+- **Tünet.**
+
+  > A cikkek keretében mintaszöveg maradt. Írd át a megnevezett mezőket az src/tenant/cikk-keret.ts fájlban, vagy kérd meg rá Claude-ot, aztán töltsd fel újra az oldalt.
+  >
+  > A cikkek keretében mintaszöveg maradt. Ezt a Studióban nem tudod átírni, ezért szólj az üzemeltetőnek, ő kicseréli.
+
+- **Üzenetkulcs.** `studio.golive.findings.minta_cikk_keretben`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A cikkek kerete (a cikkoldal szerzői és kapcsolódó részei) a minta-oldal „MINTA:” szövegét viseli. Saját telepítésnél ez a `src/tenant/cikk-keret.ts` fájlban van, amit a Studio nem ír; szolgáltatónál futó oldalnál az üzemeltető cseréli.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Saját telepítésnél: írd át a megnevezett mezőket az `src/tenant/cikk-keret.ts` fájlban (vagy kérd meg rá Claude-ot), commitold, és töltsd fel a main és a dev ágat; aztán élesíts. Szolgáltatónál: szólj az üzemeltetőnek.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.11.0
+
+### L-9 · Tanács · csak piszkozatban lévő lapok (tanács)
+
+- **Tünet.**
+
+  > Ezek a lapok még csak piszkozatban vannak, a látogató nem látja őket.
+
+- **Üzenetkulcs.** `studio.golive.findings.csak_piszkozat`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy lap piszkozata megvan, de még soha nem tették közzé; a látogató nem látja. Ez nem akadályozza az élesítést.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Ha a lapnak látszania kell, tedd közzé.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+### L-10 · Tanács · nincs rövid leírás a cégről (tanács)
+
+- **Tünet.**
+
+  > Nincs rövid leírás a cégről. A keresők és az AI-asszisztensek ebből mutatják be a céget.
+
+- **Üzenetkulcs.** `studio.golive.findings.nincs_leiras`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A cégadatoknál nincs rövid leírás. A keresők és az AI-asszisztensek ebből mutatják be a céget. Ez nem akadályozza az élesítést.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Írj rövid leírást a Cégadatok fülön, vagy kérd meg rá Claude-ot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
+
+---
+
+# Troubleshooting (English)
+
+This is AI+ Studio's troubleshooting guide: every refusal of the self-install steps (`scripts/setup/check-step.mjs`, the `studio-setup` skill) and of the `studio:admin` command, every finding of the Studio's go-live check, and a few things that look like faults but are not. Each fault has one entry: the symptom verbatim, where it shows, its cause, a read-only check, the fix, who does it, and the release that can show it.
+
+Search for the message's text or its key (Ctrl-F). Every step ends with one JSON line, whose `key` is the entry's message key: `{"step":"vercel","exit":1,"key":"setup.blobRowMissing"}`.
+
+**Rules.**
+
+- The checks never write to GitHub or Vercel. `check-step.mjs <step> --check` updates only the setup's own state file (`.studio-setup/state.json`).
+- Never copy a token, a password, an e-mail code or an invitation link into the conversation, an e-mail or a ticket. `gh auth token`, `gh auth status -t` and the Vercel CLI's sign-in files are off limits; the deny rules of the `prereq` step guard them too.
+- Exit codes: 0 passed, 1 a problem or a missing tool, 2 a missing or wrong answer or flag, 4 refused on purpose, 130 stopped by the person (the AI+ family's shared codes).
+- Running a step again is safe: each step first looks at what is already done.
+- If the fix does not help, ask for help with the step's name and the result line. Report a security problem as [SECURITY.md](SECURITY.md) says.
+
+## Contents
+
+- **The command and the answers (exit 2)**: P-1, P-2, P-3, P-4, P-5
+- **Start, state and lock**: S-1, S-2, S-3, S-4, S-5, S-6, S-7
+- **Prerequisites: the `prereq` step**: E-1, E-2, E-3, E-4, E-5, E-6, E-7, E-8
+- **GitHub: sign-in, repositories, author**: G-1, G-2, G-3, G-4, G-5, G-6
+- **Vercel: project, protection, deployment**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
+- **Tokens, env rows, webhooks**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8
+- **Site, content, admin, Claude, go-live**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
+- **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
+- **What looks like a fault**: B-1, B-2, B-3, B-4
+- **The Studio editor door (error codes)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
+- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34
+- **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11
+- **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6
+- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10
+
+## The command and the answers (exit 2)
+
+### P-1 · Exit 2 · the command line is wrong
+
+- **Symptom.**
+
+  > Name a step: node scripts/setup/check-step.mjs <step>, for example prereq.
+  >
+  > Argument {position} is not a known step. Check the skill's list of steps.
+  >
+  > Argument {position} is not a known flag. Nothing changed.
+  >
+  > The flag {flag} is given twice. Give it once.
+  >
+  > The flag {flag} needs a value after it.
+  >
+  > The value of {flag} is not valid. Use one of: {values}.
+
+- **Message key.** `setup.usage`, `setup.stepUnknown`, `setup.flagUnknown`, `setup.flagRepeated`, `setup.flagValueMissing`, `setup.flagInvalid`
+- **Where.** Any step of the setup walk, before the `{"step","exit","key"}` result line.
+- **Cause.** The skill passed an unknown step or flag, a flag twice, a flag without a value, or a value outside the allowed ones. The command changed nothing.
+- **Check (read-only, never prints a secret).** Read the skill's step list (`.claude/skills/studio-setup/SKILL.md`, "The steps, in order"): it names each step and its flags.
+- **Fix.** Run the step again with the right step name and flags. Nothing needs undoing.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### P-2 · Exit 2 · an answer or a flag is missing
+
+- **Symptom.**
+
+  > This step needs the {flag} flag. Ask for the answer and pass it.
+  >
+  > The answer is missing: is the site for a business? Pass it as --business yes or --business no.
+  >
+  > The answer is missing: is anyone paid to set the site up or keep it up? Pass it as --paid yes or --paid no.
+  >
+  > The answer is missing: which Vercel plan will the site be on? Pass it as --plan hobby or --plan pro.
+  >
+  > The region is missing. Ask where most visitors are and pass it as --region fra1.
+  >
+  > Give the Deployment Protection notice first, and pass --protection-off yes only after the person agrees.
+  >
+  > The Vercel project's id is missing. Pass it as --project <id>.
+
+- **Message key.** `setup.flagMissing`, `setup.answerBusinessMissing`, `setup.answerPaidMissing`, `setup.answerPlanMissing`, `setup.answerRegionMissing`, `setup.answerProtectionMissing`, `setup.vercelProjectMissing`
+- **Where.** The `prereq` and `vercel` steps, and every step that needs a flag.
+- **Cause.** The step needs the person's answer (a business site or not, anyone paid, which Vercel plan, which region, whether protection may be switched off, the project's name), and the skill did not pass it. The scripts never ask by themselves.
+- **Check (read-only, never prints a secret).** The message names the missing flag. The skill's step list says which question belongs to it.
+- **Fix.** Claude asks the question in the conversation and passes the answer as the named flag. For Deployment Protection it says the notice first (`setup.protectionNotice`) and goes on only after a yes.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### P-3 · Exit 2 · a secret or a line break reached the command line
+
+- **Symptom.**
+
+  > An argument looks like a token, so the script stopped. Never pass a token on the command line, and revoke this token on GitHub.
+  >
+  > A secret would have gone into a command-line argument, so the step stopped. A secret travels on stdin only.
+  >
+  > Argument {index} holds a line break, so it was not passed on.
+
+- **Message key.** `setup.secretOnArgv`, `setup.secretInArgv`, `setup.argRefused`
+- **Where.** Any step, before it starts anything.
+- **Cause.** A flag's value looked like a token, a generated secret would have gone into a command-line argument, or an argument held a line break. Other programs can see a command line, so the walk stops and passes nothing on.
+- **Check (read-only, never prints a secret).** Nothing to check on the machine: the stop itself is the proof. A token that reached the command is burnt.
+- **Fix.** If a token was in the command, revoke it on GitHub's token page (Settings › Developer settings › Fine-grained tokens) and make a new one that goes straight into Vercel's form. Then run the step again without it.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### P-4 · Exit 2 · the Vercel team id or the region is wrong
+
+- **Symptom.**
+
+  > The Vercel team id is not valid. Check it in Vercel's settings.
+  >
+  > That is not a Vercel region. Give one like fra1.
+
+- **Message key.** `setup.vercelTeamInvalid`, `setup.regionInvalid`
+- **Where.** The `vercel` step.
+- **Cause.** The `--team` value is not a Vercel Team ID (the team's name or URL slug is not one), or `--region` is not a Vercel region.
+- **Check (read-only, never prints a secret).** Vercel shows the Team ID on the team's Settings page, under General, starting with `team_`. Vercel's documentation lists the regions; `fra1` (Frankfurt) is the nearest one for Hungary.
+- **Fix.** Run the `vercel` step again with the right `--team` or `--region`.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### P-5 · Exit 2 · one of the walk's own guards stopped
+
+- **Symptom.**
+
+  > Only the main and dev branches are deployed.
+  >
+  > Older dev deployments are removed only after a successful new one.
+  >
+  > The setup does not know the row {name}, so it stopped. Update the clone from upstream.
+  >
+  > {name} is not a generated secret.
+  >
+  > A generated secret came out too short, so it was not sent. Run this again.
+  >
+  > The setup never writes the row {name}: it is yours, or the Blob binding's.
+  >
+  > The setup does not read this store file.
+  >
+  > The content repo's name is missing. Run the repos step.
+  >
+  > The studio:admin command got the wrong settings. Update the clone from upstream.
+
+- **Message key.** `setup.branchInvalid`, `setup.pruneWithoutRedeploy`, `setup.envRowUnmapped`, `setup.envRowNotGenerated`, `setup.generatedSecretInvalid`, `setup.envRowNeverWritten`, `setup.storePathUnknown`, `setup.contentRepoMissing`, `setup.adminCommandUsage`
+- **Where.** The `vercel`, `env`, `seed` and `admin` steps, and the `renew-token` and `rotate` commands.
+- **Cause.** One of the walk's own rules stopped the step: it deploys only `main` and `dev`, deletes an old deployment only after a successful new one, writes only the env rows it knows, never sends a short generated secret, and reads only its own store files. This points to an old or edited script in the clone, not to a mistake of the person.
+- **Check (read-only, never prints a secret).** `git status --short scripts/setup` (expect nothing) and, after `git fetch upstream`, `git log -1 --format=%h upstream/main`.
+- **Fix.** Update the clone from the public repository (`git pull upstream main`), then run the step again. `envRowUnmapped` means Vercel holds a row this version does not know; after the update it will.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Start, state and lock
+
+### S-1 · Exit 4 · the setup does not start in the source repository
+
+- **Symptom.**
+
+  > This is the source repo, not a clone for your own site, so the setup does not run here.
+
+- **Message key.** `setup.sourceRepoRefused`
+- **Where.** The `resume` command, before the first step.
+- **Cause.** The walk runs in the source repository (its marker file is there), not in a clone for a site of your own. There is nothing to set up there, and it must not be.
+- **Check (read-only, never prints a secret).** `git remote get-url origin`: it points at the source repository, not at a site repository of yours.
+- **Fix.** Clone the public Studio repository into a new folder and start the setup there.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-2 · Exit 4 · the site is already set up
+
+- **Symptom.**
+
+  > This site is already set up, and no setup is in progress. A hosted site is run by its operator.
+
+- **Message key.** `setup.treeAlreadySetUp`
+- **Where.** The `resume` command.
+- **Cause.** The folder already holds a site that was set up (its `berlo.json` is not the sample), and no setup is half done. A site run by a provider is managed by its operator; the walk does not touch it.
+- **Check (read-only, never prints a secret).** `node -e "console.log(require('./berlo.json').id)"`: not the sample's id; `ls .studio-setup/state.json`: absent.
+- **Fix.** For a new site, clone the public repository into a new folder. If this is your site and you want to renew a token or rotate a secret, the `renew-token` and `rotate` commands do that (the skill's "Renewing and rotating").
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-3 · Exit 1 · the setup's state file is broken or unreadable
+
+- **Symptom.**
+
+  > The setup's state file (.studio-setup/state.json) is not valid. Delete it and run resume.
+  >
+  > The state file has a field it should not have. Delete the file and run resume.
+  >
+  > The state file cannot be read. Check the permissions of the .studio-setup folder.
+  >
+  > A value that looks like a secret would have gone into the state file, so nothing was written.
+
+- **Message key.** `setup.stateInvalid`, `setup.stateUnknownField`, `setup.stateUnreadable`, `setup.stateSecretRefused`
+- **Where.** At the start of any step.
+- **Cause.** `.studio-setup/state.json` is damaged, was edited by hand, was written by a newer or older walk, or the folder's permissions stop it being read. `stateSecretRefused` means a value that looked like a secret would have gone into it, and the walk did not write it.
+- **Check (read-only, never prints a secret).** `ls -la .studio-setup/` (the folder is yours, 0700) and `node -e "JSON.parse(require('fs').readFileSync('.studio-setup/state.json','utf8'))"` (runs without an error).
+- **Fix.** Delete `.studio-setup/state.json` and run `resume`: the walk re-runs every step's check and names where to go on. The state is a hint, not proof; deleting it breaks nothing on GitHub or Vercel.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-4 · Exit 1 · another setup command runs, or the folder is not writable
+
+- **Symptom.**
+
+  > Another setup command is running in this folder. Wait for it to finish. If you are sure none runs, delete the file .studio-setup/lock and run this again.
+  >
+  > The .studio-setup folder cannot be written. Check its permissions.
+
+- **Message key.** `setup.lockHeld`, `setup.lockUnwritable`
+- **Where.** At the start of any step.
+- **Cause.** Only one setup command runs in a folder at a time. Another one still runs, or an earlier run was cut off and left its lock file. `lockUnwritable` means the `.studio-setup` folder cannot be written.
+- **Check (read-only, never prints a secret).** `ps -ef | grep "[c]heck-step.mjs"` (on Windows, the `node` processes in Task Manager) and `ls -la .studio-setup/`.
+- **Fix.** Wait for the other command to finish. If none runs for sure, delete `.studio-setup/lock` and run again. If the folder is not writable, give yourself write access back.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-5 · Exit 1 · an earlier step's data is missing
+
+- **Symptom.**
+
+  > A record of an earlier step is missing ({name}). Run resume; it names the step to go on with.
+
+- **Message key.** `setup.earlierStepMissing`
+- **Where.** Any step after `prereq`.
+- **Cause.** The step needs a value an earlier step records (the repository's name or the Vercel project's id, for example), and the state file does not hold it: that step did not run, or the state file was deleted.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs resume --lang en`: it names the step to go on with.
+- **Fix.** Run `resume` and go on from the step it names.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-6 · Exit 130 · the step was stopped
+
+- **Symptom.**
+
+  > You stopped the step. Run it again to go on.
+
+- **Message key.** `setup.interrupted`
+- **Where.** Any step, after Ctrl-C.
+- **Cause.** The person stopped the step. What it had recorded is kept; no secret stays on the machine.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs resume --lang en`.
+- **Fix.** To go on, run `resume`.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### S-7 · Exit 1 · an unexpected failure
+
+- **Symptom.**
+
+  > The step stopped on an unexpected error. Run it again; if it stops again, ask for help.
+
+- **Message key.** `setup.stepFailed`
+- **Where.** Any step.
+- **Cause.** The step hit a failure it has no message of its own for (the network dropped during a request, for example). The text leaves the details out on purpose, since they could hold a secret.
+- **Check (read-only, never prints a secret).** Run the step's check: `node scripts/setup/check-step.mjs <step> --check --lang en`.
+- **Fix.** Run the step again. If it stops again, ask for help, and give the step's name and the result line (`{"step","exit","key"}`); never a token or a password.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Prerequisites: the `prereq` step
+
+### E-1 · Exit 1 · a tool is missing or too old
+
+- **Symptom.**
+
+  > Node.js {major} or newer is needed. Install the current LTS from nodejs.org.
+  >
+  > npm is missing. Install Node.js again from nodejs.org.
+  >
+  > git is not installed. Install it from git-scm.com, then run this again.
+  >
+  > The GitHub CLI (gh) is not installed. Install it from cli.github.com, then run this again.
+
+- **Message key.** `setup.nodeTooOld`, `setup.npmMissing`, `setup.gitMissing`, `setup.ghMissing`
+- **Where.** The `prereq` step (a missing `gh` also in `signin`).
+- **Cause.** Node.js (and npm with it), git or the GitHub CLI is not installed, or Node.js is older than the site needs.
+- **Check (read-only, never prints a secret).** `node --version`, `npm --version`, `git --version`, `gh --version`.
+- **Fix.** On Windows and macOS Claude installs the missing one after your yes. Windows: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (git: `Git.Git`, the GitHub CLI: `GitHub.cli`); macOS: `brew install node git gh`. On Linux you run the same lines as the README and the setup: git `sudo apt install -y git`, the GitHub CLI from GitHub's own apt repository `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, Node.js 24 from NodeSource `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, since a distribution's own Node.js is too old. By hand: nodejs.org, git-scm.com, cli.github.com. Without administrator rights, the machine's administrator runs the command, or you install Node.js for your own user from the nodejs.org ZIP. After an install, quit Claude Desktop fully and start it again (or open a new terminal); until then it runs with the old settings and does not find the new programs. Then run `prereq` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-2 · Exit 1 · the downloads are not there yet
+
+- **Symptom.**
+
+  > The site's packages are not downloaded yet. Claude downloads them after you say yes to the downloads.
+  >
+  > The Chromium browser is not downloaded yet. Claude downloads it after you say yes to the downloads.
+  >
+  > The Chromium browser is downloaded but does not start. On Linux this means system libraries are missing: in this folder run npx playwright install-deps chromium, which asks for your password, then ask Claude to check again. On Windows and macOS, restart the machine, then have it checked again.
+  >
+  > The Vercel command-line tool is not downloaded yet. Claude downloads it after you say yes to the downloads.
+  >
+  > The downloaded Vercel command-line tool is not the pinned version {version}. Claude downloads the pinned one after you say yes to the downloads.
+
+- **Message key.** `setup.nodeModulesMissing`, `setup.chromiumMissing`, `setup.chromiumWontStart`, `setup.vercelCliMissing`, `setup.vercelCliVersionWrong`
+- **Where.** The `prereq` step (`vercelCliMissing` also in the Vercel steps).
+- **Cause.** The site's packages, Playwright's Chromium or the pinned Vercel CLI are not downloaded, or another Vercel CLI version is there. The walk downloads only after the person says yes.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs prereq --check --lang en`: it lists what is still missing.
+- **Fix.** Claude says what it downloads (`setup.downloadsNotice`) and, after a yes, runs `prereq --downloads yes`. When Chromium is downloaded but does not start (`chromiumWontStart`): on Linux the person runs `npx playwright install-deps chromium` in the clone's folder (Playwright installs the missing system libraries and asks for the password); on Windows and macOS, `prereq` again after a restart.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-3 · Exit 1 · a download failed
+
+- **Symptom.**
+
+  > npm ci did not finish. Check the network, then run this again.
+  >
+  > The Chromium download failed. Check the network, then run this again.
+  >
+  > The Vercel CLI install failed. Check the network, then run this again.
+
+- **Message key.** `setup.npmCiFailed`, `setup.chromiumInstallFailed`, `setup.vercelInstallFailed`
+- **Where.** The `prereq` step with `--downloads yes`.
+- **Cause.** The npm registry or Playwright's downloader was not reachable, the connection dropped, or a company proxy or firewall blocked it.
+- **Check (read-only, never prints a secret).** `npm ping` (the registry answers) and `node --version`.
+- **Fix.** Check the network (VPN, proxy, firewall), then run `prereq --downloads yes` again. The walk starts a half-done download over.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-4 · Exit 1 · a file shipped with the clone is missing or broken
+
+- **Symptom.**
+
+  > The pinned Vercel CLI version (scripts/setup/vercel-cli.json) is missing. Update the clone.
+  >
+  > The pinned Vercel CLI version is not valid. Update the clone.
+  >
+  > The Vercel CLI's locked dependency list (scripts/setup/vercel-cli) is missing or malformed. Restore it from the public repo, then run this again.
+  >
+  > The deny list (scripts/setup/claude-deny.json) is not valid. Update the clone.
+  >
+  > tulajdon.json cannot be read, or its berlo list is malformed, so the files to commit are not known. Restore the file from the public repo, then run this again.
+
+- **Message key.** `setup.vercelPinMissing`, `setup.vercelPinInvalid`, `setup.vercelLockMissing`, `setup.denyListInvalid`, `setup.ownershipUnreadable`
+- **Where.** The `prereq` and `site` steps.
+- **Cause.** The walk works from the clone's own files: the pinned Vercel CLI version (`scripts/setup/vercel-cli.json`), its locked dependency list (`scripts/setup/vercel-cli/`), the deny list (`scripts/setup/claude-deny.json`) and `tulajdon.json`. One is missing or was changed.
+- **Check (read-only, never prints a secret).** `git status --short scripts/setup tulajdon.json` (expect nothing).
+- **Fix.** Restore the file from the public repository (`git checkout upstream/main -- <file>` after `git fetch upstream`), or update the clone. Then run the step again.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-5 · Exit 1 · the deny rules are not in place
+
+- **Symptom.**
+
+  > .claude/settings.local.json is not valid JSON, so it was left alone. Fix it, then run this again.
+  >
+  > .claude/settings.local.json cannot be read. Check its permissions.
+  >
+  > Claude's deny rules are not in .claude/settings.local.json yet. Claude adds them the next time it runs the prereq step; you need to do nothing for it.
+
+- **Message key.** `setup.settingsMalformed`, `setup.settingsUnreadable`, `setup.denyRulesMissing`
+- **Where.** The `prereq` step.
+- **Cause.** `prereq` writes the deny rules into `.claude/settings.local.json`, so Claude cannot run the commands that read the sign-ins. The file is not valid JSON, cannot be read, or does not hold the rules yet. The walk does not touch a broken file.
+- **Check (read-only, never prints a secret).** `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.local.json','utf8'))"` (runs without an error).
+- **Fix.** Fix the file (the walk keeps one backup of the old one in `.studio-setup/`), or delete it if it held nothing of yours. Then run `prereq` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-6 · Exit 1 · the plan answers are not recorded
+
+- **Symptom.**
+
+  > You have not answered the questions about the Vercel plan yet. Claude asks them and goes on with your answers.
+
+- **Message key.** `setup.planAnswersMissing`
+- **Where.** The `prereq` check, and `resume`.
+- **Cause.** `prereq` has not run with its three answers (a business site or not, anyone paid, which Vercel plan), or the state file was deleted.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs prereq --check --lang en`.
+- **Fix.** Claude asks the questions and runs `prereq --business yes|no --paid yes|no --plan hobby|pro`.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-7 · Exit 4 · a business or paid site needs the Pro plan
+
+- **Symptom.**
+
+  > A site for a business, or one set up for pay, needs Vercel's Pro plan. If the account or team is on Pro, pass --plan pro. If not, a hosted service is the other way.
+
+- **Message key.** `setup.proPlanRequired`
+- **Where.** The `prereq` step.
+- **Cause.** The answers say the site is for a business, or someone is paid to set it up or keep it up, and the Vercel plan is Hobby. Vercel's terms allow the Hobby plan for personal, non-commercial use only (`setup.vercelPlanTerms`). The refusal is on purpose.
+- **Check (read-only, never prints a secret).** Vercel shows the plan on the account's or team's Settings › Billing page.
+- **Fix.** If the account or team is on Pro, run again with `--plan pro`. If not, move to Pro or choose a hosted service. The walk does not work around it.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### E-8 · Exit 1 · a tool cannot be started
+
+- **Symptom.**
+
+  > The setup does not start this tool.
+  >
+  > A tool is started by its full path only, and that path was missing.
+  >
+  > A .cmd or .bat file is never started.
+  >
+  > The tool did not start. Check that it is installed.
+
+- **Message key.** `setup.unknownTool`, `setup.spawnNotAbsolute`, `setup.spawnShim`, `setup.spawnFailed`
+- **Where.** Any step that starts git, `gh`, npm, Node.js or the Vercel CLI.
+- **Cause.** The walk starts only known tools, by full path, without a shell, and never a `.cmd` or `.bat` file. The tool is not on PATH, exists only as a `.cmd` (an old install on Windows), or did not start.
+- **Check (read-only, never prints a secret).** On macOS and Linux `command -v git gh npm node`; on Windows `where.exe git gh npm node`. Each needs an `.exe` or an executable file.
+- **Fix.** Reinstall the tool with its official installer (E-1), open a new terminal and run the step again.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## GitHub: sign-in, repositories, author
+
+### G-1 · Exit 1 · no GitHub sign-in, or a scope is missing
+
+- **Symptom.**
+
+  > You are not signed in to GitHub. Run: gh auth login -h github.com -p https -s user:email --web. GitHub may ask for a code it sends by e-mail. At the end, answer no to „Authenticate Git with your GitHub credentials?”.
+  >
+  > The GitHub sign-in lacks this permission: {scopes}. Sign in again with gh auth login.
+
+- **Message key.** `setup.ghLoginMissing`, `setup.ghScopesMissing`
+- **Where.** The `signin` step.
+- **Cause.** `gh` is not signed in to github.com, or the sign-in lacks the `repo` or `user:email` scope.
+- **Check (read-only, never prints a secret).** `gh api user --jq .login` (the account) and `gh api -i user 2>/dev/null | grep -i x-oauth-scopes` (the scopes). Never print the token: `gh auth token` and `gh auth status -t` are off limits.
+- **Fix.** The person runs `gh auth login -h github.com -p https -s user:email --web` in their own terminal, approves it in the browser, and answers no to "Authenticate Git with your GitHub credentials?". Then run `signin` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### G-2 · Exit 1 · git does not push with the gh sign-in
+
+- **Symptom.**
+
+  > git does not push with the gh sign-in in this folder yet. Run the signin step again.
+  >
+  > The git credential helper could not be set in this folder.
+
+- **Message key.** `setup.credentialHelperMissing`, `setup.credentialHelperNotSet`
+- **Where.** The `signin` step.
+- **Cause.** `signin` sets git in this folder to use the `gh` sign-in (`credential.helper`), so pushes go with your account and nothing else on the machine changes. The setting is missing or could not be written.
+- **Check (read-only, never prints a secret).** `git config --local --get credential.helper`: `!gh auth git-credential`.
+- **Fix.** Run `signin` again. If it fails again, check that `.git/config` is writable.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### G-3 · Exit 1 · the clone's remotes are not right
+
+- **Symptom.**
+
+  > The clone has no origin remote. Clone the public repo again.
+  >
+  > The origin remote could not be renamed to upstream.
+  >
+  > The site repo could not be added as origin.
+  >
+  > The upstream remote is not the repo the clone came from. Rename it back, or clone the public repo again.
+
+- **Message key.** `setup.originMissing`, `setup.remoteRenameFailed`, `setup.remoteAddFailed`, `setup.upstreamWrong`
+- **Where.** The `repos` step.
+- **Cause.** `repos` renames the clone's original `origin` to `upstream` and adds your site repository as `origin`. The clone has no `origin`, the rename failed, or `upstream` does not point where the clone came from.
+- **Check (read-only, never prints a secret).** `git remote -v`: `upstream` is the public Studio repository, `origin` is your site repository.
+- **Fix.** If `upstream` is wrong, rename it back (`git remote rename`), or clone the public repository into a new folder and start there: the README's "1. Get the repository" gives the command. Not the ZIP (Code › Download ZIP): it has no git history and no `origin`. Then run `repos` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### G-4 · Exit 1 · the two private repositories are not right
+
+- **Symptom.**
+
+  > The repo {repo} cannot be reached. Run the repos step again.
+  >
+  > The repo {repo} is public. Make it private on GitHub (Settings, Danger Zone).
+  >
+  > The content repo {repo} has no commit yet. Add a README to it on GitHub, then run this again.
+
+- **Message key.** `setup.repoMissing`, `setup.repoNotPrivate`, `setup.contentRepoEmpty`
+- **Where.** The `repos` step.
+- **Cause.** The site repository or the content repository cannot be reached with the signed-in account, is public, or the content repository has no commit yet (the Studio cannot write into an empty one).
+- **Check (read-only, never prints a secret).** `gh repo view <owner>/<repo> --json visibility,isEmpty`: `PRIVATE`, and `isEmpty: false` for the content repository.
+- **Fix.** Create the repository on GitHub as private, make it private (Settings, Danger Zone), or add a README to the content repository. Then run `repos` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### G-5 · Exit 1 · the commits on GitHub are not in your name
+
+- **Symptom.**
+
+  > The git author could not be set in this folder.
+  >
+  > The git author's address is not one of your verified GitHub addresses. Run the author step again.
+  >
+  > The last commit on {branch} is not yours. Run the author step again.
+  >
+  > The commit failed. Check git's state, then run this again.
+  >
+  > The push to GitHub failed. Check the network and the sign-in, then run this again.
+
+- **Message key.** `setup.authorNotSet`, `setup.authorNotVerified`, `setup.headNotAuthored`, `setup.commitFailed`, `setup.pushFailed`
+- **Where.** The `author` step (`commitFailed` and `pushFailed` also in `site`).
+- **Cause.** Vercel deploys only a commit by the account's owner. `author` sets git in this folder to your name and a verified GitHub address of yours (or your noreply address), makes one empty commit on `main` and `dev`, and pushes it. One of these failed.
+- **Check (read-only, never prints a secret).** `git config --get user.email` (a verified GitHub address of yours or your `…@users.noreply.github.com`), `git log -1 --format=%ae main dev`, `git status`.
+- **Fix.** Run `author` again. If the push fails, check the network and the `signin` step (G-1, G-2).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### G-6 · Exit 1 · GitHub did not accept the request
+
+- **Symptom.**
+
+  > The gh command did not run. Run it again.
+  >
+  > GitHub refused the request ({code}). Check the permissions, then run this again.
+  >
+  > GitHub's answer could not be read. Run this again.
+
+- **Message key.** `setup.ghFailed`, `setup.ghApiFailed`, `setup.ghOutputUnreadable`
+- **Where.** Every step that calls GitHub.
+- **Cause.** The `gh` command did not run, GitHub answered with an error code (the message carries it: 401 the sign-in, 403 a permission, 404 the repository, 422 the request), or its answer could not be read.
+- **Check (read-only, never prints a secret).** `gh api user --jq .login` (the sign-in is alive) and GitHub's status page (githubstatus.com).
+- **Fix.** By the code: on 401 sign in again (G-1); on 403 or 404 check that your account reaches the repository; otherwise run the step again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Vercel: project, protection, deployment
+
+### V-1 · Exit 1 · no Vercel sign-in
+
+- **Symptom.**
+
+  > You are not signed in to Vercel. Run this in your own terminal: node scripts/setup/vercel-login.mjs, approve it in the browser, then say so.
+  >
+  > The Vercel sign-in did not finish. If you did not approve it in the browser quickly enough, the code expired. Run the command again and approve it on the page that opens right away.
+  >
+  > The Vercel CLI is still signed in. Run the command again in this folder. If that does not work either, TROUBLESHOOTING.md V-1 names the file to delete.
+
+- **Message key.** `setup.vercelLoginMissing`, `setup.vercelLoginNotFinished`, `setup.vercelLogoutNotFinished`
+- **Where.** The `vercel` step.
+- **Cause.** The pinned Vercel CLI is not signed in on this machine.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs vercel --check --lang en`.
+- **Fix.** The person runs `node scripts/setup/vercel-login.mjs` in their own terminal and approves it in the browser (Vercel may send a code by e-mail). It starts with `node`, so PowerShell's execution policy does not stop it, and it says whether the sign-in finished. If the code expired, they run it again and approve it right away. Claude never runs a `vercel` command itself. Then run `vercel` again. To sign out, run `node scripts/setup/vercel-login.mjs --logout`; if the CLI stays signed in after that, delete its sign-in file: `~/.local/share/com.vercel.cli/auth.json` on Linux, in a folder named `com.vercel.cli` on Windows and macOS (not measured yet).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-2 · Exit 1 · Vercel did not accept the request
+
+- **Symptom.**
+
+  > The Vercel CLI did not run. Run the step again.
+  >
+  > Vercel refused the request ({code}). Run the step again; if it stops again, check the project's settings.
+  >
+  > The Vercel step stopped. Run it again.
+  >
+  > Vercel's answer could not be read. Run the step again.
+
+- **Message key.** `setup.vercelCliFailed`, `setup.vercelApiFailed`, `setup.vercelFailed`, `setup.vercelOutputUnreadable`
+- **Where.** Every step that calls Vercel.
+- **Cause.** The Vercel CLI did not run, Vercel's API answered with an error code (the message carries it), or its answer could not be read. Common causes: an expired sign-in, a wrong Team ID, or the project is not in that account or team.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs vercel --check --lang en`, and Vercel's status page (vercel-status.com).
+- **Fix.** Run the step again. If it stops again, sign in again (`vercel login`) and check that the project is in the account or team that `--team` names (P-4).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-3 · Exit 1 · the project's region is not set
+
+- **Symptom.**
+
+  > The project's region is not set. Run the vercel step again.
+
+- **Message key.** `setup.regionNotSet`
+- **Where.** The `vercel` step.
+- **Cause.** The walk sets the given region on the project's functions; Vercel did not return that value, or it was changed since.
+- **Check (read-only, never prints a secret).** Vercel shows the region on the project's Settings › Functions page.
+- **Fix.** Run `vercel` again with `--region`.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-4 · Exit 4 · Deployment Protection was left on
+
+- **Symptom.**
+
+  > Deployment Protection is still on, so the step stops here. Turn it off in the project's settings (Settings, Deployment Protection), or use a hosted service.
+
+- **Message key.** `setup.protectionLeftOn`
+- **Where.** The `vercel` step and its check.
+- **Cause.** The Studio runs at the `dev` branch's address, which needs Deployment Protection off. The person did not say yes, or protection was switched back on since. The stop is on purpose.
+- **Check (read-only, never prints a secret).** Vercel's project Settings › Deployment Protection page.
+- **Fix.** Claude says what switching it off means (`setup.protectionNotice`); after a yes it runs `vercel` again with `--protection-off yes`. If the person does not want it off, a hosted service is the other way.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-5 · Exit 1 · the site repository's name is missing
+
+- **Symptom.**
+
+  > The site repo's name is missing. Run the repos step.
+
+- **Message key.** `setup.siteRepoMissing`
+- **Where.** The `vercel` step.
+- **Cause.** `repos` has not recorded the site repository yet, or the state file was deleted.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs resume --lang en`.
+- **Fix.** Run `repos`, then `vercel` again.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-6 · Exit 1 · Vercel did not start the deployment
+
+- **Symptom.**
+
+  > Vercel did not start the deployment. Check that the Vercel GitHub app can see the repo, then run this again.
+
+- **Message key.** `setup.deployNotFound`
+- **Where.** The `vercel` and `env` steps.
+- **Cause.** No deployment started after the push. Most often the Vercel GitHub app sees only selected repositories and this is not one of them, or the project is linked to another repository.
+- **Check (read-only, never prints a secret).** On GitHub: Settings › Applications › Vercel › Repository access. On Vercel: the project's Settings › Git page shows the linked repository.
+- **Fix.** Add the repository to the Vercel GitHub app's access (or link the project to it), then run the step again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-7 · Exit 1 · Vercel blocked the deployment because of the commit's author
+
+- **Symptom.**
+
+  > Vercel blocked the deployment because the commit's author is not the account's owner. Run the author step, then this one again.
+
+- **Message key.** `setup.deployBlocked`
+- **Where.** The `vercel` and `env` steps.
+- **Cause.** The latest commit's author is not the Vercel account's owner (the public repository's last commit is still on top, for example). Vercel does not deploy it.
+- **Check (read-only, never prints a secret).** `git log -1 --format=%ae main dev`: your address.
+- **Fix.** Run `author` (G-5), then this step again.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-8 · Exit 1 · the deployment failed or did not finish in time
+
+- **Symptom.**
+
+  > The deployment stopped with an error. Check the build log on Vercel, then run this again.
+  >
+  > The deployment was not ready in time. Run the step again.
+
+- **Message key.** `setup.deployFailed`, `setup.deployTimeout`
+- **Where.** The `vercel`, `env` and `site` steps, and the `renew-token` and `rotate` commands.
+- **Cause.** Vercel's build found an error (a missing env row or a file edited by hand, for example), or the deployment did not finish within the wait.
+- **Check (read-only, never prints a secret).** Vercel's project Deployments list: the latest deployment's state and its build log.
+- **Fix.** If the build shows an error, fix it (undo a hand edit; the `env` step adds a missing row), then run the step again. On a timeout, running it again is enough.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-9 · Exit 1 · the dev address or the public address is missing
+
+- **Symptom.**
+
+  > The dev branch's address was not found. Run the vercel step again.
+  >
+  > The dev branch's address does not point at the new deployment yet. Wait a minute, then run this again.
+  >
+  > The project has no vercel.app address yet. Check its Domains settings on Vercel.
+  >
+  > The dev address or the public address is not recorded yet. Run the vercel step.
+  >
+  > There is no ready dev deployment. Run the vercel step.
+  >
+  > The recorded Studio or site address is not the one Vercel shows now, so nothing is sent to it. Run the vercel step again; it records the addresses afresh.
+
+- **Message key.** `setup.devAliasMissing`, `setup.devAliasNotReady`, `setup.productionHostMissing`, `setup.vercelHostsMissing`, `setup.devDeploymentMissing`, `setup.hostsChanged`
+- **Where.** The `vercel` step, and every later step that sends to the addresses.
+- **Cause.** The Studio runs at the `dev` branch's address, the site at the project's vercel.app address. The `dev` branch has no ready deployment or address yet, the address still points at the old deployment, the project has no vercel.app address, or the recorded address is not the one Vercel shows now. The walk sends nothing to an address that differs.
+- **Check (read-only, never prints a secret).** Vercel's project Domains page and the Deployments list filtered to `dev`. `node scripts/setup/check-step.mjs vercel --check --lang en`.
+- **Fix.** Wait a minute, then run `vercel` again: it refreshes the addresses. If the project has no vercel.app address, add one on the Domains page.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-10 · Exit 1 · deleting the old dev deployments did not fully succeed
+
+- **Symptom.**
+
+  > Not every older dev deployment was removed. Run the step again.
+
+- **Message key.** `setup.pruneNotDone`
+- **Where.** The `vercel` and `env` steps, and the `renew-token` and `rotate` commands.
+- **Cause.** With Deployment Protection off every `dev` deployment's address is public, so the walk deletes the old ones after each new deployment. One deletion failed.
+- **Check (read-only, never prints a secret).** Vercel's Deployments list filtered to `dev`: no ready `dev` deployment may remain besides the latest.
+- **Fix.** Run the step again, or delete the old `dev` deployments by hand on Vercel.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### V-11 · Exit 1 · no Blob store is linked to the project
+
+- **Symptom.**
+
+  > No Blob store is bound to the project ({name} is missing). Bind a public Blob store on Vercel's Storage tab.
+
+- **Message key.** `setup.blobRowMissing`
+- **Where.** The `vercel` check.
+- **Cause.** Images go to the project's Vercel Blob store. No store is linked yet, so the `BLOB_READ_WRITE_TOKEN` row is missing.
+- **Check (read-only, never prints a secret).** Vercel's project Storage tab: a Blob store linked. Settings › Environment Variables lists `BLOB_READ_WRITE_TOKEN` (do not reveal its value).
+- **Fix.** Create and link a public Blob store on the project's Storage tab, then run `vercel` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Tokens, env rows, webhooks
+
+### K-1 · Exit 1 · an env row lacks an earlier step's data
+
+- **Symptom.**
+
+  > An earlier step's record is missing for the row {name}. Run resume.
+
+- **Message key.** `setup.envInputMissing`
+- **Where.** The `env` step, and the `renew-token` and `rotate` commands.
+- **Cause.** An env row's value is built from an earlier step's data (the content repository's name, the Studio's address), and the state file does not hold it.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs resume --lang en`.
+- **Fix.** Run `resume` and go on from the step it names.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-2 · Exit 1 · an env row is missing, doubled or wrong
+
+- **Symptom.**
+
+  > The row {name} did not show up on Vercel. Run the env step again.
+  >
+  > The row {name} is there twice ({target}). Remove one on Vercel's Environment Variables page.
+  >
+  > The row {name} has the wrong type. Remove it on Vercel and run the env step again.
+  >
+  > The check of {target} found a problem: {name} ({code}).
+
+- **Message key.** `setup.envRowMissing`, `setup.envRowDuplicated`, `setup.envRowTypeWrong`, `setup.selfhostFinding`
+- **Where.** The `env` check.
+- **Cause.** A row the walk wrote did not appear on Vercel, a row appears twice in one environment, a row's type is not the one it must have, or the self-host rules found an error in an environment (`selfhostFinding` names the row and the code).
+- **Check (read-only, never prints a secret).** Vercel's project Settings › Environment Variables, per environment (Production, Preview `dev`). Do not reveal any value. `node scripts/setup/check-step.mjs env --check --lang en`.
+- **Fix.** Delete the doubled or wrongly typed row on Vercel, then run `env` again: it writes what is missing.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-3 · Exit 1 · a secret row is missing or not Sensitive
+
+- **Symptom.**
+
+  > The row {name} ({target}) is not Sensitive. Remove it and add it again with Sensitive ticked.
+  >
+  > The row {name} ({target}) is missing.
+  >
+  > Some secret rows are missing or not Sensitive.
+
+- **Message key.** `setup.secretNotSensitive`, `setup.secretRowMissing`, `setup.secretRowsWrong`
+- **Where.** The `tokens` and `env` checks.
+- **Cause.** The rows of the content tokens and the generated secrets must be Sensitive, so Vercel never shows their value to anyone later. A row is missing, or it was added without Sensitive.
+- **Check (read-only, never prints a secret).** Vercel's Settings › Environment Variables: the Sensitive mark beside the row.
+- **Fix.** Delete the row that is not Sensitive and add it again with the Sensitive box ticked (`setup.sensitiveBox`). Copy the token straight from GitHub's page into Vercel's form, then clear the clipboard. Then run the step again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-4 · Exit 1 · the two content tokens are swapped
+
+- **Symptom.**
+
+  > Production holds the write token. Replace it with the read token in Vercel's env row (Sensitive), then run renew-token with --target production.
+  >
+  > Preview for dev holds the read token. Replace it with the write token in Vercel's env row (Sensitive), then run renew-token with --target preview.
+
+- **Message key.** `setup.writeTokenOnProduction`, `setup.readTokenOnPreview`
+- **Where.** The `env` check and the `renew-token` command.
+- **Cause.** The public site (Production) only reads, so it needs the read token; the Studio writes from the `dev` branch's Preview environment, so that needs the write token. The two are swapped. The walk sees it from the token probe and never reads the value.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs env --check --lang en`: it names which token sits in which environment.
+- **Fix.** Replace the token in that Vercel env row with the right one (Sensitive), then run `renew-token` with the named `--target`.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-5 · Exit 1 · a content token cannot read the content repository
+
+- **Symptom.**
+
+  > The {target} token cannot read the content repo ({code}). Make a new token for this repo only, put it in Vercel's row, then run renew-token.
+  >
+  > The {target} token probe did not pass ({code}). Run the env step again.
+
+- **Message key.** `setup.tokenUnusable`, `setup.probeFailed`
+- **Where.** The `env` check and the `renew-token` command.
+- **Cause.** After each deployment the walk tests whether the environment's token reads the content repository. The token expired, was revoked, is for another repository, or lacks contents read access (the message carries the code); or the probe itself did not run.
+- **Check (read-only, never prints a secret).** GitHub's Settings › Developer settings › Fine-grained tokens page: the token's expiry, repository and permissions.
+- **Fix.** Make a new fine-grained token for the content repository only (read, or read and write), put it into the Vercel row as Sensitive, then run `renew-token --target production|preview`. When it passes, revoke the old one.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-6 · Warning · the content tokens expire soon (a warning)
+
+- **Symptom.**
+
+  > The content tokens expire on {date}. Make new ones and run renew-token.
+
+- **Message key.** `setup.tokenExpirySoon`
+- **Where.** At the start of any step or `resume`, before the recorded expiry.
+- **Cause.** `tokens` recorded the tokens' expiry (one year by default, or `--token-expiry`), and it is near. After expiry the site cannot read its content and the Studio cannot write.
+- **Check (read-only, never prints a secret).** GitHub's Fine-grained tokens page: the two tokens' expiry.
+- **Fix.** Make a new token, edit the Vercel row (Sensitive), and run `renew-token --target production|preview`; when it passes, revoke the old one (K-5).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-7 · Exit 1 · a content repository webhook is missing, or its probe failed
+
+- **Symptom.**
+
+  > The {target} webhook is missing on the content repo. Run the env step again.
+  >
+  > GitHub did not deliver the test ping. Wait a minute, then run this again.
+  >
+  > The ping's answer could not be read. Run this again.
+
+- **Message key.** `setup.hookMissing`, `setup.pingNotDelivered`, `setup.deliveryUnreadable`
+- **Where.** The `env` step and `rotate --secret webhook`.
+- **Cause.** The content repository's two webhooks (the public site's and the Studio's) tell the site when content changed. One is missing, GitHub did not deliver the test ping, or the ping's answer could not be read.
+- **Check (read-only, never prints a secret).** GitHub's content repository Settings › Webhooks: two webhooks, the latest Recent Delivery green.
+- **Fix.** Wait a minute, then run `env` again: it adds a missing webhook and pings again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-8 · Exit 1 · a token reached the conversation
+
+- **Symptom.**
+
+  > This token reached the conversation, so it is not used. Revoke it on GitHub's token page and make a new one.
+
+- **Message key.** `setup.tokenPastedInChat`
+- **Where.** The Claude conversation, at any step.
+- **Cause.** What goes into the conversation stays part of it. A token pasted there is burnt.
+- **Check (read-only, never prints a secret).** Nothing to check: the token is burnt and is not used.
+- **Fix.** Revoke it on GitHub's token page, make a new one, and copy that straight from GitHub's page into Vercel's form (`setup.secretRule`). Then clear the clipboard.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Site, content, admin, Claude, go-live
+
+### O-1 · Exit 1 · the site's details do not make a valid descriptor
+
+- **Symptom.**
+
+  > The site's answers do not make a valid descriptor. Ask these again: {fields}.
+  >
+  > berlo.json cannot be read. Run the site step again.
+
+- **Message key.** `setup.descriptorInvalid`, `setup.descriptorUnreadable`
+- **Where.** The `site` step.
+- **Cause.** `site` writes the `berlo.json` descriptor from the person's answers (name, legal name, e-mail, phone, tax number, admin). An answer breaks its rules (the message names the fields), or the written `berlo.json` cannot be read.
+- **Check (read-only, never prints a secret).** `node -e "JSON.parse(require('fs').readFileSync('berlo.json','utf8'))"` (runs without an error).
+- **Fix.** Claude asks the named fields again and runs `site`.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-2 · Exit 1 · the site was not built with your own details
+
+- **Symptom.**
+
+  > Rendering the site (berlo:init) failed. Run the site step again.
+  >
+  > The brand images (berlo:arculat) were not made. Run the site step again.
+  >
+  > The site check found a problem ({script}). Run the site step again.
+  >
+  > {file} cannot be loaded. Run the site step again.
+  >
+  > {file} still holds sample text. Run the site step again with the company details.
+  >
+  > The site's canonical address is not the one the project serves. Run the site step again.
+  >
+  > The main and dev branches on GitHub are not at the local head. Run the site step again.
+
+- **Message key.** `setup.renderFailed`, `setup.brandFailed`, `setup.berloCheckFailed`, `setup.tenantModuleUnreadable`, `setup.sampleLeft`, `setup.siteUrlHostWrong`, `setup.branchesNotPushed`
+- **Where.** The `site` step.
+- **Cause.** `site` renders the site's own files (`src/tenant/`) from the descriptor, makes the brand images, runs the site's checks, and pushes `main` and `dev`. One of these failed, a file still holds sample text, the site's canonical address is not the project's, or the two branches on GitHub are not at the local state.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs site --check --lang en` and `git status --short`.
+- **Fix.** Run `site` again (with the company details when a sample is left). When `berloCheckFailed` names a script, its output says which file is wrong.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-3 · Exit 1 · the content store cannot be read, or is still empty
+
+- **Symptom.**
+
+  > A file of the content store cannot be read. Run this again.
+  >
+  > The content store has no site state yet. Run the seed step.
+  >
+  > The studio:admin command stopped. Check the network and the GitHub sign-in, then run this again.
+
+- **Message key.** `setup.storeFileUnreadable`, `setup.storeNotSeeded`, `setup.adminCommandFailed`
+- **Where.** The `seed`, `admin`, `connect` and `golive` steps.
+- **Cause.** The walk reads the site's state, the editors and the first connection from the content repository. A file cannot be read, `seed` has not filled the store yet, or the `studio:admin` command stopped (network or GitHub sign-in).
+- **Check (read-only, never prints a secret).** `gh api repos/<owner>/<content-repo>/contents --jq ".[].name"` (the store's files) and `gh api user --jq .login`.
+- **Fix.** If the store is empty, run `seed`. Otherwise check the network and the GitHub sign-in (G-1), then run the step again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-4 · Exit 1 · the invitation link did not open
+
+- **Symptom.**
+
+  > The invitation link could not be opened. Run the setup in the Code tab of Claude Desktop, where the browser opens.
+  >
+  > No browser opener was found on this machine. Run the setup in the Code tab of Claude Desktop.
+  >
+  > The browser could not be opened. Run the setup in the Code tab of Claude Desktop.
+
+- **Message key.** `setup.inviteNotOpened`, `setup.openerMissing`, `setup.openerFailed`
+- **Where.** The `admin` step.
+- **Cause.** The walk opens the invitation link in the machine's default browser and never shows it to Claude. This machine has no browser opener (a remote terminal, for example), or the browser did not open.
+- **Check (read-only, never prints a secret).** On macOS `command -v open`, on Linux `command -v xdg-open`; on Windows `start` always exists.
+- **Fix.** Run the setup in Claude Desktop's Code tab on your own machine, where the browser opens. If the link opened in the wrong browser, run `admin` again: the new link replaces the old one.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-5 · Exit 1 · no active admin yet, or the Studio does not answer
+
+- **Symptom.**
+
+  > There is no active admin yet. Open the invitation, set a password and sign in; if the link expired, run the admin step again.
+  >
+  > The Studio's sign-in page does not answer ({status}). Wait a minute, then run this again.
+
+- **Message key.** `setup.noActiveAdmin`, `setup.studioUnreachable`
+- **Where.** The `admin` check.
+- **Cause.** The first admin is active once they set a password through the invitation and signed in. That has not happened, the link expired (it is valid for 7 days), or the Studio's sign-in page did not answer 200 (the message carries the code).
+- **Check (read-only, never prints a secret).** Open the Studio's address (the `vercel` step's pass line names it) and its `/studio/belepes/` page.
+- **Fix.** Open the invitation, set a password and sign in. If the link expired, run `admin` again. If the Studio does not answer, wait a minute and look at the `dev` deployment (V-8, V-9).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-6 · Exit 1 · Claude has not connected to the Studio yet
+
+- **Symptom.**
+
+  > Claude has not connected to the Studio yet. Connect Claude to the Studio, then run this again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it under Organization settings › Connectors, and you connect on your own Connectors page.
+
+- **Message key.** `setup.notConnected`
+- **Where.** The `connect` check.
+- **Cause.** The Studio records Claude's first MCP connection. It has not happened: the connector is not added, or it has not been used yet.
+- **Check (read-only, never prints a secret).** Claude's Customize › Connectors lists the Studio's connector, at the Studio's address ending in `/api/studio/mcp/`.
+- **Fix.** Add the connector (Customize › Connectors › Add custom connector, "Use your own OAuth client", client id `aiplus-studio-claude`), sign in to claude.ai, then to the Studio, use it once, and run `connect` again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it (Organization settings › Connectors; labels last checked on 2026-11-30), and you connect on your own Connectors page. If the connector is added but its connection fails, see M-1.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### O-7 · Exit 1 · the site is not live yet, or does not answer with its own title
+
+- **Symptom.**
+
+  > The site is not live yet. In the Studio, fill in the company details, make the first page, fix what the go-live check shows, and go live.
+  >
+  > The public site does not answer with the site's title ({status}). Wait a minute, then run this again.
+
+- **Message key.** `setup.notLive`, `setup.siteNotServing`
+- **Where.** The `golive` check.
+- **Cause.** The site is live once it went live in the Studio (group L: the go-live check names every finding) and its public address answers 200 with a title holding the site's name. Go-live has not happened, or the public address shows something else (the message carries the code).
+- **Check (read-only, never prints a secret).** The Studio's Go live panel (what it still lists), and the public address in a browser.
+- **Fix.** In the Studio, fill in the company details, make the first page, fix the findings (L-1 to L-10), and go live. If the address does not show the site afterwards, wait a minute and run again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## The `studio:admin` command: content store, first admin, password
+
+### A-1 · Exit 2 · the command line is incomplete or contradictory
+
+- **Symptom.**
+
+  > Give the content store's access in an env file: --env-file <file>. The file holds the STUDIO_CONTENT_BACKEND row and the rows that go with it (for git: the repo, the branch and the GitHub token).
+  >
+  > --store-env and --env-file cannot be used together: the store's access comes either from the environment or from the file. Leave one out and run it again.
+  >
+  > The {command} command needs: {option}.
+  >
+  > --invite belongs to the first-admin command only, and --studio-host to first-admin --invite, invite-editor and restore-editor. Nothing changed.
+  >
+  > The value of --studio-host is not a host name. Give the host only, without https:// or a path, for example studio.example.com. Nothing changed.
+
+- **Message key.** `studioAdmin.envFileNeeded`, `studioAdmin.storeEnvWithEnvFile`, `studioAdmin.missingOption`, `studioAdmin.inviteOnlyFirstAdmin`, `studioAdmin.studioHostInvalid`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The store's access comes either from an env file (`--env-file`) or from the environment (`--store-env`, which the setup walk uses), and from exactly one. A required flag is missing, or `--invite` went to a command other than `first-admin`, or `--studio-host` to a command that opens no invitation (`first-admin --invite`, `invite-editor`, `restore-editor`).
+- **Check (read-only, never prints a secret).** The message names the missing or wrong flag; the header of `scripts/studio-admin.mjs` lists the commands.
+- **Fix.** Run it again with the right flags. `--studio-host` is the host name only, without `https://` or a path. Started from the setup walk, run the step again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-2 · Exit 2 · a secret reached the command line
+
+- **Symptom.**
+
+  > The value of {flag} cannot be given on the command line: other users of the machine see it, and it lands in the shell history. The store's access goes into the --env-file file, and the command asks for the password itself. Treat what you just typed as leaked.
+  >
+  > Value {index} on the command line looks like a token. A token cannot be given on the command line: other users of the machine see it, and it lands in the shell history. Nothing changed. Treat this token as leaked: revoke it on GitHub and make a new one.
+
+- **Message key.** `studioAdmin.secretOnArgv`, `studioAdmin.tokenOnArgv`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The store's access, a token or a password came as a command-line argument. Other users of the machine can see a command line, and it lands in the shell history, so the command stops and changes nothing.
+- **Check (read-only, never prints a secret).** Nothing to check: what reached the command line counts as leaked.
+- **Fix.** Revoke a token on GitHub and make a new one; put the access into a 0600 env file (`--env-file`). The command asks for the password itself, with hidden input. Remove it from the shell history if it stayed there.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-3 · Exit 2 · the env file or the environment's access is unusable
+
+- **Symptom.**
+
+  > The env file cannot be used: {reason}. Nothing changed.
+  >
+  > The store access passed in the environment cannot be used: {reason}. Nothing changed. Run the setup step again; it passes the right values.
+  >
+  > the file does not exist
+  >
+  > the file is a symbolic link, which is never followed
+  >
+  > the file is not owned by your user
+  >
+  > it is not a regular file
+  >
+  > it cannot be opened
+  >
+  > a line in it is not NAME=value
+  >
+  > its token looks like a placeholder, not a real key
+
+- **Message key.** `studioAdmin.envFileUnusable`, `studioAdmin.storeEnvUnusable`, `studioAdmin.reason_absent`, `studioAdmin.reason_symlink`, `studioAdmin.reason_owner`, `studioAdmin.reason_not-a-file`, `studioAdmin.reason_unreadable`, `studioAdmin.reason_shape`, `studioAdmin.reason_placeholder`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The command reads the access only from a checked place: an existing regular file you own, not a symbolic link, with `NAME=value` lines and a real (not sample) token. The message names the reason; started from the setup walk, the environment's values are wrong.
+- **Check (read-only, never prints a secret).** `ls -l <env file>` (you own it, `-rw-------`, not a link), and `grep -c "=" <env file>`. Never print the values.
+- **Fix.** Fix the named reason (create the file, replace the link with the real file, set the owner and mode 0600, rewrite the lines, put in a real token), then run again. Started from the setup walk, run the step again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-4 · Warning · the env file's permissions were tightened (a warning)
+
+- **Symptom.**
+
+  > Other users of this machine could read the env file ({oldMode}). Its mode is now 0600.
+
+- **Message key.** `studioAdmin.envFileWidened`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** Other users of the machine could read the env file. The command tightened it to 0600 and went on.
+- **Check (read-only, never prints a secret).** `ls -l <env file>`: `-rw-------`.
+- **Fix.** If anyone else works on the machine, treat the token as seen: revoke it and make a new one.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-5 · Exit 2 · the content store's settings are incomplete or point to the wrong place
+
+- **Symptom.**
+
+  > The content store's settings in the env file are incomplete or wrong: {detail}
+  >
+  > STUDIO_CONTENT_DIR points at the repo's content/ folder. That is a generated mirror the deployment does not read. Point at a clone of the content repo.
+
+- **Message key.** `studioAdmin.storeConfig`, `studioAdmin.mirrorRefused`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** In the env file `STUDIO_CONTENT_BACKEND` is not `git` or `file`, a row that belongs to it is missing (for git the repository, the branch and the token; for file `STUDIO_CONTENT_DIR`), or `STUDIO_CONTENT_DIR` points at the repository's `content/` folder, which is only a generated mirror.
+- **Check (read-only, never prints a secret).** `grep -o "^[A-Z_]*=" <env file>`: the rows' names, without values.
+- **Fix.** Add the named row, or point at a clone of the content repository, then run again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-6 · Exit 1 · the content store cannot be reached
+
+- **Symptom.**
+
+  > The content store could not be reached; nothing changed. Check the network and the token's permissions, then run it again.
+
+- **Message key.** `studioAdmin.storeFailed`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The network or GitHub did not answer, or the token does not reach the content repository (expired, revoked, for another repository, too few permissions). Nothing changed.
+- **Check (read-only, never prints a secret).** `gh api repos/<owner>/<content-repo> --jq .full_name` with your own sign-in, and the token's expiry and repository on GitHub's Fine-grained tokens page.
+- **Fix.** Check the network, and if the token is the cause make a new one (K-5). Then run again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-7 · Exit 4 · the content repository is empty
+
+- **Symptom.**
+
+  > The content repo's "{branch}" branch has no commit yet. Add a README to it on GitHub (Add a README), then run this again.
+
+- **Message key.** `studioAdmin.emptyRepo`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The content repository's branch has no commit yet, and the store cannot write into an empty repository.
+- **Check (read-only, never prints a secret).** `gh repo view <owner>/<content-repo> --json isEmpty`: `true`.
+- **Fix.** Create a README on GitHub (Add a README), then run again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-8 · Exit 2 · the site's languages are unknown, or no page exists for them
+
+- **Symptom.**
+
+  > The site's languages are not known. Give them as --locales hu,en, or fill in the "locales" field of berlo.json.
+  >
+  > The starting content has no page for {locales}, so nothing was written.
+
+- **Message key.** `studioAdmin.noLocales`, `studioAdmin.noPages`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** `seed-content` takes the site's languages from the `locales` field of `berlo.json` or from `--locales`, and the starter content needs a page for each. Neither is given, or no page exists for a given language.
+- **Check (read-only, never prints a secret).** `node -e "console.log(require('./berlo.json').locales)"`.
+- **Fix.** Give the languages (`--locales hu,en`) or fill in the `locales` field of `berlo.json`; the starter content brings Hungarian and English pages.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-9 · Exit 4 · the content store is already filled
+
+- **Symptom.**
+
+  > The content store already holds a site state (oldal.json), so nothing was written. A seeded store does not need seeding again.
+
+- **Message key.** `studioAdmin.seedExists`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The store already holds a site state (`oldal.json`). `seed-content` never overwrites a filled store, so nothing is lost. The refusal is on purpose.
+- **Check (read-only, never prints a secret).** `gh api repos/<owner>/<content-repo>/contents/oldal.json --jq .path`.
+- **Fix.** Nothing to do: the store is ready. The setup walk counts it as a passed `seed` step.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-10 · Exit 4 · an editor list exists, or the invitation went to another address
+
+- **Symptom.**
+
+  > This store already has an editor list, so no new admin was created and nothing changed. To set an existing editor's password: npm run studio:admin -- jelszo --env-file <file> --email <address>
+  >
+  > This store already has an invited admin with another e-mail address, so no new invitation was issued and nothing changed. Run it again with the address the first invitation went to.
+
+- **Message key.** `studioAdmin.editorsExist`, `studioAdmin.inviteOtherEditor`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** A first admin can be added only to an empty editor list. If a list exists, or an invited admin with another address is in it, the command changes nothing. The refusal is on purpose.
+- **Check (read-only, never prints a secret).** The Studio's editor list, or `gh api repos/<owner>/<content-repo>/contents/editors.json --jq .path`.
+- **Fix.** The `jelszo` command sets an existing editor's password. For a new invitation, run again with the address the first one went to.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-11 · Exit 2 · the password does not match, is empty or weak
+
+- **Symptom.**
+
+  > The two passwords differ. Nothing changed.
+  >
+  > No password on the input. Nothing changed.
+  >
+  > The password is not strong enough; nothing changed:
+
+- **Message key.** `studioAdmin.passwordMismatch`, `studioAdmin.passwordEmpty`, `studioAdmin.passwordWeak`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The two passwords typed differ, no password came on the input, or it does not meet the strength rule (the message lists what is missing). Nothing changed.
+- **Check (read-only, never prints a secret).** Nothing to check; never print the password.
+- **Fix.** Run again and type the same strong password twice. The invitation path (`first-admin --invite`) asks for it in the browser instead.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-12 · Exit 1 · the invitation was made, but the browser did not open
+
+- **Symptom.**
+
+  > The invitation is ready (valid until {expires}), but the browser could not be opened, and the link is not printed, for safety. Run the setup in Claude Code, in the Code tab of Claude Desktop, where the browser opens. Running it again issues a new link and ends this one.
+
+- **Message key.** `studioAdmin.inviteOpenerFailed`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** For safety the invitation link opens only in the browser and is never printed. The browser could not be opened on this machine (O-4).
+- **Check (read-only, never prints a secret).** On macOS `command -v open`, on Linux `command -v xdg-open`.
+- **Fix.** Run the setup in Claude Desktop's Code tab on your own machine. Running again gives a new link and ends the current one.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since the own line's admin commands (before v0.11.0)
+
+### A-13 · Exit 2 · an unknown command or flag
+
+- **Symptom.**
+
+  > Value {index} on the command line is not a known flag, or is one value too many, so nothing changed. The commands and their flags:
+  >
+  > That command is not known, so nothing changed. The commands and their flags:
+
+- **Message key.** `studioAdmin.flagUnknown`, `studioAdmin.commandUnknown`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The command's name or a flag is mistyped, or a value has no flag (for example two words after `--email`). The message gives only the position and never repeats what was typed, since it could be a secret. The help follows it.
+- **Check (read-only, never prints a secret).** `npm run studio:admin -- --help` lists the commands and their flags.
+- **Fix.** Fix the value at the named position as the help shows, and run it again. Started from the setup walk, run the step again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** with this text since v0.11.3; before it the same refusal showed in Hungarian text outside the catalogue
+
+### A-14 · Exit 2 · no editor with this address
+
+- **Symptom.**
+
+  > This store has no editor with the given e-mail address ({store}). Check the address's spelling and run it again. Nothing changed.
+
+- **Message key.** `studioAdmin.editorNotFound`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The `jelszo`, `kulcs`, `kulcs-vissza`, `revoke-editor` or `restore-editor` command found no editor for the given e-mail address in this store. Letter case does not matter. It does not even ask for a password then, so nobody types one for a mistyped address.
+- **Check (read-only, never prints a secret).** The message names the store. Check that the env file points at the right store. In a clone of the content store, `jq -r '.editors[].email' editors.json` prints only the editors' addresses; never copy the whole file into the conversation, since it holds password hashes.
+- **Fix.** Run it again with the right address or the right env file. If the store has no editor yet, run `first-admin` first.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** with this text since v0.11.3; before it the same refusal showed in Hungarian text outside the catalogue
+
+### A-15 · Exit 4 · the editor's access is revoked
+
+- **Symptom.**
+
+  > Editor {id}'s access is revoked, so it gets no password. If the person needs to work again, restore-editor gives them a new invitation, where they set a new password. Nothing changed.
+  >
+  > Editor {id}'s access is revoked, so it gets no key. If the person needs to work again, restore them first with restore-editor. Nothing changed.
+
+- **Message key.** `studioAdmin.editorRevokedNoPassword`, `studioAdmin.editorRevokedNoKey`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The editor's record has the `revoked` status. The record stays for the audit trail, but it can get no password and no agent key, since its sign-in and its calls would fail anyway. The `revoke-editor` command revokes an editor (before v0.11.6 only a hand edit of the store did).
+- **Check (read-only, never prints a secret).** In a clone of the content store: `jq -r '.editors[] | [.id, .status] | @tsv' editors.json`.
+- **Fix.** If the person needs to work again: `npm run studio:admin -- restore-editor --env-file <file> --email <address> --studio-host <host>`. They get a new invitation and set a new password there; their old password, sessions and keys do not come back. The `kulcs` command gives an agent key after that.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** with this text since v0.11.3; before it the same refusal showed in Hungarian text outside the catalogue
+
+### A-16 · Exit 2 · a key command's value is wrong
+
+- **Symptom.**
+
+  > --nap takes a whole number from 1 to {max}. Nothing changed.
+  >
+  > Editor {id} has no live key with the given id. Nothing changed.
+
+- **Message key.** `studioAdmin.keyDaysInvalid`, `studioAdmin.noLiveKeyWithId`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** The `kulcs` command's `--nap` value is not a whole number from 1 to 30, or the `kulcs-vissza` command's `--id` matches no live key of the editor (a mistyped id, or the key is already revoked).
+- **Check (read-only, never prints a secret).** In a clone of the content store, `jq -r '.editors[] | select(.email == "<address>") | .secrets[] | select(.revokedAt == null) | .id' editors.json` prints only the live keys' ids, never their hashes.
+- **Fix.** Run it again with a `--nap` value from 1 to 30, or the right `--id`. Without `--id` every live key of the editor is revoked.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** with this text since v0.11.3; before it the same refusal showed in Hungarian text outside the catalogue
+
+### A-17 · Exit 2 · the role's value is wrong, or it went to the wrong command
+
+- **Symptom.**
+
+  > The value of --role can be one of: {roles}. Nothing changed.
+  >
+  > --role belongs to the invite-editor command only. Nothing changed.
+
+- **Message key.** `studioAdmin.roleInvalid`, `studioAdmin.roleOnlyInviteEditor`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** `--role` belongs to `invite-editor` only, and it can only be one of the Studio's roles: `admin`, `publikalo`, `szerkeszto`, `olvaso`. Left out, it is `szerkeszto`.
+- **Check (read-only, never prints a secret).** `npm run studio:admin -- --help` lists the commands and their flags.
+- **Fix.** Run it again with one of the listed roles, or without `--role`.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since v0.11.6
+
+### A-18 · Exit 4 · the editor's status does not fit the command
+
+- **Symptom.**
+
+  > This store already has an editor with this address ({id}), active or revoked, so no invitation was made. The jelszo command sets a password, and restore-editor brings a revoked editor back. Nothing changed.
+  >
+  > Editor {id}'s access is not revoked, so there is nothing to restore. For a forgotten password use the jelszo command. Nothing changed.
+
+- **Message key.** `studioAdmin.editorExists`, `studioAdmin.editorNotRevoked`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** `invite-editor` invites only a new or still invited address: it never invites an active or revoked editor again, since the record stays for the audit trail. `restore-editor` restores only a revoked editor. The refusal is on purpose; nothing changed.
+- **Check (read-only, never prints a secret).** In a clone of the content store: `jq -r '.editors[] | [.id, .email, .status] | @tsv' editors.json`.
+- **Fix.** For an active editor's forgotten password use `jelszo`; for a revoked editor use `restore-editor`.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since v0.11.6
+
+### A-19 · Exit 4 · the last active admin cannot be revoked
+
+- **Symptom.**
+
+  > {id} is the site's only active administrator. Revoking it would leave nobody to manage the editors, so the command does not revoke it. Invite another admin first (invite-editor --role admin) and let them accept. Nothing changed.
+
+- **Message key.** `studioAdmin.lastActiveAdmin`
+- **Where.** The `npm run studio:admin` command (`seed-content`, `first-admin`, `jelszo`, `kulcs`, `kulcs-vissza`, `invite-editor`, `revoke-editor`, `restore-editor`), and the setup walk's `seed` and `admin` steps, which run it.
+- **Cause.** `revoke-editor` never revokes the site's only active admin, since nobody could manage the editors in the Studio after it. The refusal is on purpose; nothing changed.
+- **Check (read-only, never prints a secret).** In a clone of the content store: `jq -r '.editors[] | select(.role == "admin" and .status == "active") | .id' editors.json`.
+- **Fix.** Invite another admin first (`invite-editor --role admin`), wait until they set their password, then run the revocation again.
+- **Who.** whoever runs the command (the site's owner or the operator)
+- **Since / fixed in.** since v0.11.6
+
+## What looks like a fault
+
+### B-1 · No error message · the article is published, but the public address shows the construction page
+
+- **Symptom.**
+
+  The Studio says the article is published, yet every address of the public site shows the construction page.
+
+- **Where.** The public site, in a new site's first days.
+- **Cause.** The site as a whole is not live yet. `seed` starts it as under construction, and until someone presses „Élesítem az oldalt” (go live) in the Studio, the public address shows only that page, however many pages or articles are published.
+- **Check (read-only, never prints a secret).** The Studio's Go live panel: while it still lists findings, the site is not live.
+- **Fix.** Fix the panel's findings (group L) and go live.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since self-install
+
+### B-2 · No error message · after a password change Claude cannot reach the Studio
+
+- **Symptom.**
+
+  Claude's Studio tools fail, or Claude asks to reconnect, right after a password change.
+
+- **Where.** Claude (Desktop, Cowork, claude.ai) with the Studio connector.
+- **Cause.** Changing the password (in the Studio or with `studio:admin -- jelszo`) revokes all of the editor's earlier Claude access on purpose, so access gained with a leaked password ends too.
+- **Check (read-only, never prints a secret).** The Studio connector in Claude's Customize › Connectors.
+- **Fix.** Disconnect and connect the connector again, sign in with the new password, and approve.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's OAuth connection (working as designed)
+
+### B-3 · No error message · the Cowork side pane asks to sign in again
+
+- **Symptom.**
+
+  The Studio is signed in in the browser, yet Claude's side pane shows the sign-in page.
+
+- **Where.** Claude Desktop's Cowork side pane.
+- **Cause.** The side pane keeps its own cookies and does not see the browser's sign-in.
+- **Check (read-only, never prints a secret).** Nothing to check.
+- **Fix.** Sign in in the pane too. Type the password into the pane's field yourself; do not ask Claude to.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Cowork side pane
+
+### B-4 · No error message · after go-live the sitemap is empty or old
+
+- **Symptom.**
+
+  The site is live, yet `/sitemap.xml` shows an empty list or an old state.
+
+- **Where.** The public site's `/sitemap.xml`.
+- **Cause.** In older releases Vercel did not refresh the sitemap's cached copy after a publish.
+- **Check (read-only, never prints a secret).** `curl -sI https://<site>/sitemap.xml | grep -i age`: around 10 seconds on the fixed release.
+- **Fix.** Update to v0.10.47 or later: since then the sitemap is built per request with a 10-second cache.
+- **Who.** the site's owner or the operator
+- **Since / fixed in.** fixed in v0.10.47
+
+## The Studio editor door (error codes)
+
+### D-1 · No error message · no page editor is open
+
+- **Symptom.**
+
+  Claude says it cannot work on the page because no editor is open.
+
+- **Error code.** `nincs_szerkeszto`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** No page is open in the Studio, another page is open, or the page editor has not finished loading.
+- **Check (read-only, never prints a secret).** Look at which page is open in the Studio: its name is in the editor's header.
+- **Fix.** Open the page you want in the Studio, wait until it loads, and ask Claude to try again.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-2 · No error message · the block, field or card named is not on the page
+
+- **Symptom.**
+
+  Claude tried to change a block, a field or a corner card and was told it does not exist or cannot be edited.
+
+- **Error code.** `ismeretlen_blokk`, `ismeretlen_mezo`, `nem_szerkesztheto_mezo`, `ismeretlen_kartya`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** Claude worked from an older state (the page was rearranged meanwhile), mistyped the identifier, or aimed at a field that is not text (an image path, for example). For an unknown card the reply lists the ones to choose from. The page did not change.
+- **Check (read-only, never prints a secret).** Ask Claude to read the page again (`window.itStudio.allapot()`): it only reads, and lists the page's blocks and fields.
+- **Fix.** Claude reads the page again and retries with the fresh block and field identifiers. An image is changed with the image tool, not as a text field.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-3 · No error message · the call is malformed, or the operation cannot be done here
+
+- **Symptom.**
+
+  Claude reports that the editor refused its request, and the reply names what is wrong with the call.
+
+- **Error code.** `rossz_argumentum`, `nem_tamogatott`, `nem_szerializalhato`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** Claude sent data of the wrong shape, asked for an operation that cannot be built in this situation, or the reply could not be passed back. This is a fault of Claude or the editor plugin, not of the content. The page did not change.
+- **Check (read-only, never prints a secret).** Read the reply's `uzenet` field: it names the wrong part.
+- **Fix.** Claude fixes the call as the message says. If the same call fails again, ask for help with the message's text; updating the editor plugin may help.
+- **Who.** Claude; if that does not help, support
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-4 · No error message · this block type is not allowed on this page
+
+- **Symptom.**
+
+  Claude tried to add a block, and the editor said this type is not allowed here.
+
+- **Error code.** `nem_engedett_blokktipus`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** The page's template lists which blocks may go on it, and the type asked for is not on the list or has no sample. The page did not change.
+- **Check (read-only, never prints a secret).** Ask Claude to read the page again (`window.itStudio.allapot()`): it only reads, and lists the page's blocks and fields.
+- **Fix.** Choose one of the blocks the page allows. If the page really needs a new block type, that is a change to the template, which belongs to the operator.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-5 · No error message · the page's structure can only be changed in the base language
+
+- **Symptom.**
+
+  Claude tried to add, delete or move a block or card on a page in another language, and the editor refused.
+
+- **Error code.** `szerkezet_zarolva`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** The blocks' order and number are the same in every language, and saving the base-language (Hungarian) page aligns the others. On a page in another language only the text can be edited.
+- **Check (read-only, never prints a secret).** Look at the editor's header to see which language of the page is open.
+- **Fix.** Open the page's Hungarian version, make the structural change there, save, then translate the new text in the other languages.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since per-language editing
+
+### D-6 · No error message · the save failed
+
+- **Symptom.**
+
+  Claude says it could not save the change, and quotes the server's sentence.
+
+- **Error code.** `mentes_sikertelen`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** The server did not accept the save: the content failed a check, or the content store (the GitHub repository) was not reachable. The reason is in the reply's `uzenet` field.
+- **Check (read-only, never prints a secret).** Read the message. If it is about reachability, look at GitHub's status page (githubstatus.com).
+- **Fix.** Fix what the message names and save again. If the store was unreachable, wait a few minutes and try again; the change stays in the editor meanwhile.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-7 · No error message · there is nothing to publish or discard
+
+- **Symptom.**
+
+  Claude tried to publish or discard a change and was told the page has no draft.
+
+- **Error code.** `nincs_draft`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** The page has no saved change that is not yet published: it was published already, or never saved.
+- **Check (read-only, never prints a secret).** The Studio's page list marks which pages have a draft.
+- **Fix.** If the change is still in the editor, save it first. If it is published already, there is nothing to do.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since page drafts
+
+### D-8 · No error message · the new page has no place in the menu
+
+- **Symptom.**
+
+  The page did not go live: Claude reports that the page must be placed in the menu first.
+
+- **Error code.** `menu_hely_kell`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** No menu item points at the page and it is not marked as a campaign exception, so after going live nobody would find it. The go-live did not run.
+- **Check (read-only, never prints a secret).** Look at the Studio's Menu tab to see whether the page is there.
+- **Fix.** Give it a place in the menu, or mark it as a campaign page if it is meant to stay out of the menu. Then Claude makes a new plan, and you go live again.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.16.0
+
+### D-9 · No error message · the page's address (path) cannot be used
+
+- **Symptom.**
+
+  Claude tried to create or rename a page, and the editor refused the path.
+
+- **Error code.** `ervenytelen_ut`
+- **Where.** The Studio editor (in Claude's side pane or in the browser): Claude works through the page editor's door (`window.itStudio`) and gets the code in the reply's `hiba` field.
+- **Cause.** The path is malformed, already taken, clashes with one of the site's built-in pages, or the page named does not exist. The reply says which. Nothing changed.
+- **Check (read-only, never prints a secret).** Read the message and look at the Studio's page list.
+- **Fix.** Choose another path in lower case without accents, or edit the existing page.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since page creation
+
+### D-10 · No error message · the editor lacks the right for this
+
+- **Symptom.**
+
+  Claude says the sign-in is valid but a right for the operation is missing, and names it.
+
+- **Error code.** `nincs_jogosultsag`
+- **Where.** The Studio editor, Claude's Studio tools and the Studio pane: wherever an operation needs a right.
+- **Cause.** The signed-in editor's role does not allow the operation (only the site's owner may publish, for example). Retrying does not help. The Claude connection's machine identity never publishes: a person always does.
+- **Check (read-only, never prints a secret).** The Studio's Editors list shows the roles, or, in a clone of the content repository: `jq -r '.editors[] | [.email, .role] | @tsv' editors.json`.
+- **Fix.** Ask the site's owner to do the operation or to give a larger role. Publishing is pressed by the person in the Studio, not by Claude.
+- **Who.** the site's owner
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-11 · No error message · the subscription has expired: retired code
+
+- **Symptom.**
+
+  Claude or an older log mentions the `elofizetes_lejart` code.
+
+- **Error code.** `elofizetes_lejart`
+- **Where.** The Studio editor, Claude's Studio tools and the Studio pane.
+- **Cause.** Since 2026-11-30 the Studio no longer locks editing because of a subscription, and no path produces this code. If it still shows up, an older Studio or editor plugin is running.
+- **Check (read-only, never prints a secret).** Check the Studio's and the editor plugin's version.
+- **Fix.** Update the Studio and the editor plugin to the latest release. An old log line needs nothing.
+- **Who.** the site's owner
+- **Since / fixed in.** since the editor door 1.17.0, retired in 1.25.0
+
+### D-12 · No error message · going live and discarding a new appearance are the person's steps, not Claude's
+
+- **Symptom.**
+
+  Claude prepared the go-live plan but says it cannot apply it, and names the button in the Studio.
+
+- **Error code.** `szemely_teszi_elesre`, `szemely_veti_el`
+- **Where.** The Studio editor and Claude's Studio tools, when an operation would change the live site.
+- **Cause.** This is by design: what changes the live site is approved by the person in the Studio. Claude prepares and shows the plan; the person presses the button.
+- **Check (read-only, never prints a secret).** Look at the plan and the button's name in Claude's reply.
+- **Fix.** Open the panel named in the Studio, review the plan, and press the button (for example „Élesítés”, „Publikálás…” or „Elvetem az új kinézetet…”).
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the editor door 1.18.0
+
+### D-13 · No error message · someone else changed the page meanwhile
+
+- **Symptom.**
+
+  Claude says the save clashed: someone else changed the page meanwhile.
+
+- **Error code.** `konfliktus`
+- **Where.** The Studio editor, Claude's Studio tools and the Studio pane, wherever content is saved.
+- **Cause.** The same document was saved from two places: another editor, another Claude conversation or another browser tab. The second save did not overwrite the first.
+- **Check (read-only, never prints a secret).** Ask Claude to read the page again (`window.itStudio.allapot()`): it only reads, and lists the page's blocks and fields.
+- **Fix.** Claude reads the page again, you both look at the other change, and Claude applies its own on top of the fresh version. It must not resend blindly, which would overwrite the other work.
+- **Who.** Claude, with the Studio's editor
+- **Since / fixed in.** since the editor door 1.0.0
+
+### D-14 · No error message · the go-live time cannot be used
+
+- **Symptom.**
+
+  Claude or the Studio pane says that the scheduled go-live time has passed, is too close, or is more than a year ahead.
+
+- **Error code.** `idopont_mult`, `idopont_tul_messze`
+- **Where.** The scheduled go-live of a page or an article: Claude's plan and the Studio pane's „Időzítve…” button.
+- **Cause.** The time must be at least one minute later than now and at most 366 days later. If the plan was approved after its time, the time had passed by then. Nothing was written; the page or the article is unchanged.
+- **Check (read-only, never prints a secret).** Check the time in the reply, in Budapest time.
+- **Fix.** Pick a new time, or go live now with the „Élesítés” button.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the scheduled go-live
+
+## Claude's Studio tools and the Studio API (error codes)
+
+### M-1 · No error message · the Claude connection's sign-in is not valid
+
+- **Symptom.**
+
+  Claude's Studio tools fail, or Claude asks to reconnect.
+
+- **Error code.** `unauthenticated`, `invalid_grant`, `unsupported_grant_type`, `unsupported_challenge_method`, `invalid_request`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The request carries no valid sign-in: the connector's sign-in expired, or the editor's password was changed or their access revoked meanwhile (which invalidates earlier Claude connections on purpose). The other codes are faults in the OAuth exchange between the connector and the Studio.
+- **Check (read-only, never prints a secret).** Look at the Studio connector in Claude's Customize › Connectors.
+- **Fix.** Disconnect and connect the Studio connector again in Claude (Customize › Connectors: Disconnect, then Connect), sign in and approve.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's OAuth connection
+
+### M-2 · No error message · the sign-in is valid but a right is missing
+
+- **Symptom.**
+
+  Claude says the sign-in is fine but the operation needs a right it lacks, and names it.
+
+- **Error code.** `missing_capability`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The role of the editor behind the connector's sign-in does not allow the operation. The same case as D-10.
+- **Check (read-only, never prints a secret).** The Studio's Editors list shows the roles.
+- **Fix.** Ask the site's owner to do it or to give a larger role.
+- **Who.** the site's owner
+- **Since / fixed in.** since the Studio's MCP connector
+
+### M-3 · No error message · the request is malformed
+
+- **Symptom.**
+
+  The Studio API or a tool answers that the request is not of the expected shape, too large, or names nothing that exists.
+
+- **Error code.** `bad_request`, `not_found`, `method_not_allowed`, `rossz_keres`, `json_kell`, `tul_nagy`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The caller sent a wrong path, a wrong method or a malformed body, or referred to an identifier that does not exist. This is a fault of the caller (Claude, the plugin or a script), not of the content.
+- **Check (read-only, never prints a secret).** Read the reply's `message` and `nextStep` fields: they name the wrong part and what to do. These refusals write nothing to the store.
+- **Fix.** The caller fixes the request as the message says. If a Studio button gives it, reload the page; if it persists, ask for help with the message's text.
+- **Who.** Claude; if that does not help, support
+- **Since / fixed in.** since the Studio's MCP connector
+
+### M-4 · No error message · this service is not available on this installation
+
+- **Symptom.**
+
+  Claude says a Studio service (logo upload, design analysis, the plugin version or issuing sign-ins, for example) is not available here.
+
+- **Error code.** `service_unavailable`, `not_configured`, `server_error`, `no_plugin_repo`, `analysis_refused`, `analysis_unavailable`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The setting the service needs is missing on this installation, or the service behind it is not answering. On a self-installed site some operator services are off on purpose.
+- **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs env --check` lists which setting is missing (its name only, never a value).
+- **Fix.** If the setting is needed, add it to the Vercel project's environment variables and redeploy. If the service is only briefly down, try again in a few minutes.
+- **Who.** the site's owner or the operator
+- **Since / fixed in.** since the Studio's MCP connector
+
+### M-5 · No error message · too many requests in a short time
+
+- **Symptom.**
+
+  The Studio answers that too many requests came from this address in a short time.
+
+- **Error code.** `rate_limited`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The Studio slows down too frequent requests from one address, so that a runaway loop or an attack cannot load it.
+- **Check (read-only, never prints a secret).** Nothing to check: the brake releases by itself.
+- **Fix.** Wait a minute and try again. If Claude keeps repeating the same call, ask it to stop.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since the Studio's MCP connector
+
+### M-6 · No error message · the article is not found, exists already, or cannot be written
+
+- **Symptom.**
+
+  Claude tried to read, create or write an article and the Studio answered that there is no such article, one exists already, the slug is malformed, or the write failed.
+
+- **Error code.** `unknown_article`, `unknown_part`, `article_exists`, `invalid_slug`, `iras_sikertelen`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The slug (the article address's path part) is mistyped or taken, the part asked for does not exist, or the content store did not accept the write.
+- **Check (read-only, never prints a secret).** The Studio's Articles list shows the existing articles and their slugs.
+- **Fix.** Claude uses the existing slug, or picks a new one in lower case without accents. After a failed write, wait a few minutes and try again.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since article editing
+
+### M-7 · No error message · the article's text block cannot be written this way
+
+- **Symptom.**
+
+  Claude tried to rewrite an article's block and the Studio refused: no such block, the text holds a blank line or a `#` heading, or it touched an image.
+
+- **Error code.** `unknown_block`, `blank_line`, `empty_text`, `h1_heading`, `image_block`, `image_text`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** Rules protect the blocks: a block is one paragraph (a blank line would split it), empty text does not delete, the page renders the article title as H1, and an image cannot be added or rewritten by writing text.
+- **Check (read-only, never prints a secret).** Read the reply's `message` and `nextStep` fields: they name the wrong part and what to do. These refusals write nothing to the store.
+- **Fix.** Claude reads the article again and rewrites the block by the rule: one paragraph, a `##` or deeper heading, the image tool for images.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since article editing
+
+### M-8 · No error message · the page is not found, cannot be read, or cannot be created
+
+- **Symptom.**
+
+  Claude tried to read or create a page and was told the page or language does not exist, the page's document is damaged, or creating it failed.
+
+- **Error code.** `nincs_lap`, `no_such_page`, `ismeretlen_nyelv`, `hibas_dokumentum`, `page_create_failed`, `template_create_failed`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The path or the language code is mistyped, the page's document in the store cannot be read (after a manual edit, for example), or creating it failed a check.
+- **Check (read-only, never prints a secret).** The Studio's page list shows the existing pages; `npm run check:pages` checks the store's pages and only reads.
+- **Fix.** Claude uses a path and language from the list. For a damaged document, ask for help with the check's output.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since page reading and page creation
+
+### M-9 · No error message · the page's language version cannot be created
+
+- **Symptom.**
+
+  Claude tried to create a language version of a page and the Studio refused.
+
+- **Error code.** `ervenytelen-keres`, `foglalt-valtozat`, `nincs-jog`, `nincs-lap`, `utkozes`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The request is incomplete, the version exists already, the editor lacks the right, the base page does not exist, or the version's path clashes with an existing page. The message says which.
+- **Check (read-only, never prints a secret).** Read the reply's `message` and `nextStep` fields: they name the wrong part and what to do. These refusals write nothing to the store.
+- **Fix.** Fix what the message names: edit the existing version, or choose another path on a clash.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since language versions
+
+### M-10 · No error message · the plan waits for confirmation, or went stale meanwhile
+
+- **Symptom.**
+
+  Claude shows a plan and says it needs confirmation, or that the plan has gone stale since.
+
+- **Error code.** `terv-megerositest-var`, `elavult-terv`, `terv_elavult`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** Operations that touch several pages or the live site run in two steps: a plan first, then applying it by its identifier. If the content changed meanwhile, the old plan cannot be applied.
+- **Check (read-only, never prints a secret).** Look at the plan and the pages it touches in Claude's reply.
+- **Fix.** Review the plan and, if it is right, tell Claude to apply it. For a stale plan, ask for a new one.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since two-step operations
+
+### M-11 · No error message · the image cannot be uploaded or placed on the page
+
+- **Symptom.**
+
+  Claude tried to upload an image or put one on a page and the Studio refused: it is missing, too large, an unsupported type, its size cannot be read, or the page has no such image slot.
+
+- **Error code.** `kep_kell`, `kep_vagy_kepek`, `bad_base64`, `too_large`, `unsupported_type`, `bad_url`, `meret_ismeretlen`, `no_such_slot`, `draft_conflict`
+- **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
+- **Cause.** The Studio takes PNG, JPEG, GIF, WebP and AVIF (not SVG), up to the size limit, and the bytes decide the type. The page's template gives the image slots. If someone saved a draft of the page meanwhile, the image is not placed.
+- **Check (read-only, never prints a secret).** Read the reply's `message` and `nextStep` fields: they name the wrong part and what to do. These refusals write nothing to the store.
+- **Fix.** Use a supported, smaller image; Claude picks the slot after reading the page again; on a clash it reads the page again first.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since image upload
+
+### M-12 · No error message · the social image cannot be drawn
+
+- **Symptom.**
+
+  The „Kép rajzolása” button or Claude reports that the post's image was not made: the text does not fit, the font did not load, or the font lacks a character.
+
+- **Error code.** `betu_nem_toltheto`, `hianyzo_betu`, `rajzolas_sikertelen`, `szoveg_nem_fer`, `tul_sok_dia`, `hatterkep_formatum`
+- **Where.** The Studio's social-post image drawing (the Social tab, and Claude's image tool).
+- **Cause.** The slide's title or text is too long for the chosen size, the site's font cannot be loaded now, the font lacks a character, or the video has more slides or a background of a size the platform does not take. Nothing was written.
+- **Check (read-only, never prints a secret).** The message names the slide and the wrong part.
+- **Fix.** Shorten the named slide's text, replace the missing character, or choose another image size. If the font failed to load, try again in a few minutes.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since social images
+
+### M-13 · No error message · the brand kit cannot be saved or put live
+
+- **Symptom.**
+
+  Claude tried to upload, save or put live the logo or the brand kit, and the Studio refused.
+
+- **Error code.** `bad_ticket`, `nem_svg`, `nincs_viewbox`, `svg_tiltott`, `ervenytelen_keszlet`, `nincs_keszlet`, `lekepezes_ketseges`, `marka_munka_fut`, `kinezet_fut`, `kinezet_elonezeten`, `nincs_elonezeten`
+- **Where.** The Studio's Brand tab and Claude's brand tools.
+- **Cause.** The logo is not a clean SVG (no `viewBox`, or a forbidden element such as a script), the upload ticket expired, the kit is incomplete or ambiguous, a brand or look job is already running, or nothing on the preview can be put live. Nothing was written.
+- **Check (read-only, never prints a secret).** The Brand tab shows the kit and the preview's state; the message names the reason.
+- **Fix.** Clean the SVG (a viewBox, no script) and upload it again, wait for the running job to end, or put a version on the preview first.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the brand kit
+
+### M-14 · No error message · uploading or reading the design failed
+
+- **Symptom.**
+
+  Claude or the Design tab reports that the uploaded design package cannot be accepted, or that the version or file asked for is not there.
+
+- **Error code.** `no_design_page`, `not_a_zip`, `too_many_files`, `unsafe_path`, `conflict`, `ticket_used`, `artifact_layout`, `bad_blob_manifest`, `bad_canvas`, `missing_blob`, `missing_board`, `not_in_whitelist`, `no_such_version`, `no_such_file`, `not_text`
+- **Where.** The Studio's Design tab and Claude's design tools.
+- **Cause.** The package is not a ZIP, holds too many files or a disallowed path, a Claude Design artifact package is incomplete (the files must be in `project/`), the upload ticket was used already, or the version or file asked for is not stored. Nothing was written.
+- **Check (read-only, never prints a secret).** The message names the wrong file or version; the Design tab lists the stored versions.
+- **Fix.** Export the design again as one ZIP with the described layout and upload it with a new ticket, or choose a stored version.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since design upload
+
+### M-15 · No error message · the design job does not start, or the answer to its step is not accepted
+
+- **Symptom.**
+
+  Claude reports that the design job cannot start, or that the Studio refused the files sent for a step of the job.
+
+- **Error code.** `design_not_buildable`, `ervenytelen_id`, `job_running`, `no_job`, `no_pack`, `pack_done`, `pack_mismatch`, `no_such_batch`, `no_such_part`, `not_an_output`, `duplicate_file`, `empty_content`, `file_too_large`, `answer_too_large`, `batch_and_file`, `nothing_received`, `nothing_to_submit`
+- **Where.** The Studio's Design tab and Claude's design-job tools.
+- **Cause.** The analysis says no page can be built from the design, a job is already running, there is no job or waiting step, or the answer sent does not fit the step (a wrong batch or part, a file not asked for, repeated, empty or too long, or nothing received). Nothing was written.
+- **Check (read-only, never prints a secret).** The Design tab shows the job's state and the waiting step; the message names the wrong file.
+- **Fix.** Claude fetches the waiting step again and sends exactly the files asked for, batch by batch. If the analysis says the design cannot be built, change the design.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since design jobs
+
+### M-16 · No error message · the Search Console data cannot be read
+
+- **Symptom.**
+
+  Claude says it cannot show the Google Search Console data now, and names what to do.
+
+- **Error code.** `nincs_bekapcsolva`, `nem_erheto_el`, `kotes_nem_igazolt`, `nincs_ellenorzo_kod`, `nincs_hozzaferes`
+- **Where.** Claude's Search Console tool (search performance).
+- **Cause.** The Search Console connection is off on this installation, the reader service did not answer, the site has not proved it belongs here, it has no verification code, or the service account has no access to the property.
+- **Check (read-only, never prints a secret).** The reply's `nextStep` field says what to do in that state.
+- **Fix.** Follow the `nextStep` sentence. Turning it on and granting access is the operator's job; if it was unreachable, try again in a few minutes.
+- **Who.** the operator or the site's owner
+- **Since / fixed in.** since the Search Console connection
+
+### M-17 · No error message · a field of the social post is wrong
+
+- **Symptom.**
+
+  Claude tried to create or change a post and the Studio refused because a field is empty, malformed or does not fit the platform.
+
+- **Error code.** `ures_szoveg`, `ures_cim`, `ures_kepek`, `ures_valtozas`, `cim_kell`, `yt_cim_kell`, `csak_youtube`, `ismeretlen_platform`, `mas_platform`, `ido_mult`, `tul_sok_kep`, `ismetlodo_kep`, `kep_nem_talalhato`, `alt_hossz`, `alt_ismeretlen_kep`, `ervenytelen_alt`, `ervenytelen_cel`, `ervenytelen_cimke`, `ervenytelen_fajta`, `ervenytelen_formatum`, `ervenytelen_hashtag`, `ervenytelen_ido`, `ervenytelen_kampany`, `ervenytelen_kategoria`, `ervenytelen_kep`, `ervenytelen_lathatosag`, `ervenytelen_permalink`, `ervenytelen_post_id`, `ervenytelen_video`, `ervenytelen_visszajelzes`
+- **Where.** The Studio's Social tab and Claude's social-post tools.
+- **Cause.** Rules guard the post's fields: non-empty text and title, a known platform and YouTube category, a time in the future that exists in Budapest, one-word hashtags, tags without commas, alt text for images on the post, and a target that is a path of the site. Nothing was written.
+- **Check (read-only, never prints a secret).** The message names the wrong field and, where it matters, how many items are wrong.
+- **Fix.** Fix the named field and send the post again.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since social posts
+
+### M-18 · No error message · the post's state does not allow the operation
+
+- **Symptom.**
+
+  Claude says this cannot be done with the post now: it was discarded, is already a draft, is already sent, is not approved yet, or this is the person's own step.
+
+- **Error code.** `elvetett`, `mar_piszkozat`, `mar_letezik`, `kikuldve`, `mar_kikuldve`, `nincs_kikuldve`, `nincs_jovahagyva`, `nem_kikuldheto`, `csak_ember`
+- **Where.** The Studio's Social tab and Claude's social-post tools.
+- **Cause.** Every post moves along a line of states (draft, approved, sent), and an operation works only in the right state. Undoing a send is the Studio administrator's own step. Nothing was written.
+- **Check (read-only, never prints a secret).** The Social tab shows the post's state.
+- **Fix.** Choose the operation that fits the state: approval first, then download or sending. The administrator undoes a send in the Studio.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since social posts
+
+### M-19 · No error message · the post's check blocks the approval
+
+- **Symptom.**
+
+  The post cannot be approved: the Studio names the blocking finding next to it.
+
+- **Error code.** `atiras-kert`, `szovegszabaly`, `szoveg-hossz`, `hashtag-szam`, `ido-elmult`, `ido-ablak`, `kep-hianyzik`, `kep-szam`, `kep-darab`, `kep-formatum`, `kep-arany`, `demo-jeloles`, `demo-kep`, `demo-kep-feltoltott`, `yt-cim-hianyzik`, `yt-cim-hossz`, `yt-cimke-hossz`, `yt-tiltott-jel`, `yt-video-hianyzik`, `yt-kep-arany`, `yt-kep-meret`, `yt-ido-lathatosag`
+- **Where.** The Studio's Social tab (the post's check) and Claude's social-post tools.
+- **Cause.** The post breaks a rule of the platform or of the company: too long a text or title, too many hashtags or images, a wrong image ratio or size, a time past or outside the platform's scheduling window, a missing image or video, a forbidden character, a copy rule, a demo company's missing label, or the editor asked for a rewrite. The first blocking finding's code is the reply's `error`.
+- **Check (read-only, never prints a secret).** On the Social tab the post's check lists every finding.
+- **Fix.** Fix the findings until the check is clean, then approve again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since social posts
+
+### M-20 · No error message · the public search found nothing
+
+- **Symptom.**
+
+  The site's public MCP search answers that the curated content has no hit.
+
+- **Error code.** `nincs-talalat`
+- **Where.** The site's public MCP endpoint (`/api/mcp`), which any AI assistant may ask.
+- **Cause.** The term is not in the public, published content. This is not a fault: the server says it does not know rather than invent an answer.
+- **Check (read-only, never prints a secret).** Search for the term on the site.
+- **Fix.** Try a broader keyword. If the content should be there, write and publish it in the Studio.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the public MCP endpoint
+
+### M-21 · No error message · measurement cannot be turned on without a privacy notice
+
+- **Symptom.**
+
+  Measurement (analytics, for example) cannot be turned on while the site has no published privacy notice.
+
+- **Error code.** `privacy_notice_missing`
+- **Where.** The Studio's Integrations setting and Claude's integration tool.
+- **Cause.** Measurement may touch personal data, so the Studio turns it on only when the site has a published privacy notice. Nothing was written.
+- **Check (read-only, never prints a secret).** Check whether a privacy notice is published at one of these paths: /adatkezeles, /adatkezelesi-tajekoztato, /adatvedelem or /jogi.
+- **Fix.** Write and publish the privacy notice, then turn measurement on again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since integrations
+
+### M-22 · No error message · a page's earlier versions cannot be reached
+
+- **Symptom.**
+
+  Claude answers that this site's earlier versions cannot be reached, because its content is not in a Git store.
+
+- **Error code.** `nincs_elozmeny_tar`
+- **Where.** Claude's page history tools (`studio_get_page_history`, `studio_restore_page_version`).
+- **Cause.** The versions are kept by the content's Git store. A local content store written to files (on a developer machine) keeps no history. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to list another page's versions too: if the answer is the same, the site's content is in local files, not in a Git store.
+- **Fix.** On a live site, self-hosted or hosted, the Git-backed store is the default, and the versions are there. With a local store this function does not work.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the page history
+
+### M-23 · No error message · the earlier version cannot be restored today
+
+- **Symptom.**
+
+  Claude answers that the chosen earlier version cannot be restored on today's site.
+
+- **Error code.** `regi_valtozat_ervenytelen`
+- **Where.** Claude's page history tools (`studio_restore_page_version`, and `studio_get_page_history` for one version's differences).
+- **Cause.** The version holds a block or setting the site no longer has, so it would fail today's check. The draft and the live site did not change.
+- **Check (read-only, never prints a secret).** Ask Claude to show the version's differences (`studio_get_page_history` with the version id).
+- **Fix.** Choose a newer version, or ask Claude to rewrite the old text into today's blocks.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the page history
+
+### M-24 · No error message · the image's alt text cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the image's alt text is too long, empty, or only the file name.
+
+- **Error code.** `kep_alt_ervenytelen`
+- **Where.** Claude's image list tool (`studio_set_image_alt`).
+- **Cause.** The alt text describes the image for a visitor who cannot see it and for search engines, so it needs a short sentence, not the file name. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to show the image's current alt texts (`studio_list_images`).
+- **Fix.** Say in one sentence what the image shows, and ask Claude to save that.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the image list
+
+### M-25 · No error message · a link's target cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the link cannot be saved, and names the field and the reason.
+
+- **Error code.** `link_ervenytelen`
+- **Where.** Saving a page in the Studio after a card's, a button's or a list item's link was changed.
+- **Cause.** The save checks every changed link: the target page, article or file must exist, and only a site path, https://, mailto: or tel: is allowed. Links already stored are not checked. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to list the page's links and the broken ones (`audit_links`).
+- **Fix.** Give an existing page, or create the target page first and then change the link.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since link editing
+
+### M-26 · No error message · a map cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the map cannot be saved, and names the field and the reason.
+
+- **Error code.** `embed_ervenytelen`
+- **Where.** Saving a page in the Studio after an embed code was put into a map block.
+- **Cause.** The save lets in only a Google Maps or OpenStreetMap map with an https:// address, and keeps only the map's address from the pasted code. Another address, an incomplete one or code without an address cannot be saved. Nothing was written.
+- **Check (read-only, never prints a secret).** Open the map in Google Maps or OpenStreetMap, and check that you copied the embed code from under Share.
+- **Fix.** Google Maps: Share, then Embed a map, then Copy HTML. OpenStreetMap: Share, then HTML. Give Claude the whole code.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since map embeds
+
+### M-27 · No error message · an article's tags cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the tags cannot be saved, and names the reason.
+
+- **Error code.** `invalid_tags`
+- **Where.** Creating an article with tags, or rewriting an article's tags.
+- **Cause.** An article takes at most 8 tags, a tag at most 40 characters, with no # and no line break. If one tag breaks this, none of the list is written. Nothing was written.
+- **Check (read-only, never prints a secret).** The answer names which rule the list broke, and which tag.
+- **Fix.** Ask Claude to shorten or merge the tags and send the whole list again. The site structure shows the tags already in use; reuse those.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since article tags
+
+### M-28 · No error message · a redirect cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the redirect list cannot be saved, and names the row and the reason.
+
+- **Error code.** `redirect_from_unservable`
+- **Where.** The site frame's redirects from old addresses, writing the redirects.list field.
+- **Cause.** A row would never take effect: the old address is a live page now, the site itself uses it for a code page or as a reserved prefix, or the address starts with a language code. A new address that starts with a language code lands here too. No row of the list was written.
+- **Check (read-only, never prints a secret).** The answer names the row and the reason. Reading the site frame (get_site_frame) shows the saved list.
+- **Fix.** For a live page, hide or archive the page first, then ask Claude to save the list again. For a language code, write the address without it and give the language separately. The site's own addresses cannot be redirected: leave that row out.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since redirects
+
+### M-29 · No error message · the named snapshot cannot be found
+
+- **Symptom.**
+
+  Claude answers that the site has no snapshot with that id.
+
+- **Error code.** `snapshot_not_found`
+- **Where.** Claude's site snapshot tools (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Cause.** The restore works with the snapshot id, and there is no snapshot with that id. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to list the snapshots (`studio_list_site_snapshots`).
+- **Fix.** Pick the snapshot from the list by its name, and ask for the restore again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since site snapshots
+
+### M-30 · No error message · the snapshot name is not accepted
+
+- **Symptom.**
+
+  Claude answers that the snapshot name is empty, too long, or spans several lines.
+
+- **Error code.** `snapshot_name_invalid`
+- **Where.** Claude's site snapshot tools (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Cause.** A snapshot name is 1–80 characters on one line. Nothing was written.
+- **Check (read-only, never prints a secret).** Count the name's characters and check it has no line break.
+- **Fix.** Give a short name, for example “before Christmas”, and ask for the snapshot again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since site snapshots
+
+### M-31 · No error message · the snapshot's content can no longer be read
+
+- **Symptom.**
+
+  Claude answers that the snapshot's content cannot be read from the content store, so it cannot be restored.
+
+- **Error code.** `snapshot_unreachable`
+- **Where.** Claude's site snapshot tools (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Cause.** The snapshot points at an earlier state of the content store, and that state can no longer be reached, for example because the store's history was rewritten by hand. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to try another, newer snapshot.
+- **Fix.** Choose a newer snapshot, or tell the site's operator, who can recover the state from the store's history by hand.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since site snapshots
+
+### M-32 · No error message · the restore would touch too many documents
+
+- **Symptom.**
+
+  Claude answers that the restore would change too many documents at once.
+
+- **Error code.** `snapshot_too_large`
+- **Where.** Claude's site snapshot tools (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Cause.** One restore changes at most 100 documents in one step, because it reads and checks every document inside one request. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude how many documents would change (the answer names it).
+- **Fix.** The site's operator does a restore this large by hand. For a smaller change, single pages can come back from their earlier versions.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since site snapshots
+
+### M-33 · No error message · one of the snapshot's documents is no longer valid
+
+- **Symptom.**
+
+  Claude answers that one of the snapshot's documents is no longer valid on today's site, and names it.
+
+- **Error code.** `snapshot_invalid_document`
+- **Where.** Claude's site snapshot tools (`studio_create_site_snapshot`, `studio_list_site_snapshots`, `studio_restore_site_snapshot`).
+- **Cause.** The restore checks every document before it writes anything. The named document holds a block or field the site no longer has. Nothing was written, and the live site did not change.
+- **Check (read-only, never prints a secret).** Ask Claude to show the differences of the page's earlier version (`studio_get_page_history`).
+- **Fix.** Choose a newer snapshot, or ask Claude to rewrite the old text into today's blocks.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since site snapshots
+
+### M-34 · No error message · a skill's supplement cannot be saved
+
+- **Symptom.**
+
+  Claude answers that the skill's supplement cannot be saved, and names the reason.
+
+- **Error code.** `ervenytelen-skill`, `nincs-valtozas`, `tiltott-karakter`, `tul-hosszu`, `tul-sok-kiegeszites`
+- **Where.** Claude's supplement tool (`studio_set_skill_supplement`), or reading the rules with a skill name (`szabalyok`).
+- **Cause.** The skill's name has the wrong form, the text is longer than 2,000 characters or holds a control character, the same text is saved already, or 40 skills have a supplement already. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to show the skill's current supplement (`szabalyok`, with the skill's name).
+- **Fix.** Fix what the answer names: shorten the text, or remove a supplement you no longer need with an empty text. If the text is saved already, there is nothing to do.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since skill supplements
+
+## The Studio pane's actions (error codes)
+
+### U-1 · No error message · a check blocks the go-live
+
+- **Symptom.**
+
+  The Studio's Go live panel does not go live, and lists the blocking findings.
+
+- **Error code.** `blokkolva`
+- **Where.** The Studio's Go live panel, the „Élesítem az oldalt” button.
+- **Cause.** The site failed a check before going live (see group L). The go-live did not run; nothing changed.
+- **Check (read-only, never prints a secret).** The Go live panel lists the findings.
+- **Fix.** Fix the blocking findings as group L's entries say, and press the button again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Go live panel
+
+### U-2 · No error message · the company-details suggestion changed meanwhile
+
+- **Symptom.**
+
+  The Studio says the company-details suggestion has changed since you looked at it, and did not apply it.
+
+- **Error code.** `javaslat_valtozott`
+- **Where.** The Studio's Company details panel, accepting or dismissing a suggestion.
+- **Cause.** While you looked at the suggestion, Claude or another editor changed it. The Studio does not apply what you did not see.
+- **Check (read-only, never prints a secret).** Reload the panel: the fresh suggestion shows.
+- **Fix.** Review the fresh suggestion and decide again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since company-details suggestions
+
+### U-3 · No error message · only an admin can invite
+
+- **Symptom.**
+
+  The Studio says only an admin can invite an editor, and no link was made.
+
+- **Error code.** `not_allowed`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** The signed-in editor is not an admin, or the request came from Claude, not from the Studio pane. Only an admin makes an invitation, in the pane, because the link gives a sign-in. Nothing was written.
+- **Check (read-only, never prints a secret).** Check who is signed in to the Studio, and with which role.
+- **Fix.** Ask one of the site's admins to invite the colleague.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-4 · No error message · the invitation's details are wrong
+
+- **Symptom.**
+
+  The Studio says the name, the e-mail address or the role is not right, and no link was made.
+
+- **Error code.** `invalid_name`, `invalid_email`, `invalid_role`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** The name is empty or too long, the e-mail address is not an address, or the role is not one of the four. Nothing was written.
+- **Check (read-only, never prints a secret).** The pane names the wrong field.
+- **Fix.** Fix the field and press the button again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-5 · No error message · an editor with this address exists
+
+- **Symptom.**
+
+  The Studio says an editor with this e-mail address already exists, and no new invitation was made.
+
+- **Error code.** `editor_exists`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** The colleague is already an active editor, or their access was revoked earlier. The pane does not invite a revoked editor again. Nothing was written.
+- **Check (read-only, never prints a secret).** Find the address in the editor list and look at its status.
+- **Fix.** An active editor needs no invitation. Restoring a revoked editor is done by the Studio's provider.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-6 · No error message · this editor has no open invitation
+
+- **Symptom.**
+
+  The Studio says the editor is not found, or is no longer in the invited state.
+
+- **Error code.** `not_invited`, `unknown_editor`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** Meanwhile the colleague redeemed the invitation, or another admin revoked it. Nothing was written.
+- **Check (read-only, never prints a secret).** Reload the pane: the list shows the current state.
+- **Fix.** If the colleague is already active, there is nothing to do. If they were revoked, follow U-5.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-7 · No error message · the last admin cannot be revoked
+
+- **Symptom.**
+
+  The Studio says the site's last active admin cannot be revoked.
+
+- **Error code.** `last_active_admin`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** A site always needs an admin, or nobody could manage its editors. Nothing changed.
+- **Check (read-only, never prints a secret).** Check in the list whether there is another active admin.
+- **Fix.** Ask the Studio's provider to add another admin, and once they have signed in, revoke the old one.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-8 · No error message · too many open invitations
+
+- **Symptom.**
+
+  The Studio says there are too many open invitations, and no new link was made.
+
+- **Error code.** `too_many_invitations`
+- **Where.** The Studio's Editors section: making an invitation link, the „Új link” or the „Visszavonás…” button.
+- **Cause.** A site holds at most 20 invited editors who have not signed in yet. An expired invitation counts too, and its place is not freed by itself. Nothing was written.
+- **Check (read-only, never prints a secret).** Look at the invited editors in the list who have not signed in yet.
+- **Fix.** Revoke the invitations no longer needed, expired ones included, with the „Visszavonás…” button, and try again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-9 · No error message · an admin cannot be invited from the pane
+
+- **Symptom.**
+
+  The Studio says no admin invitation link is made in the pane.
+
+- **Error code.** `admin_not_from_pane`
+- **Where.** The Studio's Editors section: making an invitation link with the admin role, or „Új link” on an invited admin's row.
+- **Cause.** An admin link gives full access, managing the editors included. Claude can drive the pane too, so such a link is not made there. Nothing was written.
+- **Check (read-only, never prints a secret).** Check which role you chose, or which row's „Új link” you pressed.
+- **Fix.** You can invite an editor, a publisher or a reader in the pane. The Studio's provider adds a second admin.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since inviting a colleague
+
+### U-10 · No error message · the password does not match, no link was made
+
+- **Symptom.**
+
+  The Studio says the password does not match, and no invitation link was made.
+
+- **Error code.** `wrong_password`
+- **Where.** The Studio's Editors section: confirming an invitation link or „Új link” with your own password.
+- **Cause.** An invitation link is made only with the signed-in admin's own password, because Claude can drive the pane too. After a few wrong tries the Studio refuses every try for a few minutes, the right one too. Nothing was written.
+- **Check (read-only, never prints a secret).** Check that you typed your own sign-in password, not your colleague's.
+- **Fix.** Type your own password again. After several wrong tries, wait five minutes and try again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the invitation asks for the password
+
+### U-11 · No error message · you have no password, no link was made
+
+- **Symptom.**
+
+  The Studio says you have no password yet, so no invitation link can be made.
+
+- **Error code.** `password_required`
+- **Where.** The Studio's Editors section: confirming an invitation link or „Új link”.
+- **Cause.** An invitation link needs a password, and you have signed in with a sign-in link so far, with no password set. Nothing was written.
+- **Check (read-only, never prints a secret).** Check whether you can sign in with a password on the sign-in page.
+- **Fix.** Ask the Studio's provider to set a password for you, then try again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the invitation asks for the password
+
+## Sign-in and invitation (error codes)
+
+### J-1 · No error message · the sign-in link cannot be used
+
+- **Symptom.**
+
+  > The link does not contain a sign-in token. Request a new one below.
+  >
+  > This sign-in link is not valid — it has expired, or you have already used it. Request a new one below.
+
+- **Message key.** `studio.signIn.error.hianyzo-token`, `studio.signIn.error.ervenytelen-link`
+- **Error code.** `hianyzo-token`, `ervenytelen-link`
+- **Where.** The Studio's sign-in page (`/studio/belepes`): the redirect's `hiba` parameter carries the code, and the page shows a sentence for it.
+- **Cause.** The link has no sign-in token, or it expired or was used already: a link works once and for a short time.
+- **Check (read-only, never prints a secret).** Nothing to check: a link cannot be reused.
+- **Fix.** Ask for a new link on the sign-in page and open that one, ideally in the same browser.
+- **Who.** the person signing in
+- **Since / fixed in.** since the Studio's sign-in page
+
+### J-2 · No error message · cannot sign in with the details given
+
+- **Symptom.**
+
+  > We cannot sign you in with these details.
+
+- **Message key.** `studio.signIn.error.nincs-belepes`
+- **Error code.** `nincs-belepes`
+- **Where.** The Studio's sign-in page (`/studio/belepes`): the redirect's `hiba` parameter carries the code, and the page shows a sentence for it.
+- **Cause.** It covers four causes on purpose: an unknown address, revoked access, an editor with no password, or a wrong password. If the page told them apart, it would reveal who has access.
+- **Check (read-only, never prints a secret).** The site's owner can check the address's state in a clone of the content repository: `jq -r '.editors[] | [.email, .status] | @tsv' editors.json`.
+- **Fix.** Check the address and the password. If you do not know the password, or your access was revoked, ask the site's owner for a new invitation.
+- **Who.** the person signing in; if that does not help, the site's owner
+- **Since / fixed in.** since password sign-in
+
+### J-3 · No error message · the address or the password is missing
+
+- **Symptom.**
+
+  > Enter both the address and the password.
+
+- **Message key.** `studio.signIn.error.hianyzo-mezo`
+- **Error code.** `hianyzo-mezo`
+- **Where.** The Studio's sign-in page (`/studio/belepes`): the redirect's `hiba` parameter carries the code, and the page shows a sentence for it.
+- **Cause.** The sign-in form was sent with an empty field.
+- **Check (read-only, never prints a secret).** Nothing to check.
+- **Fix.** Fill in both fields and sign in again.
+- **Who.** the person signing in
+- **Since / fixed in.** since password sign-in
+
+### J-4 · No error message · the invitation link is not valid
+
+- **Symptom.**
+
+  > The invitation link is invalid or expired — request a new one.
+
+- **Message key.** `studio.invite.error.ervenytelen`
+- **Error code.** `ervenytelen`
+- **Where.** The invitation page (the invitation link): the redirect's `hiba` parameter carries the code.
+- **Cause.** The invitation is unknown, expired, used already, or its link is damaged. One code covers all of them on purpose.
+- **Check (read-only, never prints a secret).** The site's owner can check the editor's state in a clone of the content repository: `jq -r '.editors[] | [.email, .status] | @tsv' editors.json`.
+- **Fix.** Ask the site's owner for a new invitation (`studio:admin -- invite-editor`).
+- **Who.** the invited person and the site's owner
+- **Since / fixed in.** since invitations
+
+### J-5 · No error message · the chosen password is not accepted
+
+- **Symptom.**
+
+  > Enter the password in both fields.
+  >
+  > The two passwords do not match.
+  >
+  > The password does not meet the rules below.
+
+- **Message key.** `studio.invite.error.hianyzo-mezo`, `studio.invite.error.nem-egyezik`, `studio.invite.error.gyenge-jelszo`
+- **Error code.** `hianyzo-mezo`, `nem-egyezik`, `gyenge-jelszo`
+- **Where.** The invitation page (the invitation link): the redirect's `hiba` parameter carries the code.
+- **Cause.** A password field is empty, the two fields differ, or the password does not meet the rules on the page.
+- **Check (read-only, never prints a secret).** Nothing to check: the page lists the rules below the form.
+- **Fix.** Type the same password meeting the rules into both fields.
+- **Who.** the invited person
+- **Since / fixed in.** since invitations
+
+### J-6 · No error message · too many attempts
+
+- **Symptom.**
+
+  > Too many attempts — wait a few minutes and try again.
+
+- **Message key.** `studio.invite.error.tul-sok`
+- **Error code.** `tul-sok`
+- **Where.** The invitation page (the invitation link): the redirect's `hiba` parameter carries the code.
+- **Cause.** The Studio slows down repeated attempts, so the invitation link cannot be brute-forced.
+- **Check (read-only, never prints a secret).** Nothing to check: the brake releases by itself.
+- **Fix.** Wait a few minutes and try again.
+- **Who.** the invited person
+- **Since / fixed in.** since invitations
+
+## Going live in the Studio: the check's findings
+
+### L-1 · Blocks go-live · no published home page
+
+- **Symptom.**
+
+  > There is no published home page. Publish the home page in the Studio.
+
+- **Message key.** `studio.golive.findings.nincs_fooldal`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The default language's home page is not published; a visitor would get an empty page after go-live.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Publish the home page in the Studio, then go live.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-2 · Blocks go-live · sample text on a published page
+
+- **Symptom.**
+
+  > Sample text (“MINTA:”) is left on a published page. The field follows the page name; seo.title, for example, is the page title search engines show. Rewrite it and publish again.
+
+- **Message key.** `studio.golive.findings.minta_lapon`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A published page still holds text starting with "MINTA:" from the sample content.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Rewrite the sample text in the named fields of the named pages and publish them again. seo.title and seo.description are the title and description search engines show; they can keep the sample after the page text is rewritten.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-3 · Blocks go-live · a fill-in placeholder on a published page
+
+- **Symptom.**
+
+  > A fill-in placeholder (“[KITÖLTENDŐ…]”) is left on a published page. Enter the real data and publish again.
+
+- **Message key.** `studio.golive.findings.placeholder_on_page`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A published page still holds a "[KITÖLTENDŐ…]" placeholder where real data belongs (an address or a name, for example).
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Enter the real data on the named pages and publish them again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-4 · Blocks go-live · sample text in the menu
+
+- **Symptom.**
+
+  > Sample text (“MINTA:”) is left in the menu. Fix it on the Menu tab.
+
+- **Message key.** `studio.golive.findings.minta_menuben`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A menu item carries text starting with "MINTA:".
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Fix it on the Menu tab and save the menu.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-5 · Blocks go-live · a dead internal link
+
+- **Symptom.**
+
+  > An internal link or button leads to a page that does not exist, is hidden or archived, or to a missing contact section. Fix the link, or publish the target page.
+
+- **Message key.** `studio.golive.findings.halott_link`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** An internal link or button leads to a page that does not exist, is hidden or archived, or to a missing contact section.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Fix the link, or publish the target page.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-6 · Blocks go-live · no contact details
+
+- **Symptom.**
+
+  > No phone number or email address is set. Add one in the company details.
+
+- **Message key.** `studio.golive.findings.nincs_elerhetoseg`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The company details hold neither a phone number nor an e-mail address.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Enter at least one on the Company details tab.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-7 · Blocks go-live · sample text in the company details
+
+- **Symptom.**
+
+  > The company details still contain sample text. Fill in the named fields on the Company details tab, or ask Claude to do it. If there is no public phone number, Claude saves it empty and the site shows no phone. The tax number cannot stay empty, because a business site has to show it.
+
+- **Message key.** `studio.golive.findings.minta_cegadatban`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A company details field still carries the sample's value. An empty Studio field falls back to the site's own file (`src/tenant/org.ts`), so when that holds "MINTA:" (the phone or the tax number, for example), clearing it in the Studio does not help.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Fill in the named fields on the Company details tab, or ask Claude to. If the field is empty in the Studio and the finding stays: on a self-installed site rewrite or empty the field in `src/tenant/org.ts` (or run the setup's `site` step again with the right details), commit, and push `main` and `dev`; on a provider-run site tell the operator.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-8 · Blocks go-live · sample text in the article frame
+
+- **Symptom.**
+
+  > Sample text is left in the article frame. Rewrite the named fields in the src/tenant/cikk-keret.ts file, or ask Claude to do it, then upload the site again.
+  >
+  > Sample text is left in the article frame. You cannot rewrite it in the Studio, so tell the operator, who will replace it.
+
+- **Message key.** `studio.golive.findings.minta_cikk_keretben`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The article frame (the article page's author and related parts) carries the sample site's "MINTA:" text. On a self-installed site it lives in `src/tenant/cikk-keret.ts`, which the Studio does not write; on a provider-run site the operator replaces it.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Self-installed: rewrite the named fields in `src/tenant/cikk-keret.ts` (or ask Claude to), commit, push `main` and `dev`, then go live. Provider-run: tell the operator.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.11.0
+
+### L-9 · Advice · pages that are only drafts (advice)
+
+- **Symptom.**
+
+  > These pages are only drafts so far; visitors cannot see them.
+
+- **Message key.** `studio.golive.findings.csak_piszkozat`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A page has a draft but was never published; visitors do not see it. It does not stop go-live.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Publish the page if it should be seen.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-10 · Advice · no short description of the company (advice)
+
+- **Symptom.**
+
+  > There is no short description of the company. Search engines and AI assistants introduce the company from it.
+
+- **Message key.** `studio.golive.findings.nincs_leiras`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The company details hold no short description. Search engines and AI assistants introduce the company from it. It does not stop go-live.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Write a short description on the Company details tab, or ask Claude to.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the Studio's go-live check (before v0.11.0)

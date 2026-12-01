@@ -1,0 +1,12 @@
+/**
+ * A bérlő betűi (renderelve: `berlo:init`). A `next/font` hívás modul-szintű, literál opciókkal.
+ * A változó-nevek a mag `globals.css`-ének betű-tokenjeit táplálják (`brand.css`).
+ */
+import { ⟦r:fontImportok⟧ } from 'next/font/google';
+
+const sans = ⟦r:fontSansId⟧(⟦r:fontSansOpciok⟧);
+
+const mono = ⟦r:fontMonoId⟧(⟦r:fontMonoOpciok⟧);
+
+/** A `<html>` elem osztálya: a betű-változók. */
+export const htmlClassName = `${sans.variable} ${mono.variable}`;

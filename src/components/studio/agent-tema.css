@@ -1,0 +1,149 @@
+/*
+ * The agent view's theme layer — `studio-agent-view-light` D1.
+ *
+ * Tailwind 4 compiles every colour utility to `var(--color-<family>-<shade>)` (measured on 4.2.1), so redefining those
+ * variables under one attribute recolours every Studio panel in the agent view without touching its class names. The
+ * full editor view and the public site never carry the attribute, so nothing here reaches them; the draft preview is
+ * an iframe and does not inherit it either.
+ *
+ * Values: the Studio palette (backgrounds, warning, mechanism blue) and the family console shell C2 (muted text,
+ * success green, error red), one colour per meaning. Every text shade is checked for WCAG 2 contrast by
+ * `agent-tema.test.ts`, which reads this file.
+ *
+ * ⚠ The tenant's `accent` / `success` tokens are redefined too: the changes list and the Publikálás button use them,
+ * and a tenant brand colour is chosen for the public site, not for a Studio card.
+ */
+
+[data-studio-tema='vilagos'] {
+  color-scheme: light;
+
+  /* Studio roles */
+  --studio-elsodleges: #0f7b5f;
+  --studio-elsodleges-szoveg: #ffffff;
+  --studio-kartya: #ffffff;
+  --studio-vonal: #e6e4dc;
+
+  /* neutral, inverted: 950 page, 900 card, 800-700 lines, 600 hint, 500-50 text */
+  --color-neutral-950: #fbfbf9;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #e6e4dc;
+  --color-neutral-700: #d6d3c9;
+  --color-neutral-600: #8a877d;
+  --color-neutral-500: #67675f;
+  --color-neutral-400: #55534c;
+  --color-neutral-300: #3a3934;
+  --color-neutral-200: #2a2925;
+  --color-neutral-100: #1b1b19;
+  --color-neutral-50: #16161c;
+
+  /* warning */
+  --color-amber-100: #92400e;
+  --color-amber-200: #92400e;
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+
+  /* danger and error */
+  --color-red-100: #b3261e;
+  --color-red-200: #b3261e;
+  --color-red-300: #b3261e;
+  --color-red-400: #b3261e;
+
+  /* success */
+  --color-emerald-100: #0f7b5f;
+  --color-emerald-200: #0f7b5f;
+  --color-emerald-300: #0f7b5f;
+  --color-emerald-400: #0f7b5f;
+
+  /* link and mechanism */
+  --color-sky-100: #2b59c3;
+  --color-sky-300: #2b59c3;
+  --color-violet-200: #2b59c3;
+  --color-violet-400: #2b59c3;
+
+  /* the tenant tokens, in Studio roles */
+  --color-success: #0f7b5f;
+  --color-accent: #b3261e;
+  --color-accent-hover: #b3261e;
+}
+
+[data-studio-tema='sotet'] {
+  color-scheme: dark;
+
+  --studio-elsodleges: #40c49a;
+  --studio-elsodleges-szoveg: #0b1b16;
+  --studio-kartya: #1d1d25;
+  --studio-vonal: #2f2f3d;
+
+  --color-neutral-950: #16161c;
+  --color-neutral-900: #1d1d25;
+  --color-neutral-800: #2f2f3d;
+  /* lifted for the lighter dark page: 500 is body-muted text, 600 a hint */
+  --color-neutral-600: #7e7e8a;
+  --color-neutral-500: #9a9aa6;
+
+  --color-success: #40c49a;
+  --color-accent: #f07a70;
+  --color-accent-hover: #f07a70;
+}
+
+/* The page itself: the frame paints `bg-neutral-950`, which the blocks above redefine. */
+[data-studio-tema] {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* A section card of the overview (D4). */
+[data-studio-tema] .studio-kartya {
+  background: var(--studio-kartya);
+  border: 1px solid var(--studio-vonal);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+[data-studio-tema] .studio-kartya + .studio-kartya {
+  margin-top: 12px;
+}
+/* A panel that is a card's direct child keeps its content but drops its own frame. */
+[data-studio-tema] .studio-kartya > :is([data-indulas], [data-kinezet], [data-marka], [data-measurement-panel], [data-kereso-konzol]) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* The one primary button of the agent action bar (D5). */
+[data-studio-tema] .studio-elsodleges {
+  background: var(--studio-elsodleges);
+  color: var(--studio-elsodleges-szoveg);
+  border-color: var(--studio-elsodleges);
+  font-weight: 600;
+}
+[data-studio-tema] .studio-elsodleges:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+[data-studio-tema] .studio-elsodleges:disabled {
+  opacity: 0.55;
+}
+
+/* State badges (overview card, action bar). */
+[data-studio-tema] .studio-jelveny {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  border: 1px solid var(--studio-vonal);
+  background: var(--color-neutral-900);
+  color: var(--color-neutral-300);
+}
+[data-studio-tema] .studio-jelveny[data-jelveny='ok'] {
+  border-color: color-mix(in oklab, var(--color-success) 45%, transparent);
+  background: color-mix(in oklab, var(--color-success) 12%, transparent);
+  color: var(--color-emerald-300);
+}
+[data-studio-tema] .studio-jelveny[data-jelveny='figyelem'] {
+  border-color: color-mix(in oklab, var(--color-amber-500) 55%, transparent);
+  background: color-mix(in oklab, var(--color-amber-500) 12%, transparent);
+  color: var(--color-amber-300);
+}

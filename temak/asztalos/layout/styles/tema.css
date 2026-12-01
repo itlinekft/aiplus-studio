@@ -1,0 +1,235 @@
+/* ============================================================================
+   tema.css — az „asztalos" téma rétege (2026-10-04, `.tema/export` terv).
+   ----------------------------------------------------------------------------
+   UTOLSÓKÉNT töltődik (`gyoker.ts`), a `motion.css` és a `links.css` után: a preset
+   szignatúra-vonalait (LineMark, gerinc, fejléc-vonal, varrat) itt kapcsolja ki, és itt
+   adja a téma közös alakjait (konténer, képhelyőrző, címke, pirula-gomb).
+
+   ⚠ RÉTEGEN KÍVÜLI szabályok: a Tailwind-utilitik `@layer utilities`-ben ülnek, és a
+   rétegen kívüli szabály MINDIG nyer fölöttük. Ezért írhatja át a címsor-szabály a preset
+   blokkok `font-bold` címeit a terv Newsreader 400-ára — és ezért kell a kivételnek
+   (`.tema-sans`) a szabályból kimaradnia, nem felülírnia.
+   ============================================================================ */
+
+/* ── A téma saját tokenjei ─────────────────────────────────────────────────────
+   Nem a @theme-ben: a Tailwind 4 onnan csak az utilitiben használt változót írja ki, ezek
+   pedig csak ebben a fájlban és `[var(--…)]` értékként élnek. */
+:root {
+  --font-display: var(--font-newsreader), 'Newsreader', Georgia, serif;
+  /* A sötét felület: a kiemelt kártya és a lábléc. */
+  --color-bg-dark: oklch(0.3 0.035 55);
+  --color-bg-footer: oklch(0.27 0.03 55);
+  --color-on-dark: oklch(0.95 0.012 80);
+  --color-on-dark-strong: oklch(0.97 0.01 80);
+  --color-on-dark-body: oklch(0.9 0.015 78);
+  --color-on-dark-soft: oklch(0.86 0.02 75);
+  --color-on-dark-muted: oklch(0.72 0.03 70);
+  --color-on-dark-num: oklch(0.8 0.06 65);
+  --color-on-dark-accent: oklch(0.88 0.06 70);
+  --color-on-dark-line: oklch(0.42 0.03 55);
+  /* A képhelyőrző csíkjai és a címke-doboz. */
+  --color-placeholder-a: oklch(0.9 0.025 70);
+  --color-placeholder-b: oklch(0.87 0.03 68);
+  --color-tag: oklch(0.98 0.008 80);
+  /* Űrlap, körvonalas gomb, hibajel. */
+  --color-field: oklch(0.99 0.005 80);
+  --color-field-border: oklch(0.8 0.025 68);
+  --color-border-strong: oklch(0.78 0.03 65);
+  --color-signal-bg: oklch(0.94 0.04 40);
+  /* A számjel akcentusa (sorszám, lépés-szám) — a gombnál egy fokkal világosabb. */
+  --color-accent-num: oklch(0.45 0.08 50);
+}
+
+/* ── Címsor: Newsreader, 400, enyhén szűkített ─────────────────────────────── */
+/* A Studio saját felülete (`bg-neutral-950` burok) kimarad: az a mag UI-ja, nem a téma lapja. */
+:is(h1, h2):not(.tema-sans):not(.bg-neutral-950 *) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* ── A preset mozgás-rétege a témában nem fut ──────────────────────────────── */
+.lm__under,
+.lm__head,
+.lm__ext,
+.spine-host,
+.spine-anchor,
+.hdr-rule,
+.hero-mark,
+.surface-seam {
+  display: none !important;
+}
+.lm__inner {
+  padding-bottom: 0;
+}
+.lm__word {
+  white-space: normal;
+  line-height: 1.12;
+  clip-path: none;
+  animation: none !important;
+}
+.hero-dot-grid::before {
+  display: none;
+}
+.tx__key::after {
+  height: 1px;
+  animation: none !important;
+}
+
+/* A vonalfejes blokk a témában a terv lépés-kártyája: felső vonal, alatta a szöveg. */
+.rule-card {
+  border-top: 1px solid var(--color-border);
+  padding: 1.25rem 0 0;
+}
+.rule-card > .lm {
+  margin-inline: 0;
+  margin-bottom: 0.75rem;
+}
+.lm--card .lm__inner {
+  padding-left: 0;
+}
+@media (hover: hover) {
+  .rule-card:hover {
+    border-top-color: var(--color-accent);
+  }
+}
+
+/* ── A link-család a téma alakjában ────────────────────────────────────────── */
+.cta-button {
+  border-radius: 999px;
+  padding: 0.9375rem 1.625rem;
+  font-weight: 500;
+  color: oklch(0.98 0.008 80);
+}
+.cta-row__main {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+.cta-row__arrow {
+  border-radius: 999px;
+}
+
+/* ── A téma közös alakjai ───────────────────────────────────────────────────── */
+
+/* A terv konténere: 1200 px, 32 px oldalsó levegő (keskenyen 20). */
+.tema-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+@media (min-width: 640px) {
+  .tema-container {
+    padding-inline: 32px;
+  }
+}
+
+/* Fölcímke: 13 px, verzál, ritkított. */
+.tema-eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* A szakaszcím mérete (a betűt a fenti címsor-szabály adja). */
+/* Az aloldal-hero nagy nyitó sora (H1 vagy a kulcsszavas H1 alatti `p`): a terv
+   kapcsolat-lapjának címe. A `.lm`-en is állhat — a szó a méretet és a súlyt örökli. */
+.tema-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+/* ⚠ A téma-osztályok rétegen kívüliek, tehát margót NEM adnak: az felülírná a hívó utilitijét. */
+.tema-h2 {
+  font-size: clamp(32px, 3.6vw, 46px);
+  line-height: 1.1;
+}
+
+/* Képhelyőrző: a terv átlós csíkja, lekerekítve; a felirat a bal alsó sarokban. */
+.tema-ph {
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-placeholder-a) 0 12px,
+    var(--color-placeholder-b) 12px 24px
+  );
+  background-size: cover;
+  background-position: center;
+}
+.tema-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--color-tag);
+  padding: 6px 10px;
+  border-radius: 3px;
+  color: var(--color-text-secondary);
+}
+
+/* Pirula-gombok: teli (akcentus) és körvonalas. */
+.tema-btn,
+.tema-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 26px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    color 150ms;
+}
+.tema-btn {
+  background: var(--color-accent);
+  color: oklch(0.98 0.008 80);
+  border: 1px solid var(--color-accent);
+}
+.tema-btn:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: oklch(0.98 0.008 80);
+}
+.tema-btn-ghost {
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+.tema-btn-ghost:hover {
+  border-color: var(--color-accent);
+}
+.tema-btn:focus-visible,
+.tema-btn-ghost:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Űrlapmező a terv alakjában: doboz, halk keret, fókuszban akcentus. */
+.tema-field {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--color-field-border);
+  border-radius: 4px;
+  background: var(--color-field);
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--color-text-primary);
+  outline-color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-btn,
+  .tema-btn-ghost {
+    transition: none;
+  }
+}

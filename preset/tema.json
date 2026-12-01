@@ -1,0 +1,11 @@
+{
+  "id": "alap",
+  "nev": "Alap",
+  "agazat": "általános",
+  "leiras": "A mag kiinduló layoutja: sötét, egyszerű, márka nélküli.",
+  "elonezet": "elonezet.png",
+  "forras": {
+    "tipus": "kézi",
+    "megjegyzes": "a preset (hosted-tenants M1.3)"
+  }
+}

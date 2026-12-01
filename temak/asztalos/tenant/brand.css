@@ -1,0 +1,11 @@
+/* A bérlő márka-tokenjei (a téma írta át). A mag @theme-je UTÁN töltődik, és felülírja
+ * az akcentust, a varratot és a két betű-családot (a címsor-betű, `--font-display`, a
+ * `layout/styles/tema.css` `:root`-jában áll). Az akcentus a meleg papír-alapon 8,4:1
+ * (design-tokens.json `kontraszt.akcentusHatter`), a rajta ülő világos felirat AA felett. */
+@theme {
+  --color-accent: oklch(0.42 0.09 50);
+  --color-accent-hover: oklch(0.35 0.08 50);
+  --font-sans: var(--font-hanken-grotesk), 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
+  --color-seam: oklch(0.86 0.02 70);
+}

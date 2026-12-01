@@ -1,0 +1,371 @@
+'use client';
+
+/**
+ * A MENÜ-SZERKESZTŐ — `studio-menu-structure` D4, a referencia (a referencia-implementáció
+ * `nav-szerkeszto.tsx`) ebben a telepítésben.
+ *
+ * ⚠ ELTÉRÉS A REFERENCIÁTÓL: ott egy nyelv fáját szerkeszti; itt a menü szerkezete KÖZÖS, a
+ * felirat nyelvenként más. Ezért a két nyelv egy sorban áll, és minden művelet a `menu-ops`
+ * tiszta függvényén fut — ugyanazon, amit a szerver oldali ellenőrzés is feltételez. Egy saját,
+ * a felületen írt átrendezés a `menu-ops` szabályait (sáv-plafon, gyerekes törlés tiltása,
+ * létező lap) némán megkerülné.
+ *
+ * ⚠ A MENTÉS EGY COMMIT mindkét nyelvre, a betöltéskori tár-fejre. Ütközésnél NEM ír felül:
+ * újratöltést kér.
+ */
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import type { ContentVersion } from '@/lib/content-store/contract';
+import type { NavEntry } from '@/lib/nav/nav-model';
+import {
+  MenuOpError,
+  insertEntry,
+  KANONIKUS,
+  LOCALES,
+  keyOf,
+  moveEntry,
+  navDoc,
+  removeEntry,
+  renameEntry,
+  type NavDocs,
+  type Target,
+} from '@/lib/nav/menu-ops';
+import { partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmeztetes';
+
+/** F29: az angol oszlop csak annak a bérlőnek, akinek van angol nyelve (a csak magyarnak nincs `nav.en.json`-ja). */
+const VAN_ANGOL = LOCALES.includes('en');
+import type { MentesValasz } from '@/lib/studio/lap-mentes';
+import { lathatovaAction, mentNavAction, menuKivetelAction } from '@/app/[locale]/(studio)/studio/actions';
+import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
+import type { MenuCelLap } from '@/lib/studio/menu-cel';
+
+/** After a save: reload from the server, without Claude's menu plan in the link. */
+function ujratoltesTervNelkul() {
+  const most = window.location.href;
+  const uj = tervNelkuliUrl(most);
+  if (uj === most) window.location.reload();
+  else window.location.replace(uj);
+}
+
+/** Élesítés után a lap szerkesztőjére vissza — a cél-paraméter nélkül, hogy a panel ne célozzon újra. */
+function visszaALapra(lap: string) {
+  const u = new URL(window.location.href);
+  u.searchParams.delete(ELHELYEZ_KULCS);
+  u.searchParams.delete(MENU_TERV_KULCS);
+  u.searchParams.delete(TAB_KULCS);
+  u.searchParams.set('lap', lap);
+  window.location.assign(u.toString());
+}
+
+const INPUT =
+  'w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-sm text-neutral-100 focus:border-neutral-400 focus:outline-none';
+const GOMB = 'rounded border border-neutral-700 px-1.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-30';
+
+const byOrder = (a: NavEntry, b: NavEntry) => a.order - b.order;
+
+export default function NavSzerkeszto({
+  kezdeti,
+  kezdetiVerzio,
+  lapok,
+  ment = mentNavAction,
+  celLap = null,
+  elesit = (lap: string) => lathatovaAction(lap, 'hu'),
+  kivetel = menuKivetelAction,
+  sehova = [],
+  javaslat = null,
+  elokeszitett = null,
+}: {
+  kezdeti: NavDocs;
+  kezdetiVerzio: ContentVersion;
+  /** A felvehető lapok (a `siteMap` csomópontjai ÉS a tár lapjai), `href` → felirat. */
+  lapok: readonly { href: string; cim: string }[];
+  ment?: (docs: NavDocs, v: ContentVersion, javaslatbol?: boolean) => Promise<MentesValasz>;
+  celLap?: MenuCelLap | null;
+  elesit?: (lap: string) => Promise<MentesValasz>;
+  kivetel?: (lap: string) => Promise<MentesValasz>;
+  /** design-import-complete 3.2: the section entries whose block is not on the published page; marked, left out live. */
+  sehova?: readonly string[];
+  /** design-import-complete 3.3: the design's menu proposal per locale, and whether it was applied already. */
+  javaslat?: { readonly docs: NavDocs; readonly alkalmazva: string | null } | null;
+  /**
+   * `agent-view-person-steps`: Claude's menu plan from the Studio link, planned by the server with the edit_menu core.
+   * The editor opens with it (unsaved) and its warning; the person saves with „Menü mentése". `hiba`: not loadable.
+   */
+  elokeszitett?: { readonly docs: NavDocs; readonly figyelmeztetes: string } | { readonly hiba: string } | null;
+}) {
+  const t = useTranslations();
+  const [docs, setDocs] = useState<NavDocs>(elokeszitett !== null && 'docs' in elokeszitett ? elokeszitett.docs : kezdeti);
+  const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string } | null>(null);
+  const [fut, setFut] = useState(false);
+  /** The editor holds the proposal's menu: the save marks the proposal applied in the same commit. */
+  const [javaslatbol, setJavaslatbol] = useState(false);
+  const celzott = celLap !== null && !celLap.elhelyezett;
+  const [uj, setUj] = useState(
+    celzott ? { href: celLap.href, hu: celLap.javaslat.hu, en: celLap.javaslat.en, parent: '' } : { href: '', hu: '', en: '', parent: '' },
+  );
+  /** A kampány-kivétel kétlépcsős megerősítése — a sávon BELÜL, nem böngésző-párbeszéddel. */
+  const [kivetelKerdes, setKivetelKerdes] = useState(false);
+  const mentetlen = JSON.stringify(docs) !== JSON.stringify(kezdeti);
+  /** A célzott lap a mentendő menüben már szerepel — a mentés ekkor élesít is. */
+  const celMenuben = celzott && navDoc(docs, 'hu').entries.some((e) => e.href === celLap.href);
+
+  /** Mentés és (ha a célzott lap bekerült) élesítés — két lépés, a hiba lépésenként kimondva. */
+  const mentes = async () => {
+    setFut(true);
+    const v = await ment(docs, kezdetiVerzio, javaslatbol);
+    if (!v.ok) {
+      setFut(false);
+      setUzenet({ ok: false, szoveg: v.uzenet });
+      return;
+    }
+    if (!celMenuben) {
+      setFut(false);
+      setUzenet({ ok: true, szoveg: v.uzenet ?? t('studio.navEditor.menuSaved') });
+      // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
+      // Claude's applied plan leaves the link, so the reload does not plan it a second time.
+      ujratoltesTervNelkul();
+      return;
+    }
+    const e = await elesit(celLap.lap);
+    setFut(false);
+    if (!e.ok) {
+      // ⚠ A menüpont MEGMARADT, a lap rejtett — a fejléc a rejtett lapot nem linkeli, tehát nincs törött pont.
+      setUzenet({ ok: false, szoveg: t('studio.navEditor.savedPublishFailed', { error: e.uzenet ?? '' }) });
+      return;
+    }
+    setUzenet({ ok: true, szoveg: t('studio.navEditor.savedAndPublished', { detail: e.uzenet ?? '' }).trim() });
+    visszaALapra(celLap.lap);
+  };
+
+  /** „Menü nélkül élesítem (kampány-lap)" — a megerősítés után: kivétel, majd élesítés. */
+  const kampany = async () => {
+    if (celLap === null) return;
+    setFut(true);
+    const k = await kivetel(celLap.lap);
+    if (!k.ok) {
+      setFut(false);
+      setUzenet({ ok: false, szoveg: k.uzenet });
+      return;
+    }
+    const e = await elesit(celLap.lap);
+    setFut(false);
+    if (!e.ok) {
+      setUzenet({ ok: false, szoveg: t('studio.navEditor.exceptionPublishFailed', { error: e.uzenet ?? '' }) });
+      return;
+    }
+    visszaALapra(celLap.lap);
+  };
+
+  /** A menü-művelet: siker → új állapot; szabálysértés → kimondva, az állapot marad. */
+  const muvelet = (fn: (d: NavDocs) => NavDocs) => {
+    try {
+      setDocs(fn(docs));
+      setUzenet(null);
+    } catch (err) {
+      if (!(err instanceof MenuOpError)) throw err;
+      // The refusal in the editor's UI language from its catalogue key; an older error without one shows its own text.
+      const sajat = err.message.replace(/^\[menu\]\s*/, '');
+      setUzenet({ ok: false, szoveg: err.copy ? (partResolver(t as unknown as HasTranslator)(err.copy.key, err.copy.vars) ?? sajat) : sajat });
+    }
+  };
+
+  const cel = (e: NavEntry): Target => (e.href !== undefined ? { href: e.href } : { labels: { hu: e.label } });
+  const en = (e: NavEntry) => (VAN_ANGOL ? navDoc(docs, 'en').entries.find((x) => keyOf(x) === keyOf(e)) : undefined);
+  const gyerekek = (parent: string | undefined) => navDoc(docs, 'hu').entries.filter((e) => e.parent === parent).sort(byOrder);
+  const csucsok = gyerekek(undefined);
+
+  // ⚠ Render-FÜGGVÉNY, nem komponens: egy komponensen belül definiált komponens minden rendernél
+  // új típus volna, és a felirat-mező minden leütésnél újramountolna (a fókusz elveszne).
+  const sor = (e: NavEntry, testverek: NavEntry[], szint: number) => {
+    const i = testverek.indexOf(e);
+    const k = keyOf(e);
+    return (
+      <li key={k} data-nav-pont={k}>
+        <div className={VAN_ANGOL ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] items-center gap-2 py-1" : "grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] items-center gap-2 py-1"} style={{ paddingLeft: `${szint * 1.25}rem` }}>
+          <input
+            aria-label={t('studio.navEditor.huLabelAria', { label: e.label })}
+            className={INPUT}
+            value={e.label}
+            onChange={(ev) => muvelet((d) => renameEntry(d, cel(e), { hu: ev.target.value }))}
+          />
+          {VAN_ANGOL && (
+            <input
+              aria-label={t('studio.navEditor.enLabelAria', { label: e.label })}
+              className={INPUT}
+              value={en(e)?.label ?? ''}
+              onChange={(ev) => muvelet((d) => renameEntry(d, cel(e), { en: ev.target.value }))}
+            />
+          )}
+          <span className="min-w-0 font-mono text-[11px] text-neutral-500" title={e.href}>
+            <span className="block truncate">{e.planned ? t('studio.navEditor.planned') : e.href}</span>
+            {e.href !== undefined && sehova.includes(e.href) ? (
+              <span className="block font-sans text-amber-300" data-menu-sehova={e.href} title={t('studio.navEditor.pointsNowhereTitle')}>
+                {t('studio.navEditor.pointsNowhere')}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex gap-1">
+            <button type="button" className={GOMB} aria-label={t('studio.navEditor.moveUp', { label: e.label })} disabled={i === 0}
+              onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i - 1 }))}>↑</button>
+            <button type="button" className={GOMB} aria-label={t('studio.navEditor.moveDown', { label: e.label })} disabled={i === testverek.length - 1}
+              onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i + 1 }))}>↓</button>
+            <button type="button" className={`${GOMB} hover:border-red-500/70 hover:text-red-300`} aria-label={t('studio.navEditor.remove', { label: e.label })}
+              onClick={() => muvelet((d) => removeEntry(d, cel(e)))}>×</button>
+          </span>
+        </div>
+        {gyerekek(k).length > 0 ? (
+          <ul>
+            {gyerekek(k).map((g, _, t) => sor(g, t, szint + 1))}
+          </ul>
+        ) : null}
+      </li>
+    );
+  };
+
+  return (
+    <section aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
+      {elokeszitett === null ? null : 'docs' in elokeszitett ? (
+        <div data-menu-elokeszitett className="mb-4 rounded border border-emerald-600/60 bg-emerald-500/5 p-3 text-xs text-emerald-100">
+          <p className="font-semibold">{t('studio.navEditor.preparedTitle')}</p>
+          <pre className="mt-2 whitespace-pre-wrap font-sans">{elokeszitett.figyelmeztetes}</pre>
+          <p className="mt-2">{t('studio.navEditor.preparedReview')}</p>
+        </div>
+      ) : (
+        <p data-menu-elokeszitett-hiba className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
+          {elokeszitett.hiba}
+        </p>
+      )}
+      {javaslat !== null ? (
+        <div data-menu-javaslat className="mb-4 rounded border border-sky-600/60 bg-sky-500/5 p-3 text-xs text-sky-100">
+          <p>
+            {t('studio.navEditor.designMenu', { items: navDoc(javaslat.docs, KANONIKUS).entries.filter((e) => e.parent === undefined).map((e) => e.label).join(' · ') || t('studio.navEditor.empty') })}{' '}
+            {javaslat.alkalmazva
+              ? t('studio.navEditor.designMenuTaken', { date: javaslat.alkalmazva.slice(0, 10) })
+              : t('studio.navEditor.designMenuPending')}
+          </p>
+          {javaslat.alkalmazva ? null : (
+            <button
+              type="button"
+              className={`${GOMB} mt-2`}
+              data-menu-javaslat-atvetel
+              disabled={fut || javaslatbol}
+              onClick={() => {
+                setDocs(javaslat.docs);
+                setJavaslatbol(true);
+                setUzenet({ ok: true, szoveg: t('studio.navEditor.designMenuLoaded') });
+              }}
+            >
+              {t('studio.navEditor.takeDesignMenu')}
+            </button>
+          )}
+        </div>
+      ) : null}
+      {celLap === null ? null : celzott ? (
+        <div data-menu-cel={celLap.href} className="mb-4 rounded border border-amber-500/60 bg-amber-500/5 p-3 text-xs text-amber-100">
+          <p>
+            {t('studio.navEditor.targetNotInMenuBefore')} <span className="font-mono">{celLap.href}</span> {t('studio.navEditor.targetNotInMenuAfter')} <strong>{t('studio.navEditor.saveAndPublish')}</strong>.
+          </p>
+          <p className="mt-2 flex flex-wrap items-center gap-2">
+            {kivetelKerdes ? (
+              <>
+                <span>{t('studio.navEditor.confirmNoMenu')}</span>
+                <button type="button" className={GOMB} disabled={fut} data-kampany-igen onClick={kampany}>
+                  {t('studio.navEditor.yesNoMenu')}
+                </button>
+                <button type="button" className={GOMB} disabled={fut} onClick={() => setKivetelKerdes(false)}>
+                  {t('studio.navEditor.cancel')}
+                </button>
+              </>
+            ) : (
+              <button type="button" className={GOMB} disabled={fut} data-kampany onClick={() => setKivetelKerdes(true)}>
+                {t('studio.navEditor.publishWithoutMenu')}
+              </button>
+            )}
+          </p>
+        </div>
+      ) : (
+        <p data-menu-cel={celLap.href} className="mb-4 text-xs text-neutral-400">
+          {t('studio.navEditor.targetPlacedBefore')} <span className="font-mono">{celLap.href}</span> {t('studio.navEditor.targetPlacedAfter')}
+          {celLap.menupontok.length > 0 ? t('studio.navEditor.placedIn', { items: celLap.menupontok.join(', ') }) : <>{' '}{t('studio.navEditor.placedByTable')}</>}.
+        </p>
+      )}
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
+        <span>{t('studio.navEditor.headerHu')}</span>
+        <span>{t('studio.navEditor.headerEn')}</span>
+        <span>{t('studio.navEditor.headerTarget')}</span>
+        <span />
+      </div>
+      <ul className="divide-y divide-neutral-900">
+        {csucsok.map((e, _, t) => sor(e, t, 0))}
+      </ul>
+
+      <fieldset className="mt-6 grid gap-2 border-t border-neutral-800 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <legend className="mb-2 text-xs text-neutral-400">{t('studio.navEditor.newItem')}</legend>
+        <select aria-label={t('studio.navEditor.newItemPageAria')} className={INPUT} value={uj.href} onChange={(ev) => setUj({ ...uj, href: ev.target.value })}>
+          <option value="">{t('studio.navEditor.plannedOption')}</option>
+          {lapok.map((l) => (
+            <option key={l.href} value={l.href}>
+              {l.cim} ({l.href})
+            </option>
+          ))}
+        </select>
+        <select aria-label={t('studio.navEditor.newItemParentAria')} className={INPUT} value={uj.parent} onChange={(ev) => setUj({ ...uj, parent: ev.target.value })}>
+          <option value="">{t('studio.navEditor.topLevel')}</option>
+          {navDoc(docs, 'hu').entries.map((e) => (
+            <option key={keyOf(e)} value={keyOf(e)}>
+              {e.label}
+            </option>
+          ))}
+        </select>
+        <input aria-label={t('studio.navEditor.newItemHuAria')} placeholder={t('studio.navEditor.placeholderHu')} className={INPUT} value={uj.hu} onChange={(ev) => setUj({ ...uj, hu: ev.target.value })} />
+        {VAN_ANGOL && (
+          <input aria-label={t('studio.navEditor.newItemEnAria')} placeholder={t('studio.navEditor.placeholderEn')} className={INPUT} value={uj.en} onChange={(ev) => setUj({ ...uj, en: ev.target.value })} />
+        )}
+        <button
+          type="button"
+          className={GOMB}
+          disabled={uj.hu.trim() === '' || (VAN_ANGOL && uj.en.trim() === '')}
+          onClick={() => {
+            muvelet((d) =>
+              insertEntry(
+                d,
+                {
+                  labels: { hu: uj.hu.trim(), ...(VAN_ANGOL ? { en: uj.en.trim() } : {}) },
+                  ...(uj.parent === '' ? {} : { parent: uj.parent }),
+                  ...(uj.href === '' ? { planned: true as const } : { href: uj.href }),
+                },
+                new Set(lapok.map((l) => l.href)),
+              ),
+            );
+            setUj({ href: '', hu: '', en: '', parent: '' });
+          }}
+        >
+          {t('studio.navEditor.add')}
+        </button>
+      </fieldset>
+
+      <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-3 border-t border-neutral-800 bg-neutral-950/95 py-3">
+        <button
+          type="button"
+          disabled={!mentetlen || fut}
+          className="rounded bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-950 disabled:opacity-40"
+          onClick={mentes}
+        >
+          {celMenuben ? t('studio.navEditor.saveAndPublish') : t('studio.navEditor.saveMenu')}
+        </button>
+        {mentetlen ? <span className="rounded border border-amber-500/60 px-1.5 text-xs text-amber-300">{t('studio.navEditor.unsaved')}</span> : null}
+        {mentetlen ? (
+          <button type="button" className="text-xs text-neutral-400 hover:text-neutral-100" onClick={() => setDocs(kezdeti)}>
+            {t('studio.navEditor.discard')}
+          </button>
+        ) : null}
+        {uzenet === null ? null : (
+          <p role="status" className={uzenet.ok ? 'text-xs text-emerald-300' : 'text-xs text-amber-300'}>
+            {uzenet.szoveg}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

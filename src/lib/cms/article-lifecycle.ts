@@ -1,0 +1,230 @@
+/**
+ * A CIKK ÉLETCIKLUSA — `article-lifecycle` D2.
+ *
+ * Ugyanaz a hat művelet, mint a lapé — Publikálás, Élesítés, Elrejtés, Archiválás, Visszaállítás
+ * és az egyesített Publikálás + Élesítés —, a lap TERV-alakjában (`ConfirmablePlan`), tehát
+ * ugyanaz a `confirm()` írja, ugyanazzal a hatókör-zárással és CAS-horgonnyal.
+ *
+ * ## ⚠⚠ A `publishAt` A CIKKNÉL ELLENTÉTES IRÁNYÚ
+ *
+ * A lapnál a HIÁNYZÓ mező „publikált" (`block-model.ts`), és az Élesítés a mezőt TÖRLI. A cikknél
+ * a hiány ÉRVÉNYTELEN (`article-document.ts`: egy elfelejtett mező ne publikáljon). Az Élesítés
+ * ezért a mezőt a pillanatnyi időpontra ÁLLÍTJA — a lap-kód átvétele érvénytelen cikket írna.
+ * Minden keletkező dokumentum `validateArticle`-n megy át írás előtt.
+ *
+ * ## A draft és az archívum KÜLÖN előtag (D3)
+ *
+ * `articles-draft/<szlug>.json` és `articles-archive/<szlug>.json` — a nyilvános olvasók az
+ * `articles/`-t sorolják, tehát egyik sem kerülhet ki egy elfelejtett szűrő miatt.
+ */
+import type { ContentStore, ContentVersion, ContentWrite } from '../content-store/contract.ts';
+import { PageOpError, type ConfirmablePlan } from '../pages/lifecycle.ts';
+import {
+  isArticlePublished,
+  validateArticle,
+  type ArticleDocument,
+} from './article-document.ts';
+import { articleArchiveDraftKey, articleArchiveKey, articleDraftKey, articleKey } from './article-read.ts';
+import { CIKK_NYELV } from './cikk-nyelv.ts';
+
+export type ArticleOpKind = 'publish' | 'show' | 'hide' | 'archive' | 'restore' | 'publishAndShow';
+
+export type ArticlePlan = ConfirmablePlan & {
+  readonly op: ArticleOpKind;
+  readonly slug: string;
+  /** Az érintett tár-kulcsok (írt vagy törölt). */
+  readonly paths: readonly string[];
+  /** A cikk nyelve — egynyelvű dokumentum (`lang`, alapérték a bérlő cikk-nyelve, `CIKK_NYELV`, D16). */
+  readonly nyelvek: readonly string[];
+};
+
+const enc = new TextEncoder();
+const sorosit = (doc: ArticleDocument): Uint8Array => enc.encode(`${JSON.stringify(doc, null, 2)}\n`);
+
+async function olvas(store: ContentStore, kulcs: string): Promise<ArticleDocument | null> {
+  const d = await store.read(kulcs);
+  return d === null ? null : validateArticle(JSON.parse(new TextDecoder().decode(d.bytes)) as ArticleDocument);
+}
+
+/**
+ * AZ ÉLESÍTÉS KAPUJA — D6. A lap SEO-kapujának megfelelője: a cikk `<title>`-je és leírása a
+ * `title`-ből és a `summary`-ből épül, és üresen kimenő cikk üres találatot adna a keresőben.
+ * ⚠ A `cikk_audit` megállapításai NEM kapu — tanácsok, nem hibák.
+ */
+export function lathatosagHiany(doc: ArticleDocument): 'title' | 'summary' | null {
+  if (doc.title.trim() === '') return 'title';
+  if (doc.summary.trim() === '') return 'summary';
+  return null;
+}
+
+const HIANY_NEV = { title: 'a címe (`title`)', summary: 'az összefoglalója (`summary`)' } as const;
+
+function kapu(doc: ArticleDocument, slug: string): void {
+  const h = lathatosagHiany(doc);
+  if (h !== null) {
+    throw new PageOpError(
+      `[page] a(z) ${slug} cikk nem élesíthető: üres ${HIANY_NEV[h]}. Írd meg, majd kérj új tervet.`,
+    );
+  }
+}
+
+async function alap(store: ContentStore, slug: string) {
+  const [elo, draft, head] = await Promise.all([
+    olvas(store, articleKey(slug)),
+    olvas(store, articleDraftKey(slug)),
+    store.head(),
+  ]);
+  return { elo, draft, head };
+}
+
+function terv(
+  op: ArticleOpKind,
+  slug: string,
+  expectedVersion: ContentVersion,
+  writes: ContentWrite[],
+  doc: ArticleDocument,
+  message: string,
+): ArticlePlan {
+  return {
+    op,
+    slug,
+    paths: writes.map((w) => w.path),
+    nyelvek: [doc.lang ?? CIKK_NYELV],
+    expectedVersion,
+    writes,
+    dependentPaths: [],
+    message,
+  };
+}
+
+const nincs = (slug: string) => new PageOpError(`[page] nincs ilyen cikk: ${slug}`);
+
+/** PUBLIKÁLÁS — a draft lép az élő helyére, a láthatóság (`publishAt`) MARAD. */
+export async function planArticlePublish(store: ContentStore, slug: string): Promise<ArticlePlan> {
+  const { elo, draft, head } = await alap(store, slug);
+  if (elo === null) throw nincs(slug);
+  if (draft === null) throw new PageOpError(`[page] a(z) ${slug} cikknek nincs publikálható draftja.`);
+  const uj = validateArticle({ ...draft, publishAt: elo.publishAt });
+  if (isArticlePublished(uj)) kapu(uj, slug);
+  return terv(
+    'publish',
+    slug,
+    head,
+    [
+      { op: 'put', path: articleKey(slug), bytes: sorosit(uj) },
+      { op: 'delete', path: articleDraftKey(slug) },
+    ],
+    uj,
+    `studio: cikk draft KÖZZÉTÉVE — ${slug}`,
+  );
+}
+
+/**
+ * ÉLESÍTÉS — `publishAt` := most. ⚠ Soha nem törlés (l. a fejlécet).
+ *
+ * `scheduled-publish` D1: with `at` (a UTC ISO time already checked by `normaliseScheduleTime`) the field is set to
+ * that later time, and the article is live from then on. A scheduled article is not live yet, so it may be scheduled
+ * again (a new time) or shown now.
+ */
+export async function planArticleShow(
+  store: ContentStore,
+  slug: string,
+  most: Date = new Date(),
+  at?: string,
+): Promise<ArticlePlan> {
+  const { elo, head } = await alap(store, slug);
+  if (elo === null) throw nincs(slug);
+  if (isArticlePublished(elo, most)) throw new PageOpError(`[page] a(z) ${slug} cikk már élő.`);
+  const uj = validateArticle({ ...elo, publishAt: at ?? most.toISOString() });
+  kapu(uj, slug);
+  const message = at === undefined ? `studio: cikk ÉLESÍTVE — ${slug}` : `studio: cikk IDŐZÍTVE ${at}-re — ${slug}`;
+  return terv('show', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, message);
+}
+
+/** ELREJTÉS — `publishAt` := `null`. Nem kapuzott: a hibás cikket mindig le lehessen venni. */
+export async function planArticleHide(store: ContentStore, slug: string): Promise<ArticlePlan> {
+  const { elo, head } = await alap(store, slug);
+  if (elo === null) throw nincs(slug);
+  if (elo.publishAt === null) throw new PageOpError(`[page] a(z) ${slug} cikk már rejtett.`);
+  const uj = validateArticle({ ...elo, publishAt: null });
+  return terv('hide', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, `studio: cikk ELREJTVE — ${slug}`);
+}
+
+/** ARCHIVÁLÁS — az élő és a draft az `articles-archive/` alá, EGY commitban. */
+export async function planArticleArchive(store: ContentStore, slug: string): Promise<ArticlePlan> {
+  const { elo, draft, head } = await alap(store, slug);
+  if (elo === null) throw nincs(slug);
+  const writes: ContentWrite[] = [
+    { op: 'put', path: articleArchiveKey(slug), bytes: sorosit(elo) },
+    { op: 'delete', path: articleKey(slug) },
+  ];
+  if (draft !== null) {
+    writes.push({ op: 'put', path: articleArchiveDraftKey(slug), bytes: sorosit(draft) });
+    writes.push({ op: 'delete', path: articleDraftKey(slug) });
+  }
+  return terv('archive', slug, head, writes, elo, `studio: cikk ARCHIVÁLVA — ${slug}`);
+}
+
+/**
+ * VISSZAÁLLÍTÁS — REJTETTEN (`publishAt: null`), a lapéval azonos okból: az archiválás oka épp a
+ * rossz tartalom lehetett. ⚠ Foglalt szlugra nevesített hiba; az archivált draft NEM jön vissza.
+ */
+export async function planArticleRestore(store: ContentStore, slug: string): Promise<ArticlePlan> {
+  const [arch, foglalt, head] = await Promise.all([
+    olvas(store, articleArchiveKey(slug)),
+    store.read(articleKey(slug)),
+    store.head(),
+  ]);
+  if (arch === null) throw new PageOpError(`[page] nincs archivált cikk ezen a szlugon: ${slug}`);
+  if (foglalt !== null) {
+    throw new PageOpError(`[page] a(z) ${slug} szlugon már áll cikk — a visszaállítás nem ír felül.`);
+  }
+  const uj = validateArticle({ ...arch, publishAt: null });
+  return terv(
+    'restore',
+    slug,
+    head,
+    [
+      { op: 'put', path: articleKey(slug), bytes: sorosit(uj) },
+      { op: 'delete', path: articleArchiveKey(slug) },
+    ],
+    uj,
+    `studio: cikk VISSZAÁLLÍTVA — ${slug}, nem láthatóan`,
+  );
+}
+
+/** PUBLIKÁLÁS + ÉLESÍTÉS — a draft élővé és láthatóvá, EGY commitban (a lapéval azonos ok). */
+export async function planArticlePublishAndShow(
+  store: ContentStore,
+  slug: string,
+  most: Date = new Date(),
+): Promise<ArticlePlan> {
+  const { elo, draft, head } = await alap(store, slug);
+  if (elo === null) throw nincs(slug);
+  if (draft === null) {
+    throw new PageOpError(
+      `[page] a(z) ${slug} cikknek nincs publikálható draftja — ha csak láthatóvá tennéd, az Élesítés (\`lathatova()\`) kell.`,
+    );
+  }
+  const uj = validateArticle({ ...draft, publishAt: most.toISOString() });
+  kapu(uj, slug);
+  return terv(
+    'publishAndShow',
+    slug,
+    head,
+    [
+      { op: 'put', path: articleKey(slug), bytes: sorosit(uj) },
+      { op: 'delete', path: articleDraftKey(slug) },
+    ],
+    uj,
+    `studio: cikk draft KÖZZÉTÉVE és ÉLESÍTVE — ${slug}`,
+  );
+}
+
+/** Az archivált cikkek szlugjai — az Archívum-lista cikk-sorai. */
+export async function listArchivedArticles(store: ContentStore): Promise<string[]> {
+  return (await store.list('articles-archive/'))
+    .map((k) => /^articles-archive\/([^/]+)\.json$/.exec(k)?.[1])
+    .filter((s): s is string => s !== undefined && !s.endsWith('.draft'))
+    .sort();
+}

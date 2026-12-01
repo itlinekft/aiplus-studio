@@ -1,0 +1,67 @@
+/*
+ * The platform looks of the Studio „Közösségi" previews (`social-drafts` D7), ported from the partner Studio's
+ * facebook-poszt.css, instagram-poszt.css and linkedin-poszt.css (measured on the live feeds, light theme,
+ * 2026-10-11/12).
+ *
+ * ⚠ NOT a site design token: these values imitate THIRD-PARTY interfaces, so they live scoped under `.fb-poszt`,
+ * `.ig-poszt`, `.li-poszt` and `.yt-poszt`, never in `globals.css`. The previews are light-only on purpose: they show how the post
+ * looks in the default feed, inside the dark Studio.
+ */
+.fb-poszt {
+  --fb-wash: #f2f4f7;
+  --fb-card: #ffffff;
+  --fb-text: #080809;
+  --fb-muted: #65686c;
+  --fb-divider: #d0d3d7;
+
+  color: var(--fb-text);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 20px;
+}
+.fb-poszt .fb-kartya {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.ig-poszt {
+  --ig-bg: #ffffff;
+  --ig-text: rgb(12, 16, 20);
+  --ig-muted: rgb(106, 113, 122);
+  --ig-separator: rgb(219, 223, 228);
+  --ig-wash: #fafafa;
+
+  color: var(--ig-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.li-poszt {
+  --li-feed: #f4f2ee;
+  --li-card: #ffffff;
+  --li-border: rgba(140, 140, 140, 0.2);
+  --li-text: rgba(0, 0, 0, 0.9);
+  --li-muted: rgba(0, 0, 0, 0.6);
+  --li-action: rgba(0, 0, 0, 0.75);
+  --li-blue: #0a66c2;
+
+  color: var(--li-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 17.5px;
+}
+
+/* `youtube-platform` D7: the watch page, light theme. Approximate values read off YouTube's public watch page, not
+   measured in this change. */
+.yt-poszt {
+  --yt-bg: #ffffff;
+  --yt-text: #0f0f0f;
+  --yt-muted: #606060;
+  --yt-wash: #f2f2f2;
+  --yt-link: #065fd4;
+
+  color: var(--yt-text);
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+}

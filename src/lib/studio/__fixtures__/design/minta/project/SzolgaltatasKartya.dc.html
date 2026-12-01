@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Szolgáltatás-kártya</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;family=Source+Sans+3:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<article style="box-sizing: border-box; width: 100%; min-height: 300px; padding: 28px; background: #FFFFFF; border: 1px solid #D9D2C3; border-radius: 6px; display: flex; flex-direction: column; gap: 12px; font-family: 'Source Sans 3', sans-serif; color: #2B2620">
+<div style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B4F2A">{{item.tag}}</div>
+<h3 style="margin: 0; font-family: Fraunces, serif; font-size: 24px; font-weight: 600">{{item.cim}}</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">{{item.leiras}}</p>
+<div style="margin-top: auto; font-size: 15px; font-weight: 600; color: #6B4F2A">{{item.ar}}</div>
+</article>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"item":{"editor":null,"tsType":"{tag:string,cim:string,leiras:string,ar:string}"},"$preview":{"width":360,"height":300}}'>
+class Component extends DCLogic {
+renderVals() {
+const item = this.props.item ?? { tag: 'Konyha', cim: 'Egyedi konyhabútor', leiras: 'Felmérés, terv és beépítés tömör tölgyből vagy furnérból.', ar: '[ÁR]-tól' };
+return { item };
+}
+}
+</script>
+</body>
+</html>

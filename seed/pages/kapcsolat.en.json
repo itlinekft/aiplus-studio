@@ -1,0 +1,28 @@
+{
+  "path": "kapcsolat",
+  "template": "l5-explainer",
+  "allow": [
+    "explainer-section",
+    "solution-faq",
+    "explainer-cta",
+    "mcp-connector",
+    "contact-section"
+  ],
+  "header": {
+    "title": "SAMPLE: Contact",
+    "lede": "SAMPLE: A sentence or two on when and how to reach you, and how soon you answer."
+  },
+  "seo": {
+    "title": "SAMPLE: Contact",
+    "description": "SAMPLE: Phone, e-mail and a message form in one place. Replace with your own details."
+  },
+  "blocks": [
+    {
+      "id": "kapcsolat",
+      "type": "contact-section",
+      "props": {
+        "heading": "SAMPLE: Write to us"
+      }
+    }
+  ]
+}

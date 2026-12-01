@@ -1,0 +1,70 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact"
+  ],
+  "seo": {
+    "title": "MINTA: kezdőlap címe",
+    "description": "MINTA: egy-két mondat a kezdőlapról a keresőknek."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "MINTA: egy mondat arról, mit építetek és kinek",
+        "tagline1": "MINTA: első tagmondat",
+        "tagline2": "MINTA: második tagmondat",
+        "subtitle": "MINTA: két-három mondat arról, kik vagytok, és mit kap tőletek az ügyfél.",
+        "beliefs": [
+          {
+            "key": "elso",
+            "text": "MINTA: első meggyőződés"
+          },
+          {
+            "key": "masodik",
+            "text": "MINTA: második meggyőződés"
+          },
+          {
+            "key": "harmadik",
+            "text": "MINTA: harmadik meggyőződés"
+          }
+        ],
+        "cta": "MINTA: Beszéljünk"
+      }
+    },
+    {
+      "id": "solutions",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "MINTA: Szolgáltatások",
+        "cards": [
+          {
+            "key": "minta",
+            "situation": "MINTA: a helyzet, amivel az ügyfél érkezik",
+            "href": "/szolgaltatasok/minta",
+            "build": "MINTA: amit építetek erre a helyzetre.",
+            "name": "MINTA: szolgáltatás"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact",
+      "type": "landing-contact",
+      "props": {
+        "heading": "MINTA: Kapcsolat"
+      }
+    }
+  ]
+}

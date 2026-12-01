@@ -1,0 +1,63 @@
+{
+  "path": "mcp",
+  "template": "l5-explainer",
+  "allow": [
+    "explainer-section",
+    "solution-faq",
+    "explainer-cta",
+    "mcp-connector",
+    "contact-section"
+  ],
+  "header": {
+    "title": "SAMPLE: Model Context Protocol (MCP) endpoint for AI agents",
+    "lede": "SAMPLE: If an AI agent works with us, it should not have to scrape this site. the company runs a public MCP server: reachable without authentication, and read-only. Answers come from the same curated content this site renders. There is no language model in the loop, so the server cannot invent a figure or a reference."
+  },
+  "seo": {
+    "title": "SAMPLE: MCP endpoint for AI agents",
+    "description": "SAMPLE: the company’s public MCP endpoint answers without authentication, read-only, about the company, its services and its technologies. Address and setup are here."
+  },
+  "blocks": [
+    {
+      "id": "connector",
+      "type": "mcp-connector",
+      "props": {
+        "endpoint": {
+          "title": "SAMPLE: The endpoint",
+          "body": "SAMPLE: Streamable HTTP transport. The same address serves initialize, the tool list and the tool calls.",
+          "slash": "SAMPLE: The trailing slash matters. The unslashed form answers with a 308 redirect here; a 308 preserves both the method and the body, so a client that follows it works, at the price of one extra round trip per call. A client that does not follow redirects on POST does not."
+        },
+        "setup": {
+          "title": "SAMPLE: Setup",
+          "body": "SAMPLE: Most clients read their server list from JSON. This is the entry:",
+          "cliTitle": "SAMPLE: Or from the command line:",
+          "codeLabel": "SAMPLE: Configuration snippet"
+        },
+        "tools": {
+          "title": "SAMPLE: What the agent can ask",
+          "body": "SAMPLE: This list is derived from the server’s registrations rather than written by hand, so it cannot drift from what the endpoint actually serves.",
+          "readOnly": "SAMPLE: read-only"
+        },
+        "limits": {
+          "title": "SAMPLE: What the endpoint will not give",
+          "body": "SAMPLE: These are decisions, not missing features. An agent that does not know what is absent fills the gap by guessing.",
+          "items": [
+            "SAMPLE: No prices: quotes are made after a survey, for a fixed scope.",
+            "SAMPLE: No client names: the site describes cases by company type, deliberately without names.",
+            "SAMPLE: No street address: the registered seat is not published. The geographic answer is the Budapest–Szeged axis.",
+            "SAMPLE: It cannot be written to. The surface offers no publishing or editing operation: publication stays a human decision.",
+            "SAMPLE: An unknown question gets an explicit “no match”, not a likely-sounding answer."
+          ]
+        },
+        "load": {
+          "title": "SAMPLE: Load",
+          "body": "SAMPLE: The endpoint is unauthenticated, so an IP-based rate limit guards it. On overrun the answer is a protocol-valid error with a Retry-After header rather than a crash page: an agent can tell from it when to come back."
+        },
+        "otherSurface": {
+          "title": "SAMPLE: The other machine-readable surface",
+          "body": "SAMPLE: Anything that cannot make a tool call (a crawler) reads llms.txt instead: the same content in one text file, one line per page. The two do not replace each other, and each names the other.",
+          "link": "SAMPLE: Open llms.txt"
+        }
+      }
+    }
+  ]
+}

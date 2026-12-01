@@ -1,0 +1,70 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact"
+  ],
+  "seo": {
+    "title": "SAMPLE: home page title",
+    "description": "SAMPLE: one or two sentences about the home page for search engines."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "SAMPLE: one sentence on what you build and for whom",
+        "tagline1": "SAMPLE: first clause",
+        "tagline2": "SAMPLE: second clause",
+        "subtitle": "SAMPLE: two or three sentences on who you are and what a client gets.",
+        "beliefs": [
+          {
+            "key": "elso",
+            "text": "SAMPLE: first belief"
+          },
+          {
+            "key": "masodik",
+            "text": "SAMPLE: second belief"
+          },
+          {
+            "key": "harmadik",
+            "text": "SAMPLE: third belief"
+          }
+        ],
+        "cta": "SAMPLE: Let's talk"
+      }
+    },
+    {
+      "id": "solutions",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "SAMPLE: Services",
+        "cards": [
+          {
+            "key": "minta",
+            "situation": "SAMPLE: the situation a client arrives with",
+            "href": "/szolgaltatasok/minta",
+            "build": "SAMPLE: what you build for that situation.",
+            "name": "SAMPLE: service"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact",
+      "type": "landing-contact",
+      "props": {
+        "heading": "SAMPLE: Contact"
+      }
+    }
+  ]
+}

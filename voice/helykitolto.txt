@@ -1,0 +1,26 @@
+# HELYKITÖLTŐK — ami a piszkozatból bennmaradt.
+#
+# Ez a kategória fogja meg a legolcsóbb, legkínosabb hibát: egy `TODO` vagy egy
+# `lorem ipsum` a megjelent lapon. Egy ügynök-írta cikknél ez nem elméleti: a vázlat
+# és a kész szöveg ugyanabban a mezőben él.
+#
+# ⚠ A kódkerítésen BELÜLI `TODO` NEM akad fenn — a motor a kerítést kihagyja. Egy
+# kódrészletben a `TODO` a példa része, nem a cikk hiánya (l. `voice.ts`).
+
+lorem ipsum
+todo
+tbd
+fixme
+placeholder
+coming soon
+insert name here
+your company name
+example.com
+foo bar
+xxx
+
+kitöltendő
+ide jön
+ide kerül
+hamarosan
+placeholder szöveg

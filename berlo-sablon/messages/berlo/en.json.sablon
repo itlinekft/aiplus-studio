@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "title": ⟦j:metaCimEn⟧,
+    "description": "SAMPLE: one or two sentences about the company for search engines."
+  },
+  "nav": {
+    "langLabel": "EN",
+    "langSwitch": "HU",
+    "langSwitchHref": "/",
+    "home": "Home",
+    "services": "Services",
+    "contact": "Contact",
+    "menuOpen": "Open menu",
+    "menuClose": "Close menu",
+    "plannedBadge": "Coming soon"
+  },
+  "contact": {
+    "heading": "Contact",
+    "formName": "Name",
+    "formEmail": "Email",
+    "formMessage": "Message",
+    "formSubmit": "Send",
+    "formSuccess": "Thank you! We will be in touch soon.",
+    "topicBeszelgetes": "I would like a one-hour conversation.",
+    "topicDemo": "I would like a 30-minute live demo.",
+    "phone": ⟦j:phoneText⟧,
+    "email": ⟦j:org.contactEmail⟧,
+    "companyName": ⟦j:legalName⟧,
+    "companyTax": ⟦j:companyTaxEn⟧
+  },
+  "footer": {
+    "copyright": ⟦j:copyrightEn⟧,
+    "navLabel": "Footer navigation"
+  }
+}

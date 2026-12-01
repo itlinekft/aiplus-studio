@@ -1,0 +1,186 @@
+{
+  "leiras": "A fájl-tulajdonlás (studio-packaging D5; a tenant-seams mag.json-jának utódja). `mag` = a mag kódja (check:mag M1–M3 ezen mér); `magEgyeb` = mag-tulajdonú, nem a mag kódjához tartozó fájlok (scriptek, e2e, konfiguráció), a studio-core ezeket is viszi; `berlo` = bérlő-tulajdonú, merge=ours (.gitattributes); ami egyikben sincs, az a bérlő saját kiegészítése. Kapu: npm run check:mag.",
+  "mag": [
+    "src/app/layout.tsx",
+    "src/app/global-error.tsx",
+    "src/app/robots.ts",
+    "src/app/sitemap.xml/route.ts",
+    "src/app/llms.txt/**",
+    "src/app/articles/**",
+    "src/app/api/**",
+    "src/app/.well-known/**",
+    "src/app/[locale]/{layout,error,not-found,page}.tsx",
+    "src/app/[locale]/[...rest]/**",
+    "src/app/[locale]/(studio)/**",
+    "src/app/[locale]/mcp/**",
+    "src/app/[locale]/kereses/**",
+    "src/components/{studio,glyphs,urlap,oldal-keret}/**",
+    "src/components/DemoCegSav.tsx",
+    "src/components/EpulLap.tsx",
+    "src/components/GoogleAnalytics.tsx",
+    "src/components/SutiHozzajarulas.tsx",
+    "src/components/TerkepBetolto.tsx",
+    "src/components/TerkepBlokk.tsx",
+    "src/components/YouTubeLejatszo.tsx",
+    "src/lib/**",
+    "src/i18n/**",
+    "src/proxy.ts",
+    "src/global.d.ts",
+    "next.config.ts"
+  ],
+  "magEgyeb": [
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.tests.json",
+    "postcss.config.mjs",
+    "components.json",
+    "playwright.{studio,mcp,store-pages,articles}.config.ts",
+    ".env.example",
+    ".claude/skills/studio-setup/**",
+    "TROUBLESHOOTING.md",
+    "berlo.schema.json",
+    "berlo-sablon/**",
+    "voice/**",
+    "scripts/berlo/**",
+    "scripts/{check-articles,check-authz,check-block-model,check-content-store,check-content-mirror,check-env,check-env.test,env-leltar,check-hatar,check-lap-szerkezet,check-mag,check-mag-brand,check-mag-brand.test,check-mag-mutacio,check-studio-language,check-studio-language.test,check-studio-language-mutation,check-no-sourcemaps,check-no-sourcemaps.test,check-upstream,check-upstream-mutacio,check-tartalmi-iranymutatas,check-iranymutatas-mutacio,check-mcp-leltar,check-nav,check-pages,check-store-image-size,check-studio-elo,check-studio-elo-beallitas,check-studio-elo-beallitas.test,check-lastmod,content-sync,lastmod-manifest,route-hosted,selfhost-check,selfhost-check.test,statikus-utak,studio-admin,szerkeszto-hatar,szerkeszto-hatar.test}.mjs",
+    "scripts/{studio-dev,studio-session}.ts",
+    "tests/e2e/**",
+    "tests/fixtures/teszt-tar.ts",
+    "messages/mag/**",
+    "scripts/katalogus.mjs","scripts/studio-admin/**", "scripts/setup/**",
+    "seed/**",
+    "scripts/check-horgony.mjs",
+    ".gitattributes",
+    "tulajdon.json",
+    "preset/**",
+    "temak/**",
+    "scripts/marka-alap.json",
+    "scripts/studio-language-baseline.json"
+  ],
+  "berlo": [
+    "src/tenant/**",
+    "messages/berlo/**",
+    "berlo.json",
+    "logo.svg",
+    ".env.berlo.example",
+    "public/**",
+    "vercel.json",
+    "src/app/icon.svg",
+    "src/app/favicon.ico",
+    "src/app/apple-icon.png",
+    "scripts/horgony-kuszob.json",
+    "content/**",
+    "docs/szerkeszto-hatar.md",
+    "docs/szerkeszto-ajto-szerzodes.json",
+    "src/app/[locale]/(berlo)/**",
+    "src/app/(berlo)/**",
+    "src/app/api/berlo/**",
+    "scripts/berlo/kapuk/**",
+    "plugin-berlo/skills/**",
+    "docs/bovitesi-pontok.md"
+  ],
+  "kivetMag": [
+    {
+      "glob": "src/lib/**/*.berlo.test.ts",
+      "indok": "A mag tesztjei közül azok, amik a telepített bérlő KÓDJÁRA állítanak (lap-tábla, cikk-törzs, szöveg-szabályok, migrációs történet). A bérlő saját kiegészítése: a studio-core nem viszi, a mag-merge nem érinti (studio-packaging 4.7, 2026-10-04).",
+      "uresLehet": true
+    },
+    {
+      "glob": "src/app/api/berlo/**",
+      "indok": "The home of the tenant's ENDPOINTS under the core's `src/app/api/**` glob (tenant-extension-points 3.2, D3): tenant-owned (`berlo` list, merge=ours); studio-core does not carry it.",
+      "uresLehet": true
+    },
+    {
+      "glob": "scripts/berlo/kapuk/**",
+      "indok": "The home of the tenant's GATES under the core's `scripts/berlo/**` glob (tenant-extension-points 3.2, D3): tenant-owned, run by `check:berlo`; studio-core does not carry it.",
+      "uresLehet": true
+    },
+    {
+      "glob": "tests/e2e/**/*.berlo.spec.ts",
+      "indok": "A mag e2e-i közül azok, amik a telepített bérlő TARTALMÁRA állítanak (cikk-darabszám, ábrás cikk, sitemap-méret). A bérlő saját kiegészítése: a studio-core nem viszi, a mag-merge nem érinti, és a check:mag M12/M13 sem méri (hosted-tenants 2.1, 2026-10-04).",
+      "uresLehet": true
+    }
+  ],
+  "berloBelepok": [
+    "src/tenant/index.ts",
+    "src/tenant/identity.ts",
+    "src/tenant/nyelvek.ts",
+    "src/tenant/szomarka.ts",
+    "src/tenant/site-map.ts",
+    "src/tenant/app.tsx",
+    "src/tenant/fonts.ts",
+    "src/tenant/brand.css",
+    "src/tenant/llms-lapok.ts",
+    "src/tenant/sitemap.ts",
+    "src/tenant/cikk-keret.ts",
+    "src/tenant/org.ts",
+    "src/tenant/hosztok.ts",
+    "src/tenant/bovitmenyek.ts",
+    "src/tenant/proba.ts",
+    "src/tenant/layout/gyoker.ts",
+    "src/tenant/layout/StorePage.ts",
+    "src/tenant/layout/LandingPage.ts",
+    "src/tenant/layout/ExplainerPage.ts",
+    "src/tenant/layout/ArticleShell.ts",
+    "src/tenant/layout/SarokkartyaHely.ts",
+    "src/tenant/layout/Logo.ts",
+    "src/tenant/layout/SiteFrame.ts"
+  ],
+  "berloApi": {
+    "leiras": "Core imports made by tenant code (tenant-extension-points 3.4, D3; check:mag M15). `felulet`: the stable tenant API tenant code imports from. `szerzodes`: the contract modules the entry points load from Node by relative path with extension — public seams that predate the tenant API (types and `szukit`). `belso`: the core's internal machinery, forbidden from tenant code (the layout included). `layout`: the theme's copy — a deep import from there is only a warning (existing tenants' layouts do this).",
+    "felulet": [
+      "src/lib/berlo-api/**"
+    ],
+    "szerzodes": [
+      "src/lib/tenant-szerzodes.ts",
+      "src/lib/site-map.ts",
+      "src/lib/hoszt-csatolas.ts",
+      "src/lib/tartalmi-iranymutatas.ts",
+      "src/lib/blocks/types.ts"
+    ],
+    "belso": [
+      "src/lib/studio/**",
+      "src/lib/content-store/**"
+    ],
+    "layout": "src/tenant/layout/**"
+  },
+  "m13Kivetelek": [
+    {
+      "fajl": "scripts/check-mag-mutacio.mjs",
+      "indok": "A mutációs hám SZÖVEGKÉNT hordozza a tiltott importokat (a mutáció tartalma), nem importálja őket (hosted-tenants 2.2)."
+    }
+  ],
+  "m3Kivetelek": [],
+  "generaltFajlok": [
+    "src/data/lastmod.generated.json",
+    "src/data/content-sync.generated.json",
+    "src/lib/pages/statikus-utak.generated.json"
+  ],
+  "fuggosegek": {
+    "leiras": "A package.json függőségei közül a MAG-é (studio-packaging 3.5). Ami nincs a `mag` listán, az a bérlő saját kiegészítése — bérlőnként más, ezért nem állhat ebben a mag-tulajdonú fájlban (mérve 2026-10-04: a studio-core-ban a referencia-bérlő listája hat nem létező csomagot sorolt). A referencia-bérlő mai saját csomagjai: class-variance-authority, gray-matter, lucide-react, @iconify-json/lucide, @tailwindcss/vite, hyperframes, drizzle-orm, pg, @electric-sql/pglite, @types/pg. Kapu: check:mag M7/M8.",
+    "mag": [
+      "@modelcontextprotocol/server",
+      "@vercel/analytics",
+      "@vercel/blob",
+      "clsx",
+      "jpeg-js",
+      "mcp-handler",
+      "next",
+      "next-intl",
+      "use-intl",
+      "react",
+      "react-dom",
+      "sharp",
+      "tailwind-merge",
+      "zod",
+      "@playwright/test",
+      "@tailwindcss/postcss",
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "cheerio",
+      "tailwindcss",
+      "typescript"
+    ]
+  }
+}

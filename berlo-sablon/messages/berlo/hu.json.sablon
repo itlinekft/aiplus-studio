@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "title": ⟦j:metaCimHu⟧,
+    "description": "MINTA: egy-két mondat a cégről a keresőknek."
+  },
+  "nav": {
+    "langLabel": "HU",
+    "langSwitch": "EN",
+    "langSwitchHref": "/en/",
+    "home": "Főoldal",
+    "services": "Szolgáltatások",
+    "contact": "Kapcsolat",
+    "menuOpen": "Menü megnyitása",
+    "menuClose": "Menü bezárása",
+    "plannedBadge": "Hamarosan"
+  },
+  "contact": {
+    "heading": "Kapcsolat",
+    "formName": "Név",
+    "formEmail": "Email",
+    "formMessage": "Üzenet",
+    "formSubmit": "Küldés",
+    "formSuccess": "Köszönjük! Hamarosan felvesszük veled a kapcsolatot.",
+    "topicBeszelgetes": "Egy egyórás beszélgetést szeretnék.",
+    "topicDemo": "Egy 30 perces élő demót szeretnék.",
+    "phone": ⟦j:phoneText⟧,
+    "email": ⟦j:org.contactEmail⟧,
+    "companyName": ⟦j:legalName⟧,
+    "companyTax": ⟦j:companyTaxHu⟧
+  },
+  "footer": {
+    "copyright": ⟦j:copyrightHu⟧,
+    "navLabel": "Lábléc navigáció"
+  }
+}

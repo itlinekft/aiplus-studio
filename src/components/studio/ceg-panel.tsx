@@ -1,0 +1,366 @@
+'use client';
+
+/**
+ * THE „CÉGADATOK" TAB — `first-run-in-desktop` 3.3, design D4. The person's own save of the company details
+ * (`ceg.json`). While the site is being built the person's Claude usually writes them (`set_company_details`); after
+ * go-live that tool stores a PROPOSAL (`ceg-javaslat`), and the save happens here. The rules are the shared core's
+ * (`ceg-beallitas.ts`): a refused field is named, its value never echoed.
+ *
+ * `ceg-javaslat` D6: a fresh proposal opens pre-filled (laid over the live values, the changed fields marked); a stale
+ * one (a touched field changed since) leaves the live values in the form and is loaded only on the person's click.
+ * The save sends the proposal's id, and the core removes it in the same commit; „Javaslat elvetése" removes it alone.
+ */
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+
+import { cegJavaslatElvetAction, cegMentesAction } from '@/app/[locale]/(studio)/studio/actions';
+import { NAPOK, type CegAdat, type CegMezo, type Nap, type Nyitvatartas } from '@/lib/oldal/ceg';
+import type { CegJavaslatNezet } from '@/lib/studio/ceg-javaslat';
+
+const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
+const MEZO_JELOLT = 'mt-1 w-full border border-amber-400 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
+
+/** Catalogue keys of the day names and of the fields (resolved at render time, never held as text here). */
+const NAP_KULCS = {
+  hetfo: 'studio.company.dayMonday',
+  kedd: 'studio.company.dayTuesday',
+  szerda: 'studio.company.dayWednesday',
+  csutortok: 'studio.company.dayThursday',
+  pentek: 'studio.company.dayFriday',
+  szombat: 'studio.company.daySaturday',
+  vasarnap: 'studio.company.daySunday',
+} as const satisfies Record<Nap, string>;
+
+/** The fields in the person's words, for the proposal's note. */
+const MEZO_KULCS = {
+  telefon: 'studio.company.fieldPhone',
+  email: 'studio.company.fieldEmail',
+  adoszam: 'studio.company.fieldTaxNumber',
+  szekhely: 'studio.company.fieldSeat',
+  terulet: 'studio.company.fieldArea',
+  leiras: 'studio.company.fieldDescription',
+  szolgaltatasok: 'studio.company.fieldServices',
+  profilok: 'studio.company.fieldProfiles',
+  nyitvatartas: 'studio.company.fieldOpeningHours',
+} as const satisfies Record<CegMezo, string>;
+
+type NapIdo = { nyit: string; zar: string };
+
+/**
+ * `kereshetoseg-mag` D2: the panel edits one interval per day. A stored day with two intervals (a lunch break) cannot
+ * be shown that way, so the grid is then read-only and the hours are left as they are unless the person clears them.
+ */
+function naponkent(ny: readonly Nyitvatartas[] | undefined): { napok: Record<Nap, NapIdo>; tobbes: boolean } {
+  const napok = Object.fromEntries(NAPOK.map((n) => [n, { nyit: '', zar: '' }])) as Record<Nap, NapIdo>;
+  let tobbes = false;
+  for (const e of ny ?? []) {
+    for (const n of e.napok) {
+      if (napok[n].nyit !== '') tobbes = true;
+      else napok[n] = { nyit: e.nyit, zar: e.zar };
+    }
+  }
+  return { napok, tobbes };
+}
+
+/** The grid back to entries: days with the same hours share one entry, in week order; an empty day is closed. */
+function bejegyzesek(napok: Record<Nap, NapIdo>): Nyitvatartas[] {
+  const ki: { napok: Nap[]; nyit: string; zar: string }[] = [];
+  for (const n of NAPOK) {
+    const { nyit, zar } = napok[n];
+    if (nyit.trim() === '' && zar.trim() === '') continue;
+    const meglevo = ki.find((e) => e.nyit === nyit.trim() && e.zar === zar.trim());
+    if (meglevo) meglevo.napok.push(n);
+    else ki.push({ napok: [n], nyit: nyit.trim(), zar: zar.trim() });
+  }
+  return ki;
+}
+
+/** The form's state, from a document (the live one, or the proposal laid over it). */
+type Urlap = {
+  forras: CegAdat;
+  telefon: string;
+  email: string;
+  adoszam: string;
+  irsz: string;
+  telepules: string;
+  utca: string;
+  terulet: string;
+  leirasHu: string;
+  profilok: string;
+  napok: Record<Nap, NapIdo>;
+  tobbes: boolean;
+};
+
+function urlapBol(c: CegAdat | null): Urlap {
+  const k = c ?? { v: 1 as const };
+  const ny = naponkent(k.nyitvatartas);
+  return {
+    forras: k,
+    telefon: k.telefon ?? '',
+    email: k.email ?? '',
+    adoszam: k.adoszam ?? '',
+    irsz: k.szekhely?.iranyitoszam ?? '',
+    telepules: k.szekhely?.telepules ?? '',
+    utca: k.szekhely?.utca ?? '',
+    terulet: (k.terulet ?? []).join(', '),
+    leirasHu: k.leiras?.hu ?? '',
+    profilok: (k.profilok ?? []).join('\n'),
+    napok: ny.napok,
+    tobbes: ny.tobbes,
+  };
+}
+
+function Jel() {
+  const t = useTranslations();
+  return <span className="ml-2 border border-amber-400 px-1 text-[10px] font-semibold text-amber-200">{t('studio.company.suggestionBadge')}</span>;
+}
+
+function Mezo({ cim, nev, ertek, set, sugo, jelolt }: { cim: string; nev: string; ertek: string; set: (v: string) => void; sugo?: string; jelolt?: boolean }) {
+  return (
+    <label className="block text-xs text-neutral-300">
+      {cim}
+      {jelolt ? <Jel /> : null}
+      <input className={jelolt ? MEZO_JELOLT : MEZO} name={nev} value={ertek} onChange={(e) => set(e.target.value)} data-ceg-mezo={nev} data-ceg-jelolt={jelolt ? '' : undefined} />
+      {sugo ? <span className="mt-1 block text-[11px] text-neutral-500">{sugo}</span> : null}
+    </label>
+  );
+}
+
+export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat | null; elo: boolean; javaslat: CegJavaslatNezet | null }) {
+  const router = useRouter();
+  const t = useTranslations();
+  const mezoLista = (m: readonly CegMezo[]) => m.map((x) => t(MEZO_KULCS[x])).join(', ');
+  const [fut, startTransition] = useTransition();
+  const [allapot, setAllapot] = useState<string | null>(null);
+  const friss = (j: CegJavaslatNezet | null) => j !== null && j.elavult.length === 0;
+  // whether the form holds the proposal: a fresh one at once, a stale one only after „Javaslat betöltése"
+  const [betoltve, setBetoltve] = useState(friss(javaslat));
+  const [u, setU] = useState<Urlap>(() => urlapBol(friss(javaslat) ? javaslat!.ertekek : kezdeti));
+  const [nyitvaValtozott, setNyitvaValtozott] = useState(false);
+
+  // A new proposal after a refresh replaces the form (fresh) or is offered (stale); a removed one leaves the saved values.
+  const [latott, setLatott] = useState(javaslat?.id ?? null);
+  if ((javaslat?.id ?? null) !== latott) {
+    setLatott(javaslat?.id ?? null);
+    setBetoltve(friss(javaslat));
+    if (friss(javaslat)) {
+      setU(urlapBol(javaslat!.ertekek));
+      setNyitvaValtozott(false);
+    }
+  }
+
+  const aktiv = betoltve && javaslat !== null ? javaslat : null;
+  const jelolt = (m: CegMezo) => aktiv !== null && aktiv.valtozott.includes(m);
+  const allit = (mezo: keyof Omit<Urlap, 'forras' | 'napok' | 'tobbes'>) => (v: string) => setU((r) => ({ ...r, [mezo]: v }));
+  const napAllit = (n: Nap, mezo: keyof NapIdo, v: string) => {
+    setU((r) => ({ ...r, napok: { ...r.napok, [n]: { ...r.napok[n], [mezo]: v } } }));
+    setNyitvaValtozott(true);
+  };
+
+  function betolt() {
+    if (javaslat === null) return;
+    setU(urlapBol(javaslat.ertekek));
+    setNyitvaValtozott(false);
+    setBetoltve(true);
+    setAllapot(null);
+  }
+
+  function elvet() {
+    if (javaslat === null) return;
+    setAllapot(null);
+    startTransition(async () => {
+      const v = await cegJavaslatElvetAction(javaslat.id);
+      if (v.ok) {
+        setBetoltve(false);
+        setU(urlapBol(kezdeti));
+        setNyitvaValtozott(false);
+        setAllapot(t('studio.company.suggestionDismissed'));
+        router.refresh();
+      } else {
+        setAllapot(v.uzenet);
+      }
+    });
+  }
+
+  // An emptied field is removed (null); a filled one replaces the old value.
+  const ertek = (s: string) => (s.trim() === '' ? null : s);
+  function ment() {
+    setAllapot(null);
+    const szekhelyUres = [u.irsz, u.telepules, u.utca].every((x) => x.trim() === '');
+    const leirasEn = u.forras.leiras?.en;
+    // the proposal's opening hours and services go with the save as proposed when the form cannot edit them
+    const nyitvaJavaslatbol = aktiv !== null && aktiv.mezok.includes('nyitvatartas') && !nyitvaValtozott;
+    const nyitvatartas = nyitvaValtozott
+      ? { nyitvatartas: bejegyzesek(u.napok).length ? bejegyzesek(u.napok) : null }
+      : nyitvaJavaslatbol
+        ? { nyitvatartas: aktiv.ertekek.nyitvatartas ?? null }
+        : {};
+    const szolgaltatasok = aktiv !== null && aktiv.mezok.includes('szolgaltatasok') ? { szolgaltatasok: aktiv.ertekek.szolgaltatasok ?? null } : {};
+    startTransition(async () => {
+      const v = await cegMentesAction(
+        {
+          telefon: ertek(u.telefon),
+          email: ertek(u.email),
+          adoszam: ertek(u.adoszam),
+          szekhely: szekhelyUres ? null : { iranyitoszam: u.irsz, telepules: u.telepules, utca: u.utca },
+          terulet: u.terulet.trim() === '' ? null : u.terulet.split(',').map((x) => x.trim()).filter(Boolean),
+          leiras: u.leirasHu.trim() === '' ? null : { ...(leirasEn ? { en: leirasEn } : {}), hu: u.leirasHu },
+          profilok: u.profilok.trim() === '' ? null : u.profilok.split('\n').map((x) => x.trim()).filter(Boolean),
+          // sent only when the grid was edited or the proposal carries it, so a stored lunch-break day is never
+          // flattened by an unrelated save
+          ...nyitvatartas,
+          ...szolgaltatasok,
+        },
+        aktiv?.id,
+      );
+      if (v.ok) {
+        setAllapot(v.irva ? t('studio.company.saved') : v.javaslatTorolve ? t('studio.company.noChangeSuggestionRemoved') : t('studio.company.noChange'));
+        setBetoltve(false);
+        router.refresh();
+      } else {
+        setAllapot(v.uzenet);
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-3 border border-neutral-800 bg-neutral-950 p-3" data-ceg-panel>
+      <p className="text-xs text-neutral-400">
+        {/* ⚠ design D4a: until the theme reads ceg.json, the live footer and contact page show the install-time data. */}
+        {elo
+          ? t('studio.company.introLive')
+          : t('studio.company.introBuilding')}
+      </p>
+      {javaslat !== null ? (
+        <div
+          className={`space-y-2 border p-2 text-xs ${aktiv ? 'border-amber-400 text-amber-100' : 'border-red-400 text-red-100'}`}
+          data-ceg-javaslat={javaslat.id}
+          data-ceg-javaslat-allapot={aktiv ? 'betoltve' : 'elavult'}
+        >
+          {aktiv ? (
+            <p>
+              {t('studio.company.suggestionLoaded', { fields: mezoLista(javaslat.mezok) })}
+            </p>
+          ) : (
+            <p>
+              {t('studio.company.suggestionStale', { fields: mezoLista(javaslat.mezok), changed: mezoLista(javaslat.elavult) })}
+            </p>
+          )}
+          <p className="text-[11px] text-neutral-400">{t('studio.company.preparedAt', { time: javaslat.ido })}</p>
+          <div className="flex gap-2">
+            {aktiv ? null : (
+              <button type="button" className="border border-neutral-500 px-2 py-1 text-neutral-100 disabled:opacity-40" disabled={fut} onClick={betolt} data-ceg-javaslat-betolt>
+                {t('studio.company.loadSuggestion')}
+              </button>
+            )}
+            <button type="button" className="border border-neutral-500 px-2 py-1 text-neutral-100 disabled:opacity-40" disabled={fut} onClick={elvet} data-ceg-javaslat-elvet>
+              {t('studio.company.dismissSuggestion')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <Mezo cim={t('studio.company.labelPhone')} nev="telefon" ertek={u.telefon} set={allit('telefon')} jelolt={jelolt('telefon')} />
+      <Mezo cim={t('studio.company.labelEmail')} nev="email" ertek={u.email} set={allit('email')} jelolt={jelolt('email')} />
+      <Mezo cim={t('studio.company.labelTaxNumber')} nev="adoszam" ertek={u.adoszam} set={allit('adoszam')} jelolt={jelolt('adoszam')} />
+      <div className="grid grid-cols-3 gap-2">
+        <Mezo cim={t('studio.company.labelPostcode')} nev="iranyitoszam" ertek={u.irsz} set={allit('irsz')} jelolt={jelolt('szekhely')} />
+        <Mezo cim={t('studio.company.labelCity')} nev="telepules" ertek={u.telepules} set={allit('telepules')} jelolt={jelolt('szekhely')} />
+        <Mezo cim={t('studio.company.labelStreet')} nev="utca" ertek={u.utca} set={allit('utca')} jelolt={jelolt('szekhely')} />
+      </div>
+      <Mezo
+        cim={t('studio.company.labelArea')}
+        nev="terulet"
+        ertek={u.terulet}
+        set={allit('terulet')}
+        jelolt={jelolt('terulet')}
+        sugo={t('studio.company.areaHint')}
+      />
+      <label className="block text-xs text-neutral-300">
+        {t('studio.company.labelDescription')}
+        {jelolt('leiras') ? <Jel /> : null}
+        <textarea className={jelolt('leiras') ? MEZO_JELOLT : MEZO} rows={3} value={u.leirasHu} onChange={(e) => allit('leirasHu')(e.target.value)} data-ceg-mezo="leiras" />
+        {aktiv !== null && aktiv.mezok.includes('leiras') && aktiv.ertekek.leiras?.en ? (
+          <span className="mt-1 block text-[11px] text-neutral-400">{t('studio.company.englishVersionNote', { text: aktiv.ertekek.leiras.en })}</span>
+        ) : null}
+      </label>
+      {aktiv !== null && aktiv.mezok.includes('szolgaltatasok') ? (
+        <div className="text-xs text-neutral-300" data-ceg-mezo="szolgaltatasok">
+          {t('studio.company.labelServices')}
+          {jelolt('szolgaltatasok') ? <Jel /> : null}
+          {aktiv.ertekek.szolgaltatasok ? (
+            <ul className="mt-1 list-disc space-y-0.5 border border-amber-400 py-1 pl-5 pr-2 text-neutral-100">
+              {aktiv.ertekek.szolgaltatasok.map((s, i) => (
+                <li key={i}>{s.hu}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-neutral-100">{t('studio.company.servicesRemoved')}</p>
+          )}
+          <span className="mt-1 block text-[11px] text-neutral-500">{t('studio.company.servicesReadOnly')}</span>
+        </div>
+      ) : null}
+      <label className="block text-xs text-neutral-300">
+        {t('studio.company.labelProfiles')}
+        {jelolt('profilok') ? <Jel /> : null}
+        <textarea className={jelolt('profilok') ? MEZO_JELOLT : MEZO} rows={3} value={u.profilok} onChange={(e) => allit('profilok')(e.target.value)} data-ceg-mezo="profilok" />
+        <span className="mt-1 block text-[11px] text-neutral-500">
+          {t('studio.company.profilesHint')}
+        </span>
+      </label>
+      <fieldset className="text-xs text-neutral-300" data-ceg-mezo="nyitvatartas">
+        <legend>
+          {t('studio.company.labelOpeningHours')}
+          {jelolt('nyitvatartas') ? <Jel /> : null}
+        </legend>
+        {u.tobbes ? (
+          <p className="mt-1 text-[11px] text-amber-200">
+            {aktiv !== null && aktiv.mezok.includes('nyitvatartas')
+              ? t('studio.company.twoIntervalsSuggestion')
+              : t('studio.company.twoIntervalsSaved')}
+          </p>
+        ) : null}
+        <div className="mt-1 grid grid-cols-[6rem_1fr_1fr] items-center gap-1">
+          {NAPOK.map((n) => (
+            <div key={n} className="contents">
+              <span>{t(NAP_KULCS[n])}</span>
+              <input
+                className={jelolt('nyitvatartas') ? MEZO_JELOLT : MEZO}
+                aria-label={t('studio.company.dayOpens', { day: t(NAP_KULCS[n]) })}
+                value={u.napok[n].nyit}
+                disabled={u.tobbes}
+                onChange={(e) => napAllit(n, 'nyit', e.target.value)}
+                placeholder="08:00"
+              />
+              <input
+                className={jelolt('nyitvatartas') ? MEZO_JELOLT : MEZO}
+                aria-label={t('studio.company.dayCloses', { day: t(NAP_KULCS[n]) })}
+                value={u.napok[n].zar}
+                disabled={u.tobbes}
+                onChange={(e) => napAllit(n, 'zar', e.target.value)}
+                placeholder="17:00"
+              />
+            </div>
+          ))}
+        </div>
+        <span className="mt-1 block text-[11px] text-neutral-500">
+          {t('studio.company.closedDayHint')}
+        </span>
+      </fieldset>
+      <button
+        type="button"
+        className="border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-950 disabled:opacity-40"
+        disabled={fut}
+        onClick={ment}
+        data-ceg-mentes
+      >
+        {t('studio.company.save')}
+      </button>
+      {allapot ? (
+        <p role="status" className="text-xs text-neutral-200">
+          {allapot}
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,207 @@
+{
+  "path": "szolgaltatasok/minta",
+  "template": "l2-solution",
+  "allow": [
+    "solution-definition",
+    "solution-situation",
+    "solution-why-separate",
+    "solution-build",
+    "solution-modules",
+    "solution-prose",
+    "solution-video",
+    "solution-cases",
+    "solution-not-included",
+    "solution-figure",
+    "solution-proof",
+    "solution-faq",
+    "solution-cta"
+  ],
+  "header": {
+    "title": "„A mentés elvileg fut, de még soha nem próbáltuk visszaállítani”",
+    "eyebrow": "Megoldások",
+    "branchName": "H/01",
+    "backdrop": "circuit",
+    "surfaceStart": "plain"
+  },
+  "seo": {
+    "title": "Felügyelt mentés és visszaállítási próba",
+    "description": "Mentjük a szervereidet, a felhős fiókjaidat és a laptopokat, és rendszeresen kipróbáljuk a visszaállítást. Ha egy mentés elmarad, szólunk."
+  },
+  "blocks": [
+    {
+      "id": "definition",
+      "type": "solution-definition",
+      "props": {
+        "def": {
+          "serviceName": "Felügyelt mentés és visszaállítási próba",
+          "text": "Mentjük a szervereidet, a felhős fiókjaidat és a laptopokat, és rendszeresen kipróbáljuk a visszaállítást. Ha egy mentés elmarad, szólunk."
+        }
+      }
+    },
+    {
+      "id": "helyzet",
+      "type": "solution-situation",
+      "props": {
+        "title": "[XX] gép, három helyen szétszórt fájlok",
+        "emphasis": "A szerver éjjel egy külső lemezre ment, a laptopokat senki nem menti, a felhős fiókokról pedig azt hiszitek, a szolgáltató megőrzi. Hogy működik-e, senki nem nézte meg.",
+        "paragraphs": [
+          "Egy elveszett laptop [X] napnyi munkát visz el, ha a fájlok csak rajta voltak.",
+          "Zsarolóvírus, elromlott lemez, véletlenül törölt mappa. A hiba akkor derül ki, amikor vissza kellene tölteni.",
+          "Ha a külső lemez megtelt, a mentés csendben leáll.",
+          "A kollégák nem akarnak új szokásokat. Ott dolgoznak, ahol eddig, és így is fognak."
+        ]
+      }
+    },
+    {
+      "id": "amit-epitunk",
+      "type": "solution-build",
+      "props": {
+        "title": "Egy mentési rend, ami a gépeid és egy külső tárhely között fut",
+        "emphasis": "A kollégáidnak semmit nem kell változtatniuk. Ugyanott dolgoznak, ahol eddig.",
+        "items": [
+          "Felmér — Szerver, laptopok, felhős fiókok és megosztott mappák.",
+          "Ment — Naponta, titkosítva, egy helyi és egy távoli tárhelyre.",
+          "Ellenőriz — Minden mentésről napló, minden hibáról riasztás.",
+          "**Próba** — Havonta visszaállítunk egy véletlen mintát, és megnézzük, megnyílik-e.",
+          "Jelent — Havi összefoglalót kapsz arról, mi mentődött, mi nem és mennyi hely maradt."
+        ]
+      }
+    },
+    {
+      "id": "modulok",
+      "type": "solution-modules",
+      "layout": {
+        "inline": true
+      },
+      "props": {
+        "items": [
+          "Kapcsolódás — A meglévő szerverhez, NAS-hoz és felhős fiókokhoz, telepített mentőprogrammal vagy megosztáson.",
+          "Visszaállító felület — Egy egyszerű lista a mentett verziókról, dátum szerint kereshetően.",
+          "Napló — Minden mentésnél látszik, mi került bele, mennyi ideig tartott és sikerült-e."
+        ]
+      }
+    },
+    {
+      "id": "esetek",
+      "type": "solution-cases",
+      "props": {
+        "title": "Ahol már így megy",
+        "cases": [
+          {
+            "id": "alkatresz",
+            "key": "alkatresz",
+            "who": "Ipari alkatrész-nagykereskedés",
+            "status": "delivered",
+            "statusLabel": "Élesben",
+            "body": "[XX] munkaállomás, [X] telephely, egy közös szerver.",
+            "statusNote": "Az elmúlt [XX] havi visszaállítási próba mind sikeres volt."
+          },
+          {
+            "id": "elelmiszer",
+            "key": "elelmiszer",
+            "who": "Élelmiszer-disztribútor",
+            "status": "quoted",
+            "statusLabel": "Bevezetés alatt",
+            "body": "Éjjel is futó raktári rendszer, [XX] GB/nap.",
+            "statusNote": "A mentés munkaidőn kívül fut, a raktári rendszer közben sem lassul."
+          },
+          {
+            "id": "epitoanyag",
+            "key": "epitoanyag",
+            "who": "Építőanyag-kereskedés",
+            "status": "quoted",
+            "statusLabel": "Pilot",
+            "body": "[XX] laptop terepen, ritkán csatlakoznak az irodához.",
+            "statusNote": "[X] hetes próbaidőszak egy részlegen, valós gépeken."
+          }
+        ]
+      }
+    },
+    {
+      "id": "merve",
+      "type": "solution-proof",
+      "props": {
+        "block": {
+          "heading": "Előtte és utána",
+          "figures": [
+            {
+              "key": "rogzitesi-ido",
+              "value": "[X] óra → [X] perc",
+              "label": "Egy törölt fájl visszaállítása"
+            },
+            {
+              "key": "hibas-tetelek",
+              "value": "[X]% → [X]%",
+              "label": "Hibás mentések aránya"
+            },
+            {
+              "key": "visszaigazolas",
+              "value": "[X] nap → [X] perc",
+              "label": "Mentési hiba észleléséig"
+            },
+            {
+              "key": "munkaora",
+              "value": "[XXX] óra → [XX] óra",
+              "label": "Kiesett munkaóra évente"
+            }
+          ],
+          "basis": "MINTA: mit, hol és mikor mértünk — a mérés alapja a bevezetés után kerül ide."
+        }
+      }
+    },
+    {
+      "id": "gyik",
+      "type": "solution-faq",
+      "props": {
+        "title": "Amit először kérdezni szoktak",
+        "items": [
+          {
+            "key": "hibazik",
+            "q": "Mi történik, ha egy mentés nem sikerül?",
+            "a": "A felügyelet még aznap riaszt, és a következő munkanapon újrafuttatjuk vagy javítjuk. A havi jelentésben minden kimaradt mentés látszik."
+          },
+          {
+            "key": "rendszer",
+            "q": "Milyen rendszereket tudtok menteni?",
+            "a": "Windows- és Linux-szervert, NAS-t, laptopot és a gyakori felhős irodai fiókokat. Az első bejáráson megnézzük a tiédet."
+          },
+          {
+            "key": "bevezetes",
+            "q": "Mennyi idő a bevezetés?",
+            "a": "Az első teljes mentés jellemzően [X] héten belül lefut, utána egy próba-visszaállítással zárunk."
+          },
+          {
+            "key": "adatok",
+            "q": "Hol vannak az adataink?",
+            "a": "A te telephelyeden és egy EU-s adatközpontban, titkosítva. A titkosítási kulcs nálad is megvan."
+          },
+          {
+            "key": "ar",
+            "q": "Mennyibe kerül?",
+            "a": "A gépek számától és a mentett adat mennyiségétől függ. Az első bejárás után fix havidíjat adunk."
+          }
+        ]
+      }
+    },
+    {
+      "id": "nincs-benne",
+      "type": "solution-not-included",
+      "props": {
+        "title": "Hogy tiszta legyen, mit nem csinálunk",
+        "items": [
+          "Nem cseréljük le a gépeidet, ha még jók.",
+          "Nem kérünk a kollégáidtól új programot vagy munkamódszert.",
+          "Nem döntjük el helyetted, melyik adatot meddig kell megőrizni.",
+          "Nem vállalunk adatmentést fizikailag sérült lemezről."
+        ]
+      }
+    },
+    {
+      "id": "cta",
+      "type": "solution-cta",
+      "props": {
+        "text": "Nálatok is csak elvileg fut a mentés?"
+      }
+    }
+  ]
+}

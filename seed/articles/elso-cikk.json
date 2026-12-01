@@ -1,0 +1,18 @@
+{
+  "slug": "elso-cikk",
+  "title": "MINTA: az első cikk címe",
+  "summary": "MINTA: egy-két mondatos összefoglaló.",
+  "body": "\nMINTA: a cikk törzse Markdownban. Egy bekezdés, hogy a cikk-lap és a sitemap legyen mit mérjen.\n\n## MINTA: az első szakasz\n\nMINTA: a szakaszok `##` címsorral kezdődnek; a címsor horgonyt kap, így a szakaszra link mutathat.\n\n## MINTA: a második szakasz\n\nMINTA: egy bekezdés **kiemeléssel** és egy [külső hivatkozással](https://example.com/).\n\n### MINTA: egy alszakasz\n\nMINTA: a `###` alszakasz is horgonyt kap.\n",
+  "publishAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": null,
+  "type": "article",
+  "tags": [
+    "minta"
+  ],
+  "duration": "1 perc",
+  "audience": [
+    "decision-maker"
+  ],
+  "lang": "hu",
+  "heroImage": null
+}

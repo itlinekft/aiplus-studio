@@ -1,0 +1,35 @@
+# ÖNHIVATKOZÁS — a szöveg magáról beszél, nem a tárgyáról.
+#
+# Két fajtát fog egy helyen:
+#   (a) az ÍRÓ hivatkozik magára („as an AI") — ez egy agent által írt cikkben
+#       a leggyorsabban észrevehető hitel-vesztés,
+#   (b) a DOKUMENTUM hivatkozik magára („the following section") — ez helyet foglal
+#       a válasz elől, és a szakaszt idéző ügynök épp ezt a mondatot viszi el.
+#
+# ⚠ A nyitó bekezdés bevezető-fordulatait NEM ide írd: azokat a szerkezeti szerződés
+# méri (`cikk-audit.ts` BEVEZETO_FORDULATOK), mert a válasz-első nyitás szerződés, nem
+# hangnem.
+
+as an ai
+as an ai assistant
+as an ai language model
+as a large language model
+as a language model
+i am an ai
+i'm an ai
+mint mesterséges intelligencia
+mint nyelvi modell
+
+# A dokumentum önhivatkozása
+the following section
+the next section
+in the section below
+as mentioned above
+as stated above
+as we saw earlier
+as discussed earlier
+the present article
+a fenti szakaszban
+az alábbi szakaszban
+a következő fejezetben
+ahogy fentebb említettük

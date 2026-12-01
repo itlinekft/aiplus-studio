@@ -1,0 +1,4 @@
+{
+  "leiras": "A check:mag M12 bázisa (hosted-tenants 2.2): márka-literál a mag NEM-kód fájljaiban (magEgyeb), fájlonként. CSAK FOGYHAT — több sor: piros; kevesebb: szűkíteni kell (node scripts/check-mag.mjs --marka-alap). Mérve 2026-10-04: 80 sor 41 fájlban.",
+  "fajlok": {}
+}

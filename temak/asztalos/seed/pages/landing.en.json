@@ -1,0 +1,172 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact",
+    "berlo-galeria"
+  ],
+  "seo": {
+    "title": "Custom kitchens and wardrobes · made to measure",
+    "description": "Furniture made for your home, not for the catalogue. We survey the space, design, build and install it."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "Custom kitchens and wardrobes · made to measure",
+        "tagline1": "Furniture made for your home,",
+        "tagline2": "not for the catalogue.",
+        "subtitle": "There are four of us in the workshop. We survey the space, design, build and install it – the same team carries every step from start to finish.",
+        "beliefs": [],
+        "cta": "Request a quote"
+      }
+    },
+    {
+      "id": "szolgaltatasok",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "What we do",
+        "cards": [
+          {
+            "key": "konyha",
+            "situation": "Guide price: from [000 000] HUF",
+            "href": "#kapcsolat",
+            "build": "Complete kitchen furniture designed and installed, coordinated with the worktop and appliances. Solid wood, veneer or painted fronts.",
+            "name": "Kitchens"
+          },
+          {
+            "key": "gardrob",
+            "situation": "Guide price: from [000 000] HUF",
+            "href": "#kapcsolat",
+            "build": "Built-in wardrobes, walk-in closets and sliding-door solutions, including for sloping walls and attics.",
+            "name": "Wardrobes"
+          },
+          {
+            "key": "felujitas",
+            "situation": "Guide price: from [00 000] HUF",
+            "href": "#kapcsolat",
+            "build": "New fronts, alterations and repairs for existing furniture. Whatever is good material, we keep.",
+            "name": "Renovation"
+          },
+          {
+            "key": "felmeres",
+            "situation": "Book a visit",
+            "href": "#kapcsolat",
+            "build": "Within the county we come out, survey the space and talk through your ideas. Then we send the quote.",
+            "name": "Free survey"
+          }
+        ]
+      }
+    },
+    {
+      "id": "folyamat",
+      "type": "landing-workflow",
+      "props": {
+        "heading": "How we work",
+        "keyMessage": "",
+        "steps": [
+          {
+            "key": "felmeres",
+            "title": "Survey",
+            "description": "We come out, measure everything and listen to how you would use the furniture."
+          },
+          {
+            "key": "terv",
+            "title": "Design and quote",
+            "description": "We send a visual design and an itemised quote, and revise until everything is right."
+          },
+          {
+            "key": "gyartas",
+            "title": "Made in our workshop",
+            "description": "Every piece is made in our own workshop. We give you the exact deadline up front."
+          },
+          {
+            "key": "beepites",
+            "title": "Installation",
+            "description": "We deliver and install it, then clean up. The guarantee is given in writing."
+          }
+        ],
+        "photo": {
+          "alt": "",
+          "caption": ""
+        },
+        "figure": {
+          "alt": "",
+          "before": "",
+          "now": "",
+          "spec": "",
+          "build": "",
+          "bottleneck": "",
+          "caption": ""
+        },
+        "paradigmShift": "",
+        "moreLink": ""
+      }
+    },
+    {
+      "id": "munkaink",
+      "type": "berlo-galeria",
+      "props": {
+        "title": "Our work",
+        "intro": "A selection of our work from recent years",
+        "items": [
+          {
+            "key": "tolgy-konyha",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: kitchen, portrait",
+            "caption": "Oak kitchen"
+          },
+          {
+            "key": "teto-gardrob",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: wardrobe detail",
+            "caption": "Attic wardrobe"
+          },
+          {
+            "key": "dio-munkalap",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: worktop close-up",
+            "caption": "Walnut worktop"
+          },
+          {
+            "key": "konyvespolc",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: built-in living room cabinet, wide",
+            "caption": "Built-in bookcase"
+          },
+          {
+            "key": "frontcsere",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: renovated front",
+            "caption": "New fronts"
+          },
+          {
+            "key": "muhely",
+            "src": "/tema/helyorzo.svg",
+            "alt": "photo: workshop, at work",
+            "caption": "In the workshop"
+          }
+        ],
+        "cta": "I'd like something similar – request a quote",
+        "href": "#kapcsolat"
+      }
+    },
+    {
+      "id": "kapcsolat",
+      "type": "landing-contact",
+      "props": {
+        "heading": "Request a quote – we reply within two working days."
+      }
+    }
+  ]
+}

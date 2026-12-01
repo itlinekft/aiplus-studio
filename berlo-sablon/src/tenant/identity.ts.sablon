@@ -1,0 +1,18 @@
+/** A bérlő azonossága (renderelve: `berlo:init`). A mezők jelentése: `src/lib/tenant-szerzodes.ts`. */
+import { defaultLocale, locales } from './nyelvek.ts';
+import { legalName, logoSvg, wordmark } from './szomarka.ts';
+
+export const azonossag = {
+  id: ⟦j:id⟧,
+  displayName: ⟦j:displayName⟧,
+  nevelo: ⟦j:nyelvtan.nevelo⟧,
+  nevRol: ⟦j:nyelvtan.nevRol⟧,
+  nevOn: ⟦j:nyelvtan.nevOn⟧,
+  legalName,
+  wordmark,
+  logoSvg,
+  siteUrl: ⟦j:siteUrl⟧,
+  locales,
+  defaultLocale,
+  titleSuffix: ⟦j:titleSuffix⟧,
+} as const;

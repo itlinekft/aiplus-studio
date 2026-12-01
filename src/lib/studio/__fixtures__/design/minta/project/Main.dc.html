@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Fenyves Asztalosműhely — főoldal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;family=Source+Sans+3:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#6B4F2A}a:hover{color:#4A3519}
+</style>
+</helmet>
+<div style="font-family: 'Source Sans 3', sans-serif; color: #2B2620; background: #F6F2EA">
+<header style="border-bottom: 1px solid #D9D2C3; background: #F6F2EA">
+<nav style="max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#top" style="font-family: Fraunces, serif; font-size: 22px; font-weight: 600; text-decoration: none; color: #2B2620">Fenyves Asztalosműhely</a>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 16px">
+<a href="#szolgaltatasok">Szolgáltatások</a>
+<a href="#folyamat">Hogyan dolgozunk</a>
+<a href="#munkak">Munkáink</a>
+<a href="Kapcsolat.dc.html">Kapcsolat</a>
+</div>
+</nav>
+</header>
+<section id="top" style="max-width: 1200px; margin: 0 auto; padding: 96px 24px 72px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<h1 style="margin: 0; font-family: Fraunces, serif; font-size: 56px; line-height: 1.05; font-weight: 600">Bútor, ami a lakásra készül, nem a raktárra.</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.6">Konyha, gardrób, beépített szekrény — felmérjük, megtervezzük és beépítjük. Egy kézben, a saját műhelyünkből.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="Kapcsolat.dc.html" style="display: inline-block; padding: 14px 24px; background: {{accent}}; color: #FFFFFF; text-decoration: none; border-radius: 4px; font-weight: 600">Felmérést kérek</a>
+<a href="#munkak" style="display: inline-block; padding: 14px 24px; border: 1px solid #2B2620; color: #2B2620; text-decoration: none; border-radius: 4px; font-weight: 600">Munkáink</a>
+</div>
+</div>
+<div style="height: 420px; background: #D9D2C3; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #5C5348; font-size: 15px">[KÉP: tölgy konyhapult a műhelyben]</div>
+</section>
+<section id="szolgaltatasok" style="max-width: 1200px; margin: 0 auto; padding: 72px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-family: Fraunces, serif; font-size: 40px; font-weight: 600">Szolgáltatások</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<sc-for list="{{szolgaltatasok}}" as="it" hint-placeholder-count="3">
+<dc-import name="SzolgaltatasKartya" item="{{ it }}" hint-size="100%,300px"></dc-import>
+</sc-for>
+</div>
+</section>
+<section id="folyamat" style="background: #2B2620; color: #F6F2EA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 72px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-family: Fraunces, serif; font-size: 40px; font-weight: 600">Hogyan dolgozunk</h2>
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+<li style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: Fraunces, serif; font-size: 32px">1</span><strong>Felmérés</strong><span style="line-height: 1.5">Kimegyünk, lemérjük, meghallgatjuk.</span></li>
+<li style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: Fraunces, serif; font-size: 32px">2</span><strong>Terv</strong><span style="line-height: 1.5">Rajz és anyagminta, fix árajánlattal.</span></li>
+<li style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: Fraunces, serif; font-size: 32px">3</span><strong>Gyártás</strong><span style="line-height: 1.5">A saját műhelyünkben, [N] hét alatt.</span></li>
+<li style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: Fraunces, serif; font-size: 32px">4</span><strong>Beépítés</strong><span style="line-height: 1.5">Egy nap alatt, takarítással együtt.</span></li>
+</ol>
+</div>
+</section>
+<section id="munkak" style="max-width: 1200px; margin: 0 auto; padding: 72px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-family: Fraunces, serif; font-size: 40px; font-weight: 600">Munkáink</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="height: 240px; background: #D9D2C3; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #5C5348">[KÉP: gardrób]</div>
+<div style="height: 240px; background: #D9D2C3; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #5C5348">[KÉP: konyha]</div>
+<div style="height: 240px; background: #D9D2C3; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #5C5348">[KÉP: lépcső alatti tároló]</div>
+</div>
+</section>
+<footer style="border-top: 1px solid #D9D2C3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 32px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 15px">
+<span>Fenyves Asztalosműhely · [CÍM]</span>
+<a href="Kapcsolat.dc.html">Kapcsolat</a>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#6B4F2A","options":["#6B4F2A","#3F5A3A","#2F4A6B"]},"$preview":{"width":1280,"height":2400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#6B4F2A',
+szolgaltatasok: [
+{ tag: 'Konyha', cim: 'Egyedi konyhabútor', leiras: 'Felmérés, terv és beépítés tömör tölgyből vagy furnérból.', ar: '[ÁR]-tól' },
+{ tag: 'Gardrób', cim: 'Beépített gardrób', leiras: 'Ferde tetőtérbe és fülkébe is, tolóajtóval vagy nyílóval.', ar: '[ÁR]-tól' },
+{ tag: 'Javítás', cim: 'Felújítás, javítás', leiras: 'Régi bútor új front, új vasalat, új felület.', ar: 'Felmérés után' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

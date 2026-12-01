@@ -1,0 +1,14 @@
+{
+  "id": "asztalos",
+  "nev": "Műhely",
+  "agazat": "asztalos, kézműves, építőipari szolgáltatás",
+  "leiras": "Meleg, világos papír-paletta, serif címek, galéria a munkákhoz.",
+  "elonezet": "elonezet.png",
+  "forras": {
+    "tipus": "generált",
+    "terv": "K1 (notes/m5.2-korpusz)",
+    "modell": "claude-opus-5-5",
+    "futas": "asztalos-2026-10-04T19-39-39-360Z",
+    "kapuk": "T1–T7 zöld (notes/m5.6-kapu-meres.md)"
+  }
+}

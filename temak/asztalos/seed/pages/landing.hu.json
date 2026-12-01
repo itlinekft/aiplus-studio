@@ -1,0 +1,172 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact",
+    "berlo-galeria"
+  ],
+  "seo": {
+    "title": "Egyedi konyhák és gardróbok · méretre gyártva",
+    "description": "Bútor, ami a lakásához készül, nem a katalógushoz. Felmérjük a helyet, megtervezzük, legyártjuk és beépítjük."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "Egyedi konyhák és gardróbok · méretre gyártva",
+        "tagline1": "Bútor, ami a lakásához készül,",
+        "tagline2": "nem a katalógushoz.",
+        "subtitle": "Négyen dolgozunk a műhelyben. Felmérjük a helyet, megtervezzük, legyártjuk és beépítjük – minden lépést ugyanaz a csapat visz végig.",
+        "beliefs": [],
+        "cta": "Ajánlatot kérek"
+      }
+    },
+    {
+      "id": "szolgaltatasok",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "Amivel foglalkozunk",
+        "cards": [
+          {
+            "key": "konyha",
+            "situation": "Irányár: [000 000] Ft-tól",
+            "href": "#kapcsolat",
+            "build": "Teljes konyhabútor tervezése és beépítése, munkalappal, gépekkel egyeztetve. Tömörfa, furnér vagy festett front.",
+            "name": "Konyha"
+          },
+          {
+            "key": "gardrob",
+            "situation": "Irányár: [000 000] Ft-tól",
+            "href": "#kapcsolat",
+            "build": "Beépített szekrények, gardróbszobák, tolóajtós megoldások ferde falakhoz és tetőterekhez is.",
+            "name": "Gardrób"
+          },
+          {
+            "key": "felujitas",
+            "situation": "Irányár: [00 000] Ft-tól",
+            "href": "#kapcsolat",
+            "build": "Meglévő bútorok frontcseréje, átalakítása, javítása. Ami jó alapanyag, azt megtartjuk.",
+            "name": "Felújítás"
+          },
+          {
+            "key": "felmeres",
+            "situation": "Időpontot kérek",
+            "href": "#kapcsolat",
+            "build": "A megyén belül kimegyünk, felmérjük a helyet, és megbeszéljük az elképzelést. Ezután küldjük az árajánlatot.",
+            "name": "Ingyenes felmérés"
+          }
+        ]
+      }
+    },
+    {
+      "id": "folyamat",
+      "type": "landing-workflow",
+      "props": {
+        "heading": "Hogyan dolgozunk",
+        "keyMessage": "",
+        "steps": [
+          {
+            "key": "felmeres",
+            "title": "Felmérés",
+            "description": "Kimegyünk, lemérünk mindent, és meghallgatjuk, mire használná a bútort."
+          },
+          {
+            "key": "terv",
+            "title": "Terv és ajánlat",
+            "description": "Látványtervet és tételes árajánlatot küldünk. Addig módosítunk, amíg minden stimmel."
+          },
+          {
+            "key": "gyartas",
+            "title": "Gyártás a műhelyben",
+            "description": "Saját műhelyünkben készül minden elem. A pontos határidőt előre megadjuk."
+          },
+          {
+            "key": "beepites",
+            "title": "Beépítés",
+            "description": "Mi szállítjuk és szereljük be, utána takarítunk. A garanciát írásban adjuk."
+          }
+        ],
+        "photo": {
+          "alt": "",
+          "caption": ""
+        },
+        "figure": {
+          "alt": "",
+          "before": "",
+          "now": "",
+          "spec": "",
+          "build": "",
+          "bottleneck": "",
+          "caption": ""
+        },
+        "paradigmShift": "",
+        "moreLink": ""
+      }
+    },
+    {
+      "id": "munkaink",
+      "type": "berlo-galeria",
+      "props": {
+        "title": "Munkáink",
+        "intro": "Válogatás az elmúlt évek munkáiból",
+        "items": [
+          {
+            "key": "tolgy-konyha",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: konyha, álló",
+            "caption": "Tölgy konyha"
+          },
+          {
+            "key": "teto-gardrob",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: gardrób részlet",
+            "caption": "Tetőtéri gardrób"
+          },
+          {
+            "key": "dio-munkalap",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: munkalap közeli",
+            "caption": "Diófa munkalap"
+          },
+          {
+            "key": "konyvespolc",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: nappali beépített szekrény, széles",
+            "caption": "Beépített könyvespolc"
+          },
+          {
+            "key": "frontcsere",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: felújított front",
+            "caption": "Frontcsere"
+          },
+          {
+            "key": "muhely",
+            "src": "/tema/helyorzo.svg",
+            "alt": "fotó: műhely, munka közben",
+            "caption": "A műhelyben"
+          }
+        ],
+        "cta": "Hasonlót szeretnék – ajánlatkérés",
+        "href": "#kapcsolat"
+      }
+    },
+    {
+      "id": "kapcsolat",
+      "type": "landing-contact",
+      "props": {
+        "heading": "Kérjen ajánlatot, két munkanapon belül válaszolunk."
+      }
+    }
+  ]
+}

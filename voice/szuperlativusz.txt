@@ -1,0 +1,42 @@
+# SZUPERLATÍVUSZOK — állítás mérés nélkül.
+#
+# Az indok: a lapon minden állítás mögött mérés áll, vagy nem áll ott az
+# állítás. A szuperlatívusz azért kerül ide, mert MÉRHETETLEN — a „legjobb" nem szám,
+# tehát nem cáfolható, tehát nem is hihető.
+#
+# ⚠ A javítás nem a szó törlése, hanem a mérés kiírása: „világszínvonalú" helyett
+# „a 94 URL mind 200-zal felel".
+
+world-class
+best-in-class
+best in the market
+cutting-edge
+state-of-the-art
+game-changing
+game changer
+revolutionary
+groundbreaking
+industry-leading
+market-leading
+next-generation
+unparalleled
+unmatched
+unrivaled
+blazing fast
+lightning fast
+seamless
+seamlessly
+effortless
+effortlessly
+
+világszínvonalú
+piacvezető
+iparágvezető
+forradalmi
+úttörő
+páratlan
+egyedülálló
+verhetetlen
+legjobb a piacon
+zökkenőmentes
+zökkenőmentesen

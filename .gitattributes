@@ -1,0 +1,30 @@
+# A BÉRLŐ-TULAJDONÚ UTAK — a `tulajdon.json` `berlo` listájának vetülete (studio-packaging D5).
+# Egy studio-core-merge ezeken a bérlő változatát tartja meg. A driver: git config merge.ours.driver true
+# (a berlo:init állítja). Kapu: npm run check:mag (M6).
+src/tenant/** merge=ours
+messages/berlo/** merge=ours
+berlo.json merge=ours
+logo.svg merge=ours
+.env.berlo.example merge=ours
+public/** merge=ours
+vercel.json merge=ours
+src/app/icon.svg merge=ours
+src/app/favicon.ico merge=ours
+src/app/apple-icon.png merge=ours
+scripts/horgony-kuszob.json merge=ours
+content/** merge=ours
+docs/szerkeszto-hatar.md merge=ours
+docs/szerkeszto-ajto-szerzodes.json merge=ours
+# The extension homes (tenant-extension-points 3.2, D3). ⚠ `[` and `]` are escaped: in git's pattern language they
+# form a character class (unescaped, the line does NOT apply to the real `[locale]` directory — measured 2026-11-01, git check-attr).
+src/app/\[locale\]/(berlo)/** merge=ours
+src/app/(berlo)/** merge=ours
+src/app/api/berlo/** merge=ours
+scripts/berlo/kapuk/** merge=ours
+plugin-berlo/skills/** merge=ours
+docs/bovitesi-pontok.md merge=ours
+# A REPÓNKÉNT ÚJRAÉPÜLŐ FÁJLOK — a frissítés a merge után újraépíti őket (npm install, a mag scriptjei).
+src/data/lastmod.generated.json merge=ours
+src/data/content-sync.generated.json merge=ours
+src/lib/pages/statikus-utak.generated.json merge=ours
+package-lock.json merge=ours

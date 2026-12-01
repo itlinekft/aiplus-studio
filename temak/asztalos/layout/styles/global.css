@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #16161c;
+  --color-bg-secondary: #1d1d25;
+  --color-bg-card: #26263a;
+  --color-accent: #3b82f6;
+  --color-accent-hover: #2563eb;
+  --color-text-primary: #f0f0f0;
+  --color-text-secondary: #8b8b9e;
+  --color-text-muted: #7e7e91;
+  --color-border: #2a2a3e;
+  --color-success: #00ff88;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+}
+
+.section-highlight {
+  animation: highlight-fade 2s ease-out;
+}
+
+@keyframes highlight-fade {
+  0% { box-shadow: 0 0 0 2px var(--color-accent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+/* === Scroll Animations (Task 1.1) === */
+
+/* Default: látható. A JS opt-in alapon ad hozzá .animate-pending-et, ami
+   átmenetileg elrejti — utána az IntersectionObserver vagy a timeout
+   fallback adja hozzá az .animate-in-t. Bfcache / back-navigation /
+   JS-failure esetén is mindig látható marad. */
+[data-animate] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 600ms ease-out, transform 600ms ease-out;
+}
+
+[data-animate].animate-pending {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+[data-animate].animate-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-animate] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-animate].animate-pending {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* === Card Hover Effects (Task 2.1) === */
+
+@media (hover: hover) {
+  .card-hover {
+    transition: box-shadow 300ms ease, transform 300ms ease, border-color 300ms ease;
+  }
+
+  .card-hover:hover {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+    transform: translateY(-2px);
+    border-color: rgba(59, 130, 246, 0.5);
+  }
+}
+
+/* === Hero Dot Grid Background (Task 3.1) === */
+
+.hero-dot-grid {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-dot-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black 20%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black 20%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (max-width: 639px) {
+  .hero-dot-grid::before {
+    background-size: 32px 32px;
+  }
+}
+
+/* Vanta-net canvas host:
+   - desktop (sm+): kitölti a hero-t (inset: 0)
+   - mobile portrait: fix 16:9 aspect-ratio konténer, középre, hogy ne nyúljon
+     torzítva a 390×844-es phone-on ("aspectot megőrizni") */
+.vanta-net-host {
+  inset: 0;
+}
+@media (max-width: 639px) {
+  .vanta-net-host {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 140%;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* Gradient text helper for hero tagline */
+.gradient-text {
+  background: linear-gradient(to right, var(--color-accent), var(--color-success));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@supports not (background-clip: text) {
+  .gradient-text {
+    color: var(--color-accent);
+    background: none;
+  }
+}
+
+/* === FAQ Accordion Animation === */
+
+.faq-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms ease-out;
+}
+
+details[open] > .faq-content {
+  grid-template-rows: 1fr;
+}
+
+.faq-content-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-content {
+    transition: none;
+  }
+}

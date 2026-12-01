@@ -1,0 +1,53 @@
+# AI-SLOP FORDULATOK — az a mondatkészlet, amiről az olvasó ránézésre megmondja,
+# hogy generált szöveget olvas.
+#
+# ⚠ Nem azért tiltjuk, mert generált — a lap cikkeit részben ügynök írja, és ezt nem
+# titkoljuk. Azért, mert ezek a fordulatok NEM MONDANAK SEMMIT: helyet foglalnak, a
+# bekezdés hosszát növelik, és az információ-sűrűséget rontják.
+#
+# A lista forrása megfigyelés, nem szabvány. Bővítsd, amikor újat látsz — ez egy sor.
+
+delve into
+delving into
+in today's fast-paced world
+in today's digital landscape
+in the ever-evolving
+ever-evolving
+it's important to note
+it is important to note
+it's worth noting
+it is worth noting
+when it comes to
+at the end of the day
+navigate the complexities
+navigating the complexities
+unlock the power
+unlock the potential
+harness the power
+leverage the power
+a testament to
+rich tapestry
+plays a crucial role
+plays a vital role
+plays a pivotal role
+the landscape of
+in the realm of
+embark on a journey
+dive deep into
+let's dive in
+sheds light on
+paradigm shift
+synergy
+synergies
+robust solution
+holistic approach
+in conclusion
+
+a mai rohanó világban
+a mai digitális világban
+fontos megjegyezni
+érdemes megjegyezni
+kulcsfontosságú szerepet játszik
+kulcsszerepet játszik
+összefoglalva elmondható
+merüljünk el

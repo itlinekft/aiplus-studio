@@ -1,0 +1,271 @@
+/**
+ * DOKUMENTUM-OLVASÁS A TÁR-SZERZŐDÉSEN — `content-store-activation` 3.1.
+ *
+ * A `load.ts` párja: UGYANAZ a validáció, más forrás. Amíg a kettő együtt él, a
+ * `load.ts` a lemezt olvassa (`node:fs`), ez a modul a tárat (`contentStore()`).
+ *
+ * ## ⚠ MIÉRT KÜLÖN MODUL, ÉS MIÉRT NEM A `load.ts`-BE ÍRVA
+ *
+ * Két oka van, és egyik sem stílus:
+ *
+ *   1. **A váltás VISSZAFORDÍTHATÓ marad.** A route-ok egy import-sor cseréjével
+ *      mennek át, és ugyanúgy vissza. Egy helyben átírt `load.ts` mellett a
+ *      visszaút egy revert lenne — a tár-hiba és a betöltő-hiba pedig
+ *      megkülönböztethetetlen.
+ *   2. **A `load.ts` SZINKRON, ez ASZINKRON.** A `ContentStore.read()` aszinkron
+ *      (a `git`-ág hálózatot hív), a `loadDocument()` viszont `readFileSync`. A két
+ *      alak egy modulban két nevet kívánna úgyis.
+ *
+ * ## ⚠⚠ AMI EBBŐL A KULCS-ALAKRA KÖVETKEZIK
+ *
+ * A tár kulcsa a tartalom-gyökérhez képest RELATÍV — `pages/<base>.<locale>.json` —,
+ * mert a gyökeret a `STUDIO_CONTENT_DIR` adja (`content`), és a `git`-ágon UGYANEZ
+ * az érték a tár-repóhoz képest értendő. Ezért ugyanaz a kulcs mindkét backenden
+ * ugyanazt a dokumentumot jelenti. Ha ide `content/pages/…` kerülne, a `file`-ág
+ * `content/content/pages/…`-t keresne.
+ */
+import { contentStore } from '../content-store/server.ts';
+
+import type { PageDocument } from './block-model.ts';
+import { isPublished, validatePage } from './block-model.ts';
+import { allowForBerlo, osszesBlokkTipus } from './berlo-tipusok.ts';
+
+import { PAGES_ARCHIVE_PREFIX, PAGES_PREFIX, documentKey, draftDocumentKey } from './document-key.ts';
+
+export { documentKey, draftDocumentKey } from './document-key.ts';
+
+const fileBase = (path: string): string => path.replace(/\//g, '__');
+
+/**
+ * Az `allow` lista egyezzen a sablonéval — a MAG-típusokra szigorúan; a bérlő-típusokra (`berlo-*`) a jelenlegi
+ * téma listája az irányadó.
+ *
+ * Miért kettéosztva (`design-import-complete` 7.2, mérve 2026-10-30): a publikált réteg EGY, de két layout olvassa — az
+ * előnézet (`dev`, az új téma) és az élő oldal (`main`, a régi), az élesítésig. Egy téma, amely bérlő-típust hoz vagy
+ * elvesz, a sablon engedélylistáját is változtatja, így a szigorú egyezés MINDEN design-telepítésnél eltörte az egyik
+ * buildet (a publikált minta-lap régi listája az új témán: „Hiányzó: berlo-…"). A bérlő-típusok rése ezért a téma
+ * listáját kapja; a blokkok ellenőrzése nem lazul: egy blokk, amelynek típusát a téma nem ismeri, a `validatePage`-ben
+ * továbbra is dob, és élesítés előtt a publikálási őr (`content/design/elo.json`) nem enged ilyet publikálni.
+ * A mag-típusok eltérése (egy lap-modell migráció) változatlanul dob, névvel.
+ */
+const BERLO_TIPUS = /^berlo-/;
+
+export function allowIgazitas(doc: PageDocument, path: string, locale: string, expected: readonly string[]): PageDocument {
+  const mag = (l: readonly string[]) => l.filter((t) => !BERLO_TIPUS.test(t));
+  const extra = mag(doc.allow).filter((t) => !expected.includes(t));
+  const missing = mag(expected).filter((t) => !doc.allow.includes(t));
+  if (extra.length > 0 || missing.length > 0) {
+    throw new Error(
+      `[blocks.read] a dokumentum "allow" listája ELTÉR a sablonétól — ${path} (${locale}), ` +
+        `sablon: ${doc.template}. ` +
+        (extra.length > 0 ? `Fölös: ${extra.join(', ')}. ` : '') +
+        (missing.length > 0 ? `Hiányzó: ${missing.join(', ')}. ` : '') +
+        'Futtasd újra: node scripts/migrate-solution-pages.mjs',
+    );
+  }
+  const azonos = doc.allow.length === expected.length && expected.every((t) => doc.allow.includes(t));
+  return azonos ? doc : { ...doc, allow: [...expected] };
+}
+
+/**
+ * Egy lap-dokumentum a tárból. `null` = NINCS ILYEN; minden más hiba DOB.
+ *
+ * ⚠ A `null` KIZÁRÓLAG a nem-létezés. A törött JSON, az `allow`-eltérés és az
+ * érvénytelen blokk MIND dobás — egy `null` ott 404-et adna egy LÉTEZŐ lapra, és a
+ * hibát a legrosszabb helyen, az ügyfél előtt rejtené el.
+ */
+export async function readDocument(path: string, locale: string): Promise<PageDocument | null> {
+  return readKey(documentKey(path, locale), path, locale);
+}
+
+/**
+ * A lap DRAFTJA (`pages-draft/…`), ugyanazzal a validációval. `null` = nincs draft.
+ *
+ * ⚠ CSAK a szerkesztői út hívja (Studio, ajtó, mentés). A nyilvános olvasók
+ * (`readPublishedDocument` és ami rá épül) soha — l. `page-draft-layer` D3.
+ */
+export async function readDraftDocument(path: string, locale: string): Promise<PageDocument | null> {
+  return readKey(draftDocumentKey(path, locale), path, locale);
+}
+
+export type ResolvedPage = { source: 'draft' | 'published'; doc: PageDocument };
+
+/**
+ * A SZERKESZTŐI FELOLDÓ — `page-draft-layer` D3: a draft, ha van, különben a publikált FÁJL.
+ *
+ * ⚠ A `{ draft }` KÖTELEZŐ, alapérték nélkül. Egy alapérték a hiba irányát a paraméter
+ * kihagyásával választaná, és a rosszabbik irány (a látogató draftot lát) néma. A `draft: false`
+ * a draft-kulcsra NEM olvas.
+ */
+export async function resolvePage(
+  path: string,
+  locale: string,
+  opts: { draft: boolean },
+): Promise<ResolvedPage | null> {
+  if (opts.draft) {
+    const draft = await readDraftDocument(path, locale);
+    if (draft !== null) return { source: 'draft', doc: draft };
+  }
+  const doc = await readDocument(path, locale);
+  return doc === null ? null : { source: 'published', doc };
+}
+
+function parseStored(key: string, bytes: Uint8Array): PageDocument {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as PageDocument;
+  } catch (err) {
+    throw new Error(
+      `[blocks.read] a dokumentum nem értelmezhető JSON — ${key}: ${(err as Error).message}`,
+    );
+  }
+}
+
+async function readKey(
+  key: string,
+  path: string,
+  locale: string,
+  publicAt?: Date,
+): Promise<PageDocument | null> {
+  const { store } = contentStore();
+
+  const found = await store.read(key);
+  if (found === null) return null;
+
+  const doc = parseStored(key, found.bytes);
+
+  // A public reader decides on publication before validation: a hidden page may use block types only the unreleased
+  // design knows (the design installer's hidden copies on a site being built), and the public build never shows it
+  // (measured on a demo tenant, v0.10.11 — the main build stopped on „Ismeretlen blokktípus: berlo-gallery").
+  if (publicAt && !isPublished(doc, publicAt)) return null;
+  return validateStoredDocument(doc, path, locale);
+}
+
+/**
+ * A tárolt dokumentum validációja — az OLVASÁS és a draft ÍRÁSA ugyanezt futtatja
+ * (`page-draft-layer` „A draft ugyanazon a validáción megy át"): `allow` = a sablonéé, és a
+ * `validatePage` (regiszter, engedélylista, blokk-azonosítók). Dob, név szerint.
+ */
+export function validateStoredDocument(doc: PageDocument, path: string, locale: string): PageDocument {
+  return validatePage(allowIgazitas(doc, path, locale, allowForBerlo(doc.template)), osszesBlokkTipus());
+}
+
+/**
+ * Egy szülő alatti lap-slugok, rendezve — a `generateStaticParams` forrása.
+ *
+ * ⚠ A `list()` a tár szerződése szerint NEM rekurzív és a könyvtárakat kiszűri, a
+ * kulcsok pedig laposak (`pages/megoldasok__x.hu.json`), tehát a prefix-szűrés itt
+ * elég.
+ */
+export async function readDocumentSlugs(parent: string): Promise<string[]> {
+  const { store } = contentStore();
+  const prefix = `${PAGES_PREFIX}${fileBase(parent)}__`;
+  const names = await store.list(PAGES_PREFIX);
+
+  const slugs = new Set<string>();
+  for (const name of names) {
+    if (!name.startsWith(prefix) || !name.endsWith('.json')) continue;
+    const rest = name.slice(prefix.length).replace(/\.[a-z]{2}\.json$/, '');
+    if (rest.length > 0) slugs.add(rest);
+  }
+  return [...slugs].sort();
+}
+
+/**
+ * A NYILVÁNOS olvasás: a lap dokumentuma, ha PUBLIKÁLT; `null`, ha nincs VAGY nem publikált.
+ *
+ * ⚠ A `readDocument` a Studio-é is, ezért a draftot is visszaadja. Minden látogatói felület
+ * (route, metaadat, sitemap, `llms.txt`) EZT hívja: a `publishAt: null` (draft, visszavont)
+ * és a jövőbeli dátum (ütemezett) a látogatónak 404. A referencia-implementáció ugyanígy 404-el
+ * (`lap-eletciklus`). Előtte a visszavonás gomb azt állította, hogy a lap lekerül — és nem került le.
+ */
+export async function readPublishedDocument(
+  path: string,
+  locale: string,
+  now: Date = new Date(),
+): Promise<PageDocument | null> {
+  return readKey(documentKey(path, locale), path, locale, now);
+}
+
+/**
+ * Van-e a tárban dokumentum ehhez az úthoz, ami NEM publikált. A kódból felsorolt
+ * felületek (sitemap, `llms.txt`) ezzel hagyják ki a visszavont lapot; a dokumentum
+ * nélküli (kódban élő) lap `false`, tehát marad.
+ */
+export async function isUnpublishedDocument(
+  path: string,
+  locale: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { store } = contentStore();
+  const key = documentKey(path, locale);
+  const found = await store.read(key);
+  if (found === null) return false;
+  // decided on the raw document, like the public reader: a hidden page is not validated here (see `readKey`)
+  const raw = parseStored(key, found.bytes);
+  if (!isPublished(raw, now)) return true;
+  validateStoredDocument(raw, path, locale);
+  return false;
+}
+
+/** Egy szülő alatti, az adott nyelven PUBLIKÁLT lapok slugjai — a nyilvános route-ok forrása. */
+export async function readPublishedDocumentSlugs(
+  parent: string,
+  locale: string,
+  now: Date = new Date(),
+): Promise<string[]> {
+  const slugs = await readDocumentSlugs(parent);
+  const published = await Promise.all(
+    slugs.map(async (slug) => ((await readPublishedDocument(`${parent}/${slug}`, locale, now)) ? slug : null)),
+  );
+  return published.filter((s): s is string => s !== null);
+}
+
+/**
+ * A NYELV MINDEN PUBLIKÁLT LAPJÁNAK ÚTJA, az egész fáról — `store-page-catch-all` 2.2.
+ *
+ * A tár-route `generateStaticParams`-a, a sitemap és az `llms.txt` EZT kérdezi: a tár a tagság
+ * forrása, nem a kódbeli csomópont-tábla. A draft (`publishAt: null`) és az ütemezett lap kimarad
+ * — a látogató csak azt kapja, amit a `readPublishedDocument` is odaadna.
+ */
+export async function readPublishedPagePaths(locale: string, now: Date = new Date()): Promise<string[]> {
+  const { store } = contentStore();
+  const vegzodes = `.${locale}.json`;
+  const utak = (await store.list(PAGES_PREFIX))
+    .filter((k) => k.startsWith(PAGES_PREFIX) && k.endsWith(vegzodes))
+    .map((k) => k.slice(PAGES_PREFIX.length, -vegzodes.length).replaceAll('__', '/'))
+    .sort();
+  const publikalt = await Promise.all(utak.map(async (p) => ((await readPublishedDocument(p, locale, now)) ? p : null)));
+  return publikalt.filter((p): p is string => p !== null);
+}
+
+/**
+ * AZ ARCHIVÁLT LAPOK ÚTJA — `studio-destructive-ops` 2.7.
+ *
+ * ⚠⚠ MIÉRT KELL EGYÁLTALÁN OLVASNI AZ ARCHÍVUMOT, ha a D2 szerint az előtag „magától kiejt".
+ * MÉRVE 2026-09-27: a `page-membership.ts` a KÓDBAN ÉLŐ lapot abból ismeri fel, hogy a `siteMap`
+ * csomópontjának nincs tár-dokumentuma — archiválás után tehát a lap KÓDLAPKÉNT jött vissza a
+ * sitemapbe, 404-re mutató URL-lel. Az „előtag magától kiejt" érv a SOROLÓ olvasókra igaz; a
+ * VISSZAESÉSRE épülő olvasóra nem, mert annak épp a HIÁNY a jelzése.
+ */
+export async function readArchivedPagePaths(): Promise<string[]> {
+  const { store } = contentStore();
+  const utak = new Set<string>();
+  for (const k of await store.list(PAGES_ARCHIVE_PREFIX)) {
+    const m = /^pages-archive\/(.+)\.[a-z]{2}\.json$/.exec(k);
+    // ⚠ A draft-változat (`.<locale>.draft.json`) nem illeszkedik — szándékosan: az archivált
+    // draft nem lap-út, és a halmazba kerülve kétszer sorolná ugyanazt.
+    if (m) utak.add(m[1].replaceAll('__', '/'));
+  }
+  return [...utak].sort();
+}
+
+/** A tár MINDEN lap-útja, nyelvtől és publikáltságtól függetlenül — a tagság-szétválasztás (D6) kulcsa. */
+export async function readStorePagePaths(): Promise<string[]> {
+  const { store } = contentStore();
+  const utak = new Set<string>();
+  for (const k of await store.list(PAGES_PREFIX)) {
+    const m = /^pages\/(.+)\.[a-z]{2}\.json$/.exec(k);
+    if (m) utak.add(m[1].replaceAll('__', '/'));
+  }
+  return [...utak].sort();
+}

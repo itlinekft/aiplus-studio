@@ -1,0 +1,59 @@
+{
+  "_doc": "Az AI+ Studio alap szövegszabályai: minden új bérlő ezzel indul (berlo-sablon, demo-tenant-mode). A fájl a bérlőé: bővítheted, a szabályok alakját a mag src/lib/copy-rules/engine.ts Spec-je írja le. Az alap készlet csak a mért alap nélküli adatvédelmi és jogi állításokat tiltja (a termékcsalád közös tiltólistájából, 15. elv); a házi stílus (gondolatjel, tegezés) a cégé, ezért nincs benne. A listák kisbetűsek: a szabály kisbetűsítve hasonlít.",
+  "version": 1,
+  "lists": {
+    "ADATVEDELMI_ALLITAS": [
+      "anonimizált",
+      "gdpr-tanúsított",
+      "gdpr-megfelelő",
+      "gdpr-kompatibilis",
+      "nem megy ki adat",
+      "a hangot nem mentjük"
+    ]
+  },
+  "rules": [
+    {
+      "id": "A1",
+      "what": "mérés nélküli adatvédelmi vagy jogi állítás (tanúsítvány, megfelelés, anonimizálás)",
+      "profiles": [
+        "web",
+        "social"
+      ],
+      "kind": "substrings",
+      "list": "ADATVEDELMI_ALLITAS"
+    }
+  ],
+  "tests": [
+    {
+      "profile": "web",
+      "text": "GDPR-megfelelő adatkezelés minden ügyfelünknek.",
+      "expect": [
+        "A1"
+      ]
+    },
+    {
+      "profile": "web",
+      "text": "Az adataidat anonimizált formában tároljuk.",
+      "expect": [
+        "A1"
+      ]
+    },
+    {
+      "profile": "web",
+      "text": "Az adatkezelési tájékoztatóban leírjuk, mit kezelünk és meddig.",
+      "expect": []
+    },
+    {
+      "profile": "social",
+      "text": "Minden adatot anonimizált formában kezelünk, nézd meg a linket.",
+      "expect": [
+        "A1"
+      ]
+    },
+    {
+      "profile": "social",
+      "text": "Új bejegyzés a blogon: így készül egy konyhabútor.",
+      "expect": []
+    }
+  ]
+}

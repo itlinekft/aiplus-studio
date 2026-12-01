@@ -1,0 +1,10 @@
+/** A bérlő külső szolgáltatói — csak szerveren olvasott adat (renderelve: `berlo:init`). */
+import type { Integraciok } from '../lib/tenant-szerzodes.ts';
+
+export const integraciok = {
+  gaMeasurementId: ⟦j:analytics.ga4⟧,
+  vercelWebAnalytics: ⟦j:vercelWebAnalytics⟧,
+  meresKore: 'statisztika',
+  siteVerification: { google: ⟦j:siteVerification.google⟧ },
+  csp: ⟦j:csp⟧,
+} satisfies Integraciok;

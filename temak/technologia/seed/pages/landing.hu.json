@@ -1,0 +1,255 @@
+{
+  "path": "landing",
+  "template": "l1-landing",
+  "allow": [
+    "landing-hero",
+    "landing-metrics",
+    "landing-evidence",
+    "landing-workflow",
+    "landing-persona",
+    "landing-solutions",
+    "landing-not-for-you",
+    "landing-faq",
+    "landing-about",
+    "landing-contact"
+  ],
+  "seo": {
+    "title": "IT-üzemeltetés, felhő és helpdesk kis- és középvállalatoknak",
+    "description": "Mi gondozzuk a szervereidet, a mentéseidet és a hálózatodat, hogy neked ne kelljen. Ha valami elakad, egy ismerős ember veszi fel a telefont."
+  },
+  "blocks": [
+    {
+      "id": "hero",
+      "type": "landing-hero",
+      "props": {
+        "h1": "IT-üzemeltetés és helpdesk · Győr és környéke",
+        "tagline1": "Üzemeltetés és felhő",
+        "tagline2": "kis- és középvállalatoknak",
+        "subtitle": "Mi gondozzuk a szervereidet, a mentéseidet és a hálózatodat, hogy neked ne kelljen. Ha valami elakad, egy ismerős ember veszi fel a telefont.",
+        "beliefs": [],
+        "cta": "Nézzük meg a rendszeredet →"
+      }
+    },
+    {
+      "id": "helyzetek",
+      "type": "landing-solutions",
+      "props": {
+        "heading": "Mivel érkeznek hozzánk",
+        "cards": [
+          {
+            "key": "h01",
+            "name": "H/01",
+            "situation": "„A mentés elvileg fut, de még soha nem próbáltuk visszaállítani”",
+            "build": "Megoldás megtekintése →",
+            "href": "/szolgaltatasok/minta"
+          },
+          {
+            "key": "h02",
+            "name": "H/02",
+            "situation": "„Nincs rendszergazdánk, a legfiatalabb kolléga szerel”",
+            "build": "Beszéljünk róla →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h03",
+            "name": "H/03",
+            "situation": "„Délutánonként rendre leáll a wifi az irodában”",
+            "build": "Beszéljünk róla →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h04",
+            "name": "H/04",
+            "situation": "„A szerver a raktár sarkában áll, és csak egy ember tudja a jelszót”",
+            "build": "Beszéljünk róla →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "h05",
+            "name": "H/05",
+            "situation": "„Kaptunk egy gyanús e-mailt, és nem tudjuk, rákattintott-e valaki”",
+            "build": "Beszéljünk róla →",
+            "href": "/#kapcsolat"
+          },
+          {
+            "key": "mas",
+            "name": "H/??",
+            "situation": "Nálad valami más fáj?",
+            "build": "Írd meg egy mondatban →",
+            "href": "/#kapcsolat"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fiok",
+      "type": "landing-persona",
+      "props": {
+        "heading": "Mi csúszik nálad?",
+        "options": [
+          {
+            "key": "arajanlat",
+            "href": "#kapcsolat",
+            "label": "Felhőbe költözés",
+            "description": "Hogy a fájlszerver helyett bárhonnan, biztonságosan elérjétek a dokumentumokat."
+          },
+          {
+            "key": "partnerportal",
+            "href": "#kapcsolat",
+            "label": "Biztos belépés",
+            "description": "Hogy egy kiszivárgott jelszó még ne nyissa ki a postafiókot."
+          },
+          {
+            "key": "tudastar",
+            "href": "#kapcsolat",
+            "label": "Gépnyilvántartás",
+            "description": "Hogy tudd, melyik gépen milyen licenc fut, és melyik garancia jár le."
+          },
+          {
+            "key": "riport",
+            "href": "#kapcsolat",
+            "label": "Szervercsere",
+            "description": "Ami három éve „jövőre” szerepel, és közben egyre hangosabb."
+          },
+          {
+            "key": "webshop",
+            "href": "#kapcsolat",
+            "label": "Telephelyek közti VPN-kapcsolat",
+            "description": "Hogy a második telephely is gond nélkül elérje a közös fájlokat."
+          }
+        ],
+        "secondaryLinks": [],
+        "bypass": "Minden cégnek van egy listája azokról az IT-ügyekről, amelyekre eddig nem jutott idő vagy keret. Ezek tipikusan ilyenek:"
+      }
+    },
+    {
+      "id": "folyamat",
+      "type": "landing-workflow",
+      "props": {
+        "heading": "Hogyan dolgozunk",
+        "keyMessage": "",
+        "steps": [
+          {
+            "key": "megertjuk",
+            "title": "Felmérjük",
+            "description": "Végigjárjuk az irodát, leltárba vesszük a gépeket, és megnézzük, mi hol fut."
+          },
+          {
+            "key": "specifikalunk",
+            "title": "Tervet adunk",
+            "description": "Leírjuk, mit javítunk először, mit később, és mennyibe kerül. Ezt jóváhagyod."
+          },
+          {
+            "key": "agentek",
+            "title": "Rendbe tesszük",
+            "description": "Beállítjuk a mentést, a frissítéseket és a felügyeletet, munkaidőn kívül."
+          },
+          {
+            "key": "ellenorzes",
+            "title": "Visszaállítási próba",
+            "description": "Kipróbáljuk, hogy a mentésből tényleg visszajön-e minden."
+          },
+          {
+            "key": "kesz",
+            "title": "Felügyelet",
+            "description": "Onnantól figyeljük a rendszert, és a helpdesk minden munkanapon elérhető."
+          }
+        ],
+        "photo": {
+          "alt": "",
+          "caption": ""
+        },
+        "figure": {
+          "alt": "",
+          "before": "",
+          "now": "",
+          "spec": "",
+          "build": "",
+          "bottleneck": "",
+          "caption": ""
+        },
+        "paradigmShift": "",
+        "moreLink": ""
+      }
+    },
+    {
+      "id": "szamok",
+      "type": "landing-metrics",
+      "props": {
+        "heading": "Számokban",
+        "tagline": "",
+        "items": [
+          {
+            "key": "rendszerek",
+            "value": "[XX]",
+            "suffix": "",
+            "label": "felügyelt munkaállomás"
+          },
+          {
+            "key": "elso-verzio",
+            "value": "[X]",
+            "suffix": " perc",
+            "label": "átlagos válaszidő egy helpdesk-jegyre"
+          },
+          {
+            "key": "visszatero",
+            "value": "[XX]",
+            "suffix": "%",
+            "label": "megújított szerződés"
+          },
+          {
+            "key": "fejlesztok",
+            "value": "[XX]",
+            "suffix": " fő",
+            "label": "rendszergazda és helpdeskes Győrben"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rolunk",
+      "type": "landing-about",
+      "props": {
+        "heading": "Kis csapat, közvetlen kapcsolat",
+        "lead": "Azzal a rendszergazdával beszélsz, aki a gépeidet ismeri. Nincs call center, nincs jegysor-labirintus.",
+        "body": "",
+        "claim": "",
+        "partners": "",
+        "timelineHeading": "",
+        "timeline": [
+          {
+            "key": "kezdet",
+            "label": "Kezdet",
+            "title": "A Csendes Szerver Győrben indult, helyi irodák gépeit gondozva.",
+            "source": "MINTA: kitalált minta-szöveg (téma-minta)"
+          },
+          {
+            "key": "novekedes",
+            "label": "Növekedés",
+            "title": "Megjöttek az első több telephelyes ügyfelek, a csapat [XX] főre bővült.",
+            "source": "MINTA: kitalált minta-szöveg (téma-minta)"
+          },
+          {
+            "key": "fordulat",
+            "label": "Fordulat",
+            "title": "Saját felügyeleti rendszert vezettünk be, így a hibák nagy részét a bejelentés előtt látjuk.",
+            "source": "MINTA: kitalált minta-szöveg (téma-minta)"
+          },
+          {
+            "key": "ma",
+            "label": "Ma",
+            "title": "Szervereket, felhős fiókokat és hálózatokat üzemeltetünk, fix havidíjért.",
+            "source": "MINTA: kitalált minta-szöveg (téma-minta)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kapcsolat",
+      "type": "landing-contact",
+      "props": {
+        "heading": "Mondd el egy mondatban, mi zavar"
+      }
+    }
+  ]
+}

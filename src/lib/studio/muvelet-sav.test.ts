@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// SELFTEST — `studio-ui` 4.1, 4.2 · D7.
+//
+// ⚠ SZERKEZETI MÉRÉS a sáv forrásán, ugyanazzal az indokkal, mint a `panel-nezet.test.ts`:
+// a `npm run check` minden futáson lemegy, a Playwright nem. Amit itt mérünk, az nem a
+// megjelenés, hanem a VESZÉLYES ÉS AZ ÁRTALMATLAN MŰVELET SZÉTVÁLASZTÁSA — ha az
+// összecsúszik, a felület egy kattintásra leveszi a lapot a nyilvános oldalról.
+
+const forras = (p: string): string =>
+  readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
+
+/**
+ * ⚠ A KÓD, MEGJEGYZÉSEK NÉLKÜL. Ez nem kényelmi lépés: a „nem tartalmazhatja"
+ * jellegű állítások MEGBUKTAK a saját magyarázatukon — a fejléc, ami elmagyarázza,
+ * miért nem használunk `window.confirm`-ot, tartalmazza a `window.confirm` szót.
+ * Mérve kétszer ebben a change-ben.
+ */
+const kod = (nyers: string): string =>
+  nyers.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+
+/**
+ * The bar's person-facing text lives in the catalogue now (`studio.actionBar.*`). The structural checks below measure
+ * what the person READS, so each `t('studio.actionBar.<key>')` in the source is replaced by its Hungarian message
+ * (`={t('k')}` becomes `="text"`, as the label attributes were before the move).
+ */
+const HU_KATALOGUS: Record<string, unknown> = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../../../messages/mag/hu.json', import.meta.url)), 'utf8'),
+);
+const huUzenet = (kulcs: string): string => {
+  const keres = (gyoker: unknown): unknown => {
+    let v = gyoker;
+    for (const resz of kulcs.split('.')) v = (v as Record<string, unknown> | undefined)?.[resz];
+    return v;
+  };
+  const v = keres(HU_KATALOGUS);
+  assert.equal(typeof v, 'string', `nincs hu üzenet: ${kulcs}`);
+  return (v as string).replace(/''/g, "'");
+};
+const katalogusbol = (nyers: string): string =>
+  nyers
+    .replace(/=\{t\('(studio\.[\w.]+)'(?:,\s*\{[^}]*\})?\)\}/g, (_m, k: string) => `="${huUzenet(k)}"`)
+    .replace(/\{t\('(studio\.[\w.]+)'(?:,\s*\{[^}]*\})?\)\}/g, (_m, k: string) => huUzenet(k))
+    .replace(/t\('(studio\.[\w.]+)'(?:,\s*\{[^}]*\})?\)/g, (_m, k: string) => huUzenet(k));
+
+const SAV_NYERS = forras('components/studio/muvelet-sav.tsx');
+const SAV = katalogusbol(kod(SAV_NYERS));
+
+/** Egy JSX-ág a `nyitott === '<ag>'` feltételtől a KÖVETKEZŐ ágig, vagy a gomb-sorig. */
+const ag = (nev: string): string => {
+  const eleje = SAV.indexOf(`nyitott === '${nev}'`);
+  assert.ok(eleje >= 0, `nincs '${nev}' ág a sávon`);
+  const vegek = [SAV.indexOf('nyitott === ', eleje + 1), SAV.indexOf('flex flex-wrap items-center gap-2 p-3', eleje)].filter((i) => i > 0);
+  return SAV.slice(eleje, Math.min(...vegek));
+};
+
+test('a sáv a három DOKUMENTUM-műveletet és a két lap-állapot műveletet kínálja', () => {
+  for (const felirat of ['Mentés', 'Publikálás…', 'Elvetés…', 'Élesítés', 'Elrejtés…']) {
+    assert.ok(SAV.includes(felirat), `hiányzik a sávról: ${felirat}`);
+  }
+});
+
+test('⚠⚠ az Elvetés és a Visszavonás MEGERŐSÍTÉST kér; a Mentés és a Láthatóvá tétel NEM', () => {
+  // A romboló gombok a megerősítés-állapotot kapcsolják, nem a műveletet indítják.
+  assert.match(SAV, /onClick=\{\(\) => setNyitott\('elvetes'\)\}/);
+  assert.match(SAV, /onClick=\{\(\) => setNyitott\('visszavonas'\)\}/);
+  // A két ártalmatlan KÖZVETLENÜL fut — egy mindenre rákérdező felület átkattintásra tanít.
+  assert.match(SAV, /onClick=\{\(\) => futtat\(ment, 'save'\)\}/);
+  // `publish-menu-placement` D5: az Élesítés az `elesit` burkon át fut — az a `lathatova`-t KÖZVETLENÜL
+  // hívja, megerősítés nélkül, és csak `menu_hely_kell`-re vált a Menü panelre.
+  assert.match(SAV, /onClick=\{\(\) => futtat\(elesit, 'goLive'\)\}/);
+  assert.match(SAV, /const elesit = async \(\): Promise<MentesValasz> => \{\n\s+const v = await lathatova\(\);/);
+  // ⚠ A romboló művelet CSAK a saját megerősítő ágából fut, egy helyről.
+  for (const [fn, agNev] of [['elvet', 'elvetes'], ['visszavon', 'visszavonas']] as const) {
+    assert.equal((SAV.match(new RegExp(`futtat\\(${fn}[,)]`, 'g')) ?? []).length, 1, `a(z) ${fn} több helyről indítható`);
+    assert.ok(ag(agNev).includes(`futtat(${fn},`), `a(z) ${fn} nem a megerősítés ágából fut`);
+  }
+});
+
+test('⚠⚠ a Közzététel a VÁLTOZÁSLISTÁT nyitja; közzétenni csak a lista ágából lehet, lista nélkül tiltva', () => {
+  assert.match(SAV, /onClick=\{kozzetetelNyit\}/);
+  assert.equal((SAV.match(/futtat\(kozzetesz[,)]/g) ?? []).length, 1, 'a közzététel több helyről indítható');
+  const lista = ag('kozzetetel');
+  assert.ok(lista.includes('futtat(kozzetesz,'), 'a közzététel nem a változáslista ágából fut');
+  assert.match(lista, /disabled=\{fut \|\| mentetlen \|\| lista === null \|\| !lista\.ok\}/, 'a közzététel betöltetlen vagy hibás listával is indítható');
+  assert.match(lista, /<DiffSorNezet/);
+  assert.match(lista, /Nincs különbség/);
+});
+
+test('⚠ a megerősítések KIMONDJÁK, mi vész el és mi áll vissza', () => {
+  // ⚠ A RENDERELT szövegen mérünk (megjegyzés nélküli forrás), hogy a magyarázat
+  // ne tudja teljesíteni a követelményt a felület helyett.
+  const elvetes = ag('elvetes');
+  assert.match(elvetes, /ELVESZNEK/);
+  assert.match(elvetes, /PUBLIKÁLT változat áll vissza/);
+  const visszavonas = ag('visszavonas');
+  assert.match(visszavonas, /ELTŰNIK a nyilvános oldalról/);
+  assert.match(visszavonas, /NEM vész el/);
+  assert.match(visszavonas, /Élesítéssel visszahozható/);
+});
+
+test('⚠ a megerősítés a LAPON van, nem natív dialógusban', () => {
+  // A natív `confirm()` nem tud mondatot formálni arról, mi vész el, és a beágyazott
+  // böngészők (Cowork) a blokkoló dialógust nem mindig mutatják meg.
+  for (const natív of ['window.confirm', 'confirm(', 'alert(', 'prompt(']) {
+    assert.equal(SAV.includes(natív), false, `natív dialógus a sávon: ${natív}`);
+  }
+});
+
+test('⚠ a két tengely nem keveredik: a lap-állapot gombjai külön csoportban, a sáv másik végén', () => {
+  const csoport = SAV.slice(SAV.indexOf('data-lap-allapot-muveletek'));
+  assert.match(SAV, /ml-auto flex items-center gap-2" data-lap-allapot-muveletek/);
+  assert.ok(csoport.includes('Elrejtés…') && csoport.includes('Élesítés'));
+  assert.equal(csoport.includes('Publikálás'), false, 'a lap-állapot csoportban „Publikálás" felirat áll');
+  // ⚠ A régi, félrevezető feliratok (2026-09-26 előtt) NEM térhetnek vissza a sávra.
+  for (const regi of ['Közzététel', 'Láthatóvá tétel', 'Visszavonás…']) {
+    assert.equal(SAV.includes(regi), false, `a régi felirat visszakerült a sávra: ${regi}`);
+  }
+  // Az Elvetés piros: a romboló dokumentum-művelet vizuálisan elkülönül.
+  assert.match(SAV, /border-red-500\/70 text-red-300[^}]*\}\s*onClick=\{\(\) => setNyitott\('elvetes'\)\}/);
+});
+
+test('⚠ a sáv a PANELEN KÍVÜL tapad, és tiszteli a telefon alsó sávját', () => {
+  assert.match(SAV, /sticky bottom-0/, 'a sáv elgörgethető a mező-fával');
+  assert.match(SAV, /env\(safe-area-inset-bottom/, 'telefonon a rendszer-sáv alá kerülne');
+});
+
+test('futás közben minden műveleti gomb tiltva — a dupla kattintás nem ad két commitot', () => {
+  /*
+   * ⚠⚠ NEM DARABSZÁM. Az első változat `=== 6`-ot állított, és a hetedik gomb felvételekor
+   * (Archiválás…, `studio-destructive-ops` 6.2) PIROSRA vitte a láncot — miközben az új gomb
+   * TILTOTT volt, tehát a mért TULAJDONSÁG nem sérült. Egy darabszám azt méri, hány gomb van,
+   * nem azt, hogy mindegyik tiltott: hamis pirosat ad a bővítésre, és hamis zöldet arra, ha egy
+   * gomb tiltása egy ÚJRA cserélődik ki.
+   *
+   * Ezért MINDEN `SavGomb`-ot felsorolunk, és mindegyikről külön mérjük a tiltást.
+   */
+  // ⚠ A záró `/>`-nak SOR ELEJÉN kell állnia: az `ikon={<MentesIkon />}` belső `/>`-ja
+  // különben az első gombot egy sorra rövidítené, és a minta a tiltást nem találná meg.
+  const gombok = [...SAV.matchAll(/<SavGomb\b([\s\S]*?)\n\s*\/>/g)].map((m) => m[1]);
+  assert.ok(gombok.length >= 6, `csak ${gombok.length} SavGomb — a minta elavult, nem a sáv hibás`);
+  for (const g of gombok) {
+    const nev = /szoveg="([^"]+)"/.exec(g)?.[1] ?? '(névtelen)';
+    assert.match(g, /disabled=\{fut( \|\|[^}]*)?\}/, `a(z) „${nev}" gomb NEM tiltott futás közben`);
+  }
+  // A párbeszédek megerősítő gombjai is: a Publikálom és az „Igen, archiválom" kettős kattintása
+  // két commitot adna.
+  assert.match(SAV, /disabled=\{fut \|\| mentetlen \|\| lista === null \|\| !lista\.ok\}/, 'a Publikálom nem tiltott');
+});
+
+test('a változáslista `git diff` módjára: a törölt márkapiros `−`, a bekerült zöld `+`, a változott szó kiemelve', () => {
+  assert.match(SAV, /const TOROLT = '[^']*text-accent'/);
+  assert.match(SAV, /const BEKERULT = '[^']*text-success'/);
+  // A mező-sor MINDKÉT oldalt mutatja, a különbség <del>/<ins> — a szín mellett jel is (színtévesztő).
+  const mezo = SAV.slice(SAV.indexOf("case 'mezo':"), SAV.indexOf("case 'blokk-torolt':"));
+  assert.match(mezo, /jel="−" osztaly=\{TOROLT\}[\s\S]*<del[\s\S]*jel="\+" osztaly=\{BEKERULT\}[\s\S]*<ins/);
+  assert.match(SAV, /case 'blokk-torolt':\s*torzs = <Sor jel="−" osztaly=\{TOROLT\}>/);
+});
+
+test('a Közzététel ZÖLD, ha van mit közzétenni; futás közben a gomb pörög ÉS a sáv kimondja, mi fut', () => {
+  assert.match(SAV, /draftVan \? 'border-success bg-success\/15[^']*' : /, 'a Közzététel draft mellett nem zöld');
+  assert.match(SAV, /<Porgo \/> \{szoveg\}/, 'a futó gomb nem pörög');
+  // A pörgés sosem egyedül: szöveg áll mellette (és a csökkentett mozgásnál csak az marad).
+  assert.match(SAV, /data-muvelet-fut>\s*<Porgo \/> \{action\} folyamatban…/);
+});
+
+// ── NINCS ELTOLÓDÁS — szabály 2026-09-27 ──────────────────────────
+// A szöveg és a figyelmeztetés nem mozdíthatja el a felületet. A mentetlen-munka mondata
+// saját sort kapott a sávban, és a gombokat felfelé tolta; ugyanígy az üzenet, a futás-jelzés és
+// a három megerősítés. Ma mind a sáv FÖLÉ lebeg, a gombok sora nem mozdul.
+
+test('⚠ NINCS ELTOLÓDÁS: üzenet, futás-jelzés, megerősítések és a mentetlen-mondat a LEBEGŐ rétegben', () => {
+  const eleje = SAV.indexOf('data-lebego-reteg');
+  assert.ok(eleje > 0, 'nincs lebegő réteg');
+  // ⚠ A réteg SAJÁT záró `</div>`-jéig — a beágyazott `<div>`-eket számolva, nem a gomb-sorig:
+  // egy a réteg UTÁN, de a gombok ELŐTT álló elem ugyanúgy eltolná a gombokat (mérve: N4).
+  let melyseg = 1;
+  let vege = -1;
+  const cimke = /<div\b[^>]*?(\/)?>|<\/div>/g;
+  cimke.lastIndex = eleje;
+  for (let m = cimke.exec(SAV); m !== null; m = cimke.exec(SAV)) {
+    if (m[0] === '</div>') melyseg -= 1;
+    else if (m[1] === undefined) melyseg += 1;
+    if (melyseg === 0) {
+      vege = m.index;
+      break;
+    }
+  }
+  assert.ok(vege > eleje, 'a lebegő réteg nem zárul');
+  assert.match(SAV, /absolute inset-x-0 bottom-full[^"]*" data-lebego-reteg/, 'a réteg nem a sáv fölé lebeg');
+  const reteg = SAV.slice(eleje, vege);
+  for (const [mi, jel] of [
+    ['futás-jelzés', 'data-muvelet-fut'],
+    ['üzenet', 'role="status"'],
+    ['változáslista', 'data-valtozaslista'],
+    ['elvetés', 'data-elvetes-megerosites'],
+    ['elrejtés', "nyitott === 'visszavonas'"],
+    ['mentetlen-mondat', '{mentetlenUzenet}'],
+    // `reachability-notice` 3.2: a Menü-link az üzenet-buborékon BELÜL — nem új sor.
+    ['menü-javaslat', 'data-menu-javaslat'],
+  ] as const) {
+    assert.ok(reteg.includes(jel), `a(z) ${mi} nem a lebegő rétegben áll — eltolja a gombokat`);
+  }
+  // A mentetlen-mondat SEHOL máshol nem renderelődik.
+  assert.equal(SAV.split('{mentetlenUzenet}').length - 1, 1, 'a mentetlen-mondat saját sorban is megjelenik');
+  // Az állapot-sor nem törhet új sorba.
+  assert.match(SAV, /whitespace-nowrap[^"]*" data-muvelet-allapot/, 'az állapot-sor törhet, és letolja a gombokat');
+  // A mentetlen munka jele a Mentés gombon: abszolút pötty, helyet nem foglal.
+  assert.match(SAV, /data-mentes-potty="" className="absolute /);
+});
+
+// ── `studio-agent-view-light` D5: the agent arrangement ─────────────────────────────────────────────────────────
+
+function agentSav(): string {
+  const eleje = SAV.indexOf('data-agent-sav=""');
+  const vege = SAV.indexOf('flex flex-wrap items-center gap-2 p-3', eleje);
+  assert.ok(eleje > 0 && vege > eleje, 'no agent arrangement before the full one');
+  return SAV.slice(eleje, vege);
+}
+
+test('AGENT-SAV-01: one primary step, chosen by elsodlegesMuvelet, the rest quiet', () => {
+  assert.match(SAV, /const elso = agent \? elsodlegesMuvelet\(\{ mentetlen, draftVan, lapAllapot, mentesVan \}\) : null;/);
+  const a = agentSav();
+  for (const m of ['ment', 'kozzetesz', 'lathatova']) {
+    assert.ok(a.includes(`className={agentOsztaly('${m}')}`), `${m}: not styled by agentOsztaly`);
+    assert.ok(a.includes(`data-elsodleges={elso === '${m}' ? '' : undefined}`), `${m}: no data-elsodleges`);
+  }
+  // No green tint on a non-primary Publikálás in the agent view: one green per bar.
+  assert.equal(a.includes('bg-success/15'), false);
+});
+
+test('AGENT-SAV-02: Elvetés…, Elrejtés… and Archiválás… sit in the „Továbbiak” popover, hidden, never unmounted', () => {
+  const a = agentSav();
+  const lista = a.slice(a.indexOf('data-tovabbiak-lista'));
+  assert.match(a, /hidden=\{!tovabbiNyitva\}/);
+  for (const felirat of ['Elvetés…', 'Elrejtés…', 'Archiválás…']) {
+    assert.ok(lista.includes(`szoveg="${felirat}"`), `${felirat} is not in the popover`);
+    assert.equal(a.slice(0, a.indexOf('data-tovabbiak-lista')).includes(`szoveg="${felirat}"`), false, `${felirat} is in the main row`);
+  }
+  assert.match(a, /aria-label="Továbbiak"/);
+  // It closes when a confirmation opens.
+  assert.match(SAV, /if \(nyitott !== null\) setTovabbiNyitva\(false\);/);
+});
+
+test('AGENT-SAV-03: only one arrangement is mounted, and Mentés only where saving is offered', () => {
+  // (`kod()` strips comments, so the arrangement's comment is gone here.)
+  assert.match(SAV, /\{agent \? \(\s*<div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-2" data-agent-sav="">/);
+  assert.match(agentSav(), /\{mentesVan \? \(\s*<SavGomb\s+szoveg="Mentés"/);
+});
+
+test('AGENT-SAV-04: the article bar offers no Mentés, the page editor\'s does (review 6.4)', () => {
+  // An article saves through Publikálás…: its bar must say so, and the page editor must not lean on the default.
+  const sav = (f: string) => /<MuveletSav\b[\s\S]*?\/>/.exec(kod(forras(f)))?.[0] ?? '';
+  assert.match(sav('components/studio/cikk-nezet.tsx'), /\bmentesVan=\{false\}/);
+  assert.match(sav('components/studio/lap-szerkeszto.tsx'), /\bmentesVan\b(?!=\{false\})/);
+});
+
+test('AGENT-SAV-05 scheduled-publish: a scheduled item offers Elrejtés… in both arrangements, and its confirmation says only the time goes', () => {
+  // Measured in the Cowork run of 2026-11-28 (scheduled-publish proof, gap 1): the bar showed Átütemezés…
+  // but no way to cancel, while the schedule dialog itself named „Elrejtés”.
+  const a = agentSav();
+  const lista = a.slice(a.indexOf('data-tovabbiak-lista'));
+  assert.match(lista, /lapAllapot === 'el' \|\| lapAllapot === 'utemezett' \? \(\s*<SavGomb\s+szoveg="Elrejtés…"/);
+  assert.match(SAV, /\{lapAllapot === 'utemezett' \? \(\s*<SavGomb\s+szoveg="Elrejtés…"[\s\S]*?data-idozites-visszavonas=""/);
+  assert.match(SAV, /lapAllapot === 'utemezett' \? \(\s*<li>\{?"?A lap még nincs kint/);
+});
+
+// The lost update's review (round 3, W3): publishing rebuilds the pane from a re-read, so unsaved field edits would be
+// dropped, and they are not in the draft the publish dialog lists. Both publish buttons refuse while work is unsaved.
+test('SAV-PUBLISH-UNSAVED: both „Publikálás…” buttons are disabled with unsaved work, and say why', () => {
+  const src = kod(forras('components/studio/muvelet-sav.tsx'));
+  const disabled = src.match(/disabled=\{fut \|\| jogNelkul \|\| !draftVan \|\| mentetlen\}/g) ?? [];
+  assert.equal(disabled.length, 2);
+  const why = src.match(/mentetlen \? t\('studio\.actionBar\.unsavedPublishTitle'\)/g) ?? [];
+  assert.equal(why.length, 2);
+  // the list popover floats: an edit made while it is open also stops its confirm button
+  assert.match(src, /disabled=\{fut \|\| mentetlen \|\| lista === null \|\| !lista\.ok\}/);
+  assert.equal(typeof (HU_KATALOGUS as { studio: { actionBar: Record<string, unknown> } }).studio.actionBar.unsavedPublishTitle, 'string');
+});
+
+// The v0.13.12 Cowork check (drafts-10): a szerkesztő was offered „Publikálás…” and the refusal read
+// „nincs_jogosultsag — [studio] hiányzó képesség: content.publish”. The bar now holds every publish-class button for an
+// editor without `content.publish` and says who can do it; the server check stays the decision.
+test('SAV-PUBLISH-RIGHT: without the publish right every publish-class button is held with the sentence, Mentés is not', () => {
+  const src = kod(forras('components/studio/muvelet-sav.tsx'));
+  const gombok = src.match(/<SavGomb\n[\s\S]*?\n\s*\/>\n/g) ?? [];
+  const publikalo = /onClick=\{(?:kozzetetelNyit|idozitesNyit|torlesNyit|\(\) => futtat\(elesit, 'goLive'\)|\(\) => setNyitott\('(?:elvetes|visszavonas)'\))\}/;
+  const tartott = gombok.filter((g) => publikalo.test(g));
+  assert.equal(tartott.length, 13, 'publish, go-live, schedule, discard, hide and archive in both arrangements');
+  for (const g of tartott) {
+    assert.match(g, /disabled=\{fut \|\| jogNelkul\b/, g.slice(0, 120));
+    assert.match(g, /title=\{jogCim\b/, g.slice(0, 120));
+  }
+  for (const g of gombok.filter((g) => g.includes("futtat(ment, 'save')"))) assert.doesNotMatch(g, /jogNelkul/);
+  assert.match(src, /const jogCim = jogNelkul \? t\('studio\.actionBar\.needsPublishRight'\)/);
+  // no blanket sentence for `nincs_jogosultsag`: the same code answers an expired session and the override refusal,
+  // each with its own sentence (the review of 12364b60), so the held buttons are the fix, not a remap of the code
+  assert.doesNotMatch(src, /hiba === 'nincs_jogosultsag'/);
+  // both bars get the signed-in editor's right from the Studio page
+  const oldal = forras('app/[locale]/(studio)/studio/page.tsx');
+  assert.equal((oldal.match(/publikalhat=\{can\(subject, 'content\.publish'\)\}/g) ?? []).length >= 2, true);
+  for (const f of ['components/studio/lap-szerkeszto.tsx', 'components/studio/cikk-nezet.tsx']) {
+    assert.match(forras(f), /publikalhat=\{publikalhat\}/, f);
+  }
+  const bar = (HU_KATALOGUS as { studio: { actionBar: Record<string, unknown> } }).studio.actionBar;
+  assert.equal(typeof bar.needsPublishRight, 'string');
+});
