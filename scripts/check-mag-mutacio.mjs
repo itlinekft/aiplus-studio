@@ -10,7 +10,7 @@
  * Runs only in the source repo (`services/provisioner/package.json`): the brand literal of the M3, M9 and M12 cases is
  * read from the private brand file at run time, so this shipped file carries none (`studio-open-licence` D7).
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isSourceRepo, loadBrand } from './check-mag-brand.mjs';
@@ -35,20 +35,20 @@ const MUTACIOK = [
   { nev: 'M3 — márka-literál a magban (kommentben is)', fajl: CEL, hozzafuz: `// mérve: ${B}\n`, celzott: `ERROR M3 ${CEL}:` },
   {
     nev: 'M4 — elavult határ-lista',
-    fajl: 'tulajdon.json',
+    fajl: 'ownership.json',
     regi: '"src/proxy.ts",',
     uj: '"src/proxy.ts",\n    "src/nincs-ilyen/**",',
     celzott: 'ERROR M4 src/nincs-ilyen/**',
   },
   {
     nev: 'M5 — egy fájl mag- és bérlő-tulajdonú is',
-    fajl: 'tulajdon.json',
+    fajl: 'ownership.json',
     regi: '"vercel.json",',
     uj: '"vercel.json",\n    "tsconfig.json",',
     celzott: 'ERROR M5 tsconfig.json:',
   },
   {
-    nev: 'M6 — a .gitattributes nem vetíti a berlo listát',
+    nev: 'M6 — a .gitattributes nem vetíti a tenant listát',
     fajl: '.gitattributes',
     regi: 'berlo.json merge=ours\n',
     uj: '',
@@ -56,21 +56,21 @@ const MUTACIOK = [
   },
   {
     nev: 'M6 — kapcsos zárójeles bérlő-minta (a git nem érti)',
-    fajl: 'tulajdon.json',
+    fajl: 'ownership.json',
     regi: '"src/app/icon.svg",',
     uj: '"src/app/{icon.svg,x.png}",',
-    celzott: 'ERROR M6 a berlo lista „src/app/{icon.svg,x.png}" mintája kapcsos zárójeles',
+    celzott: 'ERROR M6 a tenant lista „src/app/{icon.svg,x.png}" mintája kapcsos zárójeles',
   },
   {
     nev: 'M7 — a mag-lista nem létező csomagot sorol',
-    fajl: 'tulajdon.json',
+    fajl: 'ownership.json',
     regi: '      "tailwind-merge",\n      "zod",\n',
     uj: '      "tailwind-merge",\n      "zod",\n      "nincs-ilyen-csomag",\n',
     celzott: 'ERROR M7 nincs-ilyen-csomag:',
   },
   {
     nev: 'M8 — mag által importált csomag, ami nincs a mag-listán',
-    fajl: 'tulajdon.json',
+    fajl: 'ownership.json',
     regi: '      "tailwind-merge",\n      "zod",\n',
     uj: '      "tailwind-merge",\n',
     celzott: 'ERROR M8 zod:',
@@ -110,12 +110,12 @@ const MUTACIOK = [
     celzott: 'ERROR M12 tests/e2e/studio-koteg.spec.ts:',
   },
   {
-    // hosted-tenants 2.1: a `kivetMag` a `magEgyeb` fáján is számol — egy elavult e2e-kivétel piros.
-    nev: 'M4 — elavult kivétel a magEgyeb fáján (kivetMag, uresLehet nélkül)',
-    fajl: 'tulajdon.json',
+    // hosted-tenants 2.1: a `coreExceptions` a `coreOther` fáján is számol — egy elavult e2e-kivétel piros.
+    nev: 'M4 — elavult kivétel a coreOther fáján (coreExceptions, mayBeEmpty nélkül)',
+    fajl: 'ownership.json',
     regi: '"glob": "tests/e2e/**/*.berlo.spec.ts",',
     uj: '"glob": "tests/e2e/**/*.nincs-ilyen.spec.ts",',
-    utana: { regi: '"uresLehet": true\n    }\n  ],', uj: '"uresLehet": false\n    }\n  ],' },
+    utana: { regi: '"mayBeEmpty": true\n    }\n  ],', uj: '"mayBeEmpty": false\n    }\n  ],' },
     celzott: 'ERROR M4 tests/e2e/**/*.nincs-ilyen.spec.ts:',
   },
   { nev: 'M13 — mag-script a bérlő nem-belépő fájlját importálja', fajl: 'scripts/katalogus.mjs', hozzafuz: "import '../src/tenant/layout/components/About.tsx';\n", celzott: 'ERROR M13 scripts/katalogus.mjs → src/tenant/layout/components/About.tsx' },
@@ -123,38 +123,55 @@ const MUTACIOK = [
   {
     nev: 'M6 — an unescaped [locale] in .gitattributes (git reads it as a character class)',
     fajl: '.gitattributes',
-    regi: 'src/app/\\[locale\\]/(berlo)/** merge=ours\n',
-    uj: 'src/app/[locale]/(berlo)/** merge=ours\n',
-    celzott: 'ERROR M6 hiányzik a .gitattributes-ból: src/app/\\[locale\\]/(berlo)/** merge=ours',
+    regi: 'src/app/\\[locale\\]/(tenant)/** merge=ours\n',
+    uj: 'src/app/[locale]/(tenant)/** merge=ours\n',
+    celzott: 'ERROR M6 hiányzik a .gitattributes-ból: src/app/\\[locale\\]/(tenant)/** merge=ours',
   },
   { nev: 'M15 — a tenant entry point imports deeply (not through the tenant API)', fajl: 'src/tenant/sitemap.ts', hozzafuz: "import '@/lib/seo';\n", celzott: 'ERROR M15 src/tenant/sitemap.ts → src/lib/seo.ts' },
+  // ── public-theme-api: the theme API, the legacy list, the page ───────────────────────────────────
+  { nev: 'M15 — a shipped theme imports a core module in no list', fajl: 'preset/layout/Logo.ts', hozzafuz: "import '@/lib/site-url';\n", celzott: 'ERROR M15 preset/layout/Logo.ts → src/lib/site-url.ts' },
+  { nev: 'M15 — a shipped theme imports a themeApi module: silent', fajl: 'preset/layout/Logo.ts', hozzafuz: "import '@/lib/blocks/landing-blocks';\n", zold: true, nincs: ['preset/layout/Logo.ts'] },
+  { nev: 'M15 — a tenant layout imports an unlisted module: a counted warning, still green', fajl: 'src/tenant/layout/Logo.ts', hozzafuz: "import '@/lib/site-url';\n", zold: true, tartalmaz: ['WARN M15 bérlő: the layout makes 1 deep core imports outside the theme API'] },
+  { nev: 'M4 — a themeApi entry that is not a core file', fajl: 'ownership.json', regi: '"src/i18n/routing.ts",', uj: '"src/i18n/routing-gone.ts",', celzott: 'ERROR M4 tenantApi.themeApi src/i18n/routing-gone.ts: not a core file' },
+  { nev: 'M4 — a module in both lists', fajl: 'ownership.json', regi: '"layoutLegacy": [', uj: '"layoutLegacy": [\n      "src/lib/seo.ts",', celzott: 'ERROR M4 tenantApi.layoutLegacy src/lib/seo.ts: also in themeApi' },
+  // The page lists the legacy table, so this manifest edit also makes the page stale (M17, exit 1): the case is about the
+  // warning line, which is a warning, not an error — `[check:mag] WARN …` is what must appear.
+  { nev: 'M15 — a layoutLegacy entry no layout imports: a warning (the page goes stale too)', fajl: 'ownership.json', regi: '"layoutLegacy": [', uj: '"layoutLegacy": [\n      "src/lib/site-url.ts",', celzott: '[check:mag] WARN M15 layoutLegacy src/lib/site-url.ts: no layout imports it any more — remove it', nincs: 'ERROR M15' },
+  { nev: 'M17 — the generated theme API page is stale', fajl: 'docs/theme-api.md', hozzafuz: '\nhand edit\n', celzott: 'ERROR M17 docs/theme-api.md is stale' },
   { nev: 'M15 — the layout (theme) imports the core internals', fajl: 'preset/layout/Logo.ts', hozzafuz: "import '@/lib/content-store/index';\n", celzott: 'ERROR M15 preset/layout/Logo.ts → src/lib/content-store/index.ts' },
   {
     nev: 'M15 — a tenant page imports Studio internals',
-    letrehoz: 'src/app/[locale]/(berlo)/mutacio-proba/page.tsx',
+    letrehoz: 'src/app/[locale]/(tenant)/mutacio-proba/page.tsx',
     tartalom: "import { requireStudioGate } from '@/lib/studio/gate';\nexport default function P() { return null; }\n",
-    celzott: 'ERROR M15 src/app/[locale]/(berlo)/mutacio-proba/page.tsx → src/lib/studio/gate.ts',
+    celzott: 'ERROR M15 src/app/[locale]/(tenant)/mutacio-proba/page.tsx → src/lib/studio/gate.ts',
   },
   {
-    nev: 'M15 — a tenant endpoint imports deeply; and NOT M5 (kivetMag takes it out of the core glob)',
-    letrehoz: 'src/app/api/berlo/mutacio-proba/route.ts',
+    nev: 'M15 — a tenant endpoint imports deeply; and NOT M5 (coreExceptions takes it out of the core glob)',
+    letrehoz: 'src/app/api/tenant/mutacio-proba/route.ts',
     tartalom: "import { readDocument } from '@/lib/blocks/read';\nexport const GET = () => new Response(String(readDocument));\n",
-    celzott: 'ERROR M15 src/app/api/berlo/mutacio-proba/route.ts → src/lib/blocks/read.ts',
-    nincs: 'ERROR M5 src/app/api/berlo/',
+    celzott: 'ERROR M15 src/app/api/tenant/mutacio-proba/route.ts → src/lib/blocks/read.ts',
+    nincs: 'ERROR M5 src/app/api/tenant/',
   },
 ];
 
 function futtat() {
-  try {
-    execFileSync('node', [join(ROOT, 'scripts/check-mag.mjs')], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' });
-    return { kod: 0, ki: '' };
-  } catch (h) {
-    return { kod: h.status, ki: `${h.stdout ?? ''}${h.stderr ?? ''}` };
-  }
+  const r = spawnSync('node', [join(ROOT, 'scripts/check-mag.mjs')], { cwd: ROOT, encoding: 'utf8' });
+  return { kod: r.status, ki: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
 
 let rossz = 0;
 const ellenoriz = (m, r) => {
+  if (m.zold) {
+    // `zold: true` — the gate stays green and the output says what the case is about (`public-theme-api` D6).
+    const hianyzik = (m.tartalmaz ?? []).filter((t) => !r.ki.includes(t));
+    const tiltott = (m.nincs ?? []).filter((t) => r.ki.includes(t));
+    if (r.kod === 0 && !hianyzik.length && !tiltott.length) console.log(`✓ ${m.nev}: green, as expected`);
+    else {
+      console.log(`✗ ${m.nev}: expected green with ${JSON.stringify(m.tartalmaz ?? [])}; missing ${JSON.stringify(hianyzik)}, forbidden present ${JSON.stringify(tiltott)} (exit ${r.kod})\n${r.ki.slice(-800)}`);
+      rossz++;
+    }
+    return;
+  }
   const sor = r.ki.split('\n').find((s) => s.startsWith(m.celzott));
   const tiltott = m.nincs ? r.ki.split('\n').find((s) => s.startsWith(m.nincs)) : undefined;
   if (r.kod === 1 && sor && !tiltott) console.log(`✓ ${m.nev}: ${sor}`);
@@ -219,12 +236,7 @@ for (const m of MUTACIOK) {
   } finally {
     writeFileSync(ut, eredeti);
   }
-  const sor = r.ki.split('\n').find((s) => s.startsWith(m.celzott));
-  if (r.kod === 1 && sor) console.log(`✓ ${m.nev}: ${sor}`);
-  else {
-    console.log(`✗ ${m.nev}: a célzott sor (${m.celzott}) NEM bukott (kilépés ${r.kod})\n${r.ki.slice(-800)}`);
-    rossz++;
-  }
+  ellenoriz(m, r);
 }
 const vissza = futtat();
 if (vissza.kod === 0) console.log('✓ visszaállítva: a check:mag zöld');

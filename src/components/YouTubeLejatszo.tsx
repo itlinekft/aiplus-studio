@@ -12,7 +12,7 @@ import { youtubeEmbedSrc } from '@/lib/youtube';
 // autoplaying video. `start` seeks (a chapter chip).
 //
 // ⚠ The CSP must allow the frame: `https://www.youtube-nocookie.com` in the tenant's
-// `integraciok.csp.frame` (`berlo:init` writes it for every new tenant).
+// `integraciok.csp.frame` (`tenant:init` writes it for every new tenant).
 // ⚠ Without `poster` the still is YouTube's own thumbnail — one image request to i.ytimg.com on
 // load. A tenant that wants no third-party request before the click sets its own poster.
 

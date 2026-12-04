@@ -7,7 +7,7 @@
  * The provisioner's worker (`services/provisioner/src/marka-munka.ts`) runs it from the operator's checkout on a clone
  * of the tenant's `dev` branch. It writes, after checking everything first:
  * - `berlo.json` `brand` (accent, accentOnDark, fonts) and `logo`, plus `logo.svg` — checked by the descriptor's own
- *   validator (B1) BEFORE any file is written: a kit that would make `check:berlo` red never lands;
+ *   validator (B1) BEFORE any file is written: a kit that would make `check:tenant` red never lands;
  * - `src/tenant/szomarka.ts` from the template (the logo in `logoSvg`), its first line the marker with the kit's hash
  *   (the worker reads it on `main` to see that a design go-live took the brand along);
  * - `src/tenant/brand.css`: the accent that reaches 4.5:1 on the layout's measured ground (else `accentOnDark`), the

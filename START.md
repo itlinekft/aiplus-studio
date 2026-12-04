@@ -10,12 +10,15 @@ Node 24, npm.
     npm run check        # a mag kapui
     npm run build
 
+Kódoló agentnek / For a coding agent: [AGENTS.md](AGENTS.md), a témák a `docs/guide/` mappában / the topics in
+`docs/guide/`.
+
 Fejlesztői Studio (eldobható tárral, a seedből):
 
     npm run studio:dev   # kiírja a szerver-indító sort és a munkamenet-sütit
 
 Új bérlő a saját leírójából:
 
-    npm run berlo:init -- --leiro <berlo.json> --cel . --felulir
-    npm run berlo:arculat -- --leiro <berlo.json> --cel .
+    npm run tenant:init -- --leiro <berlo.json> --cel . --felulir
+    npm run tenant:brand -- --leiro <berlo.json> --cel .
     git config merge.ours.driver true

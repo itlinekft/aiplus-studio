@@ -4,6 +4,7 @@ import { deriveBlocks } from '../cms/blocks.ts';
 import type { ContentStore } from '../content-store/contract.ts';
 
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { readGateLists } from './article-gate.ts';
 import { auditArticle } from './cikk-audit.ts';
 import { uiLabelVars } from './tool-katalogus.ts';
 import type { VoiceLista } from './voice.ts';
@@ -137,6 +138,9 @@ export async function iroKontextus(
   let ezACikk: EzACikk | undefined;
   if (opts.doc !== undefined) {
     const eredmeny = auditArticle({
+      // The same rule lists `cikk_audit` reads, so the score here equals the audit's. Never throws.
+      gate: await readGateLists(store),
+      tags: opts.doc.tags,
       body: opts.doc.body,
       title: opts.doc.title,
       summary: opts.doc.summary,

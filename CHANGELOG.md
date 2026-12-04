@@ -1,5 +1,442 @@
 # CHANGELOG
 
+## v0.14.10
+
+Patch release on v0.14.9. Five findings of the self-install walk on 2026-12-04 are fixed in the documents and the setup
+copy; a self-installed site can place an own image in an article and on its front page; the AI guide names where the
+publish button is; the shared Studio plugin pin is 1.0.11.
+
+### Change
+
+- **The README says the editor plugin is on the public marketplace** (the self-install walk's finding 1). It said
+  `aiplus-studio` was not there yet, while it is listed in `itlinekft/aiplus-plugins` and the `connect` step says so.
+  The README now gives the same two ways to add it as `connect` does, in both languages.
+- **Four lines of setup copy** (the self-install walk's findings 4, 5, 6 and 9): click the team's row when Vercel's
+  „Allow Access” stays disabled; the two-factor page during the import can be put off; give a token's value on
+  Vercel's Add form, because Edit shows it in plain text (the renewal removes the row and adds it again); the
+  connector dialog's item is „Your own OAuth client”. The refusals about a wrong or unusable token now say to
+  remove the row and add it again, not to edit it.
+- **An own image goes into an article** (self-install walk). The new connector tool `add_article_image` puts one image
+  already uploaded to the site into an article's draft, as its own block: first, after a named block, or in place of
+  an image block. The alt text comes from the call or the image's own, and passes the same checks as `set_block_image`;
+  an alt that would break the image line is refused, never rewritten. The live article does not change until it is
+  published. The AI guide's article topic names the tool.
+- **The base theme's front page has an image slot in its contact section** (self-install walk). A site rendered from the
+  base theme (a self-installed site, or a hosted one with no design yet) can now place an own image there with
+  `set_block_image`. The empty slot draws nothing and raises no empty-image warning. Hosted sites with their own design
+  do not change.
+- **The AI guide's publish answer says where „Publikálás…” is** (`studio-ai-guide`, fifth cold read N13, N15): in the
+  bar fixed to the bottom of the Studio pane, beside save and go-live. Its menu step leads with the pane route, and
+  says the agent view has no „Menü” tab. Both catalogues (`hu`, `en`) changed together. `studio-ai-guide` is archived.
+- **TROUBLESHOOTING.md keeps K-9** (form mail not set up): the entry is now in the generator's source, so a
+  regeneration no longer drops it. The file itself is unchanged.
+- **The shared Studio plugin pin is 1.0.11** (was 1.0.8 in v0.14.9; 1.0.9 and 1.0.10 were pinned on main in between).
+  It is live on the marketplace and carries the guide's step-by-step answer text and the article image path.
+
+### Bérlő-teendő
+
+None. The contact image slot is in the core preset only; a hosted tenant's own theme and layout are not touched.
+
+### Függőség-változás
+
+None.
+
+## v0.14.9
+
+Patch release on v0.14.8. The AI guide's publish answer says that a saved menu is live at once. The shared Studio
+plugin pin stays 1.0.8.
+
+### Change
+
+- **The AI guide says a saved menu is live at once** (`studio-ai-guide` 9.6). The publish topic's menu step and its
+  live line now say what the menu topic already said: a menu saved with „Menü mentése” is live without „Élesítés”, and
+  a link to a page that is still hidden appears only after that page goes live. Before, the publish steps could leave
+  the editor thinking the menu waited for the go-live button too. Both catalogues (`hu`, `en`) changed together, and a
+  test keeps the publish and the menu answers from disagreeing.
+- **The shared Studio plugin pin stays 1.0.8.** The next shared plugin (1.0.9, the guide's step-by-step answer text)
+  is built but not yet published, so it is not pinned here.
+
+### Bérlő-teendő
+
+None. The change is the core's own catalogue text and a test; no tenant file changes.
+
+### Függőség-változás
+
+None.
+
+## v0.14.8
+
+Patch release on v0.14.7. A site can collect newsletter signups into the person's own Brevo list, the AI guide names
+the newsletter skill, a connector saved with a Studio page's address reaches the MCP route, and the shared Studio plugin
+carries its release stamp. The shared Studio plugin pin moves to 1.0.8.
+
+### Change
+
+- **Self-hosting: the contact form's mail settings are named.** The setup walk, the README and the server guide say that
+  the form needs `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT` and `STUDIO_URLAP_FELADO` (a Resend account and a
+  verified domain); until then the visitor reads that the message was not sent. On the Vercel path `resume` and `golive`
+  name the missing ones once a page carries a form.
+- **Newsletter signup on the contact block (`studio-newsletter`).** A contact block may carry a signup form; the
+  visitor ticks the required consent, and `POST /api/newsletter/` hands the address to the person's own Brevo list
+  (double opt-in by default) through one adapter, storing nothing. The module is set with `set_integration` (module
+  `newsletter`; the key is the environment secret `STUDIO_NEWSLETTER_API_KEY`). A page with a signup is published only
+  while the module is ready and the signup has its privacy link. Three Studio tools: `studio_get_newsletter_status`,
+  `studio_set_newsletter_signup`, `studio_remove_newsletter_subscriber`. The tenant API is 2.1.0 (added
+  `components/NewsletterSignup`).
+- **The AI guide's newsletter row names the `hirlevel` skill** (editor patch 0148, in the shared plugin 1.0.8): the
+  ask, the steps and the live texts cover the campaign draft and say that nothing is sent without the editor.
+- **A connector saved with a Studio page's address reaches the MCP route.** An MCP request (one that accepts
+  `text/event-stream`, not `text/html`) to `/`, `/studio`, `/studio/` or `/studio/belepes` is rewritten to
+  `/api/studio/mcp/`; a browser's page load or form post is unchanged. Before, such a connector finished sign-in and
+  then looped on "couldn't finish connecting".
+- **The shared plugin carries its release stamp** (family rule C5 rule 10): the staged `plugin.json` description starts
+  with `v<version> · <date> <hour>`, the pin records `released`, and `plugin_verzio` answers with the version and the
+  stamp.
+- **The shared Studio plugin pin is 1.0.8** (1.0.7 and 1.0.8 live on the marketplace, read back).
+
+### Bérlő-teendő
+
+None required. A tenant whose own layout copy predates the newsletter renders no signup form for a stored signup until
+a patch or a design run brings the new files; nothing breaks. The newsletter needs the person's Brevo key in
+`STUDIO_NEWSLETTER_API_KEY` before a signup page can be published.
+
+### Függőség-változás
+
+None.
+
+## v0.14.7
+
+Patch release on v0.14.6. A lapsed content token no longer takes the site down, the article audit reads the site's own
+rule lists, a picture block can take a map without a developer, the upload tools answer with data only, the
+self-install seed carries the rule set, and the AI guide's publish steps lead with the pane. The shared Studio plugin
+pin stays 1.0.6.
+
+### Change
+
+- **A lapsed content token keeps the last good site.** When the content repository refuses the site's token, the site
+  keeps serving the content it last read instead of failing; `/api/health` answers 503 with `content_token_rejected`,
+  and the Studio's agent overview names the lapsed token and its fix instead of an error page. A rate-limit refusal is
+  not read as a lapsed token.
+- **`cikk_audit` reports the site's own rule-list findings.** The audit reads the same rule lists as the save gate: a
+  banned phrase is a warning, a named client is an error naming the field and a count, and unreadable rule lists stop
+  the audit (fail closed). The matched text is never echoed. The writer context's score uses the same lists.
+- **A kit picture block carries an empty map slot.** The lean kit's picture sample now has an empty `embed`, so a
+  person adds a map to a picture block alone. An older kit copy ignores the field.
+- **The upload tools answer with data only.** `create_design_upload` and `create_image_upload` return the upload
+  address, the ticket, the limits and a short next step, with no shell command in the text; the upload procedure lives
+  in the plugin's skill, which pins the origin.
+- **The self-install seed carries the rule set** and the shared-plugin marker, so a self-hosted site starts with the
+  same copy rules as a hosted one.
+- **The connector page (`/mcp`) can be hidden or archived** like any other page.
+- **The AI guide's publish steps lead with the pane.** The agent view shows the page's SEO title and description
+  itself, the publish steps start from the Studio pane, and the live address is handed over as plain text.
+
+### Bérlő-teendő
+
+None. The plugin pin is unchanged (1.0.6); a site whose content token lapses keeps serving and shows the fix in the
+agent overview.
+
+### Függőség-változás
+
+None.
+
+## v0.14.6
+
+Patch release on v0.14.5. The Studio's OAuth metadata now names the identity-assertion grant profile beside the
+auto-connect grant, and the AI guide's publish steps put what the go-live checks need first. The shared Studio plugin
+pin stays 1.0.5.
+
+### Change
+
+- **The OAuth metadata lists the ID-JAG grant profile.** On the pinned Studio origin,
+  `/.well-known/oauth-authorization-server` now carries `authorization_grant_profiles_supported:
+  ["urn:ietf:params:oauth:grant-profile:id-jag"]` next to the JWT bearer grant and the `ema_issuer:manage` scope. The
+  MCP enterprise-managed authorization extension names this field as the way a client recognises a server that
+  accepts identity assertions. Auto-connect stays **built and reviewed, Cowork proof pending**: whether Claude's
+  express admin setup now shows its Connect button is the next measurement, not a result of this release.
+- **The guide's publish steps put the go-live checks first.** `studio_get_guide`'s publish topic (`hu` and `en`) now
+  lists the menu placement and the SEO title and description before "Publikálás…" and "Élesítés", since go-live
+  refuses a page without them. The menu step names the "Menü" tab and "Menü mentése", and in the Cowork pane, where
+  that tab is missing, the question and the menu plan. The SEO step tells the two pane links apart: "Teljes nézet ↗"
+  opens the public page, "Studio a böngészőben ↗" opens the full Studio.
+- **No "two separate steps" wording before a numbered list** in the guide; the announced count matches the list.
+
+### Tenant action
+
+None. Auto-connect stays off until an admin turns it on (v0.14.4's trusted-issuer setting, off by default); the
+plugin pin is unchanged.
+
+## v0.14.5
+
+Patch release on v0.14.4. The shared Studio plugin pin moves to 1.0.5, a request to see a page opens it in Claude
+Desktop's built-in browser first, the brand upload no longer hands Claude a shell command, and the auto-connect grant
+that reads v0.14.4's trusted-issuer setting is in the core: built and reviewed, its Cowork proof still pending.
+
+### Change
+
+- **The shared Studio plugin pin is 1.0.5.** The Studio's plugin-version answer now expects `aiplus-studio` 1.0.5
+  (live on the plugin marketplace). 1.0.5 carries the fixed brand upload step, the page-viewing rule below and the
+  editor skills' description of the address-only connector and the auto-connect setup.
+- **A request to see a page opens it in the built-in browser first.** The Studio's server instructions (`hu` and `en`)
+  carry one sentence for it, so the rule holds even when the request loads no skill.
+- **`create_brand_upload` returns data only.** Its answer carries the upload address and the ticket, no shell command;
+  the plugin's brand skill makes the upload as a fixed step pinned to the Studio's own https host.
+- **Auto-connect: built and reviewed, Cowork proof pending.** Nothing here has been measured to work in Claude yet,
+  and it stays off until an admin turns it on (v0.14.4's trusted-issuer setting, off by default).
+  - The JWT bearer grant: an identity assertion issued by a trusted Claude issuer is exchanged for a one-hour Studio
+    access token for the editor whose address it names. Every check that needs no store runs first; replays are
+    refused from a ledger of seen token ids; the address is matched by ASCII case only; the grant has a per-IP brake
+    (an IPv6 address counted by its /64) and an address-keyed brake capped at 10,000 live keys, answered with 429 and
+    `Retry-After`. The sign-in brakes stay uncapped.
+  - Express admin setup: an admin approves a setup in Claude (scope `ema_issuer:manage`, admin approver only); the
+    setup code yields only a 300-second setup token, and `PUT /api/studio/oauth/ema-issuer/` records that token
+    first, then sets the trusted issuers and turns auto-connect on. The setup endpoint reads its body only after the
+    origin pin and the token pass (4 KB, 5 seconds). The consent page warns to approve only a setup the admin started.
+  - `studio_set_auto_connect` over MCP can only narrow the setting (turn it off, remove an issuer); widening it is done
+    in the Studio's editors panel, whose auto-connect row now shows when and by whom it was last changed.
+  - The interactive sign-in answers the same with auto-connect on or off.
+  - The console shows an auto-connect line, and the grant writes its own audit codes. The VPS README describes the
+    setup, with a stub-issuer proof.
+  - The own-Vercel setup writes `STUDIO_PUBLIC_ORIGIN` (the Studio's dev alias), which the origin pin needs.
+
+### Tenant action
+
+None. Auto-connect stays off until an admin turns it on; the plugin pin is read by the Studio, and editors update
+the plugin from the marketplace as before.
+
+### Dependency change
+
+- `jose` 6.2.18 (pinned), for the signature check of the JWT bearer grant.
+
+## v0.14.4
+
+Patch release on v0.14.3. Claude can add the Studio connector from its address alone, the shared Studio plugin pin
+moves to 1.0.3, the trusted-issuer setting for auto-connect is prepared (not active yet), and the AI guide's publish
+steps are corrected.
+
+### Change
+
+- **The shared Studio plugin pin is 1.0.3.** The Studio's plugin-version answer now expects `aiplus-studio` 1.0.3,
+  the release that opens Studio pages in Claude Desktop's built-in browser (the `browserHint` of v0.14.3).
+- **The Studio connector is added with its address only.** The authorization server accepts Claude's Client ID
+  Metadata Document as the client: an editor adds the Studio connector in Claude by its address, with no client ID
+  typed. Only Claude's own metadata document address is accepted, from a closed list in the code. The fetch is bounded:
+  https on claude.ai only, no redirect followed, 5 seconds, 64 KB, one fetch in flight per address, a refusal
+  remembered for 30 seconds. The typed clients (`STUDIO_OAUTH_CLIENTS`) work as before. The consent page names the
+  client "Claude". The metadata at `/.well-known/oauth-authorization-server` now advertises
+  `client_id_metadata_document_supported` and `authorization_response_iss_parameter_supported`, and the sign-in
+  redirect carries `iss` (RFC 9207).
+- **The trusted-issuer setting for auto-connect is prepared, not active.** An admin can list up to five Claude
+  issuers that may later connect the Studio without a sign-in (`studio/auto-connect.json`; MCP tools
+  `studio_get_auto_connect` and `studio_set_auto_connect`; the Auto-connect row in the editors panel). It is off by
+  default, only a person with `editors.manage` writes it, and turning it on needs a pinned origin. **Nothing uses the
+  setting yet:** the grant that reads it comes in a later release, so in this release it changes no sign-in.
+- **The AI guide's publish steps are corrected.** The guide now says that the SEO title and description are set on
+  the page's SEO tab in the Studio opened in the browser (the Cowork side pane has no tab row), that "Publikálás…"
+  can be pressed only with a saved draft and no unsaved change, and that "Élesítés" alone is enough only for a hidden
+  page whose published version has its SEO in every language.
+
+### Tenant action
+
+None. The trusted-issuer setting stays off until an admin turns it on, and it has no effect in this release.
+
+### Dependency change
+
+None.
+
+## v0.14.3
+
+Javító kiadás a v0.14.2-höz. A Studio lapjai a Claude Desktop beépített böngészőjében nyílnak meg, a belépő link
+kérése után pedig látszik, hogy a link elment.
+
+### Változás
+
+- **A Studio lapjai a Claude Desktopban nyílnak meg.** Ha egy Studio-eszköz válasza a Studio vagy az oldal egy lapjára
+  hivatkozik, a válaszban egy `browserHint` mező is érkezik. Ez megkéri a Claude-ot, hogy a lapot a Claude Desktop
+  beépített böngészőjében nyissa meg, ne a gép saját böngészőjében. A mondat a beállított nyelven jön, és csak a válasz
+  tartalmában van, az eszközök leírásában nem. A bővítmény oldali rész külön érkezik, az `aiplus-studio`
+  bővítmény 1.0.3-as kiadásában: ott a skillek is ezt mondják, és maguk nyitják meg a Studio lapját.
+- **A belépő link kérése után megjelenik, hogy a link elment.** Eddig a belépő lapon a gomb megnyomása után semmi nem
+  látszott, ezért volt, aki többször is megnyomta, és több levelet kapott. Most a lap kiírja, hogy a link elment. A
+  válasz minden címre ugyanaz, így továbbra sem derül ki belőle, hogy egy cím szerkesztőé-e.
+- **A közös bővítmény átnézésének javításai:**
+  - A szabálylista bejegyzésében a láthatatlan karakterek ugyanúgy tiltottak, mint a cikkekben. Ilyen például a
+    feltételes elválasztó.
+  - A `studio/plugin.json` fájlt a tartalomíró út nem írhatja.
+  - Az ügyfélnevek figyelése a széles írásjeleket és az összevont betűket is felismeri.
+  - A képek helyettesítő szövegét is figyeli az ügyfélnév-ellenőrzés.
+  - A szabálylista-bővítés és a skill-kiegészítés eszköze mostantól módosító eszközként jelöli magát.
+- A közös Studio-bővítmény rögzített verziója marad 1.0.2.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.14.2
+
+Útmutató-kiadás a v0.14.1-hez. A Studio mostantól maga el tudja mondani a Claude-nak, mit tud és hogyan megy egy
+feladat, a fejlesztő Claude-ja pedig egy rövid leírást kap a mag mellé. A kiadás a saját gépes telepítés próbájának
+kilenc észrevételét is javítja.
+
+### Változás
+
+- **Új eszköz: `studio_get_guide`.** Csak olvas. Téma nélkül a Studio funkcióinak listáját adja, egy funkció nevével
+  annak lépéseit: melyik eszköz és melyik Studio-gomb kell hozzá. A válasz nyelve a beállított nyelv. Ismeretlen
+  témára a választható témákat sorolja fel.
+- **A mag hozza a fejlesztő Claude-jának szóló leírást.** Az `AGENTS.md` és a `docs/guide/` mappa a maggal együtt
+  érkezik: a parancsok, a szabályok, amelyektől nem lehet eltérni, és nyolc témalap angolul. A
+  `docs/guide/functions.md` a funkciólistából készül, és az új `check:guide` kapu figyeli, hogy egyezzen vele.
+- **A `.claude/CLAUDE.md` fájlt a kiadás írja.** Ugyanúgy, mint a `README.md`-t és a `START.md`-t: minden kiadásban
+  ugyanaz, és az `AGENTS.md`-t tölti be. A fejlesztő saját utasításai a tár gyökerében lévő `CLAUDE.md`-be valók. Ilyen
+  fájlt egyik kiadás sem hoz, ezért a frissítés soha nem nyúl hozzá.
+- **A saját gépes telepítés lépései pontosabbak.** A telepítési próba kilenc észrevételét javítja:
+  - A Vercel tárhely-űrlapjánál az olvasás-írás kapcsoló alapból ki van kapcsolva, és a név legfeljebb 32 karakter. A
+    kulcsok űrlapján van egy Típus választó és egy Környezetek lista, az Esc pedig elvetést kérdez.
+  - Az MSI 1625-ös hiba akkor jön, ha a Windows engedélykérő ablakában Nem-et nyomtak. A hibaelhárító szerint ilyenkor
+    újra kell futtatni, és Igen-t nyomni.
+  - Az élesítés előtti lista megmondja, melyik fülön és lapon javítható egy mező, nem a mező útvonalát írja ki.
+  - A lapok szöveges mezőit egyelőre a Studio szerkesztője írja, és a lépés ezt most ki is mondja.
+  - A kezdő tartalom `/mcp` lapja megmarad. A lépés szerint ezt is át kell írni, mint a többit.
+  - A kezdő tartalom nem hoz mintacikket olyan nyelven, amely nincs az oldalon.
+  - Az oldal lépésénél megadott e-mail és telefonszám a cégadatokba is bekerül.
+  - Adószámot a cégadatok csak vállalkozástól kérnek.
+  - Egy egylapos oldal menüje maradhat üres, a fejléc Kapcsolat gombja elég. Csak a minta-menüpontot kell törölni.
+- A közös Studio-bővítmény rögzített verziója 1.0.2. A bővítmény 1.0.2-es kiadása külön jelenik meg a
+  bővítmény-piactéren.
+
+### Bérlő-teendő
+
+Nincs. Ha valaki a `.claude/CLAUDE.md`-be saját sorokat írt, tegye át őket a gyökér `CLAUDE.md`-be, mert ezt a fájlt
+a frissítés felülírja.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.14.1
+
+Javító kiadás a v0.14.0-hoz. A cikkek figyelt ügyfélneveinek listáját a Studio most úgy írja le, ahogy az ellenőrzés
+valóban működik, és a menü jobban észreveszi, ha a Kapcsolat kétszer kerülne a fejlécbe.
+
+### Változás
+
+- A `nevesitett-ugyfelek` lista leírása és az új bejegyzés utáni figyelmeztetés eddig azt mondta, hogy a név ezután
+  ügyfélként megnevezhető a cikkekben. Valójában fordítva van: a cikk-ellenőrzés figyeli a nevet, és amíg nem kerül a
+  jóváhagyott hivatkozások közé, cikkben nem lehet ügyfélként megnevezni. A szöveg most ezt mondja, magyarul és
+  angolul is.
+- A menü tervezésekor a figyelmeztetés minden felső szintű menüpontot név és cím szerint megmutat, amelyik a Kapcsolat
+  lapra vagy a kapcsolat-szakaszra visz, ha a fejlécben Kapcsolat gomb is van. Eddig csak egy újonnan beszúrt,
+  pontosan `/kapcsolat` vagy `/#kapcsolat` című menüpontnál szólt. Most a felső szintre mozgatott, átnevezett vagy
+  `#`-es címre mutató menüpontot, és a menüben már meglévő ismétlést is észreveszi.
+- Az élesítés előtti ellenőrzés tanácsként jelzi, ha a menü felső szintjén ilyen menüpont van. Az élesítést ez nem
+  állítja meg.
+- A közös Studio-bővítmény rögzített verziója 1.0.1.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.14.0
+
+Átnevező kiadás. A Studio nyílt kiadása óta a bérlői bővítés szerződése nyilvános: aki a magra saját kódot
+tesz, annak a neveket a saját tárjába kell írnia, és egy későbbi átnevezés minden külső bővítést eltörne.
+Ezért a v0.14 a szerződés minden nevét angolra váltja, és egy kiadásig a régi magyar neveket is olvassa.
+A tárolt oldalak, a korábbi verziók és egy kívülről hívott `/api/berlo` cím működnek tovább.
+
+### Változás
+
+- **A bővítési manifest `src/tenant/extensions.ts`.** Az eddigi `src/tenant/bovitmenyek.ts` helyett az
+  export neve `extensions`, a típusé `TenantExtensions`, és a kulcsok angolok: `blockTypes`, `templates`,
+  `pages`, `endpoints`, `gates`, `skills`, `helpers`, `integrations`, `hosts`. A téma `tema.ts`-ében a
+  `berlo.blokkTipusok` ugyanígy `blockTypes`. A blokk-típusok és a sablon-kulcsok előtagja `tenant-`
+  (például `tenant-galeria`), nem `berlo-`.
+- **A bérlői API 2.0.0: `@/lib/tenant-api`.** Az eddigi `src/lib/berlo-api` helyett az importok innen
+  jönnek (`index`, `shared`, `gate`, `components/`), csak angol nevekkel (`companyDetails`, `formFields`,
+  `readTenantExtensions`, …), a `TENANT_API_VERSION` `2.0.0`, és a felületlistája a `surface.json`. A
+  verziószám azért lép nagyot (major), mert a nevek, amelyeket a bérlő kódja importál, mind változtak.
+- **Új otthonok.** Az oldal-csoport `(berlo)` → `(tenant)`, a végpontoké `api/berlo` → `api/tenant` (a
+  címük `/api/tenant/*`), a kapuké `scripts/berlo/kapuk` → `scripts/tenant-gates`, a szerkesztői skilleké
+  `plugin-berlo` → `plugin-tenant`, a szöveg-katalógusoké `messages/berlo` → `messages/tenant`. A
+  tulajdon-fájl `tulajdon.json` helyett `ownership.json`, angol kulcsokkal (`core`, `tenant`, `tenantApi`,
+  …). A generált bővítési lap `docs/bovitesi-pontok.md` helyett `docs/extension-points.md`.
+- **A bérlői npm parancsok új neveken futnak.** `tenant:init`, `tenant:brand`, `tenant:catalogue`,
+  `tenant:import-store`, `tenant:extensions`, `tenant:snapshot`, `check:extensions`, `check:tenant`. Az
+  újak közé jön `tenant:migrate-names`, ami egyetlen parancsban viszi át a bérlő tárát az új nevekre: a
+  fájlokat, a manifest kulcsait, a `tenant-` előtagot a kijelentett típusokon, az API-importokat, az
+  otthonokat és a `.gitattributes` sorait. Szennyezett tárra nem fut, és másodszor már nem változtat
+  semmit.
+- **A tárolt tartalom a réginek olvasható marad.** Ahol egy tárolt oldal `berlo-`-s blokk-típust vagy
+  sablont visel, olvasáskor — a korábbi verziókon és a visszaállításon át is — új névre fordul, és minden
+  írás már `tenant-` nevet tárol. Ez az olvasás nem múlik el a v0.15-ben; egy későbbi nagy kiadás dönt
+  róla.
+- **A kapu az átnevezést is ellenőrzi.** A `check:extensions` már az első, csak a fájlrendszert néző
+  ellenőrzésén leáll, ha a tárban fájl áll a régi magyar úton, és egy mondatban megadja a
+  `npm run tenant:migrate-names` parancsot.
+
+### Bérlő-teendő
+
+Igen: ez a kiadás a bérlő-réteget is átírja, és a migráció nélkül a tár nem fordul.
+
+Saját gépen frissítő bérlő lépései:
+
+1. merge átnevezés-felismerés nélkül: `git merge -s recursive -X no-renames <tag>`;
+2. minden „deleted by them" (nálam módosított, náluk törölt) ütközésnél maradjon a saját fájl:
+   `git add <fájl>`; más ütközés a megszokott módon, aztán a merge lezárása (`git commit`);
+3. `npm run tenant:migrate-names`, átnézés (`git diff`), commit;
+4. `npm run check` és `npm run build` — mindkettőnek át kell mennie.
+
+Aki v0.14.0-ból indul friss telepítéssel („töltsd le, csináld"), csak az új neveket látja; a migráció
+neki nem kell. A tárolt bérlőknél a frissítést végző walk ezeket a lépéseket magától végzi: a merge-nél
+megtartja a bérlő saját fájlját, aztán lefuttatja a migrációt, és azt külön commitba teszi.
+
+### Ami a v0.14-ben még a régi nevén működik
+
+| Régi név | Mit tesz a v0.14 | Eltávolítás |
+|---|---|---|
+| `@/lib/berlo-api` importok (`/kozos`, `/kapu`, `/komponens/*` is) | a régi fájlok az új API-t adják a régi neveken; a `check:mag` minden ilyet figyelmeztet, és megnevezi a migráció parancsát | v0.15 |
+| `berlo:init`, `berlo:arculat`, `berlo:katalogus`, `berlo:import-tar`, `berlo:bovitmenyek`, `berlo:snapshot`, `check:berlo`, `check:bovitmenyek` | lefuttatják az új parancsot, és egy sorban kiírják az új nevet | v0.15 |
+| `/api/berlo/<út>` | minden hoszton `/api/tenant/<út>`-ra íródik át (`next.config.ts`), hogy egy kívülről hívó (webhook) működjön tovább | v0.15 |
+| `plugin-berlo/skills` | akkor is olvasva, ha csak ez a mappa létezik (a bérlői skillek otthona) | v0.15 |
+| a design-futtatás által írt nevek | új nevek, ha a tárban megvan a `src/tenant/extensions.ts`; régiek egyébként | v0.15 |
+| `berlo-` típusok és sablon-kulcsok a tárolt tartalomban | olvasáskor új névre fordulnak, az írás már újat tárol | marad; egy későbbi nagy kiadás dönt róla |
+
+A manifest régi fájlútvonala és régi kulcsai nem kapnak ilyen utat: a fordítás `satisfies` ellenőrzése és
+a statikus import miatt a tár a migráció nélkül nem fordul. Ilyenkor a kapu (lásd fenn) mondja meg a
+parancsot. A kompatibilitási sorok a v0.15-ben eltávolítandók.
+
+### Függőség-változás
+
+Nincs.
+
+## v0.13.31
+
+A meghívott szerkesztő a levélben kapott belépő linkkel be tud lépni a Studióba, jelszó nélkül, és ezzel a meghívása is
+elfogadottá válik. A levélben a link mellett egy rövid kód is van, ha a linket másik böngészőben nyitnád meg.
+
+### Változás
+
+- A belépő link a még meghívott állapotú szerkesztőt is belépteti, és aktívvá teszi. Eddig a link után a Studio szó
+  nélkül visszavitt a belépő oldalra.
+- A belépő levélben egy 8 karakteres, egyszer használható kód is érkezik. A belépő oldalon beírható, ugyanúgy 10 percig
+  érvényes, mint a link.
+- Ha a belépés mégsem sikerül, a belépő oldal ezt kiírja.
+
+### Bérlő-teendő
+
+Nincs.
+
+### Függőség-változás
+
+Nincs.
+
 ## v0.13.30
 
 Ha Claude a menübe a kapcsolat-lapra mutató pontot tervezne, a menü-terv figyelmeztet, hogy a fejlécben már van

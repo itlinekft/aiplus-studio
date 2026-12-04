@@ -14,6 +14,7 @@ import { konzolKereshetoseg } from '@/lib/ai-keszultseg/konzol';
 import { aiKeszultsegMeres } from '@/lib/ai-keszultseg/szerver';
 import { contentStore } from '@/lib/content-store/server';
 import { KerdesElutasitva, KONZOL_KULCSOK_ENV, kerdesEllenoriz, konzolKulcsok, konzolValasz, konzolValaszV2, MAX_KERDES } from '@/lib/oldal/konzol-kerdes';
+import { ContentTokenRejectedError } from '@/lib/content-store/token-state';
 import { readOldal } from '@/lib/oldal/read';
 import { nemTamogatottMetodus, studioApiKapu } from '@/lib/studio/api-kapu';
 import { berlo } from '@/tenant';
@@ -44,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
     if (k.folytat) after(() => k.folytat!);
     return valasz(200, konzolValaszV2(o, k.kereshetoseg));
   } catch (err) {
+    if (err instanceof ContentTokenRejectedError) return valasz(503, { hiba: err.code });
     if (!(err instanceof KerdesElutasitva)) throw err;
     console.warn(`[konzol-kerdes] WARNING elutasítva: ${err.kod}`);
     return valasz(err.kod === 'kulcs' || err.kod === 'alairas' ? 401 : 400, { hiba: err.kod });

@@ -50,8 +50,10 @@ export function validateEntry(m: IntegrationModule, entry: unknown): EntryFault[
     if (typeof v !== 'string' || v.length > f.maxLength || !f.pattern.test(v)) faults.push({ kind: 'bad_format', field: k, help: f.help });
   }
   if (e.on === true) {
+    const settings = s as Readonly<Record<string, string>>;
     for (const f of m.fields) {
-      if (f.required && !(Object.hasOwn(s, f.key) && typeof (s as Record<string, unknown>)[f.key] === 'string')) faults.push({ kind: 'missing_required', field: f.key });
+      const needed = f.required || (f.requiredWhen?.(settings) ?? false);
+      if (needed && !(Object.hasOwn(s, f.key) && typeof (s as Record<string, unknown>)[f.key] === 'string')) faults.push({ kind: 'missing_required', field: f.key });
     }
   }
   return faults;

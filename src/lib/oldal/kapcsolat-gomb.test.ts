@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contactButtonRepeatsMenu } from './kapcsolat-cel.ts';
+import { contactButtonRepeatsMenu, contactEntriesOnTop, isContactHref } from './kapcsolat-cel.ts';
 
 test('CB-01 a menu entry on the contact page makes the catalogue button a duplicate', () => {
   const menu = [{ href: '/szolgaltatasok/', label: 'Szolgáltatások' }, { href: '/kapcsolat/', label: 'Kapcsolat' }];
@@ -21,4 +21,24 @@ test('CB-03 a design label of its own keeps the button; the same label does not'
   const menu = [{ href: '/kapcsolat/', label: 'Kapcsolat' }];
   assert.equal(contactButtonRepeatsMenu(menu, '/kapcsolat/', 'Kérj ajánlatot'), false);
   assert.equal(contactButtonRepeatsMenu(menu, '/kapcsolat/', ' kapcsolat '), true);
+});
+
+test('CB-04 isContactHref: the contact page with any fragment, query or trailing slash, and the landing contact section', () => {
+  for (const h of ['/kapcsolat', '/kapcsolat/', '/kapcsolat#lablec', '/kapcsolat/?x=1#urlap', '/#kapcsolat', '/#kapcsolat ']) {
+    assert.equal(isContactHref(h), true, h);
+  }
+  for (const h of ['/kapcsolatok', '/rolunk#kapcsolat', '/', '/#lablec', '/szolgaltatasok/kapcsolat', 'https://x.example/kapcsolat']) {
+    assert.equal(isContactHref(h), false, h);
+  }
+});
+
+test('CB-05 contactEntriesOnTop names only top-level, linked entries on the contact target', () => {
+  const entries = [
+    { href: '/rolunk', label: 'Rólunk' },
+    { href: '/kapcsolat#lablec', label: 'Elérhetőség' },
+    { href: '/kapcsolat', label: 'Kapcsolat', parent: '/rolunk' },
+    { href: '/#kapcsolat', label: 'Írj nekünk', planned: true },
+    { label: 'Csoport' },
+  ];
+  assert.deepEqual(contactEntriesOnTop(entries).map((e) => e.label), ['Elérhetőség']);
 });

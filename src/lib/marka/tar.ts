@@ -179,7 +179,7 @@ export const FELTOLTES_HIBAK = {
     },
   },
   bad_ticket: { status: 401, message: 'A feltöltő-jegy érvénytelen, lejárt vagy már felhasználták.', nextStep: 'Kérj új jegyet a create_brand_upload hívással, és 15 percen belül töltsd fel vele a logót.' },
-  bad_request: { status: 400, message: 'A feltöltésből hiányzik a fájl.', nextStep: 'A logó a `file` mezőben menjen: curl -F "file=@logo.svg".' },
+  bad_request: { status: 400, message: 'A feltöltésből hiányzik a fájl.', nextStep: 'A logó a `file` mezőben menjen, multipart űrlapként.' },
   tul_nagy: { status: 413, message: `A logó nagyobb ${MAX_LOGO_BAJT / 1024} kB-nál.`, nextStep: 'Mentsd el egyszerűsített SVG-ként (beágyazott képek és felesleges útvonalak nélkül), és töltsd fel újra.' },
   nem_svg: { status: 415, message: 'A feltöltött fájl nem SVG.', nextStep: 'A logót SVG-ként exportáld, és azt töltsd fel. Más képformátum logónak nem jó.' },
   svg_tiltott: { status: 422, message: 'Az SVG olyan elemet tartalmaz, amit nem tárolunk (szkript, eseménykezelő, külső hivatkozás vagy entitás).', nextStep: 'Exportáld a logót sima SVG-ként a hibak listában nevezett elemek nélkül, és töltsd fel újra.' },

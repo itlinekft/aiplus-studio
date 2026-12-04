@@ -31,6 +31,11 @@
  * bukása.
  */
 
+import { PLUGIN_VERZIO_UT } from './plugin-marker.ts';
+
+/** The auto-connect setting's key (`studio-auto-connect` D4). Declared here so this module imports nothing from the writer. */
+const AUTO_CONNECT_KEY = 'studio/auto-connect.json';
+
 /**
  * A szerkesztő-tár kulcsa a tár gyökerében.
  *
@@ -39,8 +44,17 @@
  */
 export const EDITORS_KEY = 'editors.json';
 
-/** A tartalom-író úton TILTOTT kulcsok. Ma egy; a lista azért van, hogy nőni tudjon. */
-const CONTENT_WRITE_DENIED: readonly string[] = [EDITORS_KEY];
+/**
+ * The keys DENIED on the content write path:
+ * - the editor store (`editors.json`), above;
+ * - the auto-connect setting (`studio/auto-connect.json`, `studio-auto-connect` D4): it names the Claude issuers whose
+ *   assertions sign an editor in, so a content write that set it could trust an issuer of its choice. Only the admin's
+ *   own path (`auto-connect.ts`, `editors.manage`) writes it;
+ * - the plugin marker (`studio/plugin.json`): its `path: "shared"` turns the article gate's named-client
+ *   warning into a refusal, so a content write that rewrote or deleted it would silently weaken the gate. Only the
+ *   provisioner writes it, in the content repo (`plugin-path`), and its watch reports a marker that drifted from the ledger.
+ */
+const CONTENT_WRITE_DENIED: readonly string[] = [EDITORS_KEY, PLUGIN_VERZIO_UT, AUTO_CONNECT_KEY];
 
 /**
  * Kulcs → összehasonlítható alak.
@@ -87,7 +101,9 @@ export class ContentScopeError extends Error {
     super(
       `[studio] the content write path may not write these keys: ${deniedPaths.join(', ')}. ` +
         'The editor store changes only through its own path, with the "editors.manage" capability — ' +
-        'otherwise a content operation could raise a role.',
+        'otherwise a content operation could raise a role. The auto-connect setting (studio/auto-connect.json) changes ' +
+        "only through its own admin path (editors.manage). The plugin marker (studio/plugin.json) is written only by " +
+        "the operator's provisioner (`plugin-path`).",
     );
     this.name = 'ContentScopeError';
     this.deniedPaths = deniedPaths;

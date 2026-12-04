@@ -58,6 +58,8 @@ export const LandingFaqBlock = ({ props, locale, blockId }: BlockComponentProps<
 export const LandingAboutBlock = ({ props, blockId }: BlockComponentProps<LandingAboutProps>) => (
   <About props={props} blockId={blockId} />
 );
+// `kep` goes as a spread: a tenant that skinned Contact.tsx keeps its older half without the prop (merge=ours), and a
+// plain prop would fail its type check; a spread is not checked for extra props.
 export const LandingContactBlock = ({ props, locale, path, blockId }: BlockComponentProps<LandingContactProps>) => (
-  <Contact locale={locale} heading={props.heading} blockId={blockId} path={path} urlap={props.urlap} kapcsolattartok={props.kapcsolattartok} />
+  <Contact locale={locale} heading={props.heading} blockId={blockId} path={path} urlap={props.urlap} kapcsolattartok={props.kapcsolattartok} {...(props.kep ? { kep: props.kep } : {})} />
 );

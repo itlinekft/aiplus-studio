@@ -1,6 +1,6 @@
 # Hibaelhárítás (magyar)
 
-Ez az AI+ Studio hibaelhárítási leírása: a saját telepítés lépéseinek (`scripts/setup/check-step.mjs`, a `studio-setup` skill) és a `studio:admin` parancsnak minden elutasítása, a Studio élesítési ellenőrzésének minden találata, és néhány jelenség, ami hibának látszik, de nem az. Minden hibához egy bejegyzés tartozik: a tünet szó szerint, hol jelenik meg, mi az oka, egy csak olvasó ellenőrzés, a javítás, ki végzi, és melyik kiadás óta látszik.
+Ez az AI+ Studio hibaelhárítási leírása: a saját telepítés lépéseinek (`scripts/setup/check-step.mjs`, a `studio-setup` skill) és a `studio:admin` parancsnak minden elutasítása, a Studio élesítési ellenőrzésének minden találata, a mag frissítésének és a v0.14-es átnevezésnek a hibái, és néhány jelenség, ami hibának látszik, de nem az. Minden hibához egy bejegyzés tartozik: a tünet szó szerint, hol jelenik meg, mi az oka, egy csak olvasó ellenőrzés, a javítás, ki végzi, és melyik kiadás óta látszik.
 
 Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JSON sorral zárul, ennek `key` mezője a bejegyzés üzenetkulcsa: `{"step":"vercel","exit":1,"key":"setup.blobRowMissing"}`.
 
@@ -19,15 +19,17 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Előfeltételek: a `prereq` lépés**: E-1, E-2, E-3, E-4, E-5, E-6, E-7, E-8
 - **GitHub: bejelentkezés, repók, szerző**: G-1, G-2, G-3, G-4, G-5, G-6
 - **Vercel: projekt, védelem, telepítés**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
-- **Tokenek, env sorok, webhookok**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8
+- **Tokenek, env sorok, webhookok**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8, K-9
 - **Oldal, tartalom, admin, Claude, élesítés**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
+- **Frissítés egy újabb kiadásra (`update.mjs`, a `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
 - **Ami hibának látszik**: B-1, B-2, B-3, B-4
 - **A Studio szerkesztő-ajtaja (hibakódok)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34
-- **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11
-- **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6
-- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10
+- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40
+- **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
+- **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
+- **A mag frissítése és a v0.14-es átnevezés**: F-1, F-2
+- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11
 
 ## A parancs és a válaszok (exit 2)
 
@@ -141,7 +143,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** A `vercel`, `env`, `seed`, `admin` lépés, a `renew-token` és a `rotate` parancs.
 - **Ok.** A walk egy belső szabálya megállította a lépést: csak a main és a dev ágat telepíti, régi telepítést csak sikeres új után töröl, csak az általa ismert env sorokat írja, egy generált titok nem lehet rövid, és csak a saját tárfájljait olvassa. Ez a klón régi vagy módosított szkriptjére utal, nem a személy hibájára.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short scripts/setup` (üresnek kell lennie) és `git log -1 --format=%h upstream/main` a `git fetch upstream` után.
-- **Javítás.** Frissítsd a klónt a nyilvános repóból (`git pull upstream main`), aztán futtasd újra a lépést. Az `envRowUnmapped` azt jelenti, hogy a Vercelen olyan sor van, amit ez a verzió nem ismer: a frissítés után ismerni fogja.
+- **Javítás.** Frissítsd a klónt a nyilvános repó újabb kiadására (kérd meg Claude-ot, hogy frissítse a Studiót: a `studio-update` skill), aztán futtasd újra a lépést. Az `envRowUnmapped` azt jelenti, hogy a Vercelen olyan sor van, amit ez a verzió nem ismer: a frissítés után ismerni fogja.
 - **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -271,7 +273,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** A `prereq` lépés (a `gh` hiánya a `signin` lépésben is).
 - **Ok.** A gépen nincs telepítve a Node.js (vele az npm), a git vagy a GitHub CLI, vagy a Node.js régebbi, mint amit az oldal igényel.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** `node --version`, `npm --version`, `git --version`, `gh --version`.
-- **Javítás.** Claude Windowson és macOS-en az igened után telepíti a hiányzót. Windowson: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (a git: `Git.Git`, a GitHub CLI: `GitHub.cli`), macOS-en: `brew install node git gh`. Linuxon te futtatod ugyanazokat a sorokat, mint a README és a beállítás: a git `sudo apt install -y git`, a GitHub CLI a GitHub saját apt-tárolójából `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, a Node.js 24 a NodeSource-ból `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, mert a disztribúció saját Node.js-e túl régi. Kézzel: nodejs.org, git-scm.com, cli.github.com. Rendszergazdai jog nélkül a gép rendszergazdája futtassa a parancsot, vagy a Node.js-t a nodejs.org ZIP-jéből a saját felhasználódnak telepítsd. Telepítés után lépj ki teljesen a Claude Desktopból és indítsd újra (vagy nyiss új terminált), különben a régi beállításokkal nem találja az új programokat. Aztán futtasd újra a `prereq` lépést.
+- **Javítás.** Claude Windowson és macOS-en az igened után telepíti a hiányzót. Windowson: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (a git: `Git.Git`, a GitHub CLI: `GitHub.cli`), macOS-en: `brew install node git gh`. Linuxon te futtatod ugyanazokat a sorokat, mint a README és a beállítás: a git `sudo apt install -y git`, a GitHub CLI a GitHub saját apt-tárolójából `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, a Node.js 24 a NodeSource-ból `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, mert a disztribúció saját Node.js-e túl régi. Kézzel: nodejs.org, git-scm.com, cli.github.com. Ha a telepítő az 1625-ös hibakódot adja (MSI 1625), és közben bezártad vagy elutasítottad a Windows rendszergazdai kérdését („Nem”), az nem szervezeti szabály: futtasd újra a parancsot, és a kérdésnél nyomj Igent. Csak ha az Igen után is ez jön, tiltja a szervezeted a telepítést; akkor a gép rendszergazdája futtassa a parancsot. Rendszergazdai jog nélkül a gép rendszergazdája futtassa a parancsot, vagy a Node.js-t a nodejs.org ZIP-jéből a saját felhasználódnak telepítsd. Telepítés után lépj ki teljesen a Claude Desktopból és indítsd újra (vagy nyiss új terminált), különben a régi beállításokkal nem találja az új programokat. Aztán futtasd újra a `prereq` lépést.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -331,8 +333,8 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Üzenetkulcs.** `setup.vercelPinMissing`, `setup.vercelPinInvalid`, `setup.vercelLockMissing`, `setup.denyListInvalid`, `setup.ownershipUnreadable`
 - **Hol.** A `prereq` és a `site` lépés.
-- **Ok.** A walk a klón saját fájljaiból dolgozik: a Vercel CLI rögzített verziója (`scripts/setup/vercel-cli.json`), annak zárolt függőséglistája (`scripts/setup/vercel-cli/`), a tiltólista (`scripts/setup/claude-deny.json`) és a `tulajdon.json`. Az egyik hiányzik, vagy módosult.
-- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short scripts/setup tulajdon.json` (üresnek kell lennie).
+- **Ok.** A walk a klón saját fájljaiból dolgozik: a Vercel CLI rögzített verziója (`scripts/setup/vercel-cli.json`), annak zárolt függőséglistája (`scripts/setup/vercel-cli/`), a tiltólista (`scripts/setup/claude-deny.json`) és az `ownership.json`. Az egyik hiányzik, vagy módosult.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short scripts/setup ownership.json` (üresnek kell lennie).
 - **Javítás.** Hozd vissza a fájlt a nyilvános repóból: `git checkout upstream/main -- <fájl>` a `git fetch upstream` után, vagy frissítsd a klónt. Aztán futtasd újra a lépést.
 - **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
@@ -683,7 +685,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A Blob-tár nincs a projekthez kötve ({name} hiányzik). A Vercelen a Storage fülön köss hozzá egy nyilvános Blob-tárat.
+  > A Blob-tár nincs a projekthez kötve ({name} hiányzik). A Vercelen a Storage fülön köss hozzá egy nyilvános Blob-tárat (a neve legfeljebb 32 karakter), és kapcsold be az „Add a read-write token env var to this connection” kapcsolót: alapból ki van kapcsolva.
 
 - **Üzenetkulcs.** `setup.blobRowMissing`
 - **Hol.** A `vercel` lépés ellenőrzése.
@@ -751,15 +753,15 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A Production környezetben az írási token van. Cseréld az olvasásira a Vercel env sorában (Sensitive), aztán futtasd a renew-token parancsot --target production kapcsolóval.
+  > A Production környezetben az írási token van. Töröld a sort, és vedd fel újra a Vercel Add űrlapján az olvasási tokennel (Secret), aztán futtasd a renew-token parancsot --target production kapcsolóval.
   >
-  > A dev ág Preview környezetében az olvasási token van. Cseréld az írásira a Vercel env sorában (Sensitive), aztán futtasd a renew-token parancsot --target preview kapcsolóval.
+  > A dev ág Preview környezetében az olvasási token van. Töröld a sort, és vedd fel újra a Vercel Add űrlapján az írási tokennel (Secret), aztán futtasd a renew-token parancsot --target preview kapcsolóval.
 
 - **Üzenetkulcs.** `setup.writeTokenOnProduction`, `setup.readTokenOnPreview`
 - **Hol.** Az `env` lépés ellenőrzése, a `renew-token` parancs.
 - **Ok.** A nyilvános oldal (Production) csak olvas, ezért ott az olvasási token kell; a Studio a dev ág Preview környezetében ír, ott az írási token kell. A két token fel van cserélve. A walk ezt a tokenpróbából látja, az értéket nem olvassa ki.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/setup/check-step.mjs env --check --lang hu`: megnevezi, melyik környezetben melyik token van.
-- **Javítás.** Cseréld ki a Vercel env sorában a tokent a megfelelőre (Sensitive), aztán futtasd a `renew-token` parancsot a megnevezett `--target` kapcsolóval.
+- **Javítás.** Töröld a sort a Vercelen, és vedd fel újra az Add űrlapon a megfelelő tokennel (Secret), aztán futtasd a `renew-token` parancsot a megnevezett `--target` kapcsolóval.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -767,7 +769,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A(z) {target} tokenje nem olvassa a tartalom-repót ({code}). Csinálj új tokent csak erre a repóra, tedd be a Vercel sorába, aztán futtasd a renew-token parancsot.
+  > A(z) {target} tokenje nem olvassa a tartalom-repót ({code}). Csinálj új tokent csak erre a repóra, töröld a régi sort a Vercelen, vedd fel újra az Add űrlapon az új tokennel, aztán futtasd a renew-token parancsot.
   >
   > A(z) {target} tokenpróbája nem ment át ({code}). Futtasd újra az env lépést.
 
@@ -775,7 +777,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** Az `env` lépés ellenőrzése, a `renew-token` parancs.
 - **Ok.** A walk minden telepítés után kipróbálja, hogy a környezet tokenje olvassa-e a tartalom-repót. A token lejárt, visszavonták, nem erre a repóra szól, vagy nincs meg a tartalom-olvasási joga (a kód az üzenetben van); vagy a próba maga nem futott le.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a Settings › Developer settings › Fine-grained tokens oldalon a token lejárata, repója és jogai.
-- **Javítás.** Csinálj új fine-grained tokent csak a tartalom-repóra (olvasási, illetve olvasási és írási joggal), tedd be a Vercel sorába Sensitive jelöléssel, aztán futtasd a `renew-token --target production|preview` parancsot. Ha átment, vond vissza a régit.
+- **Javítás.** Csinálj új fine-grained tokent csak a tartalom-repóra (olvasási, illetve olvasási és írási joggal), töröld a régi sort a Vercelen, vedd fel újra az Add űrlapon (Secret), aztán futtasd a `renew-token --target production|preview` parancsot. Ha átment, vond vissza a régit.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -789,7 +791,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** Bármelyik lépés vagy a `resume` indulásakor, a feljegyzett lejárat előtt.
 - **Ok.** A `tokens` lépés feljegyezte a tokenek lejáratát (alapból egy év, vagy a `--token-expiry` értéke), és az közel van. Lejárt token után az oldal nem olvassa a tartalmat, a Studio nem ír.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a Fine-grained tokens oldalon a két token lejárata.
-- **Javítás.** Csinálj új tokent, írd át a Vercel sorát (Sensitive), és futtasd a `renew-token --target production|preview` parancsot; ha átment, vond vissza a régit (K-5).
+- **Javítás.** Csinálj új tokent, töröld a régi sort a Vercelen, vedd fel újra az Add űrlapon (Secret), és futtasd a `renew-token --target production|preview` parancsot; ha átment, vond vissza a régit (K-5).
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -824,6 +826,20 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Javítás.** Vond vissza a tokent a GitHub tokenoldalán, csinálj újat, és azt a GitHub oldaláról egyenesen a Vercel űrlapjába másold (`setup.secretRule`). Utána ürítsd ki a vágólapot.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+### K-9 · Figyelmeztetés · a kapcsolati űrlap levélküldése nincs beállítva
+
+- **Tünet.**
+
+  > Az oldaladon van kapcsolati űrlap, de a Vercel Production környezetéből hiányzik: {names}. Amíg hiányzik, az űrlap azt írja a kitöltőnek, hogy az üzenet nem ment el. A beállításhoz kérd meg Claude-ot: „állítsuk be az űrlap levélküldését”.
+
+- **Üzenetkulcs.** `setup.formMailMissing`
+- **Hol.** A `golive` lépés és a `resume` végén.
+- **Ok.** Egy lapon van kapcsolati űrlap, de a `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT`, `STUDIO_URLAP_FELADO` közül valamelyik hiányzik a Production környezetből.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercel-projekt környezeti változói között a három név (az értékeket nem kell megnyitni).
+- **Javítás.** Resend-fiók, hitelesített domain, a három beállítás a Production környezetben, majd új telepítés. Claude végigvezet rajta; saját szerveren a `deploy/vps/README.md` írja le.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.8
 
 ## Oldal, tartalom, admin, Claude, élesítés
 
@@ -931,7 +947,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** A `connect` lépés ellenőrzése.
 - **Ok.** A Studio az első MCP-kapcsolatkor jegyzi fel, hogy a Claude csatlakozott. Ez még nem történt meg: a connector nincs felvéve, vagy még nem használták.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Claude-ban a Customize › Connectors listában ott van a Studio connectora, a Studio címével és `/api/studio/mcp/` végződéssel.
-- **Javítás.** Vedd fel a connectort (Customize › Connectors › Add custom connector, „Use your own OAuth client”, client id `aiplus-studio-claude`), jelentkezz be a claude.ai-ra, aztán a Studióba, használd egyszer, és futtasd újra a `connect` lépést. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel (Organization settings › Connectors, a menük nevét 2026-11-30-án néztük meg), te pedig a saját Connectors oldaladon csatlakozol. Ha a connector fel van véve, de a kapcsolata hibát ad, lásd az M-1 bejegyzést.
+- **Javítás.** Vedd fel a connectort (Customize › Connectors › Add custom connector, „Your own OAuth client”, client id `aiplus-studio-claude`), jelentkezz be a claude.ai-ra, aztán a Studióba, használd egyszer, és futtasd újra a `connect` lépést. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel (Organization settings › Connectors, a menük nevét 2026-11-30-án néztük meg), te pedig a saját Connectors oldaladon csatlakozol. Ha a connector fel van véve, de a kapcsolata hibát ad, lásd az M-1 bejegyzést.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -950,6 +966,180 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Javítás.** A Studióban töltsd ki a cégadatokat, készítsd el az első lapot, javítsd a jelzett hibákat (L-1–L-10), és élesítsd. Ha élesítés után a cím nem az oldalt mutatja, várj egy percet, és futtasd újra.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
+
+## Frissítés egy újabb kiadásra (`update.mjs`, a `studio-update` skill)
+
+### U-1 · Exit 1 · a git merge-meghajtója nincs beállítva
+
+- **Tünet.**
+
+  > A git merge-meghajtója (merge.ours.driver) nincs beállítva ebben a klónban, így egy frissítés a saját fájljaidat is ütköztetné. Futtasd újra a repos lépést, az beállítja.
+
+- **Üzenetkulcs.** `setup.mergeDriverMissing`
+- **Hol.** A `repos` lépés ellenőrzése, és a `resume`.
+- **Ok.** A `.gitattributes` a saját oldal fájljait `merge=ours` sorral jelöli, de ez csak akkor hat, ha a klón helyi git-beállításában `merge.ours.driver` értéke `true`. A beállítás gépenként és klónonként külön van, a git nem viszi magával.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git config --local --get merge.ours.driver` (a válasz `true` kell legyen).
+- **Javítás.** Futtasd újra a `repos` lépést, az beállítja. Egy frissítésnél az `update.mjs merge` is beállítja magától.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-2 · Exit 2 · a frissítés nem tudja, honnan és mire frissítsen
+
+- **Tünet.**
+
+  > Adj meg egy parancsot: status, merge, resolve, abort, after vagy push. A --help elmondja, melyik mit csinál.
+  >
+  > Ennek a klónnak nincs upstream nevű távoli repója, ezért nem tudja, honnan jönnek a kiadások. Vedd fel a README „Frissítés” részében álló paranccsal, aztán futtasd újra.
+  >
+  > Nem találom, melyik kiadáson áll az oldalad: a main ág egyik nyilvános kiadás-tagot sem tartalmazza. Ha a klónt nem a nyilvános repóból készítetted, a frissítés innen nem megy; kérj segítséget.
+  >
+  > A .studio-setup/update.json fájl formáját nem ismerem fel, valószínűleg egy másik verzió írta. Ha nincs folyamatban frissítés, töröld a fájlt, és kezdd újra a status paranccsal.
+  >
+  > A(z) {tag} nem a nyilvános repó kiadása. A status parancs megmutatja, melyik kiadások vannak.
+
+- **Üzenetkulcs.** `setup.updateUsage`, `setup.updateNoUpstream`, `setup.updateNoBaseTag`, `setup.updateStateUnknown`, `setup.updateTagUnknown`
+- **Hol.** Bármelyik `update.mjs` parancs.
+- **Ok.** Hiányzik a parancs, a klónnak nincs `upstream` távoli repója, a `main` ág egyik nyilvános kiadást sem tartalmazza, a `.studio-setup/update.json` egy másik verzió formájában van, vagy a `--tag` nem a nyilvános repó kiadása.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git remote -v` (van-e `upstream`), `git ls-remote --tags upstream` (a kiadások), `node scripts/setup/update.mjs status --lang hu`.
+- **Javítás.** Az `upstream` remote-ot a README „Frissítés” részének sora veszi fel. Egy idegen formájú állapotfájlt, ha nincs folyamatban frissítés, törölj, és kezdd újra a `status` paranccsal. A `--tag` értéke a `status` által mutatott kiadások egyike legyen.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-3 · Exit 4 · a frissítés ebben az állapotban nem indul
+
+- **Tünet.**
+
+  > Vannak még nem mentett (commitolatlan) változások a mappában. Előbb commitold vagy tedd félre őket, aztán futtasd újra.
+  >
+  > Egy beolvasztás félbemaradt. Fejezd be a resolve paranccsal, vagy vond vissza az abort paranccsal.
+  >
+  > A frissítés a main ágon fut, most a(z) {branch} ág van kint. Válts a main ágra (git switch main), aztán futtasd újra.
+  >
+  > A saját repódban a main ág újabb, mint ez a mappa. Előbb hozd le (git pull), aztán futtasd újra.
+  >
+  > A(z) {tag} nem újabb, mint amin az oldalad áll ({current}), ezért nem olvasztom be.
+  >
+  > Nincs folyamatban beolvasztás, így nincs mit feloldani vagy visszavonni.
+  >
+  > A folyamatban lévő beolvasztást nem a frissítés indította. Vond vissza az abort paranccsal, és kezdd újra a merge paranccsal.
+  >
+  > Nincs beolvasztott, még nem ellenőrzött frissítés. Előbb a merge parancs jön.
+
+- **Üzenetkulcs.** `setup.updateTreeDirty`, `setup.updateMergeInProgress`, `setup.updateNotOnMain`, `setup.updateBehindOrigin`, `setup.updateTagNotNewer`, `setup.updateNoMergeInProgress`, `setup.updateMergeNotOurs`, `setup.updateNothingMerged`
+- **Hol.** Az `update.mjs merge`, `resolve`, `abort` és `after` parancs.
+- **Ok.** A frissítés csak tiszta munkafán, a `main` ágon, a saját repóval egy szinten indul, és csak újabb kiadásra. A `resolve` és az `abort` egy általa indított, folyamatban lévő beolvasztáson dolgozik, az `after` egy beolvasztott kiadáson.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status`, `git branch --show-current`, `git log --oneline -1 origin/main`.
+- **Javítás.** Commitold vagy tedd félre a változásokat, válts a `main` ágra, hozd le a saját repód újabb állapotát (`git pull`), aztán futtasd újra. Egy félbemaradt beolvasztást a `resolve` fejez be, az `abort` von vissza.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-4 · Exit 4 · a kiadás aláírása nem ellenőrizhető
+
+- **Tünet.**
+
+  > A mostani kiadás ({current}) SECURITY.md fájljában nem találom a kiadások aláíró kulcsát, így nem tudom ellenőrizni az újat. Nem olvasztom be. Kérdezd meg a kiadót, hol olvasható a kulcs.
+  >
+  > A(z) {tag} aláírása nem egyezik a kiadások kulcsával, ezért nem olvasztom be. Lehet, hogy a gitnek nincs SSH-aláírás ellenőrzése (2.34 vagy újabb git kell), vagy a tag nem a kiadótól jön. Ne olvaszd be kézzel sem; kérdezd meg a kiadót.
+  >
+  > Ha a kiadások kulcsa közben cserélődött, előbb a következő kiadást olvaszd be: merge --tag {next}. A kulcsot cserélő kiadást még a régi kulcs írja alá.
+
+- **Üzenetkulcs.** `setup.updateSignerMissing`, `setup.updateTagUnverified`, `setup.updateTagStepHint`
+- **Hol.** Az `update.mjs merge` parancs, a beolvasztás előtt.
+- **Ok.** Minden nyilvános kiadás SSH-kulccsal aláírt tag. A frissítés a kulcsot annak a kiadásnak a `SECURITY.md` fájljából veszi, amelyen az oldal most áll, és csak az ezzel ellenőrzött taget olvasztja be. A kulcs hiányzik, vagy a tag aláíratlan, más kulccsal aláírt, más nevű kiadásé, vagy a git túl régi az SSH-aláírások ellenőrzéséhez (2.34 előtti).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git --version`, és a `SECURITY.md` „Verifying a release” részének parancsa a tagre.
+- **Javítás.** Ne olvaszd be a taget más úton. Régi gitnél frissítsd a gitet, és futtasd újra. Ha több kiadással vagy lemaradva, és közben kulcscsere volt, lépj a következő kiadásra (`merge --tag <következő>`): azt még a régi kulcs írja alá. Ha a tag akkor sem ellenőrizhető, kérdezd meg a kiadót.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-5 · Exit 4 · a mag fájljai el vannak térve
+
+- **Tünet.**
+
+  > Megálltam: ezek a mag fájljai, és eltérnek a kiadástól: {files}. Ha így olvasztom be, a módosításod megmarad, de ha a kiadás ugyanott változtat, az ő változata győz. Költöztesd a módosítást bővítési pontba, vagy mondd, hogy így is mehet (--core-edits keep).
+
+- **Üzenetkulcs.** `setup.updateCoreEditsRefused`
+- **Hol.** Az `update.mjs merge` parancs.
+- **Ok.** A mag a Studio közös része; ha egy mag-fájl el van térve a kiadástól, a beolvasztás csendben továbbvinné a módosítást, amíg a kiadás ugyanott nem változtat. Ezért a frissítés itt megáll, és megnevezi a fájlokat. A `check:mag` minden futása ugyanezt figyelmeztetésként mondja.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `node scripts/check-core-edits.mjs` (fájlonként egy sor).
+- **Javítás.** Költöztesd a módosítást egy bővítési pontba (`docs/extension-points.md`), commitold, és futtasd újra. Ha a módosítás így maradjon, a személy igenje után a `merge --core-edits keep` beolvaszt; ütközésnél a kiadás változata győz.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-6 · Exit 1 · a beolvasztás nem ment végig
+
+- **Tünet.**
+
+  > A beolvasztás ütközésen akadt meg, ezekben a fájlokban: mag {core}, saját oldal {tenant}, egyéb saját {own}. A resolve a mag-fájloknál a kiadás változatát veszi, a saját oldal-fájloknál a tiédet, az egyéb saját fájlokat viszont előbb kézzel kell feloldani.
+  >
+  > Ezek a saját fájljaid még ütköznek: {files}. Oldd fel őket (a git add jelzi, hogy kész), aztán futtasd újra a resolve parancsot.
+  >
+  > A git nem kezdte el a beolvasztást, semmi nem változott. Az oka az alábbi git-kimenetben van (például egy nem követett fájl útban van).
+  >
+  > A beolvasztás visszavonása nem sikerült. A git status megmutatja, mi maradt; kérj segítséget a kimenetével.
+  >
+  > A commit nem sikerült. Nézd meg, be van-e állítva a git neved és e-mail-címed (git config user.name, user.email), aztán futtasd újra.
+  >
+  > Egy git-parancs váratlanul hibát adott. Futtasd újra; ha megint elakad, kérj segítséget a git status kimenetével.
+
+- **Üzenetkulcs.** `setup.updateConflicts`, `setup.updateOwnConflictsLeft`, `setup.updateMergeFailed`, `setup.updateAbortFailed`, `setup.updateCommitFailed`, `setup.updateGitFailed`
+- **Hol.** Az `update.mjs merge`, `resolve` és `abort` parancs.
+- **Ok.** A kiadás és a te változásod ugyanazt a fájlt érintette, a git nem kezdte el a beolvasztást (az okát a kimenete mondja), vagy egy git-lépés, például a commit, nem sikerült (hiányzó git-név vagy e-mail-cím).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status` (az ütköző fájlok), `git config user.name`, `git config user.email`.
+- **Javítás.** A `resolve` a mag-fájloknál a kiadás, a saját oldal-fájloknál a te változatodat veszi; az egyéb saját fájlokat Claude veled együtt oldja fel (`git add`), aztán újra `resolve`. Feladni az `abort` paranccsal lehet.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-7 · Exit 1 · a beolvasztott kiadás nem megy át az ellenőrzésen
+
+- **Tünet.**
+
+  > A csomagok telepítése (npm install) nem sikerült. Az ok az alábbi kimenetben van; javítsd, és futtasd újra az after parancsot.
+  >
+  > Az ellenőrzés nem ment át: {command}. A hiba az alábbi kimenetben van. A saját kódodat javítsd, a mag fájljait ne; aztán commitold, és futtasd újra az after parancsot.
+  >
+  > Az ellenőrzés után ezek a fájlok változtak, és nem tudom, kell-e őket menteni: {files}. Nézd át, commitold vagy állítsd vissza őket, aztán futtasd újra az after parancsot.
+
+- **Üzenetkulcs.** `setup.updateInstallFailed`, `setup.updateChecksFailed`, `setup.updateLeftChanges`
+- **Hol.** Az `update.mjs after` parancs.
+- **Ok.** A csomagok telepítése, a generált fájlok vagy a bővítési pontok leírásának újragenerálása, az `npm run check` vagy a típusellenőrzés hibát adott, a generált fájlok három kör után sem álltak be, vagy a lockfájlon és a generált fájlokon kívül más is változott. Gyakori ok: a saját kódod a mag egy olyan részét használja, ami a kiadásban változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A parancs által idézett kimenet (a `  | ` kezdetű sorok), és `git status`.
+- **Javítás.** A saját kódodat javítsd, a mag fájljait ne. Commitold, és futtasd újra az `after` parancsot.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-8 · Exit 4 · csak ellenőrzött állapot tölthető fel, előbb az előnézetre
+
+- **Tünet.**
+
+  > Ez az állapot nincs ellenőrizve: az after parancs óta változott, vagy még nem futott. Futtasd az after parancsot, utána tölts fel.
+  >
+  > Az élő oldal előtt az előnézet jön: előbb push --target preview, nézd meg az előnézetet és benne a Studiót, utána jöhet az élő oldal.
+
+- **Üzenetkulcs.** `setup.updateNotChecked`, `setup.updatePreviewFirst`
+- **Hol.** Az `update.mjs push` parancs.
+- **Ok.** A feltöltés csak azt a commitot küldi, amelyiken az `after` átment, és az élő oldalra csak az előnézet után.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git log --oneline -1`, és a `.studio-setup/update.json` `checkedHead` értéke.
+- **Javítás.** Futtasd az `after` parancsot, aztán `push --target preview`; az élő oldal (`push --target production`) ezután jön.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
+
+### U-9 · Exit 1 · a letöltés vagy a feltöltés nem sikerült
+
+- **Tünet.**
+
+  > A feltöltést a repód visszautasította, mert a(z) {target} ágon olyan változás van, ami itt nincs meg. Nem írom felül. Nézd meg, mi van ott, mielőtt továbbmegyünk.
+  >
+  > A feltöltés ({target}) nem sikerült. Nézd meg, be vagy-e jelentkezve a GitHubra (gh auth status), és van-e internet, aztán futtasd újra.
+  >
+  > Nem sikerült letölteni a(z) {remote} távoli repó adatait. Nézd meg, van-e internet, és hogy a git remote -v jó címet mutat-e, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.updatePushRejected`, `setup.updatePushFailed`, `setup.updateFetchFailed`
+- **Hol.** Az `update.mjs status`, `merge` és `push` parancs.
+- **Ok.** Nincs internet, a GitHub-bejelentkezés lejárt, egy távoli tag másra mutat, mint a helyi azonos nevű, vagy a saját repód ágán olyan commit van, ami helyben nincs meg (a feltöltést a repó ezért visszautasítja).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh auth status`, `git remote -v`, `git log --oneline -3 origin/dev`.
+- **Javítás.** Jelentkezz be újra (`gh auth login`), és futtasd újra. Visszautasított feltöltésnél nézd meg, mi van az ágon; felülírni nem szabad.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a `studio-update` skill első kiadása óta
 
 ## A `studio:admin` parancs: tartalom-tár, első admin, jelszó
 
@@ -1597,7 +1787,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Hibakód.** `unknown_article`, `unknown_part`, `article_exists`, `invalid_slug`, `iras_sikertelen`
 - **Hol.** A Claude Studio-eszközei (a Studio MCP-connectora) és a Studio API-útjai: a válasz `error` mezőjében áll a kód, mellette a `message` (mi a baj) és a `nextStep` (mi a teendő).
-- **Ok.** A szlug (a cikk címének útrésze) elírt vagy foglalt, a kért cikkrész nem létezik, vagy a tartalomtár épp nem fogadta az írást.
+- **Ok.** A szlug (a cikk címének útrésze) elírt vagy foglalt, a kért cikkrész nem létezik, vagy a tartalomtár épp nem fogadta az írást. A `studio_get_guide` útmutató-eszköz ugyanezt a kódot adja, ha nem ismeri a kért témát; a válasz `validTopics` listája sorolja a választhatókat.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Cikkek listája mutatja a meglévő cikkeket és a szlugjukat.
 - **Javítás.** Claude a meglévő szluggal dolgozzon, vagy válasszon új, kisbetűs, ékezet nélküli szlugot. Sikertelen írásnál várj pár percet, és próbáld újra.
 - **Ki.** Claude, a szerkesztő válaszával
@@ -1995,6 +2185,93 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a skill-kiegészítések óta
 
+### M-35 · Nincs hibaüzenet · egy bejegyzés nem kerül fel a szabálylistára
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a bejegyzés nem kerül fel a listára, és megnevezi az okát.
+
+- **Hibakód.** `duplikalt-bejegyzes`, `ervenytelen-lista`, `lista-olvashatatlan`, `ures-szoveg`
+- **Hol.** Claude listaíró eszköze (`studio_add_rule_entry`).
+- **Ok.** A lista neve nem a három közül való, a bejegyzés szövege üres, ugyanez a bejegyzés már rajta van a listán, vagy a lista dokumentuma hiányzik vagy nem olvasható. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a szabályokat és a listákat (`szabalyok`).
+- **Javítás.** Javítsd, amit a válasz megnevez. Ha a bejegyzés már a listán van, nincs teendő. Hiányzó vagy olvashatatlan listát az oldal üzemeltetője állít helyre.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a szabálylisták írása óta
+
+### M-36 · Nincs hibaüzenet · egy cikk vagy poszt nem kerül mentésre vagy jóváhagyásra egy nevesített ügyfél miatt
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a szövegben egy nevesített ügyfél neve szerepel, aki nincs a jóváhagyott referenciák között, és nem mentette el.
+
+  Egy közösségi poszt nem hagyható jóvá, mert egy nevesített ügyfelet említ.
+
+  Claude azt válaszolja, hogy a szabálylisták hiányoznak vagy nem olvashatók, ezért nem ment cikket.
+
+- **Hibakód.** `named_client`, `named_client_warning`, `rule_lists_unreadable`
+- **Hol.** Claude cikkíró eszközei (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_tags`) és a közösségi posztok jóváhagyása.
+- **Ok.** A szöveg olyan ügyfelet nevez meg, aki rajta van a nevesített ügyfelek listáján, a jóváhagyott referenciák között viszont nincs. A közös pluginra áttért oldalon ez elutasítás, a saját plugint használó oldalon figyelmeztetés. Ha a három szabálylista közül valamelyik hiányzik vagy nem olvasható, a közös pluginra áttért oldal semmilyen cikket nem ment. A válasz soha nem írja ki a nevet.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a szabályokat és a listákat (`szabalyok`).
+- **Javítás.** Ha a név kiadható, az oldal publikálója vagy adminja felveszi a jóváhagyott referenciák közé (`studio_add_rule_entry`), és Claude újra írja a szöveget. Ha nem, Claude fogalmazza át a név nélkül. Hiányzó vagy olvashatatlan listát az oldal üzemeltetője állít helyre.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a cikkek szerveroldali ellenőrzése óta
+
+### M-37 · Nincs hibaüzenet · a szöveg rejtett karakter miatt nem kerül mentésre
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy a szövegben rejtett vagy vezérlő karakter van, és nem mentette el.
+
+- **Hibakód.** `hidden_character`
+- **Hol.** Claude cikkíró eszközei és a kép alt szövegének mentése (`studio_set_image_alt`, `set_block_image`).
+- **Ok.** A szövegben nulla szélességű, irányváltó vagy más vezérlőkarakter van. Ezek a képernyőn nem látszanak, de egy későbbi modell beolvassa őket, ezért a Studio nem menti el. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Másold a szöveget egy egyszerű szövegszerkesztőbe, ahol a rejtett karakterek láthatók.
+- **Javítás.** Kérd meg Claude-ot, hogy írja újra a szöveget ezek nélkül a karakterek nélkül.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a cikkek szerveroldali ellenőrzése óta
+
+### M-38 · Nincs hibaüzenet · az automatikus csatlakozás egy szerkesztőt nem enged be
+
+- **Tünet.**
+
+  Claude a Studio connectorát nem kapcsolja össze automatikusan, és a bejelentkezést kéri. A szervezet kapcsolatpróbája, a Test connection gomb ezt írja: „The signed-in Claude account is not an active editor of this Studio.”, vagy „The requested resource is not this Studio’s MCP server.”
+
+- **Hibakód.** `access_denied`, `invalid_target`
+- **Hol.** Claude Team vagy Enterprise szervezetben, ahol a tulajdonos bekapcsolta az Auto-connect „Claude-issued” módját: a Studio token-végpontja, `/api/studio/oauth/token/`.
+- **Ok.** `access_denied`: a Claude-fiók e-mail-címe ebben a Studióban nem aktív szerkesztőé. Ismeretlen, meghívott, de még be nem lépett, vagy visszavont címre a Studio ugyanezt válaszolja, a címet nem írja ki, és szerkesztőt sem hoz létre. `invalid_target`: Claude egy másik szerver címét kérte. A többi elutasítás `invalid_grant`, és a mondata megnevezi az okot, például a nem megbízható kiadót, a rossz címzettet vagy a lejáratot.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Szerkesztők részében nézd meg, hogy a személy címe szerepel-e, és aktív-e. A kapcsolatpróba megmutatja, melyik lépés bukott el.
+- **Javítás.** Egy Studio-admin meghívja a személyt szerkesztőnek. Az első bejelentkezése után az automatikus csatlakozás neki is működik. Addig a szokásos bejelentkezéssel, a Connect gombbal ugyanúgy csatlakozhat.
+- **Ki.** a Studio adminja, a szervezet Claude-tulajdonosával
+- **Mióta / javítva.** az automatikus csatlakozás óta
+
+### M-39 · Nincs hibaüzenet · a Connect gombos beállítás nem kapcsolja be az automatikus csatlakozást
+
+- **Tünet.**
+
+  A szervezet Claude-tulajdonosa az Auto-connect beállításánál a Connect gombra kattint, egy Studio-admin jóváhagyja a lapot, de Claude hibát mutat, és az automatikus csatlakozás nem kapcsol be. Claude ezt írja ki: „The setup token is not valid: it has expired, was already used, or was not issued for the setup.”, vagy „The approver no longer administers this Studio; a Studio admin approves the setup again.”
+
+- **Hibakód.** `invalid_token`, `access_denied`
+- **Hol.** Claude Team vagy Enterprise szervezetben, az Auto-connect „Claude-issued” módjának Connect gombjánál: a Studio beállító végpontja, `/api/studio/oauth/ema-issuer/`.
+- **Ok.** `invalid_token`: a beállító token öt percig él, és ez az idő letelt, vagy már felhasználták, vagy nem ehhez a beállításhoz adták ki. Ugyanezt kapod akkor is, ha a jóváhagyó admint azóta kiléptették vagy visszavonták. `access_denied`: aki a lapot jóváhagyta, azóta már nem admin. A Studio ilyenkor semmit nem ír, a megbízható kiadók listája változatlan marad.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Szerkesztők részében nézd meg, hogy a jóváhagyó aktív admin-e. Az automatikus csatlakozás sora megmutatja, be van-e kapcsolva, és ki módosította utoljára.
+- **Javítás.** Indítsd újra a beállítást a Claude-ban a Connect gombbal, és egy aktív Studio-admin hagyja jóvá. A kiadó címét a Studio adminja a Studióban kézzel is beírhatja.
+- **Ki.** a szervezet Claude-tulajdonosa a Studio adminjával
+- **Mióta / javítva.** a Connect gombos beállítás óta
+
+### M-40 · Nincs hibaüzenet · a hírlevél-feliratkozást tartalmazó lap nem tehető közzé
+
+- **Tünet.**
+
+  Claude azt írja, hogy a lapon hírlevél-feliratkozás van, de a hírlevél ki van kapcsolva vagy még nincs készen, és megnevezi, mi hiányzik. Vagy azt, hogy a feliratkozás mellől hiányzik az adatkezelési tájékoztató linkje.
+
+- **Hol.** A lap közzététele, élesítése és láthatóvá tétele: a Studio gombjai és Claude lap-eszközei.
+- **Ok.** A feliratkozás csak akkor kerülhet nyilvános lapra, ha a látogató címe el is jut a listára: a hírlevél be van kapcsolva, a beállításai megvannak, és az oldal környezetében ott a STUDIO_NEWSLETTER_API_KEY kulcs. A feliratkozáshoz saját adatkezelési link is kell. A piszkozat mentését ez nem akadályozza, és semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy kérdezze le a hírlevél állapotát: a válasz megnevezi a hiányzó beállítást vagy kulcsot.
+- **Javítás.** Kapcsold be a hírlevelet a set_integration eszközzel a newsletter modulon, töltsd ki a hiányzó mezőket, és tedd a kulcsot az oldal környezetébe, vagy vedd le a feliratkozást a blokkról. Utána tedd közzé újra a lapot.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a hírlevél óta
+
 ## A Studio paneljének műveletei (hibakódok)
 
 ### U-1 · Nincs hibaüzenet · az élesítést egy ellenőrzés blokkolja
@@ -2151,6 +2428,20 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a meghívó jelszavas megerősítése óta
 
+### U-12 · Nincs hibaüzenet · az automatikus csatlakozás beállítását a Studio nem fogadta el
+
+- **Tünet.**
+
+  A Studio azt írja, hogy a kibocsátó-cím nem jó, túl sok a szervezet, nincs rögzített nyilvános cím, nincs mit menteni, vagy hogy bekapcsolni és szervezetet felvenni a Studio panelben lehet, és a beállítás nem változott.
+
+- **Hibakód.** `invalid_issuer`, `too_many_issuers`, `no_pinned_origin`, `nothing_to_change`, `needs_pane`
+- **Hol.** A Studio Szerkesztők része: az Automatikus csatlakozás sor, adminnak.
+- **Ok.** Csak Claude-kibocsátó cím fogadható el (https://identity.anthropic.com/issuers/ és egy azonosító), legfeljebb öt, és bekapcsolni csak akkor lehet, ha a Studio nyilvános címe rögzítve van. A Claude-ból hívott eszköz csak kikapcsolni vagy szervezetet kivenni tud (`needs_pane`). Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Másold ki újra a kibocsátó-címet a Claude szervezeti beállításaiból, és nézd meg, hogy soronként egy cím áll-e a mezőben.
+- **Javítás.** Javítsd a címet, és nyomd meg újra a Mentés gombot. Bekapcsolni és szervezetet felvenni az Automatikus csatlakozás sorban lehet, nem a Claude-ból. Ha a rögzített cím hiányzik, az oldal üzemeltetője állítsa be a STUDIO_PUBLIC_ORIGIN értékét.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** az automatikus csatlakozás óta
+
 ## Belépés és meghívó (hibakódok)
 
 ### J-1 · Nincs hibaüzenet · a belépési link nem használható
@@ -2249,6 +2540,68 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a meghívott személy
 - **Mióta / javítva.** a meghívók óta
 
+### J-7 · Nincs hibaüzenet · a link érvényes volt, de a böngésző nem tartotta meg a belépést
+
+- **Tünet.**
+
+  > A link érvényes volt, de ez a böngésző nem tartotta meg a belépést. Írd be lent a címedet és a levélben kapott kódot, vagy engedélyezd a sütiket ennél az oldalnál, és nyisd meg újra a linket.
+
+- **Üzenetkulcs.** `studio.signIn.error.session-not-kept`
+- **Hibakód.** `session-not-kept`
+- **Hol.** A Studio belépőlapja (`/studio/belepes`): a kódot az átirányítás `hiba` paramétere viszi, a lap mondatot mutat belőle.
+- **Ok.** A Studio beváltotta a linket és beállította a belépési sütit, de a következő kérésnél a böngésző nem küldte vissza. Gyakori ok: a böngésző letiltja a sütiket ennél az oldalnál, vagy a link egy levelezőprogram vagy a Claude előnézet beépített böngészőjében nyílt meg, nem ott, ahol belépnél.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg a böngésző süti-beállítását ennél az oldalnál.
+- **Javítás.** Írd be a belépőlapon a címedet és a levélben kapott kódot, abban a böngészőben, ahol dolgoznál. Vagy engedélyezd a sütiket, és nyisd meg újra a linket.
+- **Ki.** a belépő személy
+- **Mióta / javítva.** a belépési kód óta
+
+### J-8 · Nincs hibaüzenet · a címmel és a kóddal nem lehet belépni
+
+- **Tünet.**
+
+  > Ezzel a címmel és kóddal nem tudunk beléptetni. A kód 10 percig él, és egyszer használható. Ha lejárt, kérj új linket.
+
+- **Üzenetkulcs.** `studio.signIn.error.invalid-code`
+- **Hibakód.** `invalid-code`
+- **Hol.** A Studio belépőlapja (`/studio/belepes`): a kódot az átirányítás `hiba` paramétere viszi, a lap mondatot mutat belőle.
+- **Ok.** Egy kód fedi szándékosan az összes okot: ismeretlen cím, visszavont hozzáférés, elgépelt, tíz percnél régebbi vagy már felhasznált kód, illetve túl sok próbálkozás. Ha a lap megkülönböztetné őket, kiderülne belőle, kinek van hozzáférése.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Ellenőrizd, hogy a legutóbbi levél kódját írtad-e be, ugyanazzal a címmel, amelyre a levél jött.
+- **Javítás.** Kérj új linket a belépőlapon, és a friss levél kódját írd be. Ha többször sem megy, várj néhány percet.
+- **Ki.** a belépő személy
+- **Mióta / javítva.** a belépési kód óta
+
+## A mag frissítése és a v0.14-es átnevezés
+
+### F-1 · Exit 1 · a frissítő merge ütközik, és a git „deleted by them" sorokat ír
+
+- **Tünet.**
+
+  `CONFLICT (modify/delete): src/tenant/bovitmenyek.ts deleted in v0.14.0 and modified in HEAD. Version HEAD of src/tenant/bovitmenyek.ts left in tree.`
+
+  Ugyanez jöhet a `messages/berlo/hu.json`-re és a bérlő-réteg többi fájljára is.
+
+- **Hol.** A bérlő-tár klónjában, a mag v0.14-es (vagy későbbi) tagjére futtatott `git merge` közben. A tárolt bérlőknél a frissítést végző walk magától így oldja meg, annak nem kell ezzel a bejegyzéssel foglalkoznia.
+- **Ok.** A v0.14.0 átnevezi a bérlő-réteg mintafájljait (`src/tenant/bovitmenyek.ts` → `src/tenant/extensions.ts`, `messages/berlo/` → `messages/tenant/`). A régi úton a te saját tartalmad áll, és a kiadás ezt az utat törli, ezért a git ütközést jelez: az egyik oldal törölt, a tiéd módosított. A tartalom a tiéd, ezért a tiéd marad; az új útra a migráció viszi át. A merge ezt átnevezés-felismerés nélkül futtatja (`-s recursive -X no-renames`), mert a felismeréssel a git csendben, ütközés nélkül a minta tartalmát tehetné az új útra, és a saját tartalmad elveszne a frissítésből.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status`: az ütköző utak „deleted by them" felirattal állnak, és a fájlok a lemezen a saját tartalmadat viszik.
+- **Javítás.** Futtasd a merge-t átnevezés-felismerés nélkül: `git merge -s recursive -X no-renames <tag>`. Minden „deleted by them" ütközésnél maradjon a saját fájlod: `git add <fájl>`. Másfajta ütközést a megszokott módon oldj meg, aztán zárd le a merge-t (`git commit`). Utána futtasd a `npm run tenant:migrate-names` parancsot, nézd át, amit írt (`git diff`), commitold, és futtass egy `npm run check`-et.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.0 (a bérlői nevek angolra váltása)
+
+### F-2 · Exit 1 · a kapu azt írja, a tár még a régi magyar bérlői neveket használja
+
+- **Tünet.**
+
+  ERROR EX0 src/tenant/bovitmenyek.ts: this tree still uses the old (Hungarian) tenant names: run `npm run tenant:migrate-names`, review and commit its changes, then run this gate again
+
+  Ugyanezt a `npm run check` is kiírja, mert a `check:extensions` benne van a sorban.
+
+- **Hol.** A bérlő-tárban, a `npm run check:extensions` vagy a `npm run check` kimenetében, a v0.14-es mag-kiadás beérkezése után.
+- **Ok.** A v0.14 a bérlői bővítés szerződését angol nevekre váltotta: a manifest `src/tenant/extensions.ts`, a mappák, az npm parancsok és az `ownership.json` újak. A tárban még áll fájl a régi magyar úton — általában a merge-nél megtartott saját fájlod, vagy egy tár, ahol a migráció még nem futott. A kapu szándékosan már az első, csak a fájlrendszert néző ellenőrzéskor leáll, hogy ne az új, üres minta-manifesten ellenőrizzön.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `ls src/tenant/bovitmenyek.ts src/tenant/extensions.ts`: mindkettő megvan — a régi úton a tiéd, az újon a kiadás üres mintája.
+- **Javítás.** Futasd le a `npm run tenant:migrate-names` parancsot, ahogy a hibaüzenet mondja. Nézd át, amit írt (`git diff`), commitold, és futtasd újra a kaput. A parancs szennyezett tárra nem fut: elől commitold, ami nála van. Ha még a merge előtt jársz (F-1), akkor csak annak lépései után futtasd.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.0 (a bérlői nevek angolra váltása)
+
 ## Élesítés a Studióban: az ellenőrzés találatai
 
 ### L-1 · Blokkolja az élesítést · nincs közzétett főoldal
@@ -2269,7 +2622,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > Közzétett lapon mintaszöveg („MINTA:”) maradt. A lap neve után a mező is ott áll, például a seo.title a lap keresőben látszó címe. Írd át, és tedd közzé újra.
+  > Közzétett lapon mintaszöveg („MINTA:”) maradt. A lap neve után a mező is ott áll, például a seo.title a lap keresőben látszó címe. A seo.title és a seo.description a lap SEO fülén van: nyisd meg a lapot a Lapok között, és válaszd a SEO fület; a többi mező a lap szerkesztőjében, a blokkjánál van. Írd át, és tedd közzé újra.
 
 - **Üzenetkulcs.** `studio.golive.findings.minta_lapon`
 - **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
@@ -2339,7 +2692,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószám viszont nem maradhat üresen, mert a céges oldalon meg kell jelennie.
+  > A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószámot csak cég vagy vállalkozás esetén kell megadni; magánszemélynek vagy adószám nélküli oldalnak nem.
 
 - **Üzenetkulcs.** `studio.golive.findings.minta_cegadatban`
 - **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
@@ -2393,11 +2746,25 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
 
+### L-11 · Tanács · Kapcsolat menüpont a fejléc Kapcsolat gombja mellett (tanács)
+
+- **Tünet.**
+
+  > A menü felső szintjén van egy menüpont, amelyik a Kapcsolat lapra vagy a kapcsolat-szakaszra visz. Ha a fejlécben Kapcsolat gomb is van, a Kapcsolat kétszer látszik. Vedd ki ezt a menüpontot a Menü fülön, vagy kérd meg rá Claude-ot.
+
+- **Üzenetkulcs.** `studio.golive.findings.contact_twice_in_menu`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** A menü felső szintjén van egy menüpont, amelyik a Kapcsolat lapra, akár annak egy szakaszára, vagy a főoldal kapcsolat-szakaszára visz. A fejléc Kapcsolat gombja ugyanoda visz, így a Kapcsolat kétszer látszik. Ez nem akadályozza az élesítést.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Vedd ki a menüpontot a felső szintről a Menü fülön, vagy kérd meg rá Claude-ot. A találat a menüfájlt és a menüpont címét nevezi meg.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.1
+
 ---
 
 # Troubleshooting (English)
 
-This is AI+ Studio's troubleshooting guide: every refusal of the self-install steps (`scripts/setup/check-step.mjs`, the `studio-setup` skill) and of the `studio:admin` command, every finding of the Studio's go-live check, and a few things that look like faults but are not. Each fault has one entry: the symptom verbatim, where it shows, its cause, a read-only check, the fix, who does it, and the release that can show it.
+This is AI+ Studio's troubleshooting guide: every refusal of the self-install steps (`scripts/setup/check-step.mjs`, the `studio-setup` skill) and of the `studio:admin` command, every finding of the Studio's go-live check, the faults of updating the core and of the v0.14 rename, and a few things that look like faults but are not. Each fault has one entry: the symptom verbatim, where it shows, its cause, a read-only check, the fix, who does it, and the release that can show it.
 
 Search for the message's text or its key (Ctrl-F). Every step ends with one JSON line, whose `key` is the entry's message key: `{"step":"vercel","exit":1,"key":"setup.blobRowMissing"}`.
 
@@ -2416,15 +2783,17 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Prerequisites: the `prereq` step**: E-1, E-2, E-3, E-4, E-5, E-6, E-7, E-8
 - **GitHub: sign-in, repositories, author**: G-1, G-2, G-3, G-4, G-5, G-6
 - **Vercel: project, protection, deployment**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
-- **Tokens, env rows, webhooks**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8
+- **Tokens, env rows, webhooks**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8, K-9
 - **Site, content, admin, Claude, go-live**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
+- **Updating to a newer release (`update.mjs`, the `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
 - **What looks like a fault**: B-1, B-2, B-3, B-4
 - **The Studio editor door (error codes)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34
-- **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11
-- **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6
-- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10
+- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40
+- **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
+- **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
+- **Updating the core and the v0.14 rename**: F-1, F-2
+- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11
 
 ## The command and the answers (exit 2)
 
@@ -2538,7 +2907,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `vercel`, `env`, `seed` and `admin` steps, and the `renew-token` and `rotate` commands.
 - **Cause.** One of the walk's own rules stopped the step: it deploys only `main` and `dev`, deletes an old deployment only after a successful new one, writes only the env rows it knows, never sends a short generated secret, and reads only its own store files. This points to an old or edited script in the clone, not to a mistake of the person.
 - **Check (read-only, never prints a secret).** `git status --short scripts/setup` (expect nothing) and, after `git fetch upstream`, `git log -1 --format=%h upstream/main`.
-- **Fix.** Update the clone from the public repository (`git pull upstream main`), then run the step again. `envRowUnmapped` means Vercel holds a row this version does not know; after the update it will.
+- **Fix.** Update the clone to the public repository's newer release (ask Claude to update the Studio: the `studio-update` skill), then run the step again. `envRowUnmapped` means Vercel holds a row this version does not know; after the update it will.
 - **Who.** the person at the machine; if that does not help, support
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -2668,7 +3037,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `prereq` step (a missing `gh` also in `signin`).
 - **Cause.** Node.js (and npm with it), git or the GitHub CLI is not installed, or Node.js is older than the site needs.
 - **Check (read-only, never prints a secret).** `node --version`, `npm --version`, `git --version`, `gh --version`.
-- **Fix.** On Windows and macOS Claude installs the missing one after your yes. Windows: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (git: `Git.Git`, the GitHub CLI: `GitHub.cli`); macOS: `brew install node git gh`. On Linux you run the same lines as the README and the setup: git `sudo apt install -y git`, the GitHub CLI from GitHub's own apt repository `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, Node.js 24 from NodeSource `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, since a distribution's own Node.js is too old. By hand: nodejs.org, git-scm.com, cli.github.com. Without administrator rights, the machine's administrator runs the command, or you install Node.js for your own user from the nodejs.org ZIP. After an install, quit Claude Desktop fully and start it again (or open a new terminal); until then it runs with the old settings and does not find the new programs. Then run `prereq` again.
+- **Fix.** On Windows and macOS Claude installs the missing one after your yes. Windows: `winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements` (git: `Git.Git`, the GitHub CLI: `GitHub.cli`); macOS: `brew install node git gh`. On Linux you run the same lines as the README and the setup: git `sudo apt install -y git`, the GitHub CLI from GitHub's own apt repository `(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) && sudo mkdir -p -m 755 /etc/apt/keyrings && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && sudo mkdir -p -m 755 /etc/apt/sources.list.d && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null && sudo apt update && sudo apt install gh -y`, Node.js 24 from NodeSource `ns=$(mktemp) && curl -fsSL https://deb.nodesource.com/setup_24.x -o $ns && sudo -E bash $ns && sudo apt install -y nodejs; rm -f $ns`, since a distribution's own Node.js is too old. By hand: nodejs.org, git-scm.com, cli.github.com. If the installer reports error 1625 (MSI 1625) after you closed or declined Windows' administrator prompt ("No"), that is not an organisation policy: run the command again and press Yes at the prompt. Only if it still fails after a Yes does your organisation block the install; then the machine's administrator runs the command. Without administrator rights, the machine's administrator runs the command, or you install Node.js for your own user from the nodejs.org ZIP. After an install, quit Claude Desktop fully and start it again (or open a new terminal); until then it runs with the old settings and does not find the new programs. Then run `prereq` again.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -2728,8 +3097,8 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Message key.** `setup.vercelPinMissing`, `setup.vercelPinInvalid`, `setup.vercelLockMissing`, `setup.denyListInvalid`, `setup.ownershipUnreadable`
 - **Where.** The `prereq` and `site` steps.
-- **Cause.** The walk works from the clone's own files: the pinned Vercel CLI version (`scripts/setup/vercel-cli.json`), its locked dependency list (`scripts/setup/vercel-cli/`), the deny list (`scripts/setup/claude-deny.json`) and `tulajdon.json`. One is missing or was changed.
-- **Check (read-only, never prints a secret).** `git status --short scripts/setup tulajdon.json` (expect nothing).
+- **Cause.** The walk works from the clone's own files: the pinned Vercel CLI version (`scripts/setup/vercel-cli.json`), its locked dependency list (`scripts/setup/vercel-cli/`), the deny list (`scripts/setup/claude-deny.json`) and `ownership.json`. One is missing or was changed.
+- **Check (read-only, never prints a secret).** `git status --short scripts/setup ownership.json` (expect nothing).
 - **Fix.** Restore the file from the public repository (`git checkout upstream/main -- <file>` after `git fetch upstream`), or update the clone. Then run the step again.
 - **Who.** the person at the machine; if that does not help, support
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
@@ -3080,7 +3449,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > No Blob store is bound to the project ({name} is missing). Bind a public Blob store on Vercel's Storage tab.
+  > No Blob store is bound to the project ({name} is missing). Bind a public Blob store on Vercel's Storage tab (the name is at most 32 characters) and turn on "Add a read-write token env var to this connection": it is off by default.
 
 - **Message key.** `setup.blobRowMissing`
 - **Where.** The `vercel` check.
@@ -3148,15 +3517,15 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > Production holds the write token. Replace it with the read token in Vercel's env row (Sensitive), then run renew-token with --target production.
+  > Production holds the write token. Remove the row and add it again on Vercel's Add form with the read token (Secret), then run renew-token with --target production.
   >
-  > Preview for dev holds the read token. Replace it with the write token in Vercel's env row (Sensitive), then run renew-token with --target preview.
+  > Preview for dev holds the read token. Remove the row and add it again on Vercel's Add form with the write token (Secret), then run renew-token with --target preview.
 
 - **Message key.** `setup.writeTokenOnProduction`, `setup.readTokenOnPreview`
 - **Where.** The `env` check and the `renew-token` command.
 - **Cause.** The public site (Production) only reads, so it needs the read token; the Studio writes from the `dev` branch's Preview environment, so that needs the write token. The two are swapped. The walk sees it from the token probe and never reads the value.
 - **Check (read-only, never prints a secret).** `node scripts/setup/check-step.mjs env --check --lang en`: it names which token sits in which environment.
-- **Fix.** Replace the token in that Vercel env row with the right one (Sensitive), then run `renew-token` with the named `--target`.
+- **Fix.** Remove the row on Vercel and add it again on the Add form with the right token (Secret), then run `renew-token` with the named `--target`.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -3164,7 +3533,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > The {target} token cannot read the content repo ({code}). Make a new token for this repo only, put it in Vercel's row, then run renew-token.
+  > The {target} token cannot read the content repo ({code}). Make a new token for this repo only, remove the old row on Vercel, add it again on the Add form with the new token, then run renew-token.
   >
   > The {target} token probe did not pass ({code}). Run the env step again.
 
@@ -3172,7 +3541,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `env` check and the `renew-token` command.
 - **Cause.** After each deployment the walk tests whether the environment's token reads the content repository. The token expired, was revoked, is for another repository, or lacks contents read access (the message carries the code); or the probe itself did not run.
 - **Check (read-only, never prints a secret).** GitHub's Settings › Developer settings › Fine-grained tokens page: the token's expiry, repository and permissions.
-- **Fix.** Make a new fine-grained token for the content repository only (read, or read and write), put it into the Vercel row as Sensitive, then run `renew-token --target production|preview`. When it passes, revoke the old one.
+- **Fix.** Make a new fine-grained token for the content repository only (read, or read and write), remove the old row on Vercel and add it again on the Add form as Secret, then run `renew-token --target production|preview`. When it passes, revoke the old one.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -3186,7 +3555,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** At the start of any step or `resume`, before the recorded expiry.
 - **Cause.** `tokens` recorded the tokens' expiry (one year by default, or `--token-expiry`), and it is near. After expiry the site cannot read its content and the Studio cannot write.
 - **Check (read-only, never prints a secret).** GitHub's Fine-grained tokens page: the two tokens' expiry.
-- **Fix.** Make a new token, edit the Vercel row (Sensitive), and run `renew-token --target production|preview`; when it passes, revoke the old one (K-5).
+- **Fix.** Make a new token, remove the old row on Vercel, add it again on the Add form (Secret), and run `renew-token --target production|preview`; when it passes, revoke the old one (K-5).
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -3221,6 +3590,20 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** Revoke it on GitHub's token page, make a new one, and copy that straight from GitHub's page into Vercel's form (`setup.secretRule`). Then clear the clipboard.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+### K-9 · Warning · the contact form's mail is not set up
+
+- **Symptom.**
+
+  > Your site has a contact form, but Vercel's Production environment lacks: {names}. Until they are set, the form tells the visitor that the message was not sent. To set them up, ask Claude: "set up the contact form's mail".
+
+- **Message key.** `setup.formMailMissing`
+- **Where.** At the end of `golive` and `resume`.
+- **Cause.** A page carries a contact form, and one of `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT`, `STUDIO_URLAP_FELADO` is missing from the Production environment.
+- **Check (read-only, never prints a secret).** The three names among the Vercel project's environment variables (no need to open a value).
+- **Fix.** A Resend account, a verified domain, the three settings in the Production environment, then a new deployment. Claude walks you through it; on your own server `deploy/vps/README.md` describes it.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.8
 
 ## Site, content, admin, Claude, go-live
 
@@ -3328,7 +3711,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `connect` check.
 - **Cause.** The Studio records Claude's first MCP connection. It has not happened: the connector is not added, or it has not been used yet.
 - **Check (read-only, never prints a secret).** Claude's Customize › Connectors lists the Studio's connector, at the Studio's address ending in `/api/studio/mcp/`.
-- **Fix.** Add the connector (Customize › Connectors › Add custom connector, "Use your own OAuth client", client id `aiplus-studio-claude`), sign in to claude.ai, then to the Studio, use it once, and run `connect` again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it (Organization settings › Connectors; labels last checked on 2026-11-30), and you connect on your own Connectors page. If the connector is added but its connection fails, see M-1.
+- **Fix.** Add the connector (Customize › Connectors › Add custom connector, "Your own OAuth client", client id `aiplus-studio-claude`), sign in to claude.ai, then to the Studio, use it once, and run `connect` again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it (Organization settings › Connectors; labels last checked on 2026-11-30), and you connect on your own Connectors page. If the connector is added but its connection fails, see M-1.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -3347,6 +3730,180 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** In the Studio, fill in the company details, make the first page, fix the findings (L-1 to L-10), and go live. If the address does not show the site afterwards, wait a minute and run again.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
+
+## Updating to a newer release (`update.mjs`, the `studio-update` skill)
+
+### U-1 · Exit 1 · git's merge driver is not set
+
+- **Symptom.**
+
+  > Git's merge driver (merge.ours.driver) is not set in this clone, so an update would make your own files conflict too. Run the repos step again; it sets it.
+
+- **Message key.** `setup.mergeDriverMissing`
+- **Where.** The `repos` step's check, and `resume`.
+- **Cause.** `.gitattributes` marks your site's files with `merge=ours`, but that only acts when the clone's local git config sets `merge.ours.driver` to `true`. The setting is per machine and per clone; git does not carry it.
+- **Check (read-only, never prints a secret).** `git config --local --get merge.ours.driver` (it must print `true`).
+- **Fix.** Run the `repos` step again; it sets it. On an update, `update.mjs merge` sets it by itself too.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-2 · Exit 2 · the update cannot tell where from or what to
+
+- **Symptom.**
+
+  > Name a command: status, merge, resolve, abort, after or push. --help says what each one does.
+  >
+  > This clone has no remote named upstream, so it does not know where releases come from. Add it with the command in the README's "Updating" section, then run this again.
+  >
+  > I cannot tell which release your site is on: main contains none of the public release tags. If the clone did not come from the public repository, the update cannot run from here; ask for help.
+  >
+  > I do not recognise the shape of .studio-setup/update.json; another version probably wrote it. If no update is in progress, delete the file and start again with status.
+  >
+  > {tag} is not a release of the public repository. The status command lists the releases.
+
+- **Message key.** `setup.updateUsage`, `setup.updateNoUpstream`, `setup.updateNoBaseTag`, `setup.updateStateUnknown`, `setup.updateTagUnknown`
+- **Where.** Any `update.mjs` command.
+- **Cause.** No command was named, the clone has no `upstream` remote, `main` contains none of the public releases, `.studio-setup/update.json` has another version's shape, or `--tag` is not a release of the public repository.
+- **Check (read-only, never prints a secret).** `git remote -v` (is there an `upstream`), `git ls-remote --tags upstream` (the releases), `node scripts/setup/update.mjs status --lang en`.
+- **Fix.** The README's "Updating" line adds the `upstream` remote. A state file of another shape: if no update is in progress, delete it and start again with `status`. `--tag` must be one of the releases `status` shows.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-3 · Exit 4 · the update does not start in this state
+
+- **Symptom.**
+
+  > The folder has uncommitted changes. Commit or stash them first, then run this again.
+  >
+  > A merge is unfinished. Finish it with resolve, or undo it with abort.
+  >
+  > The update runs on main; {branch} is checked out now. Switch to main (git switch main), then run this again.
+  >
+  > Your repository's main is ahead of this folder. Pull it first (git pull), then run this again.
+  >
+  > {tag} is not newer than the release your site is on ({current}), so I do not merge it.
+  >
+  > No merge is in progress, so there is nothing to resolve or undo.
+  >
+  > The merge in progress was not started by the update. Undo it with abort and start again with merge.
+  >
+  > There is no merged update waiting for its checks. merge comes first.
+
+- **Message key.** `setup.updateTreeDirty`, `setup.updateMergeInProgress`, `setup.updateNotOnMain`, `setup.updateBehindOrigin`, `setup.updateTagNotNewer`, `setup.updateNoMergeInProgress`, `setup.updateMergeNotOurs`, `setup.updateNothingMerged`
+- **Where.** The `update.mjs` commands `merge`, `resolve`, `abort` and `after`.
+- **Cause.** An update starts only on a clean tree, on `main`, level with your own repository, and only to a newer release. `resolve` and `abort` work on a merge in progress that it started, `after` on a merged release.
+- **Check (read-only, never prints a secret).** `git status`, `git branch --show-current`, `git log --oneline -1 origin/main`.
+- **Fix.** Commit or set aside the changes, switch to `main`, pull your repository's newer state (`git pull`), then run it again. `resolve` finishes an unfinished merge, `abort` undoes it.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-4 · Exit 4 · the release's signature cannot be verified
+
+- **Symptom.**
+
+  > The SECURITY.md of the release you are on ({current}) carries no release signing key, so I cannot verify the new one. I do not merge it. Ask the publisher where the key is published.
+  >
+  > The signature of {tag} does not match the release key, so I do not merge it. Git may lack SSH signature checks (git 2.34 or newer is needed), or the tag did not come from the publisher. Do not merge it by hand either; ask the publisher.
+  >
+  > If the release key changed in between, merge the next release first: merge --tag {next}. A release that changes the key is still signed with the old one.
+
+- **Message key.** `setup.updateSignerMissing`, `setup.updateTagUnverified`, `setup.updateTagStepHint`
+- **Where.** The `update.mjs merge` command, before the merge.
+- **Cause.** Every public release is an SSH-signed tag. The update reads the key from the `SECURITY.md` of the release your site is on and merges only a tag verified with it. The key is missing, or the tag is unsigned, signed by another key, a release of another name, or git is too old to check SSH signatures (before 2.34).
+- **Check (read-only, never prints a secret).** `git --version`, and the command in `SECURITY.md`'s "Verifying a release" on the tag.
+- **Fix.** Do not merge the tag another way. With an old git, update git and run it again. If you are several releases behind and the key changed in between, step to the next release (`merge --tag <next>`): the old key still signs it. If the tag still does not verify, ask the publisher.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-5 · Exit 4 · core files are changed
+
+- **Symptom.**
+
+  > Stopped: these core files differ from the release: {files}. If I merge now your change stays, but where the release changes the same lines, its version wins. Move the change to an extension point, or say it may go ahead as it is (--core-edits keep).
+
+- **Message key.** `setup.updateCoreEditsRefused`
+- **Where.** The `update.mjs merge` command.
+- **Cause.** The core is the Studio's shared part; a core file changed from the release would be carried silently by the merge until the release changes the same lines. So the update stops here and names the files. Every `check:mag` run says the same as a warning.
+- **Check (read-only, never prints a secret).** `node scripts/check-core-edits.mjs` (one line per file).
+- **Fix.** Move the change to an extension point (`docs/extension-points.md`), commit, and run it again. To keep the change as it is, after the person's yes `merge --core-edits keep` merges; on a conflict the release's version wins.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-6 · Exit 1 · the merge did not finish
+
+- **Symptom.**
+
+  > The merge stopped on conflicts in these files: core {core}, your site {tenant}, other files of yours {own}. resolve takes the release's version of the core files and yours of the site files, but the other files of yours are resolved by hand first.
+  >
+  > These files of yours still conflict: {files}. Resolve them (git add marks each as done), then run resolve again.
+  >
+  > Git did not start the merge; nothing changed. The reason is in git's output below (an untracked file in the way, for example).
+  >
+  > Undoing the merge failed. git status shows what is left; ask for help with its output.
+  >
+  > The commit failed. Check that your git name and e-mail are set (git config user.name, user.email), then run this again.
+  >
+  > A git command failed unexpectedly. Run this again; if it stops again, ask for help with git status's output.
+
+- **Message key.** `setup.updateConflicts`, `setup.updateOwnConflictsLeft`, `setup.updateMergeFailed`, `setup.updateAbortFailed`, `setup.updateCommitFailed`, `setup.updateGitFailed`
+- **Where.** The `update.mjs` commands `merge`, `resolve` and `abort`.
+- **Cause.** The release and your change touched the same file, git did not start the merge (its output gives the reason), or a git step such as the commit failed (a missing git name or e-mail).
+- **Check (read-only, never prints a secret).** `git status` (the conflicted files), `git config user.name`, `git config user.email`.
+- **Fix.** `resolve` takes the release's version of core files and yours of your site files; Claude resolves your other files with you (`git add`), then `resolve` again. `abort` gives up.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-7 · Exit 1 · the merged release does not pass the checks
+
+- **Symptom.**
+
+  > Installing the packages (npm install) failed. The reason is in the output below; fix it and run after again.
+  >
+  > A check failed: {command}. The error is in the output below. Fix your own code, never a core file; then commit and run after again.
+  >
+  > After the checks these files changed, and I cannot tell whether to keep them: {files}. Look at them, commit or restore them, then run after again.
+
+- **Message key.** `setup.updateInstallFailed`, `setup.updateChecksFailed`, `setup.updateLeftChanges`
+- **Where.** The `update.mjs after` command.
+- **Cause.** Installing the packages, regenerating the generated files or the extension-point document, `npm run check` or the type check failed, the generated files did not settle in three rounds, or something besides the lock and the generated files changed. A common cause: your own code uses a part of the core the release changed.
+- **Check (read-only, never prints a secret).** The output the command quotes (the lines starting `  | `), and `git status`.
+- **Fix.** Fix your own code, never a core file. Commit, and run `after` again.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-8 · Exit 4 · only a checked state can be pushed, the preview first
+
+- **Symptom.**
+
+  > This state is not checked: it changed since after ran, or after has not run. Run after, then push.
+  >
+  > The preview comes before the live site: push --target preview first, look at the preview and the Studio there, then the live site.
+
+- **Message key.** `setup.updateNotChecked`, `setup.updatePreviewFirst`
+- **Where.** The `update.mjs push` command.
+- **Cause.** A push sends only the commit `after` passed, and to the live site only after the preview.
+- **Check (read-only, never prints a secret).** `git log --oneline -1`, and `checkedHead` in `.studio-setup/update.json`.
+- **Fix.** Run `after`, then `push --target preview`; the live site (`push --target production`) comes after that.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** since the first release with the `studio-update` skill
+
+### U-9 · Exit 1 · a fetch or a push failed
+
+- **Symptom.**
+
+  > Your repository refused the push because the {target} branch holds a change this folder lacks. I do not overwrite it. Look at what is there before we go on.
+  >
+  > The push ({target}) failed. Check that you are signed in to GitHub (gh auth status) and online, then run this again.
+  >
+  > Fetching from the {remote} remote failed. Check the internet connection and that git remote -v shows the right address, then run this again.
+
+- **Message key.** `setup.updatePushRejected`, `setup.updatePushFailed`, `setup.updateFetchFailed`
+- **Where.** The `update.mjs` commands `status`, `merge` and `push`.
+- **Cause.** No internet, the GitHub sign-in expired, a remote tag points elsewhere than the local one of the same name, or your repository's branch holds a commit this folder lacks (so the repository refuses the push).
+- **Check (read-only, never prints a secret).** `gh auth status`, `git remote -v`, `git log --oneline -3 origin/dev`.
+- **Fix.** Sign in again (`gh auth login`) and run it again. For a refused push, look at what is on the branch; never overwrite it.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since the first release with the `studio-update` skill
 
 ## The `studio:admin` command: content store, first admin, password
 
@@ -3994,7 +4551,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Error code.** `unknown_article`, `unknown_part`, `article_exists`, `invalid_slug`, `iras_sikertelen`
 - **Where.** Claude's Studio tools (the Studio's MCP connector) and the Studio's API routes: the code is in the reply's `error` field, next to `message` (what is wrong) and `nextStep` (what to do).
-- **Cause.** The slug (the article address's path part) is mistyped or taken, the part asked for does not exist, or the content store did not accept the write.
+- **Cause.** The slug (the article address's path part) is mistyped or taken, the part asked for does not exist, or the content store did not accept the write. The guide tool `studio_get_guide` gives the same code for a topic it does not know; the reply's `validTopics` list names the valid ones.
 - **Check (read-only, never prints a secret).** The Studio's Articles list shows the existing articles and their slugs.
 - **Fix.** Claude uses the existing slug, or picks a new one in lower case without accents. After a failed write, wait a few minutes and try again.
 - **Who.** Claude, with the editor's answer
@@ -4392,6 +4949,93 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since skill supplements
 
+### M-35 · No error message · an entry cannot be added to a rules list
+
+- **Symptom.**
+
+  Claude answers that the entry is not added to the list, and names the reason.
+
+- **Error code.** `duplikalt-bejegyzes`, `ervenytelen-lista`, `lista-olvashatatlan`, `ures-szoveg`
+- **Where.** Claude's list tool (`studio_add_rule_entry`).
+- **Cause.** The list's name is not one of the three, the entry's text is empty, the same entry is on the list already, or the list's document is missing or unreadable. Nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to show the rules and the lists (`szabalyok`).
+- **Fix.** Fix what the answer names. If the entry is on the list already, there is nothing to do. The site's operator restores a missing or unreadable list.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since writing the rules lists
+
+### M-36 · No error message · an article or a post is not saved or approved because of a named client
+
+- **Symptom.**
+
+  Claude answers that the text names a client who is not on the approved references, and did not save it.
+
+  A social post cannot be approved because it names a client.
+
+  Claude answers that the rules lists are missing or unreadable, so it saves no article.
+
+- **Error code.** `named_client`, `named_client_warning`, `rule_lists_unreadable`
+- **Where.** Claude's article tools (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_tags`) and approving a social post.
+- **Cause.** The text names a client who is on the named-clients list but not on the approved references. On a site that moved to the shared plugin this is a refusal; on a site with its own plugin it is a warning. If one of the three rules lists is missing or unreadable, a site on the shared plugin saves no article. The answer never repeats the name.
+- **Check (read-only, never prints a secret).** Ask Claude to show the rules and the lists (`szabalyok`).
+- **Fix.** If the name may be published, the site's publisher or admin adds it to the approved references (`studio_add_rule_entry`), and Claude writes the text again. If not, Claude rewrites it without the name. The site's operator restores a missing or unreadable list.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the server-side article check
+
+### M-37 · No error message · a text is not saved because of a hidden character
+
+- **Symptom.**
+
+  Claude answers that the text holds a hidden or control character, and did not save it.
+
+- **Error code.** `hidden_character`
+- **Where.** Claude's article tools and saving an image's alt text (`studio_set_image_alt`, `set_block_image`).
+- **Cause.** The text holds a zero-width, bidi or other control character. These do not show on screen, but a later model reads them, so the Studio does not save them. Nothing was written.
+- **Check (read-only, never prints a secret).** Paste the text into a plain text editor that shows hidden characters.
+- **Fix.** Ask Claude to write the text again without those characters.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the server-side article check
+
+### M-38 · No error message · auto-connect does not let a person in
+
+- **Symptom.**
+
+  Claude does not connect the Studio connector automatically and asks for the sign-in. The organisation’s connection test, the Test connection button, says: „The signed-in Claude account is not an active editor of this Studio.”, or „The requested resource is not this Studio’s MCP server.”
+
+- **Error code.** `access_denied`, `invalid_target`
+- **Where.** In a Claude Team or Enterprise organisation whose Owner turned on auto-connect, „Claude-issued”: the Studio’s token endpoint, `/api/studio/oauth/token/`.
+- **Cause.** `access_denied`: the Claude account’s address is no active editor of this Studio. For an unknown address, an invited editor who has not signed in yet, or a revoked one the Studio gives the same answer, never prints the address, and creates no editor. `invalid_target`: Claude asked for another server’s address. Every other refusal is `invalid_grant`, and its sentence names the cause, such as an untrusted issuer, a wrong audience or an expiry.
+- **Check (read-only, never prints a secret).** In the Studio’s Editors section, check whether the person’s address is listed and active. The connection test shows which step failed.
+- **Fix.** A Studio admin invites the person as an editor. After their first sign-in, auto-connect works for them too. Until then they can still connect with the ordinary sign-in, the Connect button.
+- **Who.** the Studio’s admin, with the organisation’s Claude Owner
+- **Since / fixed in.** since auto-connect
+
+### M-39 · No error message · the Connect button setup does not turn auto-connect on
+
+- **Symptom.**
+
+  The organisation’s Claude Owner clicks Connect in the Auto-connect setup and a Studio admin approves the page, but Claude shows an error and auto-connect is not turned on. Claude says: „The setup token is not valid: it has expired, was already used, or was not issued for the setup.”, or „The approver no longer administers this Studio; a Studio admin approves the setup again.”
+
+- **Error code.** `invalid_token`, `access_denied`
+- **Where.** In a Claude Team or Enterprise organisation, at the Connect button of Auto-connect, „Claude-issued”: the Studio’s setup endpoint, `/api/studio/oauth/ema-issuer/`.
+- **Cause.** `invalid_token`: the setup token expired (it lives five minutes), was already used, or was not issued for this setup; also when the approving admin was signed out or revoked since. `access_denied`: whoever approved the page is no admin any more. The Studio then writes nothing, and the list of trusted issuers stays as it was.
+- **Check (read-only, never prints a secret).** In the Studio’s Editors section, check that the approver is an active admin. The auto-connect row shows whether it is on and who changed it last.
+- **Fix.** Start the setup again in Claude with the Connect button, and have an active Studio admin approve it. A Studio admin can also type the issuer address in the Studio.
+- **Who.** the organisation’s Claude Owner, with the Studio’s admin
+- **Since / fixed in.** since the Connect button setup
+
+### M-40 · No error message · a page with a newsletter signup cannot be published
+
+- **Symptom.**
+
+  Claude says the page has a newsletter signup but the newsletter is off or not ready yet, and names what is missing. Or it says the signup has no link to the privacy notice.
+
+- **Where.** Publishing a page, going live with it and making it visible: the Studio's buttons and Claude's page tools.
+- **Cause.** A signup may reach a public page only when a visitor's address really gets to the list: the newsletter is on, its settings are complete, and the site's environment holds the STUDIO_NEWSLETTER_API_KEY key. The signup needs its own privacy link too. Saving the draft is not blocked, and nothing was written.
+- **Check (read-only, never prints a secret).** Ask Claude to read the newsletter's status: the answer names the missing setting or key.
+- **Fix.** Turn the newsletter on with the set_integration tool on the newsletter module, fill in the missing fields and put the key into the site's environment, or take the signup off the block. Then publish the page again.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the newsletter
+
 ## The Studio pane's actions (error codes)
 
 ### U-1 · No error message · a check blocks the go-live
@@ -4548,6 +5192,20 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since the invitation asks for the password
 
+### U-12 · No error message · the Studio did not accept the auto-connect setting
+
+- **Symptom.**
+
+  The Studio says the issuer URL is not right, there are too many organisations, there is no pinned public address, there is nothing to save, or that switching on and adding an organisation is done in the Studio pane, and the setting did not change.
+
+- **Error code.** `invalid_issuer`, `too_many_issuers`, `no_pinned_origin`, `nothing_to_change`, `needs_pane`
+- **Where.** The Studio's Editors section: the Auto-connect row, for an admin.
+- **Cause.** Only a Claude issuer URL is accepted (https://identity.anthropic.com/issuers/ and one identifier), at most five, and it can be switched on only when the Studio's public address is pinned. The tool called from Claude can only switch it off or take an organisation out (`needs_pane`). Nothing was written.
+- **Check (read-only, never prints a secret).** Copy the issuer URL again from the Claude organisation settings, and check that the field holds one URL per line.
+- **Fix.** Fix the URL and press Save again. Switching on and adding an organisation is done in the Auto-connect row, not from Claude. If the pinned address is missing, the operator of the site should set STUDIO_PUBLIC_ORIGIN.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since auto-connect
+
 ## Sign-in and invitation (error codes)
 
 ### J-1 · No error message · the sign-in link cannot be used
@@ -4646,6 +5304,68 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** the invited person
 - **Since / fixed in.** since invitations
 
+### J-7 · No error message · the link was valid, but the browser did not keep the sign-in
+
+- **Symptom.**
+
+  > The link was valid, but this browser did not keep the sign-in. Enter your address and the code from the mail below, or allow cookies for this site and open the link again.
+
+- **Message key.** `studio.signIn.error.session-not-kept`
+- **Error code.** `session-not-kept`
+- **Where.** The Studio's sign-in page (`/studio/belepes`): the redirect's `hiba` parameter carries the code, and the page shows a sentence for it.
+- **Cause.** The Studio redeemed the link and set the sign-in cookie, but the browser did not send it back on the next request. Common causes: the browser blocks cookies for this site, or the link opened in the built-in browser of a mail app or of Claude's preview, not where you want to sign in.
+- **Check (read-only, never prints a secret).** Check the browser's cookie setting for this site.
+- **Fix.** Enter your address and the code from the mail on the sign-in page, in the browser you want to work in. Or allow cookies and open the link again.
+- **Who.** the person signing in
+- **Since / fixed in.** since the sign-in code
+
+### J-8 · No error message · cannot sign in with the address and the code
+
+- **Symptom.**
+
+  > We cannot sign you in with this address and code. The code lasts 10 minutes and works once. If it has expired, request a new link.
+
+- **Message key.** `studio.signIn.error.invalid-code`
+- **Error code.** `invalid-code`
+- **Where.** The Studio's sign-in page (`/studio/belepes`): the redirect's `hiba` parameter carries the code, and the page shows a sentence for it.
+- **Cause.** One code covers every cause on purpose: an unknown address, revoked access, a mistyped code, one older than ten minutes, or one already used, or too many attempts. If the page told them apart, it would reveal who has access.
+- **Check (read-only, never prints a secret).** Check that you typed the code from the latest mail, with the same address the mail was sent to.
+- **Fix.** Ask for a new link on the sign-in page and type the code from the new mail. If it keeps failing, wait a few minutes.
+- **Who.** the person signing in
+- **Since / fixed in.** since the sign-in code
+
+## Updating the core and the v0.14 rename
+
+### F-1 · Exit 1 · the update merge conflicts, and git reports "deleted by them" rows
+
+- **Symptom.**
+
+  `CONFLICT (modify/delete): src/tenant/bovitmenyek.ts deleted in v0.14.0 and modified in HEAD. Version HEAD of src/tenant/bovitmenyek.ts left in tree.`
+
+  The same can come for `messages/berlo/hu.json` and the tenant layer's other files.
+
+- **Where.** In the tenant tree's clone, during the `git merge` of the core's v0.14 (or later) tag. For hosted tenants the updating walk does this by itself; it never deals with this entry.
+- **Cause.** v0.14.0 renames the tenant layer's sample files (`src/tenant/bovitmenyek.ts` → `src/tenant/extensions.ts`, `messages/berlo/` → `messages/tenant/`). Your own content stands on the old path, and the release deletes that path, so git reports a conflict: one side deleted, yours modified. The content is yours, so it stays yours; the migration carries it to the new path. The merge runs with rename detection off (`-s recursive -X no-renames`), because with detection git could quietly put the sample's content on the new path without a conflict, and your own content would drop out of the update.
+- **Check (read-only, never prints a secret).** `git status`: the conflicted paths are listed as "deleted by them", and the files on disk still hold your own content.
+- **Fix.** Run the merge with rename detection off: `git merge -s recursive -X no-renames <tag>`. On every "deleted by them" conflict keep your own file: `git add <file>`. Resolve any other conflict as usual, then finish the merge (`git commit`). Then run `npm run tenant:migrate-names`, review what it wrote (`git diff`), commit it, and run `npm run check`.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.0 (the tenant names move to English)
+
+### F-2 · Exit 1 · the gate says the tree still uses the old Hungarian tenant names
+
+- **Symptom.**
+
+  ERROR EX0 src/tenant/bovitmenyek.ts: this tree still uses the old (Hungarian) tenant names: run `npm run tenant:migrate-names`, review and commit its changes, then run this gate again
+
+  The same line comes from `npm run check`, because `check:extensions` is in that chain.
+
+- **Where.** In the tenant tree, in the output of `npm run check:extensions` or `npm run check`, after a v0.14 core release arrived.
+- **Cause.** v0.14 moved the tenant extension contract to English names: the manifest `src/tenant/extensions.ts`, the folders, the npm commands and `ownership.json` are the new ones. A file still stands at an old Hungarian path in the tree — usually your own file kept at the merge, or a tree whose migration has not run yet. The gate stops at its first, filesystem-only check on purpose, so it never checks against the new, empty sample manifest.
+- **Check (read-only, never prints a secret).** `ls src/tenant/bovitmenyek.ts src/tenant/extensions.ts`: both are there — yours on the old path, the release's empty sample on the new one.
+- **Fix.** Run `npm run tenant:migrate-names`, as the error says. Review what it wrote (`git diff`), commit it, and run the gate again. The command refuses a dirty tree: commit your state first. If you are still before the merge (F-1), run it only after that merge's steps.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.0 (the tenant names move to English)
+
 ## Going live in the Studio: the check's findings
 
 ### L-1 · Blocks go-live · no published home page
@@ -4666,7 +5386,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > Sample text (“MINTA:”) is left on a published page. The field follows the page name; seo.title, for example, is the page title search engines show. Rewrite it and publish again.
+  > Sample text (“MINTA:”) is left on a published page. The field follows the page name; seo.title, for example, is the page title search engines show. seo.title and seo.description are on the page's SEO tab: open the page under Pages and choose the SEO tab; the other fields are in the page editor, at their block. Rewrite it and publish again.
 
 - **Message key.** `studio.golive.findings.minta_lapon`
 - **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
@@ -4736,7 +5456,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > The company details still contain sample text. Fill in the named fields on the Company details tab, or ask Claude to do it. If there is no public phone number, Claude saves it empty and the site shows no phone. The tax number cannot stay empty, because a business site has to show it.
+  > The company details still contain sample text. Fill in the named fields on the Company details tab, or ask Claude to do it. If there is no public phone number, Claude saves it empty and the site shows no phone. The tax number is needed only for a company or business, not for a private person or a site with none.
 
 - **Message key.** `studio.golive.findings.minta_cegadatban`
 - **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
@@ -4789,3 +5509,17 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** Write a short description on the Company details tab, or ask Claude to.
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
+
+### L-11 · Advice · a Contact menu entry beside the header's Contact button (advice)
+
+- **Symptom.**
+
+  > A top-level menu entry leads to the Contact page or the contact section. If the header also has a Contact button, Contact shows twice. Take the entry out on the Menu tab, or ask Claude to do it.
+
+- **Message key.** `studio.golive.findings.contact_twice_in_menu`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A top-level menu entry leads to the Contact page (or a section of it) or to the home page's contact section. The header's Contact button leads there too, so Contact shows twice. It does not stop go-live.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Take the entry off the top level on the Menu tab, or ask Claude to. The finding names the menu file and the entry's address.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.1

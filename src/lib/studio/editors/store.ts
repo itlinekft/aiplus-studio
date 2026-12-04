@@ -26,7 +26,7 @@
 import { ContentStoreConflictError, type ContentStore, type ContentVersion } from '../../content-store/contract.ts';
 import { EDITORS_KEY } from '../content-scope.ts';
 import { STUDIO_UI_LANGS, type StudioUiLang } from '../ui-lang.ts';
-import type { Editor, EditorRole, EditorStatus, EditorKind } from '../types.ts';
+import type { Editor, EditorRole, EditorStatus, EditorKind, EmaSeenEntry } from '../types.ts';
 
 /** A dokumentum alakja. A `schema` azért van, hogy a következő alak ne némán törjön. */
 export type EditorsDoc = {
@@ -58,6 +58,10 @@ const STATUSES: readonly EditorStatus[] = ['invited', 'active', 'revoked'];
 const KINDS: readonly EditorKind[] = ['human', 'machine'];
 
 /** ISO 8601 időpont, kötelező időzónával (`Z` vagy `±hh:mm`) — a felállító `toISOString()`-et ír. */
+/** `studio-auto-connect` D5: the replay ledger's bounds. A longer `jti` is refused by the grant before it is written. */
+export const EMA_SEEN_MAX = 16;
+export const EMA_JTI_MAX_LENGTH = 256;
+
 const ISO_IDOPONT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
@@ -161,6 +165,40 @@ export function parseEditorsDoc(bytes: Uint8Array): EditorsDoc {
       lang.uiLang = r.uiLang as StudioUiLang;
     }
 
+    // `studio-sign-in-code` D4: optional; a present value must be a non-negative integer. Kept, so a write by any
+    // other path does not reset it (a reset would revive a used code for the rest of its lifetime).
+    const kod: { signInCodeUses?: number } = {};
+    if ('signInCodeUses' in r) {
+      const v = r.signInCodeUses;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+        throw new EditorStoreInvalidError(`${at('signInCodeUses')} must be a non-negative integer`);
+      }
+      kod.signInCodeUses = v;
+    }
+
+    // `studio-auto-connect` D5: optional; a present ledger must be at most 16 `{jti, exp}` entries. Kept, so a write by
+    // any other path (a role change, an invitation) does not reset it: a reset would let a used assertion in again.
+    const ema: { emaSeen?: readonly EmaSeenEntry[] } = {};
+    if ('emaSeen' in r) {
+      const v = r.emaSeen;
+      if (!Array.isArray(v) || v.length > EMA_SEEN_MAX) {
+        throw new EditorStoreInvalidError(`${at('emaSeen')} must be a list of at most ${EMA_SEEN_MAX} entries`);
+      }
+      ema.emaSeen = v.map((x, j): EmaSeenEntry => {
+        const ok =
+          typeof x === 'object' && x !== null && !Array.isArray(x) &&
+          Object.keys(x).sort().join(',') === 'exp,jti' &&
+          typeof (x as Record<string, unknown>).jti === 'string' &&
+          ((x as Record<string, unknown>).jti as string).length > 0 &&
+          ((x as Record<string, unknown>).jti as string).length <= EMA_JTI_MAX_LENGTH &&
+          Number.isSafeInteger((x as Record<string, unknown>).exp);
+        // The value is not quoted: an assertion id is no secret, but the error names the shape, not the content.
+        if (!ok) throw new EditorStoreInvalidError(`${at('emaSeen')} entry ${j} must be {jti: text, exp: integer}`);
+        const e = x as { jti: string; exp: number };
+        return { jti: e.jti, exp: e.exp };
+      });
+    }
+
     return {
       id: r.id,
       kind: r.kind as EditorKind,
@@ -176,6 +214,8 @@ export function parseEditorsDoc(bytes: Uint8Array): EditorsDoc {
       ...jelszo,
       ...meghivo,
       ...lang,
+      ...kod,
+      ...ema,
     };
   });
 
@@ -196,7 +236,18 @@ export type EditorStore = {
    * ⚠ Ütközésnél FRISS olvasással újrapróbál — korlátozott számban. A `mutate` függvénye
    * ezért TISZTA kell legyen: mellékhatás nélkül, mert többször is lefuthat.
    */
-  mutate(message: string, fn: (editors: readonly Editor[]) => readonly Editor[]): Promise<ContentVersion>;
+  mutate(message: string, fn: (editors: readonly Editor[]) => readonly Editor[], options?: MutateOptions): Promise<ContentVersion>;
+};
+
+/**
+ * A writer's own conflict budget (`studio-auto-connect` D5): the token exchange writes on every sign-in, so a team
+ * starting its day contends on one anchor. Absent: the default three attempts, no pause.
+ */
+export type MutateOptions = {
+  /** Attempts in all, at least 1. */
+  readonly maxAttempts?: number;
+  /** A random pause between attempts, in ms, `[min, max]`. */
+  readonly pauseMs?: readonly [number, number];
 };
 
 /**
@@ -224,10 +275,15 @@ export function createEditorStore(store: ContentStore, key: string = EDITORS_KEY
       return doc.editors.find((e) => e.id === id) ?? null;
     },
 
-    async mutate(message, fn) {
+    async mutate(message, fn, options) {
       let lastConflict: ContentStoreConflictError | null = null;
+      const attempts = Math.max(1, Math.floor(options?.maxAttempts ?? MAX_RETRIES));
 
-      for (let attempt = 1; attempt <= MAX_RETRIES; attempt += 1) {
+      for (let attempt = 1; attempt <= attempts; attempt += 1) {
+        if (attempt > 1 && options?.pauseMs !== undefined) {
+          const [min, max] = options.pauseMs;
+          await new Promise((resolve) => setTimeout(resolve, min + Math.random() * Math.max(0, max - min)));
+        }
         const { doc, version } = await readDoc();
         const next: EditorsDoc = { schema: 1, editors: fn(doc.editors) };
 

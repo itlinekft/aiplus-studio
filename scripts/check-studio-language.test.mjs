@@ -101,10 +101,10 @@ test('a tenant tree: the tenant catalogue\'s own keys and the tenant layer never
     }
     cpSync(join(ROOT, 'src/app'), join(tree, 'src/app'), { recursive: true });
     // The tenant's own catalogue keys (Hungarian only) and a Hungarian tenant-layer component.
-    const berloHu = JSON.parse(readFileSync(join(tree, 'messages/berlo/hu.json'), 'utf8'));
+    const berloHu = JSON.parse(readFileSync(join(tree, 'messages/tenant/hu.json'), 'utf8'));
     berloHu.sajatNevter = { csakMagyar: 'Csak a bérlőé' };
     berloHu.studio = { tabs: { menu: 'Navigáció' } };
-    writeFileSync(join(tree, 'messages/berlo/hu.json'), JSON.stringify(berloHu));
+    writeFileSync(join(tree, 'messages/tenant/hu.json'), JSON.stringify(berloHu));
     mkdirSync(join(tree, 'src/tenant/layout'), { recursive: true });
     writeFileSync(join(tree, 'src/tenant/layout/Fejlec.tsx'), 'export const F = () => <p>Üdvözöljük</p>;\n');
     const r = run(tree);
@@ -178,19 +178,19 @@ test('SL5 in a tenant tree: run and --overrides fail on a broken mcp.* override'
     }
     cpSync(join(ROOT, 'src/app'), join(tree, 'src/app'), { recursive: true });
     assert.equal(run(tree, { overridesOnly: true }).code, 0);
-    const berloEn = JSON.parse(readFileSync(join(tree, 'messages/berlo/en.json'), 'utf8'));
+    const berloEn = JSON.parse(readFileSync(join(tree, 'messages/tenant/en.json'), 'utf8'));
     berloEn.mcp = { instructions: 'Broken {' };
-    writeFileSync(join(tree, 'messages/berlo/en.json'), JSON.stringify(berloEn));
+    writeFileSync(join(tree, 'messages/tenant/en.json'), JSON.stringify(berloEn));
     const o = run(tree, { overridesOnly: true });
     assert.equal(o.code, 1);
     assert.match(o.lines.join('\n'), /ERROR SL5 mcp\.instructions: .*\(en: INVALID_MESSAGE\)/);
     assert.equal(run(tree).code, 1);
     // A replaced door subtree in the tenant's hu catalogue fails the gate too (7.1).
     berloEn.mcp = {};
-    writeFileSync(join(tree, 'messages/berlo/en.json'), JSON.stringify(berloEn));
-    const berloHu = JSON.parse(readFileSync(join(tree, 'messages/berlo/hu.json'), 'utf8'));
+    writeFileSync(join(tree, 'messages/tenant/en.json'), JSON.stringify(berloEn));
+    const berloHu = JSON.parse(readFileSync(join(tree, 'messages/tenant/hu.json'), 'utf8'));
     berloHu.studio = { ...(berloHu.studio ?? {}), door: 'x' };
-    writeFileSync(join(tree, 'messages/berlo/hu.json'), JSON.stringify(berloHu));
+    writeFileSync(join(tree, 'messages/tenant/hu.json'), JSON.stringify(berloHu));
     const d = run(tree, { overridesOnly: true });
     assert.equal(d.code, 1);
     assert.match(d.lines.join('\n'), /ERROR SL5 studio\.door: the tenant override is not an object.*\(hu\)/);

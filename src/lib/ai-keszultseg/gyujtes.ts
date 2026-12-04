@@ -14,6 +14,7 @@
  */
 import type { ContentStore } from '../content-store/contract.ts';
 import { isPublished, type PageDocument } from '../blocks/block-model.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 import { PAGES_ARCHIVE_PREFIX, PAGES_PREFIX, publicPathOf } from '../blocks/document-key.ts';
 import { isArticlePublished, type ArticleDocument } from '../cms/article-document.ts';
 import { validateNavDocument, type NavDocument } from '../nav/nav-model.ts';
@@ -48,6 +49,16 @@ export type GyujtesOpciok = {
 function json<T>(bytes: Uint8Array, kulcs: string): T | null {
   try {
     return JSON.parse(dec.decode(bytes)) as T;
+  } catch (err) {
+    console.warn(`${CIMKE} WARNING ${kulcs}: nem olvasható JSON (${err instanceof Error ? err.name : 'hiba'})`);
+    return null;
+  }
+}
+
+/** A stored page document through the one parse helper (the legacy tenant names arrive mapped). */
+function jsonPage(bytes: Uint8Array, kulcs: string): PageDocument | null {
+  try {
+    return parsePageDocument(bytes);
   } catch (err) {
     console.warn(`${CIMKE} WARNING ${kulcs}: nem olvasható JSON (${err instanceof Error ? err.name : 'hiba'})`);
     return null;
@@ -90,7 +101,7 @@ export async function aiBemenetGyujt(store: ContentStore, o: GyujtesOpciok): Pro
     tar.add(ut);
     if (!o.nyelvek.includes(m[2])) continue;
     const raw = await store.read(k);
-    const doc = raw === null ? null : json<PageDocument>(raw.bytes, k);
+    const doc = raw === null ? null : jsonPage(raw.bytes, k);
     if (doc === null) continue;
     let lathato = false;
     try {

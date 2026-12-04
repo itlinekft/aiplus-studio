@@ -33,6 +33,13 @@ import { signPayload, verifyPayload } from './session.ts';
 import type { Editor } from './types.ts';
 
 export const AUTH_CODE_TTL_SECONDS = 60;
+/**
+ * The express admin setup's scope (`studio-auto-connect` D8): it lets Claude turn auto-connect on and set the trusted
+ * issuer, once. A code carries it only when a Studio admin approved the setup consent for Claude's client.
+ */
+export const EMA_SETUP_SCOPE = 'ema_issuer:manage';
+/** The setup token's lifetime (D0): five minutes, used once at the setup endpoint. */
+export const SETUP_TOKEN_TTL_SECONDS = 300;
 export const ACCESS_TOKEN_TTL_SECONDS = 3600;
 /** 30 nap az UTOLSÓ használattól — minden frissítés új ablakot nyit. */
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 86400;
@@ -48,6 +55,11 @@ export type AuthorizationRequest = {
   readonly codeChallenge: string;
   /** ⚠ Csak `S256`. A `plain` elutasítva. */
   readonly codeChallengeMethod: string;
+  /**
+   * The setup scope (D8), set only by the consent POST after it recomputed the grant on the server (client, redirect
+   * URI, requested scope, the approver's capability). Any other value is refused.
+   */
+  readonly scope?: typeof EMA_SETUP_SCOPE;
 };
 
 export type AccessTokenClaims = {
@@ -62,12 +74,35 @@ export type TokenPair = {
   readonly refreshToken: string;
 };
 
+/** What a code exchange yields (D0): the ordinary pair, or, for a setup code, a setup token and nothing else. */
+export type CodeGrant =
+  | { readonly kind: 'tokens'; readonly pair: TokenPair }
+  | {
+      readonly kind: 'setup';
+      readonly setupToken: string;
+      readonly editorId: string;
+      readonly clientId: string;
+      readonly redirectUri: string;
+      /** A hash of the code: two exchanges of one code within its minute yield one usable setup token. */
+      readonly jti: string;
+      readonly expiresAt: number;
+    };
+
+/** The setup token's claims, as `verifySetupToken` returns them. */
+export type SetupTokenClaims = {
+  readonly editorId: string;
+  readonly tokenVersion: number;
+  readonly clientId: string;
+  readonly jti: string;
+  readonly expiresAt: number;
+};
+
 /** A refresh-ellenőrzéshez elég ennyi a szerkesztőből — a tár a hívónál marad. */
 export type RefreshEditorLookup = (editorId: string) => Promise<Pick<Editor, 'status' | 'tokenVersion'> | null>;
 
 export class OAuthError extends Error {
   /** ⚠ Az OAuth-szabvány hibakódjai — a kliens ezekre tud reagálni. */
-  readonly code: 'invalid_request' | 'invalid_grant' | 'unsupported_challenge_method';
+  readonly code: 'invalid_request' | 'invalid_grant' | 'unsupported_challenge_method' | 'invalid_target' | 'access_denied';
   /**
    * A refusal OKA, naplóba szánt rövid kód (`expired`, `revoked`, …). ⚠ A kliens NEM kapja
    * meg: neki egyetlen rögzített üzenet jár, mert az ok a támadónak információ.
@@ -96,6 +131,14 @@ function b64urlBytes(bytes: Uint8Array): string {
   let binary = '';
   for (const b of bytes) binary += String.fromCharCode(b);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * The access token, one hour, bound to the editor's `tokenVersion`. The JWT bearer grant (`oauth-ema.ts`,
+ * `studio-auto-connect` D7) issues exactly this token, so the MCP server and `verifyAccessToken` see no difference.
+ */
+export function issueAccessToken(editorId: string, tokenVersion: number, secret: string, now: Date = new Date()): Promise<string> {
+  return signAccessToken(editorId, tokenVersion, secret, now);
 }
 
 function signAccessToken(editorId: string, tokenVersion: number, secret: string, now: Date): Promise<string> {
@@ -156,6 +199,7 @@ export async function issueAuthorizationCode(
     );
   }
   if (request.codeChallenge === '') throw new OAuthError('invalid_request', 'missing code_challenge');
+  if (request.scope !== undefined && request.scope !== EMA_SETUP_SCOPE) throw new OAuthError('invalid_request', 'unknown scope');
 
   return signPayload(
     {
@@ -165,6 +209,7 @@ export async function issueAuthorizationCode(
       clientId: request.clientId,
       redirectUri: request.redirectUri,
       codeChallenge: request.codeChallenge,
+      ...(request.scope === EMA_SETUP_SCOPE ? { scope: EMA_SETUP_SCOPE } : {}),
       expiresAt: Math.floor(now.getTime() / 1000) + AUTH_CODE_TTL_SECONDS,
     },
     secret,
@@ -176,6 +221,9 @@ export async function issueAuthorizationCode(
  *
  * Dob `OAuthError`-t, ha a kód érvénytelen, lejárt, más kliensé, más redirect URI-ra szól,
  * vagy a `code_verifier` nem illik a challenge-hez.
+ *
+ * ⚠ A setup code (D8) is refused here: this function never yields an access token for one. The token route uses
+ * `redeemAuthorizationCode`, which tells the two kinds apart.
  */
 export async function exchangeAuthorizationCode(
   code: string,
@@ -183,6 +231,22 @@ export async function exchangeAuthorizationCode(
   secret: string,
   now: Date = new Date(),
 ): Promise<TokenPair> {
+  const grant = await redeemAuthorizationCode(code, presented, secret, now);
+  if (grant.kind !== 'tokens') throw new OAuthError('invalid_grant', 'a setup code yields no access token', 'setup_code');
+  return grant.pair;
+}
+
+/**
+ * The code exchange (D0): the same checks for every code (signature, purpose, expiry, client, redirect URI, PKCE), then
+ * by the code's scope either the ordinary access and refresh tokens, or, for a setup code, ONLY a five-minute
+ * `oauth-ema-setup` token: never an access token, never a refresh token.
+ */
+export async function redeemAuthorizationCode(
+  code: string,
+  presented: { clientId: string; redirectUri: string; codeVerifier: string },
+  secret: string,
+  now: Date = new Date(),
+): Promise<CodeGrant> {
   if (!VERIFIER_RE.test(presented.codeVerifier)) {
     throw new OAuthError('invalid_request', 'the code_verifier shape is invalid (RFC 7636: 43–128 characters)');
   }
@@ -209,13 +273,28 @@ export async function exchangeAuthorizationCode(
     throw new OAuthError('invalid_grant', 'incomplete authorization code');
   }
 
-  return {
-    accessToken: await signAccessToken(c.editorId, c.tokenVersion, secret, now),
-    refreshToken: await issueRefreshToken(
-      { editorId: c.editorId, tokenVersion: c.tokenVersion, clientId: presented.clientId, redirectUri: presented.redirectUri },
+  if (c.scope !== undefined) {
+    if (c.scope !== EMA_SETUP_SCOPE) throw new OAuthError('invalid_grant', 'unknown scope on the code');
+    const issuedAt = Math.floor(now.getTime() / 1000);
+    const jti = `setup-${b64urlBytes(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', encoder.encode(code))))}`;
+    const expiresAt = issuedAt + SETUP_TOKEN_TTL_SECONDS;
+    const setupToken = await signPayload(
+      { purpose: 'oauth-ema-setup', editorId: c.editorId, tokenVersion: c.tokenVersion, clientId: presented.clientId, jti, scope: EMA_SETUP_SCOPE, expiresAt },
       secret,
-      now,
-    ),
+    );
+    return { kind: 'setup', setupToken, editorId: c.editorId, clientId: presented.clientId, redirectUri: presented.redirectUri, jti, expiresAt };
+  }
+
+  return {
+    kind: 'tokens',
+    pair: {
+      accessToken: await signAccessToken(c.editorId, c.tokenVersion, secret, now),
+      refreshToken: await issueRefreshToken(
+        { editorId: c.editorId, tokenVersion: c.tokenVersion, clientId: presented.clientId, redirectUri: presented.redirectUri },
+        secret,
+        now,
+      ),
+    },
   };
 }
 
@@ -292,4 +371,25 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
   if (typeof c.expiresAt !== 'number' || !Number.isFinite(c.expiresAt)) return null;
 
   return { editorId: c.editorId, tokenVersion: c.tokenVersion, expiresAt: c.expiresAt };
+}
+
+/**
+ * The setup token's check (D0), used ONLY by the setup endpoint. `null` for anything else: another purpose (an access,
+ * refresh or code token), another scope, a broken shape, or an expired token. Unlike `verifyAccessToken`, the expiry is
+ * checked here: the setup endpoint has no other place that decides on time.
+ */
+export async function verifySetupToken(token: string, secret: string, now: Date = new Date()): Promise<SetupTokenClaims | null> {
+  const parsed = await verifyPayload(token, secret);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  const c = parsed as Record<string, unknown>;
+
+  if (c.purpose !== 'oauth-ema-setup') return null;
+  if (c.scope !== EMA_SETUP_SCOPE) return null;
+  if (typeof c.editorId !== 'string' || c.editorId === '') return null;
+  if (typeof c.tokenVersion !== 'number' || !Number.isInteger(c.tokenVersion)) return null;
+  if (typeof c.clientId !== 'string' || c.clientId === '') return null;
+  if (typeof c.jti !== 'string' || c.jti === '') return null;
+  if (typeof c.expiresAt !== 'number' || !Number.isFinite(c.expiresAt) || c.expiresAt * 1000 <= now.getTime()) return null;
+
+  return { editorId: c.editorId, tokenVersion: c.tokenVersion, clientId: c.clientId, jti: c.jti, expiresAt: c.expiresAt };
 }

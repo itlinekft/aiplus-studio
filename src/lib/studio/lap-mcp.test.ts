@@ -4,10 +4,10 @@ import { test } from 'node:test';
 
 import { ajtoOpciokbol } from './lap-letrehozas.ts';
 import { createPageKeres, createPageTemplateValasz, createPageValasz } from './lap-mcp.ts';
+import { studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 // SELFTEST — `page-read-create` 5.1–5.2.
 
-const ROUTE = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
 const ACTIONS = readFileSync(new URL('../../app/[locale]/(studio)/studio/actions.ts', import.meta.url), 'utf8');
 
 test('LAPMCP-KERES a create_page alapból üres szöveggel ÉS menü-tervvel kér; az MCP és az ajtó ugyanarra a kérésre képez', () => {
@@ -48,13 +48,7 @@ test('LAPMCP-VALASZ a siker kimondja: nem publikált, nem élő, SEO hiányzik; 
 });
 
 test('LAPMCP-REG a lap-toolok regisztrálva; az írók a KÖZÖS sorosítón (`iroValasz`) mennek ki, az olvasó nem ír', () => {
-  const HIVAS = `server.register${'Tool('}`;
-  const szakasz = (nev: string) => {
-    const k = ROUTE.indexOf(`${HIVAS}\n      '${nev}'`);
-    assert.ok(k > 0, `${nev} nincs regisztrálva`);
-    const v = ROUTE.indexOf(HIVAS, k + 10);
-    return ROUTE.slice(k, v === -1 ? undefined : v);
-  };
+  const szakasz = (nev: string) => studioToolSource(nev);
   assert.ok(szakasz('create_page').includes('iroValasz({ lap: { ...createPageValasz('));
   assert.ok(szakasz('create_page').includes('letrehozLapot('));
   assert.ok(szakasz('create_language_variant').includes('iroValasz({ lap: { ...createLanguageVariantValasz('));

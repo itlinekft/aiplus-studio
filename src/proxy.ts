@@ -55,7 +55,9 @@ function mountedHost(request: Request, url: URL, d: Exclude<HosztDontes, { kind:
 export default function proxy(request: Request): Response | ReturnType<typeof intl> {
   const url = new URL(request.url);
   // Order: host decision, then the slash-less MCP/OAuth rewrite (mcp-url-no-redirect D1), then the slash redirect.
-  const step = proxyPathStep(hosztNev(request.headers.get('host'), url), url.pathname, request.headers.has('x-nextjs-data'), hosztok);
+  // The probe lets an MCP client given a pasted Studio address (`/studio/belepes`) reach the MCP route.
+  const probe = { method: request.method, accept: request.headers.get('accept') };
+  const step = proxyPathStep(hosztNev(request.headers.get('host'), url), url.pathname, request.headers.has('x-nextjs-data'), hosztok, probe);
   if (step.kind === 'mounted') return mountedHost(request, url, step.decision);
   // An MCP client may not re-send a POST after a 308: the slash-less endpoint is served by the slashed route.
   if (step.kind === 'rewrite') return NextResponse.rewrite(new URL(`${step.to}${url.search}`, url));

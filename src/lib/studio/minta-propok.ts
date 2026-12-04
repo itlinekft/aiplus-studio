@@ -19,7 +19,10 @@
  */
 import type { PageDocument } from '../blocks/block-model.ts';
 import { isKitRenderer, KIT_BLOCK_SAMPLES } from '../blocks/kit-samples.ts';
-import type { BerloBlokkTipus } from '../tenant-szerzodes.ts';
+import { LEGACY_TENANT_PREFIX, TENANT_PREFIX } from '../blocks/tenant-names.ts';
+import type { TenantBlockType } from '../tenant-szerzodes.ts';
+
+const mapTenantToLegacy = (t: string): string => (t.startsWith(TENANT_PREFIX) ? `${LEGACY_TENANT_PREFIX}${t.slice(TENANT_PREFIX.length)}` : t);
 
 export type MintaPropok = Readonly<Record<string, Record<string, unknown>>>;
 
@@ -47,15 +50,28 @@ export function gyujtMintaPropokat(dokumentumok: readonly PageDocument[]): Minta
  */
 export function withKitSamples(
   collected: MintaPropok,
-  declared: readonly Pick<BerloBlokkTipus, 'tipus' | 'renderelo'>[],
+  declared: readonly Pick<TenantBlockType, 'type' | 'renderer'>[],
 ): MintaPropok {
   const extra: Record<string, Record<string, unknown>> = {};
   for (const t of declared) {
-    if (collected[t.tipus] !== undefined || extra[t.tipus] !== undefined) continue;
-    // own keys only: a declared name such as `constructor` must not reach the prototype
-    const sample = Object.hasOwn(KIT_BLOCK_SAMPLES, t.tipus) ? KIT_BLOCK_SAMPLES[t.tipus] : undefined;
-    if (sample === undefined || !isKitRenderer(t.renderelo)) continue;
-    extra[t.tipus] = structuredClone(sample) as Record<string, unknown>;
+    if (!isKitRenderer(t.renderer) || extra[t.type] !== undefined) continue;
+    const have = collected[t.type];
+    // a kit-rendered picture block carries the map slot (`embed`), so the person can add a map alone. An
+    // instance on the site still wins, except that it gains the empty slot when it has none; an old kit copy ignores it.
+    if (have !== undefined) {
+      if (isPictureType(t.type) && !Object.hasOwn(have, 'embed')) extra[t.type] = { ...have, embed: '' };
+      continue;
+    }
+    // own keys only: a declared name such as `constructor` must not reach the prototype. The kit table is keyed by the
+    // kit's own type names, which carry the `berlo-` spelling until the design service emits `tenant-` (read both).
+    const key = [t.type, mapTenantToLegacy(t.type)].find((k) => Object.hasOwn(KIT_BLOCK_SAMPLES, k));
+    const sample = key === undefined ? undefined : KIT_BLOCK_SAMPLES[key];
+    if (sample === undefined) continue;
+    const clone = structuredClone(sample) as Record<string, unknown>;
+    extra[t.type] = isPictureType(t.type) ? { ...clone, embed: '' } : clone;
   }
   return Object.keys(extra).length === 0 ? collected : { ...collected, ...extra };
 }
+
+/** The kit's picture block, under either spelling of its type name. */
+const isPictureType = (type: string): boolean => type === 'tenant-image' || type === 'berlo-image';

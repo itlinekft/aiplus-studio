@@ -106,8 +106,8 @@ test('3.5 az `allow`-ELTÉRÉS DOB, és megnevezi a fölös/hiányzó típust', 
 });
 
 test('7.2 bérlő-típus eltérés: a téma listája az irányadó, a mag-típus eltérése továbbra is dob', () => {
-  const doc = { ...validDoc(), allow: [...validDoc().allow, 'berlo-regi'] } as never as Parameters<typeof allowIgazitas>[0];
-  const tema = [...validDoc().allow, 'berlo-nyito', 'berlo-projektek'];
+  const doc = { ...validDoc(), allow: [...validDoc().allow, 'tenant-regi'] } as never as Parameters<typeof allowIgazitas>[0];
+  const tema = [...validDoc().allow, 'tenant-nyito', 'tenant-projektek'];
   // The published page carries the old theme's tenant type; the preview's theme has two other ones.
   const igazitott = allowIgazitas(doc, 'megoldasok/proba', 'hu', tema);
   assert.deepEqual([...igazitott.allow].sort(), [...tema].sort());
@@ -264,8 +264,8 @@ test('1.3 a NYILVÁNOS út draftos lapon 0 `pages-draft/` olvasást indít (AC-3
 
 test('HP-01 a hidden page is not validated on the public path; the editor path and a published page still throw', async () => {
   // the design installer's hidden copy on a site being built: block types only the unreleased design knows
-  const hidden = { ...validDoc(), path: 'rejtett', publishAt: null, blocks: [{ id: 'a', type: 'berlo-ismeretlen', props: {} }] };
-  const published = { ...validDoc(), path: 'kint', blocks: [{ id: 'a', type: 'berlo-ismeretlen', props: {} }] };
+  const hidden = { ...validDoc(), path: 'rejtett', publishAt: null, blocks: [{ id: 'a', type: 'tenant-ismeretlen', props: {} }] };
+  const published = { ...validDoc(), path: 'kint', blocks: [{ id: 'a', type: 'tenant-ismeretlen', props: {} }] };
   await storeWith({
     [documentKey('rejtett', 'hu')]: JSON.stringify(hidden),
     [documentKey('kint', 'hu')]: JSON.stringify(published),
@@ -273,10 +273,10 @@ test('HP-01 a hidden page is not validated on the public path; the editor path a
   });
   assert.equal(await readPublishedDocument('rejtett', 'hu'), null);
   assert.equal(await isUnpublishedDocument('rejtett', 'hu'), true);
-  await assert.rejects(readDocument('rejtett', 'hu'), /berlo-ismeretlen/);
-  await assert.rejects(readPublishedDocument('kint', 'hu'), /berlo-ismeretlen/);
-  await assert.rejects(isUnpublishedDocument('kint', 'hu'), /berlo-ismeretlen/);
-  await assert.rejects(readPublishedPagePaths('hu'), /berlo-ismeretlen/);
+  await assert.rejects(readDocument('rejtett', 'hu'), /tenant-ismeretlen/);
+  await assert.rejects(readPublishedDocument('kint', 'hu'), /tenant-ismeretlen/);
+  await assert.rejects(isUnpublishedDocument('kint', 'hu'), /tenant-ismeretlen/);
+  await assert.rejects(readPublishedPagePaths('hu'), /tenant-ismeretlen/);
   await storeWith({
     [documentKey('rejtett', 'hu')]: JSON.stringify(hidden),
     [documentKey('megoldasok/proba', 'hu')]: JSON.stringify(validDoc()),

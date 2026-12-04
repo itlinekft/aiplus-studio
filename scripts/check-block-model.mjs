@@ -194,13 +194,16 @@ if (files === null || files.length === 0) {
 const { validatePage } = await import(join(ROOT, 'src', 'lib', 'blocks', 'block-model.ts'));
 // A mag + a bérlő-saját típusai (`hosted-tenants` 5.4a): a bérlő lapjain állhat bérlő-blokk.
 const { osszesBlokkTipus } = await import(join(ROOT, 'src', 'lib', 'blocks', 'berlo-tipusok.ts'));
+// The one parse helper of the read path (english-public-names D4): a stored pre-v0.14 `berlo-` name reads as `tenant-`,
+// so a content mirror synced from a store that still holds the old names checks as the site renders it.
+const { parsePageDocument } = await import(join(ROOT, 'src', 'lib', 'blocks', 'parse-page.ts'));
 
 let broken = 0;
 for (const file of files) {
   const where = relative(ROOT, file);
   let doc;
   try {
-    doc = JSON.parse(await readFile(file, 'utf8'));
+    doc = parsePageDocument(await readFile(file, 'utf8'));
   } catch (e) {
     error(`${where}: nem értelmezhető JSON — ${e.message}`);
     broken += 1;
@@ -246,7 +249,7 @@ if (broken > 0) {
     }
     const [, page, locale] = m;
     if (!byPage.has(page)) byPage.set(page, new Map());
-    byPage.get(page).set(locale, JSON.parse(readFileSync(file, 'utf8')));
+    byPage.get(page).set(locale, parsePageDocument(readFileSync(file, 'utf8')));
   }
 
   let mismatches = 0;

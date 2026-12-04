@@ -323,11 +323,47 @@ test('KT-01 a top-level entry on the contact page warns that Contact would show 
     for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify({ entries: [{ href: LATHATO, label: l === 'hu' ? 'Próba' : 'Trial', order: 1 }] }));
     const kapcsolat = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: null, href: '/kapcsolat', label: { hu: 'Kapcsolat', en: 'Contact' } }]);
     assert.ok(kapcsolat.ok, JSON.stringify(kapcsolat));
-    if (kapcsolat.ok) assert.match(kapcsolat.figyelmeztetes, /már van egy Kapcsolat gomb/);
+    if (kapcsolat.ok) assert.match(kapcsolat.figyelmeztetes, /Kapcsolat kétszer látszik/);
     const masik = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'Próba 2', en: 'Trial 2' } }]);
-    assert.ok(masik.ok && !/Kapcsolat gomb/.test(masik.figyelmeztetes), JSON.stringify(masik));
+    assert.ok(masik.ok && !/Kapcsolat kétszer/.test(masik.figyelmeztetes), JSON.stringify(masik));
     const en = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: null, href: '/kapcsolat', label: { hu: 'Kapcsolat', en: 'Contact' } }], new Date(), 'en');
-    assert.ok(en.ok && /Contact would show twice/.test(en.figyelmeztetes), JSON.stringify(en));
+    assert.ok(en.ok && /Contact then shows twice/.test(en.figyelmeztetes), JSON.stringify(en));
+  } finally {
+    k.takarit();
+  }
+});
+
+test('KT-02 a fragment, a move to the top, a rename and a duplicate the menu already has are all named', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, 'pages', `kapcsolat.${l}.json`), JSON.stringify({ path: 'kapcsolat', blocks: [] }));
+    const tiszta = (l: string) => ({
+      entries: [
+        { href: LATHATO, label: l === 'hu' ? 'Próba' : 'Trial', order: 1 },
+        { href: '/rolunk', label: l === 'hu' ? 'Rólunk' : 'About', order: 2 },
+        { href: '/kapcsolat', label: l === 'hu' ? 'Kapcsolat' : 'Contact', parent: '/rolunk', order: 1 },
+      ],
+    });
+    for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify(tiszta(l)));
+    // A fragment on the contact page, inserted at the top.
+    const fragment = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: null, href: '/kapcsolat#lablec', label: { hu: 'Elérhetőség', en: 'Reach us' } }]);
+    assert.ok(fragment.ok && /Kapcsolat kétszer/.test(fragment.figyelmeztetes) && fragment.figyelmeztetes.includes('(/kapcsolat#lablec)'), JSON.stringify(fragment));
+    // The sub-menu entry moved to the top.
+    const mozgat = await menuElokeszites(k.store, [{ fajta: 'mozgat', cel: '/kapcsolat', szulo: null }]);
+    assert.ok(mozgat.ok && /Kapcsolat kétszer/.test(mozgat.figyelmeztetes), JSON.stringify(mozgat));
+    // Untouched, it stays quiet: a sub-menu entry is not in the bar.
+    const csend = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'Próba 2', en: 'Trial 2' } }]);
+    assert.ok(csend.ok && !/Kapcsolat kétszer/.test(csend.figyelmeztetes), JSON.stringify(csend));
+    // A duplicate the menu already has is named in a plan about something else, and on a rename of it.
+    for (const l of ['hu', 'en']) {
+      const d = tiszta(l);
+      d.entries[2] = { href: '/kapcsolat', label: l === 'hu' ? 'Kapcsolat' : 'Contact', order: 3 } as (typeof d.entries)[number];
+      writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify(d));
+    }
+    const mas = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'Próba 3', en: 'Trial 3' } }]);
+    assert.ok(mas.ok && mas.figyelmeztetes.includes('„Kapcsolat" (/kapcsolat)'), JSON.stringify(mas));
+    const atnevez = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: '/kapcsolat', label: { hu: 'Írj nekünk', en: 'Write to us' } }]);
+    assert.ok(atnevez.ok && atnevez.figyelmeztetes.includes('„Írj nekünk" (/kapcsolat)'), JSON.stringify(atnevez));
   } finally {
     k.takarit();
   }

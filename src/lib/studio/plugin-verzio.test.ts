@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { PLUGIN_VERZIO_UT, pluginVerzio, pluginVerzioValasz } from './plugin-verzio.ts';
+import { SHARED_PLUGIN_MIN } from './tenant-kit.ts';
 
 // SELFTEST — `tenant-plugin-marketplace` 3.2.
 
@@ -45,4 +47,46 @@ test('PV-EN plugin version response speaks EN when lang is "en" (studio-i18n-en 
   const val = pluginVerzioValasz(null, 'en');
   assert.equal(val.ok, false);
   assert.doesNotMatch((val as { message: string }).message, HU_ACCENT, 'noRepoMessage not EN');
+});
+
+// `shared-studio-plugin` 6.3 — `plugin_verzio` reads `path` before its semver check.
+test('PV-SH-01 a shared marker answers the pinned generic version with every old field, path and min', async () => {
+  const v = await pluginVerzio(tar('{"verzio":"0.0.0","frissitve":"2026-12-03T10:00:00.000Z","path":"shared"}'));
+  const val = pluginVerzioValasz(v) as Record<string, unknown> & { frissites: Record<string, string> };
+  const pin = JSON.parse(readFileSync(new URL('./shared-plugin-pin.json', import.meta.url), 'utf8')) as { version: string; released?: string };
+  assert.equal(val.ok, true);
+  assert.equal(val.verzio, pin.version);
+  // C5 rule 10: the pin carries the release time, and the answer shows the version with its date and hour
+  assert.match(String(pin.released), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.equal(val.released, pin.released);
+  assert.equal(val.stamp, `v${pin.version} · ${pin.released}`);
+  assert.equal(val.frissitve, '2026-12-03T10:00:00.000Z');
+  assert.equal(val.path, 'shared');
+  assert.equal(val.min, SHARED_PLUGIN_MIN);
+  assert.deepEqual(Object.keys(val.frissites).sort(), ['claudeCode', 'desktop', 'hibaEseten']);
+  for (const k of ['claudeCode', 'desktop', 'hibaEseten']) assert.ok(val.frissites[k]!.length > 20, k);
+  assert.match(val.frissites.desktop!, /AI\+ marketplace-t/);
+  assert.match(val.frissites.desktop!, /aiplus-studio/);
+  // the old per-tenant update skill compares X.Y.Z: the pin is above every per-tenant version
+  assert.ok(Number(String(val.verzio).split('.')[0]) >= 1);
+});
+
+test('PV-SH-02 the path is read before the semver check: a shared marker with no usable verzio still answers', async () => {
+  const v = await pluginVerzio(tar('{"path":"shared"}'));
+  assert.equal((pluginVerzioValasz(v) as { ok: boolean; path?: string }).path, 'shared');
+});
+
+test('PV-SH-03 a per-tenant or path-less marker answers as today; a bad verzio still throws', async () => {
+  for (const raw of ['{"verzio":"0.1.3","frissitve":null}', '{"verzio":"0.1.3","path":"per-tenant"}']) {
+    const val = pluginVerzioValasz(await pluginVerzio(tar(raw))) as Record<string, unknown>;
+    assert.equal(val.path, undefined);
+    assert.equal(val.min, undefined);
+    assert.equal(val.verzio, '0.1.3');
+  }
+  await assert.rejects(pluginVerzio(tar('{"verzio":"x","path":"per-tenant"}')), /X\.Y\.Z/);
+});
+
+test('PV-SH-04 the shared answer speaks EN when asked', async () => {
+  const val = pluginVerzioValasz(await pluginVerzio(tar('{"verzio":"0.0.0","path":"shared"}')), 'en') as { frissites: { desktop: string } };
+  assert.match(val.frissites.desktop, /Your Studio is moving/);
 });

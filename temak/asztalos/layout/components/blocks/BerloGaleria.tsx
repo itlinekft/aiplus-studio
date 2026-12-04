@@ -8,10 +8,10 @@ import type { BlockComponentProps } from './solutionBlocks';
 import { temaHref } from '../temaHref';
 
 /**
- * A BÉRLŐ-SAJÁT GALÉRIA (`berlo-galeria`) — a téma (asztalos-terv „Munkáink" szakasza).
+ * A BÉRLŐ-SAJÁT GALÉRIA (`tenant-galeria`) — a téma (asztalos-terv „Munkáink" szakasza).
  *
  * A prop-alak RÖGZÍTETT (`.tema/uj-blokkok.json`), a mag nem ismeri: a típus a bérlő
- * deklarációja (`src/tenant/index.ts` `blokkTipusok`), a renderelő a bérlő táblája
+ * deklarációja (`src/tenant/index.ts` `blockTypes`), a renderelő a bérlő táblája
  * (`berloBlocks.tsx`). A mező-keretek a `src/tenant/tartalmi-iranymutatas.ts`-ben.
  *
  * Az elrendezés a terv mozaikja: `auto-fill` rács 260 px-es oszlopokkal, 240 px-es sorokkal,
@@ -44,7 +44,7 @@ export function BerloGaleriaBlock({ props, locale, blockId: b }: BlockComponentP
   return (
     <section
       id={b ?? 'munkaink'}
-      data-blokk="berlo-galeria"
+      data-blokk="tenant-galeria"
       className="bg-bg-secondary border-t border-[oklch(0.88_0.018_70)] scroll-mt-16"
     >
       <div className="tema-container py-16 md:py-24 flex flex-col gap-12">

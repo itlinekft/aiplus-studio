@@ -28,6 +28,7 @@ import { MissingCapabilityError, requireCapability } from './authz.ts';
 import { withAudit, type AuditContext } from './audit/index.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import type { Subject } from './types.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 const TAG = '[oldal-keret]';
 
@@ -61,7 +62,7 @@ export async function publishedPagePaths(store: ContentStore, locale: string, no
     try {
       const raw = await store.read(key);
       if (raw === null) continue;
-      if (isPublished(JSON.parse(new TextDecoder().decode(raw.bytes)) as PageDocument, now)) out.add(path);
+      if (isPublished(parsePageDocument(raw.bytes), now)) out.add(path);
     } catch (err) {
       // the key and the error's name only: a parse message can quote the page (principle 8)
       console.warn(`${TAG} WARNING ${key}: unreadable page document, counted as published (${err instanceof Error ? err.name : 'error'})`);

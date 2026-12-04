@@ -318,6 +318,11 @@ export type NezetKornyezet = {
   /** `kozossegi-kezi-ut` D5: the copy-rule hits of each image's alt text, by 1-based image position. */
   readonly altHibak?: ReadonlyArray<{ readonly sorszam: number; readonly hibak: readonly SzovegHiba[] }>;
   readonly lang?: CopyLang;
+  /**
+   * `shared-studio-plugin` D4: the rules-list findings the store computed (an unapproved named client; unreadable lists
+   * on a shared site). Both block approval; the draft is still written.
+   */
+  readonly listaFindings?: readonly SocialFinding[];
 };
 
 const NAP_MS = 86_400_000;
@@ -525,6 +530,8 @@ export function szabalyFindings(
       nextStep: mcpNext('socialCheck.copyRuleImage'),
     });
   }
+  // `shared-studio-plugin` D4: the named client and the unreadable lists, from the store's rules lists.
+  out.push(...(k.listaFindings ?? []));
   // `kozossegi-kezi-ut` D5: each alt text goes out to the platform, so the claim rules hold it like the post text.
   for (const { sorszam, hibak } of k.altHibak ?? []) {
     for (const h of hibak) {

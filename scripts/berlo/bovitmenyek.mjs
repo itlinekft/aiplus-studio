@@ -2,12 +2,17 @@
 /**
  * THE EXTENSION-POINT GATE AND ITS PAGE — `tenant-extension-points`, tasks 3.5, 3.6 (D3).
  *
- *   npm run check:bovitmenyek                      # the gate (exit 1 on any ERROR line)
- *   npm run berlo:bovitmenyek -- --doc             # writes docs/bovitesi-pontok.md from the manifest
- *   npm run berlo:bovitmenyek -- --felulet         # writes src/lib/berlo-api/felulet.json (the tenant API's names)
+ *   npm run check:extensions                       # the gate (exit 1 on any ERROR line)
+ *   npm run tenant:extensions -- --doc             # writes docs/extension-points.md from the manifest
+ *   npm run tenant:extensions -- --felulet        # writes src/lib/tenant-api/surface.json (the tenant API's names)
  *
- * The manifest is `src/tenant/bovitmenyek.ts` (contract: `BerloBovitmenyek`). What the gate checks:
+ * The manifest is `src/tenant/extensions.ts` (contract: `TenantExtensions`). What the gate checks:
  *
+ * - `ERROR EX0 <old path>: …`  FIRST, on the filesystem only (before the core reader is imported): the tree still has an
+ *                              old (Hungarian) tenant path (`src/tenant/bovitmenyek.ts`, `(berlo)` …; the rows of
+ *                              `english-names.json`). One fixed sentence naming `npm run tenant:migrate-names`; exit 1.
+ *                              After the v0.14 merge the new sample manifest exists beside the old one, so without this
+ *                              check every later one would pass on the empty sample (design D6).
  * - `ERROR BV1 <file>`         a declared item has no file (page, endpoint, gate, skill, renderer, support glob)
  * - `ERROR BV2 <file>`         a file in an extension home that the manifest does not declare
  * - `ERROR BV3 <item>`         a declaration is malformed: wrong home or file name, `ut` ≠ the path the file
@@ -15,17 +20,17 @@
  * - `ERROR BV4 <file> …`       a tenant page shadows a core route (names both), sits in a core route's tree, or
  *                              starts with a dynamic segment (it would swallow every store page)
  * - `ERROR BV5 <message>`      the block types / templates do not pass the core's own check (`berlo-tipusok.ts`)
- * - `ERROR BV6 docs/bovitesi-pontok.md`  the page is stale — prints the command that regenerates it
- * - `ERROR BV7 <file>`         a `'use client'` file imports the server surface `@/lib/berlo-api`
- * - `ERROR BV8 …`              the tenant API's name list (`felulet.json`) is stale, or a name was removed
- *                              without a MAJOR bump of `BERLO_API_VERZIO` or a migration note in CHANGELOG.md
+ * - `ERROR BV6 docs/extension-points.md` the page is stale — prints the command that regenerates it
+ * - `ERROR BV7 <file>`         a `'use client'` file imports the server surface `@/lib/tenant-api` (or, in v0.14, `@/lib/berlo-api`)
+ * - `ERROR BV8 …`              the tenant API's name list (`surface.json`) is stale, or a name was removed
+ *                              without a MAJOR bump of `TENANT_API_VERSION` or a migration note in CHANGELOG.md
  * - `ERROR BV9 <file>`         a locale-independent tenant page whose first segment is not in
  *                              `hosztok.ts` `foHosztNyersElotagok` (the proxy would rewrite it under the default locale)
  *
- * The extension homes where EVERY file must be declared: `src/app/[locale]/(berlo)/`, `src/app/(berlo)/`,
- * `src/app/api/berlo/`, `scripts/berlo/kapuk/`, `plugin-berlo/skills/`. A non-page file inside a declared page's
+ * The extension homes where EVERY file must be declared: `src/app/[locale]/(tenant)/`, `src/app/(tenant)/`,
+ * `src/app/api/tenant/`, `scripts/tenant-gates/`, `plugin-tenant/skills/`. A non-page file inside a declared page's
  * (endpoint's) directory belongs to that page; a gate's `<nev>.test.mjs` belongs to the gate; anything else
- * needs a `segedek` entry. `src/tenant/**` is a tenant home too, but its shape is the tenant contract (entry
+ * needs a `helpers` entry. `src/tenant/**` is a tenant home too, but its shape is the tenant contract (entry
  * points + layout), so its files are not listed one by one; a declared `renderelo` there must exist (BV1).
  *
  * `--gyoker <dir>` runs the gate on another tree (the mutation harness uses a copy).
@@ -36,27 +41,30 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { globRe } from '../env-leltar.mjs';
+import { COMMAND as MIGRATE_COMMAND, oldPathPresent } from './migrate-names.mjs';
 
-const TAG = `[${'check'}:bovitmenyek]`;
+const TAG = `[${'check'}:extensions]`;
 const argErtek = (n) => {
   const i = process.argv.indexOf(`--${n}`);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 export const ROOT = resolve(argErtek('gyoker') ?? join(import.meta.dirname, '..', '..'));
 
-export const DOKSI = 'docs/bovitesi-pontok.md';
-export const FELULET = 'src/lib/berlo-api/felulet.json';
-export const API_BELEPOK = ['index.ts', 'kozos.ts', 'kapu.ts'];
-export const DOKSI_PARANCS = 'npm run berlo:bovitmenyek -- --doc';
-export const FELULET_PARANCS = 'npm run berlo:bovitmenyek -- --felulet';
+export const DOKSI = 'docs/extension-points.md';
+export const FELULET = 'src/lib/tenant-api/surface.json';
+/** The v1 name list (v0.14 compatibility, removed in v0.15): the baseline of the v1 → v2 major bump. */
+export const FELULET_V1 = 'src/lib/berlo-api/felulet.json';
+export const API_BELEPOK = ['index.ts', 'shared.ts', 'gate.ts'];
+export const DOKSI_PARANCS = 'npm run tenant:extensions -- --doc';
+export const FELULET_PARANCS = 'npm run tenant:extensions -- --felulet';
 
 /** The extension homes: every file under them must be declared (BV2). */
 export const OTTHONOK = {
-  lapLokalis: 'src/app/[locale]/(berlo)/',
-  lapNyers: 'src/app/(berlo)/',
-  vegpont: 'src/app/api/berlo/',
-  kapu: 'scripts/berlo/kapuk/',
-  skill: 'plugin-berlo/skills/',
+  lapLokalis: 'src/app/[locale]/(tenant)/',
+  lapNyers: 'src/app/(tenant)/',
+  vegpont: 'src/app/api/tenant/',
+  kapu: 'scripts/tenant-gates/',
+  skill: 'plugin-tenant/skills/',
 };
 const OTTHON_LISTA = Object.values(OTTHONOK);
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -102,7 +110,7 @@ export function magUtak(fa) {
 /**
  * Pure: every BV1–BV4, BV9 finding for a manifest against a tree.
  * @param {object} be
- * @param {import('../../src/lib/bovitmenyek.ts').Bovitmenyek} be.m the manifest in normal form
+ * @param {import('../../src/lib/tenant-extensions.ts').TenantExtensionsFull} be.m the manifest in normal form
  * @param {string[]} be.fa every file in the repo (relative, `/`-separated)
  * @param {readonly string[]} be.nyersElotagok `hosztok.ts` `foHosztNyersElotagok`
  * @returns {string[]} the ERROR lines
@@ -129,90 +137,90 @@ export function vizsgal({ m, fa, nyersElotagok = [] }) {
   };
 
   // pages
-  ketszer(m.lapok, 'fajl', 'page');
+  ketszer(m.pages, 'file', 'page');
   const mag = magUtak(fa);
   const magElso = new Map(); // first static segment → a core file that owns it
   for (const r of mag) {
     const elso = r.szegmensek[0];
     if (elso && !DINAMIKUS.test(elso) && !magElso.has(elso)) magElso.set(elso, r);
   }
-  for (const l of m.lapok) {
-    const lokalis = l.fajl.startsWith(OTTHONOK.lapLokalis);
-    if ((!lokalis && !l.fajl.startsWith(OTTHONOK.lapNyers)) || !l.fajl.endsWith('/page.tsx')) {
-      hiba('BV3', `${l.fajl}: a tenant page is a page.tsx under ${OTTHONOK.lapLokalis} or ${OTTHONOK.lapNyers}`);
+  for (const l of m.pages) {
+    const lokalis = l.file.startsWith(OTTHONOK.lapLokalis);
+    if ((!lokalis && !l.file.startsWith(OTTHONOK.lapNyers)) || !l.file.endsWith('/page.tsx')) {
+      hiba('BV3', `${l.file}: a tenant page is a page.tsx under ${OTTHONOK.lapLokalis} or ${OTTHONOK.lapNyers}`);
       continue;
     }
-    if (!van.has(l.fajl)) hiba('BV1', `${l.fajl}: declared page (${l.ut}) has no file`);
-    lefedve.add(l.fajl);
-    mappak.push(`${dirname(l.fajl)}/`);
-    osokbe(l.fajl, lokalis ? OTTHONOK.lapLokalis : OTTHONOK.lapNyers);
-    const u = utFajlbol(l.fajl);
-    if (u.ut !== l.ut) hiba('BV3', `${l.fajl}: \`ut\` is ${l.ut}, the file serves ${u.ut}`);
-    if (!l.leiras?.trim()) hiba('BV3', `${l.fajl}: empty \`leiras\``);
+    if (!van.has(l.file)) hiba('BV1', `${l.file}: declared page (${l.path}) has no file`);
+    lefedve.add(l.file);
+    mappak.push(`${dirname(l.file)}/`);
+    osokbe(l.file, lokalis ? OTTHONOK.lapLokalis : OTTHONOK.lapNyers);
+    const u = utFajlbol(l.file);
+    if (u.ut !== l.path) hiba('BV3', `${l.file}: \`path\` is ${l.path}, the file serves ${u.ut}`);
+    if (!l.description?.trim()) hiba('BV3', `${l.file}: empty \`description\``);
     const sajatForma = forma(u.szegmensek);
     const elso = u.szegmensek[0];
     if (elso === undefined) {
       const otthon = mag.find((r) => forma(r.szegmensek) === '/');
-      hiba('BV4', `${l.fajl} (/) shadows the core home page ${otthon?.fajl ?? ''}`.trim());
+      hiba('BV4', `${l.file} (/) shadows the core home page ${otthon?.fajl ?? ''}`.trim());
       continue;
     }
     const azonos = mag.find((r) => forma(r.szegmensek) === sajatForma);
-    if (azonos) hiba('BV4', `${l.fajl} (${u.ut}) shadows the core route ${azonos.fajl} (${azonos.ut})`);
-    else if (DINAMIKUS.test(elso)) hiba('BV4', `${l.fajl} (${u.ut}) starts with a dynamic segment: it would swallow every store page (src/app/[locale]/[...rest])`);
-    else if (magElso.has(elso)) hiba('BV4', `${l.fajl} (${u.ut}) sits in the core route tree /${elso} (${magElso.get(elso).fajl})`);
+    if (azonos) hiba('BV4', `${l.file} (${u.ut}) shadows the core route ${azonos.fajl} (${azonos.ut})`);
+    else if (DINAMIKUS.test(elso)) hiba('BV4', `${l.file} (${u.ut}) starts with a dynamic segment: it would swallow every store page (src/app/[locale]/[...rest])`);
+    else if (magElso.has(elso)) hiba('BV4', `${l.file} (${u.ut}) sits in the core route tree /${elso} (${magElso.get(elso).fajl})`);
     if (!lokalis && !nyersElotagok.some((e) => u.ut === e || u.ut.startsWith(`${e}/`))) {
-      hiba('BV9', `${l.fajl} (${u.ut}): a locale-independent page needs its prefix /${elso} in src/tenant/hosztok.ts foHosztNyersElotagok — otherwise the proxy rewrites it under the default locale and it never renders`);
+      hiba('BV9', `${l.file} (${u.ut}): a locale-independent page needs its prefix /${elso} in src/tenant/hosztok.ts foHosztNyersElotagok — otherwise the proxy rewrites it under the default locale and it never renders`);
     }
   }
 
   // endpoints
-  ketszer(m.vegpontok, 'fajl', 'endpoint');
-  for (const v of m.vegpontok) {
-    if (!v.fajl.startsWith(OTTHONOK.vegpont) || !v.fajl.endsWith('/route.ts')) {
-      hiba('BV3', `${v.fajl}: a tenant endpoint is a route.ts under ${OTTHONOK.vegpont}`);
+  ketszer(m.endpoints, 'file', 'endpoint');
+  for (const v of m.endpoints) {
+    if (!v.file.startsWith(OTTHONOK.vegpont) || !v.file.endsWith('/route.ts')) {
+      hiba('BV3', `${v.file}: a tenant endpoint is a route.ts under ${OTTHONOK.vegpont}`);
       continue;
     }
-    if (!van.has(v.fajl)) hiba('BV1', `${v.fajl}: declared endpoint (${v.ut}) has no file`);
-    lefedve.add(v.fajl);
-    mappak.push(`${dirname(v.fajl)}/`);
-    const u = utFajlbol(v.fajl);
-    if (u.ut !== v.ut) hiba('BV3', `${v.fajl}: \`ut\` is ${v.ut}, the file serves ${u.ut}`);
-    if (!v.leiras?.trim()) hiba('BV3', `${v.fajl}: empty \`leiras\``);
+    if (!van.has(v.file)) hiba('BV1', `${v.file}: declared endpoint (${v.path}) has no file`);
+    lefedve.add(v.file);
+    mappak.push(`${dirname(v.file)}/`);
+    const u = utFajlbol(v.file);
+    if (u.ut !== v.path) hiba('BV3', `${v.file}: \`path\` is ${v.path}, the file serves ${u.ut}`);
+    if (!v.description?.trim()) hiba('BV3', `${v.file}: empty \`description\``);
   }
 
   // gates
-  ketszer(m.kapuk, 'nev', 'gate');
-  for (const k of m.kapuk) {
-    if (!KEBAB.test(k.nev)) hiba('BV3', `gate „${k.nev}": the name is a kebab word`);
-    const vart = `${OTTHONOK.kapu}${k.nev}.mjs`;
-    if (k.fajl !== vart) hiba('BV3', `gate „${k.nev}": the file is ${vart}, the manifest says ${k.fajl}`);
-    if (!van.has(k.fajl)) hiba('BV1', `${k.fajl}: declared gate „${k.nev}" has no file`);
-    lefedve.add(k.fajl);
-    lefedve.add(`${OTTHONOK.kapu}${k.nev}.test.mjs`);
-    if (!k.leiras?.trim()) hiba('BV3', `gate „${k.nev}": empty \`leiras\``);
+  ketszer(m.gates, 'name', 'gate');
+  for (const k of m.gates) {
+    if (!KEBAB.test(k.name)) hiba('BV3', `gate „${k.name}": the name is a kebab word`);
+    const vart = `${OTTHONOK.kapu}${k.name}.mjs`;
+    if (k.file !== vart) hiba('BV3', `gate „${k.name}": the file is ${vart}, the manifest says ${k.file}`);
+    if (!van.has(k.file)) hiba('BV1', `${k.file}: declared gate „${k.name}" has no file`);
+    lefedve.add(k.file);
+    lefedve.add(`${OTTHONOK.kapu}${k.name}.test.mjs`);
+    if (!k.description?.trim()) hiba('BV3', `gate „${k.name}": empty \`description\``);
   }
 
   // skills
-  ketszer(m.skillek, 'nev', 'skill');
-  for (const s of m.skillek) {
-    if (!KEBAB.test(s.nev)) hiba('BV3', `skill „${s.nev}": the name is a kebab word`);
-    const fo = `${OTTHONOK.skill}${s.nev}/SKILL.md`;
-    if (!van.has(fo)) hiba('BV1', `${fo}: declared skill „${s.nev}" has no SKILL.md`);
-    mappak.push(`${OTTHONOK.skill}${s.nev}/`);
-    if (!s.leiras?.trim()) hiba('BV3', `skill „${s.nev}": empty \`leiras\``);
+  ketszer(m.skills, 'name', 'skill');
+  for (const s of m.skills) {
+    if (!KEBAB.test(s.name)) hiba('BV3', `skill „${s.name}": the name is a kebab word`);
+    const fo = `${OTTHONOK.skill}${s.name}/SKILL.md`;
+    if (!van.has(fo)) hiba('BV1', `${fo}: declared skill „${s.name}" has no SKILL.md`);
+    mappak.push(`${OTTHONOK.skill}${s.name}/`);
+    if (!s.description?.trim()) hiba('BV3', `skill „${s.name}": empty \`description\``);
   }
 
   // support files
   const segedRe = [];
-  for (const s of m.segedek) {
-    const re = globRe(s.fajl);
-    if (!OTTHON_LISTA.some((o) => s.fajl.startsWith(o))) hiba('BV3', `support ${s.fajl}: not under an extension home (${OTTHON_LISTA.join(', ')})`);
-    if (!fa.some((f) => re.test(f))) hiba('BV1', `${s.fajl}: declared support file matches nothing`);
+  for (const s of m.helpers) {
+    const re = globRe(s.file);
+    if (!OTTHON_LISTA.some((o) => s.file.startsWith(o))) hiba('BV3', `support ${s.file}: not under an extension home (${OTTHON_LISTA.join(', ')})`);
+    if (!fa.some((f) => re.test(f))) hiba('BV1', `${s.file}: declared support file matches nothing`);
     segedRe.push(re);
   }
 
   // renderers of block types and templates (under src/tenant/**)
-  for (const x of [...m.blokkTipusok.map((t) => ({ nev: t.tipus, r: t.renderelo })), ...m.sablonok.map((t) => ({ nev: t.kulcs, r: t.renderelo }))]) {
+  for (const x of [...m.blockTypes.map((t) => ({ nev: t.type, r: t.renderer })), ...m.templates.map((t) => ({ nev: t.key, r: t.renderer }))]) {
     if (x.r === undefined) continue;
     if (!x.r.startsWith('src/tenant/')) hiba('BV3', `${x.nev}: the renderer lives under src/tenant/ (the manifest says ${x.r})`);
     else if (!van.has(x.r)) hiba('BV1', `${x.r}: renderer of ${x.nev} has no file`);
@@ -224,19 +232,20 @@ export function vizsgal({ m, fa, nyersElotagok = [] }) {
     const route = /\/(page\.tsx|route\.ts)$/.test(f);
     if (!route && mappak.some((d) => f.startsWith(d))) continue;
     if (SZEGMENS_FAJL.test(f) && osok.has(`${dirname(f)}/`)) continue;
-    hiba('BV2', `${f}: in an extension home, not declared in src/tenant/bovitmenyek.ts${route ? ' (every page.tsx / route.ts is declared by itself)' : ''}`);
+    hiba('BV2', `${f}: in an extension home, not declared in src/tenant/extensions.ts${route ? ' (every page.tsx / route.ts is declared by itself)' : ''}`);
   }
   return hibak;
 }
 
 // ── BV7: a client file must not import the server surface ─────────────────────────────────────
-const SZERVER_API = /\bfrom\s*['"](?:@\/lib\/berlo-api|(?:\.\.?\/)+(?:[\w-]+\/)*lib\/berlo-api)(?:\/index(?:\.ts)?)?['"]/;
+// Both spellings while the v0.14 compatibility files exist: `berlo-api` goes with the v0.15 removal (v0.15).
+const SZERVER_API = /\bfrom\s*['"](?:@\/lib\/(?:tenant|berlo)-api|(?:\.\.?\/)+(?:[\w-]+\/)*lib\/(?:tenant|berlo)-api)(?:\/index(?:\.ts)?)?['"]/;
 export function kliensSzerverImport(fa, olvas) {
   const hibak = [];
   for (const f of fa.filter((x) => /\.(tsx?|mjs)$/.test(x) && (otthonban(x) || x.startsWith('src/tenant/')))) {
     const kod = olvas(f);
     if (kod === null || !/^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/.test(kod)) continue;
-    if (SZERVER_API.test(kod)) hibak.push(`ERROR BV7 ${f}: a 'use client' file imports the server surface @/lib/berlo-api — use @/lib/berlo-api/kozos or a komponens/ file`);
+    if (SZERVER_API.test(kod)) hibak.push(`ERROR BV7 ${f}: a 'use client' file imports the server surface of the tenant API — use @/lib/tenant-api/shared or a components/ file`);
   }
   return hibak;
 }
@@ -259,19 +268,35 @@ export function exportNevek(kod) {
   return [...nevek].sort();
 }
 
-/** The surface now: `{ verzio, belepok: { file → names } }`. */
+/** The surface now: `{ version, entries: { file → names } }`. */
 export function feluletMost(root = ROOT) {
-  const mappa = join(root, 'src', 'lib', 'berlo-api');
-  const belepok = {};
-  const komponensek = existsSync(join(mappa, 'komponens')) ? readdirSync(join(mappa, 'komponens')).filter((n) => n.endsWith('.ts')).map((n) => `komponens/${n}`) : [];
+  const mappa = join(root, 'src', 'lib', 'tenant-api');
+  const entries = {};
+  const komponensek = existsSync(join(mappa, 'components')) ? readdirSync(join(mappa, 'components')).filter((n) => n.endsWith('.ts')).map((n) => `components/${n}`) : [];
   for (const b of [...API_BELEPOK, ...komponensek.sort()]) {
-    if (existsSync(join(mappa, b))) belepok[b] = exportNevek(readFileSync(join(mappa, b), 'utf8'));
+    if (existsSync(join(mappa, b))) entries[b] = exportNevek(readFileSync(join(mappa, b), 'utf8'));
   }
-  const verzio = readFileSync(join(mappa, 'index.ts'), 'utf8').match(/BERLO_API_VERZIO = '(\d+\.\d+\.\d+)'/)?.[1] ?? null;
-  return { verzio, belepok };
+  const indexFile = join(mappa, 'index.ts');
+  const version = existsSync(indexFile) ? (readFileSync(indexFile, 'utf8').match(/TENANT_API_VERSION = '(\d+\.\d+\.\d+)'/)?.[1] ?? null) : null;
+  return { version, entries };
 }
 
-const nevLista = (f) => Object.entries(f.belepok).flatMap(([b, n]) => n.map((x) => `${b}:${x}`));
+/**
+ * The recorded surface to compare with: `surface.json`; before it exists (the v1 → v2 step) the v1 list
+ * `felulet.json`, read into the same shape, so the major bump is judged against the old names.
+ */
+export function feluletRogzitett(root = ROOT) {
+  const p = join(root, FELULET);
+  if (existsSync(p)) return { surface: JSON.parse(readFileSync(p, 'utf8')), fromV1: false };
+  const p1 = join(root, FELULET_V1);
+  if (existsSync(p1)) {
+    const v1 = JSON.parse(readFileSync(p1, 'utf8'));
+    return { surface: { version: v1.verzio, entries: v1.belepok }, fromV1: true };
+  }
+  return { surface: null, fromV1: false };
+}
+
+const nevLista = (f) => Object.entries(f.entries).flatMap(([b, n]) => n.map((x) => `${b}:${x}`));
 
 /**
  * Pure: may the recorded surface `regi` become `most`? A removed name needs a MAJOR bump, or a migration note
@@ -280,7 +305,7 @@ const nevLista = (f) => Object.entries(f.belepok).flatMap(([b, n]) => n.map((x) 
 export function feluletValtozas(regi, most, changelogUj = '') {
   const hibak = [];
   const figy = [];
-  if (!most.verzio) hibak.push('ERROR BV8 src/lib/berlo-api/index.ts: no BERLO_API_VERZIO');
+  if (!most.version) hibak.push('ERROR BV8 src/lib/tenant-api/index.ts: no TENANT_API_VERSION');
   if (!regi) return { hibak, figy, eltunt: [], uj: nevLista(most) };
   const r = new Set(nevLista(regi));
   const m = new Set(nevLista(most));
@@ -288,12 +313,12 @@ export function feluletValtozas(regi, most, changelogUj = '') {
   const uj = [...m].filter((x) => !r.has(x));
   const major = (v) => Number(String(v).split('.')[0]);
   const jegyzet = eltunt.filter((x) => !changelogUj.includes(x.split(':').pop()));
-  if (eltunt.length && major(most.verzio) <= major(regi.verzio) && jegyzet.length) {
+  if (eltunt.length && major(most.version) <= major(regi.version) && jegyzet.length) {
     hibak.push(
-      `ERROR BV8 a breaking change to the tenant API: ${jegyzet.join(', ')} removed while BERLO_API_VERZIO stays on major ${major(most.verzio)} — bump the MAJOR version, or name each removed export in a migration note under CHANGELOG.md [Unreleased]`,
+      `ERROR BV8 a breaking change to the tenant API: ${jegyzet.join(', ')} removed while TENANT_API_VERSION stays on major ${major(most.version)} — bump the MAJOR version, or name each removed export in a migration note under CHANGELOG.md [Unreleased]`,
     );
   }
-  if (uj.length && most.verzio === regi.verzio) figy.push(`WARN BV8 new tenant-API name(s) without a version change (${uj.join(', ')}) — a new name is a MINOR bump`);
+  if (uj.length && most.version === regi.version) figy.push(`WARN BV8 new tenant-API name(s) without a version change (${uj.join(', ')}) — a new name is a MINOR bump`);
   return { hibak, figy, eltunt, uj };
 }
 
@@ -317,38 +342,38 @@ function tabla(fejlec, sorok, ures) {
   return [`| ${fejlec.join(' | ')} |`, `|${fejlec.map(() => '---').join('|')}|`, ...sorok.map((s) => `| ${s.map(cella).join(' | ')} |`)].join('\n') + '\n';
 }
 
-/** The page `docs/bovitesi-pontok.md`, from the manifest and the tenant API. Deterministic (no dates). */
+/** The page `docs/extension-points.md`, from the manifest and the tenant API. Deterministic (no dates). */
 export function doksi({ m, felulet, azonossag, magTipusDb = 'built-in' }) {
   const nev = azonossag?.displayName ?? 'this tenant';
   const db = (l) => l.length;
-  const apiNevek = Object.fromEntries(Object.entries(felulet.belepok).map(([b, n]) => [b, n.length]));
-  return `<!-- GENERATED by \`${DOKSI_PARANCS}\` from src/tenant/bovitmenyek.ts — do not edit by hand. check:bovitmenyek (BV6) fails when this page is stale. -->
+  const apiNevek = Object.fromEntries(Object.entries(felulet.entries).map(([b, n]) => [b, n.length]));
+  return `<!-- GENERATED by \`${DOKSI_PARANCS}\` from src/tenant/extensions.ts — do not edit by hand. check:extensions (BV6) fails when this page is stale. -->
 
 # Extension points — where custom code connects to AI+ Studio
 
-This repository is a **tenant** of AI+ Studio: the **core** (everything \`tulajdon.json\` lists under \`mag\` and
-\`magEgyeb\`) is the same in every tenant and arrives as a studio-core release; the **tenant layer** is ${nev}'s
+This repository is a **tenant** of AI+ Studio: the **core** (everything \`ownership.json\` lists under \`core\` and
+\`coreOther\`) is the same in every tenant and arrives as a studio-core release; the **tenant layer** is ${nev}'s
 own. Custom code enters the core only at the points below. Each point has a fixed home in the tree, one entry in
-the manifest \`src/tenant/bovitmenyek.ts\`, and a gate that checks the two agree. You read this page, not the
+the manifest \`src/tenant/extensions.ts\`, and a gate that checks the two agree. You read this page, not the
 core, to see every custom connection of this site.
 
 | Point | Home (the files go here) | Declared in the manifest as | Declared now |
 |---|---|---|---|
-| Block type | renderer under \`src/tenant/\`, name \`berlo-…\` | \`blokkTipusok\` | ${db(m.blokkTipusok)} |
-| Template | renderer under \`src/tenant/\`, key \`berlo-…\` | \`sablonok\` | ${db(m.sablonok)} |
-| Page (with locale prefix) | \`src/app/[locale]/(berlo)/<path>/page.tsx\` | \`lapok\` | ${db(m.lapok.filter((l) => l.fajl.startsWith(OTTHONOK.lapLokalis)))} |
-| Page (locale-independent) | \`src/app/(berlo)/<path>/page.tsx\` | \`lapok\` | ${db(m.lapok.filter((l) => l.fajl.startsWith(OTTHONOK.lapNyers)))} |
-| Endpoint | \`src/app/api/berlo/<path>/route.ts\` | \`vegpontok\` | ${db(m.vegpontok)} |
-| Gate | \`scripts/berlo/kapuk/<name>.mjs\` | \`kapuk\` | ${db(m.kapuk)} |
-| Editor skill | \`plugin-berlo/skills/<name>/SKILL.md\` | \`skillek\` | ${db(m.skillek)} |
-| Support file | any of the homes above | \`segedek\` | ${db(m.segedek)} |
-| Outside services | \`src/tenant/integraciok.ts\` | \`integraciok\` (a reference) | ${m.integraciok.gaMeasurementId ? 'GA on' : 'no GA'}${m.integraciok.vercelWebAnalytics ? ', Vercel Web Analytics on' : ''} |
-| Extra hosts | \`src/tenant/hosztok.ts\` | \`hosztok\` (a reference) | ${db(m.hosztok)} |
+| Block type | renderer under \`src/tenant/\`, name \`tenant-…\` | \`blockTypes\` | ${db(m.blockTypes)} |
+| Template | renderer under \`src/tenant/\`, key \`tenant-…\` | \`templates\` | ${db(m.templates)} |
+| Page (with locale prefix) | \`src/app/[locale]/(tenant)/<path>/page.tsx\` | \`pages\` | ${db(m.pages.filter((l) => l.file.startsWith(OTTHONOK.lapLokalis)))} |
+| Page (locale-independent) | \`src/app/(tenant)/<path>/page.tsx\` | \`pages\` | ${db(m.pages.filter((l) => l.file.startsWith(OTTHONOK.lapNyers)))} |
+| Endpoint | \`src/app/api/tenant/<path>/route.ts\` | \`endpoints\` | ${db(m.endpoints)} |
+| Gate | \`scripts/tenant-gates/<name>.mjs\` | \`gates\` | ${db(m.gates)} |
+| Editor skill | \`plugin-tenant/skills/<name>/SKILL.md\` | \`skills\` | ${db(m.skills)} |
+| Support file | any of the homes above | \`helpers\` | ${db(m.helpers)} |
+| Outside services | \`src/tenant/integraciok.ts\` | \`integrations\` (a reference) | ${m.integrations.gaMeasurementId ? 'GA on' : 'no GA'}${m.integrations.vercelWebAnalytics ? ', Vercel Web Analytics on' : ''} |
+| Extra hosts | \`src/tenant/hosztok.ts\` | \`hosts\` (a reference) | ${db(m.hosts)} |
 
 Everything else in \`src/tenant/**\` (the layout, the identity, the site map, the copy rules) is the tenant
 contract (\`src/lib/tenant-szerzodes.ts\`) that every tenant fills in; it is not an extension and is not listed here.
 
-## Block types — \`blokkTipusok\`
+## Block types — \`blockTypes\`
 
 **For:** a section the core's ${magTipusDb} block types cannot express (a product-family card row, a gallery). The core
 learns that the type exists (\`validatePage\`), on which templates it is allowed, and its Studio label; the
@@ -360,16 +385,16 @@ into the tenant's \`BLOCK_COMPONENTS\` table.
 **Declare:**
 
 \`\`\`ts
-blokkTipusok: [
-  { tipus: 'berlo-galeria', cimke: 'Galéria', sablonok: ['l1-landing', 'berlo-l6-csalad'], renderelo: 'src/tenant/layout/components/blocks/Galeria.tsx' },
+blockTypes: [
+  { type: 'tenant-galeria', label: 'Galéria', templates: ['l1-landing', 'tenant-l6-csalad'], renderer: 'src/tenant/layout/components/blocks/Galeria.tsx' },
 ],
 \`\`\`
 
 A type may be allowed on a core template (\`l1-landing\`) and on a tenant template. A theme's own types arrive
 through \`src/tenant/tema.ts\` and are read together with these; the same name in both is an error.
 
-${tabla(['Type', 'Studio label', 'Allowed on', 'Renderer'], m.blokkTipusok.map((t) => [kod(t.tipus), t.cimke, t.sablonok.map(kod).join(', '), t.renderelo ? kod(t.renderelo) : '—']), 'No tenant block type yet.')}
-## Templates — \`sablonok\`
+${tabla(['Type', 'Studio label', 'Allowed on', 'Renderer'], m.blockTypes.map((t) => [kod(t.type), t.label, t.templates.map(kod).join(', '), t.renderer ? kod(t.renderer) : '—']), 'No tenant block type yet.')}
+## Templates — \`templates\`
 
 **For:** a page type of its own (a product-family page, a training page): a renderer and an allow list. Store
 pages carry the key in \`template\`; the read path, the Studio and the MCP accept it like a core template.
@@ -380,32 +405,32 @@ pages carry the key in \`template\`; the read path, the Studio and the MCP accep
 **Declare:**
 
 \`\`\`ts
-sablonok: [
-  { kulcs: 'berlo-l6-csalad', cimke: 'Termékcsalád', allow: ['berlo-galeria', 'solution-faq', 'content-section'], renderelo: 'src/tenant/layout/components/blocks/CsaladLap.tsx' },
+templates: [
+  { key: 'tenant-l6-csalad', label: 'Termékcsalád', allow: ['tenant-galeria', 'solution-faq', 'content-section'], renderer: 'src/tenant/layout/components/blocks/CsaladLap.tsx' },
 ],
 \`\`\`
 
-${tabla(['Key', 'Studio label', 'Allow list', 'Renderer'], m.sablonok.map((s) => [kod(s.kulcs), s.cimke, s.allow.map(kod).join(', '), s.renderelo ? kod(s.renderelo) : '—']), 'No tenant template yet.')}
-## Pages — \`lapok\`
+${tabla(['Key', 'Studio label', 'Allow list', 'Renderer'], m.templates.map((s) => [kod(s.key), s.label, s.allow.map(kod).join(', '), s.renderer ? kod(s.renderer) : '—']), 'No tenant template yet.')}
+## Pages — \`pages\`
 
 **For:** a hand-coded route that is not store content (a campaign page with its own data, an interactive
 tool). Store pages are edited in the Studio; a tenant page is code.
 
-**Files:** \`src/app/[locale]/(berlo)/<path>/page.tsx\` — served like every page, \`/<path>/\` in the default
+**Files:** \`src/app/[locale]/(tenant)/<path>/page.tsx\` — served like every page, \`/<path>/\` in the default
 locale and \`/en/<path>/\` in the others. A page for one locale only emits \`generateStaticParams\` for that locale
-with \`dynamicParams = false\`. A page outside the locale tree goes to \`src/app/(berlo)/<path>/page.tsx\`, and its
+with \`dynamicParams = false\`. A page outside the locale tree goes to \`src/app/(tenant)/<path>/page.tsx\`, and its
 first segment must be listed in \`src/tenant/hosztok.ts\` \`foHosztNyersElotagok\` (BV9), or the proxy rewrites it
 under the default locale. The root layout is a passthrough (\`<html>\` lives in \`[locale]/layout.tsx\`), so a
 locale-independent tree brings its own \`layout.tsx\` with \`<html lang>\` and \`<body>\`, as \`src/app/articles/\` does;
 Next's segment files (\`layout\`, \`template\`, \`error\`, \`not-found\`, \`loading\`) in a declared page's parent
 directories belong to it. Components and data used by one page sit in its directory and need no declaration;
-files shared by several pages are a \`segedek\` entry.
+files shared by several pages are a \`helpers\` entry.
 
 **Declare:**
 
 \`\`\`ts
-lapok: [
-  { ut: '/kamara/[slug]', fajl: 'src/app/[locale]/(berlo)/kamara/[slug]/page.tsx', leiras: 'Chamber campaign landings, one per slug.' },
+pages: [
+  { path: '/kamara/[slug]', file: 'src/app/[locale]/(tenant)/kamara/[slug]/page.tsx', description: 'Chamber campaign landings, one per slug.' },
 ],
 \`\`\`
 
@@ -421,92 +446,92 @@ page then enters \`sitemap.xml\`, the nav tooling and the JSON-LD like a core pa
 the core's pages and articles and returns the list) and \`src/tenant/llms-lapok.ts\` (\`tobbletLapok\`). The core
 gate \`check:sitemap\` fails when a tenant page has no site-map node.
 
-${tabla(['Path', 'File', 'What'], m.lapok.map((l) => [kod(l.ut), kod(l.fajl), l.leiras]), 'No tenant page yet.')}
-## Endpoints — \`vegpontok\`
+${tabla(['Path', 'File', 'What'], m.pages.map((l) => [kod(l.path), kod(l.file), l.description]), 'No tenant page yet.')}
+## Endpoints — \`endpoints\`
 
 **For:** a server route of the tenant's own (a form that posts to an outside platform, a download redirect).
 The core's own form endpoint \`POST /api/urlap/\` already covers contact forms.
 
-**Files:** \`src/app/api/berlo/<path>/route.ts\`, served at \`/api/berlo/<path>\`. The proxy does not
-locale-prefix \`/api/\`; the CSP of an outside service it calls goes into \`integraciok.csp\`.
+**Files:** \`src/app/api/tenant/<path>/route.ts\`, served at \`/api/tenant/<path>\`. The proxy does not
+locale-prefix \`/api/\`; the CSP of an outside service it calls goes into \`integrations.csp\`.
 
 **Declare:**
 
 \`\`\`ts
-vegpontok: [
-  { ut: '/api/berlo/foglalas', fajl: 'src/app/api/berlo/foglalas/route.ts', leiras: 'Forwards a training booking to the platform.' },
+endpoints: [
+  { path: '/api/tenant/foglalas', file: 'src/app/api/tenant/foglalas/route.ts', description: 'Forwards a training booking to the platform.' },
 ],
 \`\`\`
 
-${tabla(['Path', 'File', 'What'], m.vegpontok.map((v) => [kod(v.ut), kod(v.fajl), v.leiras]), 'No tenant endpoint yet.')}
-## Gates — \`kapuk\`
+${tabla(['Path', 'File', 'What'], m.endpoints.map((v) => [kod(v.path), kod(v.file), v.description]), 'No tenant endpoint yet.')}
+## Gates — \`gates\`
 
 **For:** a check only this site needs (its SEO phrases, its figures, its copy rules). \`npm run check\` runs every
-core gate and, through \`check:berlo\`, every tenant gate.
+core gate and, through \`check:tenant\`, every tenant gate.
 
-**Files:** \`scripts/berlo/kapuk/<name>.mjs\` (exit 0 is green), and optionally its test
-\`scripts/berlo/kapuk/<name>.test.mjs\` (\`node --test\`). Import the core only from
-\`src/lib/berlo-api/kapu.ts\` (loadable with \`node --experimental-strip-types\`). Prove a new gate can fail: break
+**Files:** \`scripts/tenant-gates/<name>.mjs\` (exit 0 is green), and optionally its test
+\`scripts/tenant-gates/<name>.test.mjs\` (\`node --test\`). Import the core only from
+\`src/lib/tenant-api/gate.ts\` (loadable with \`node --experimental-strip-types\`). Prove a new gate can fail: break
 what it measures on purpose, and check that its own ERROR line fires.
 
 **Declare:**
 
 \`\`\`ts
-kapuk: [
-  { nev: 'kereshetoseg', fajl: 'scripts/berlo/kapuk/kereshetoseg.mjs', leiras: 'Every target phrase maps to exactly one page.' },
+gates: [
+  { name: 'kereshetoseg', file: 'scripts/tenant-gates/kereshetoseg.mjs', description: 'Every target phrase maps to exactly one page.' },
 ],
 \`\`\`
 
-${tabla(['Name', 'File', 'What'], m.kapuk.map((k) => [kod(k.nev), kod(k.fajl), k.leiras]), 'No tenant gate yet.')}
-## Editor skills — \`skillek\`
+${tabla(['Name', 'File', 'What'], m.gates.map((k) => [kod(k.name), kod(k.file), k.description]), 'No tenant gate yet.')}
+## Editor skills — \`skills\`
 
 **For:** an instruction the site's editors need in Claude (a house style for one page family, a product-video
 routine). The tenant's generated editor plugin carries the core's skills plus these.
 
-**Files:** \`plugin-berlo/skills/<name>/SKILL.md\` (with \`references/\` beside it if needed). The plugin
+**Files:** \`plugin-tenant/skills/<name>/SKILL.md\` (with \`references/\` beside it if needed). The plugin
 generator adds the shared rule block to each skill and lists it on the plugin's skill map; the description line
 stays under 200 characters.
 
 **Declare:**
 
 \`\`\`ts
-skillek: [{ nev: 'termekvideo', leiras: 'Places a product video on a family page.' }],
+skills: [{ name: 'termekvideo', description: 'Places a product video on a family page.' }],
 \`\`\`
 
-${tabla(['Name', 'Folder', 'What'], m.skillek.map((s) => [kod(s.nev), kod(`${OTTHONOK.skill}${s.nev}/`), s.leiras]), 'No tenant skill yet.')}
-## Support files — \`segedek\`
+${tabla(['Name', 'Folder', 'What'], m.skills.map((s) => [kod(s.name), kod(`${OTTHONOK.skill}${s.name}/`), s.description]), 'No tenant skill yet.')}
+## Support files — \`helpers\`
 
 A file in one of the homes that is not itself a page, endpoint or gate — a component shared by two tenant
-pages, a helper shared by two gates. A glob is allowed: \`{ fajl: 'src/app/[locale]/(berlo)/_kozos/**', leiras: '…' }\`.
+pages, a helper shared by two gates. A glob is allowed: \`{ file: 'src/app/[locale]/(tenant)/_kozos/**', description: '…' }\`.
 
-${tabla(['File', 'What'], m.segedek.map((s) => [kod(s.fajl), s.leiras]), 'No support file declared.')}
+${tabla(['File', 'What'], m.helpers.map((s) => [kod(s.file), s.description]), 'No support file declared.')}
 ## Importing the core — the tenant API
 
-Tenant code imports the core **only** through \`src/lib/berlo-api\` (version **${felulet.verzio}**):
+Tenant code imports the core **only** through \`src/lib/tenant-api\` (version **${felulet.version}**):
 
 | Entry point | Use it from | Exports now |
 |---|---|---|
-| \`@/lib/berlo-api\` | server components, routes, metadata | ${apiNevek['index.ts'] ?? 0} |
-| \`@/lib/berlo-api/kozos\` | \`'use client'\` components (navigation, \`cn\`, YouTube helpers) | ${apiNevek['kozos.ts'] ?? 0} |
-| \`@/lib/berlo-api/komponens/<Name>\` | one core component per file | ${Object.keys(apiNevek).filter((b) => b.startsWith('komponens/')).map((b) => kod(b.slice('komponens/'.length, -3))).join(', ') || '—'} |
-| \`src/lib/berlo-api/kapu.ts\` | tenant gates (Node) | ${apiNevek['kapu.ts'] ?? 0} |
+| \`@/lib/tenant-api\` | server components, routes, metadata | ${apiNevek['index.ts'] ?? 0} |
+| \`@/lib/tenant-api/shared\` | \`'use client'\` components (navigation, \`cn\`, YouTube helpers) | ${apiNevek['shared.ts'] ?? 0} |
+| \`@/lib/tenant-api/components/<Name>\` | one core component per file | ${Object.keys(apiNevek).filter((b) => b.startsWith('components/')).map((b) => kod(b.slice('components/'.length, -3))).join(', ') || '—'} |
+| \`src/lib/tenant-api/gate.ts\` | tenant gates (Node) | ${apiNevek['gate.ts'] ?? 0} |
 
 \`check:mag\` M15 reports any other core import from tenant code, with the file and the import. The tenant entry
-points may still import the contract types they implement (\`tulajdon.json\` \`berloApi.szerzodes\`). The layout
+points may still import the contract types they implement (\`ownership.json\` \`tenantApi.contract\`). The layout
 under \`src/tenant/layout/\` is a copy of the theme and renders the core's block model; its deep imports are a
 warning, not an error — move them to the tenant API when you touch a file. The core's internals (Studio, store)
-are an error from anywhere. A \`'use client'\` file must not import \`@/lib/berlo-api\` itself (BV7).
+are an error from anywhere. A \`'use client'\` file must not import \`@/lib/tenant-api\` itself (BV7).
 
-The name list is recorded in \`src/lib/berlo-api/felulet.json\`. A release that removes or narrows a name is a
+The name list is recorded in \`src/lib/tenant-api/surface.json\`. A release that removes or narrows a name is a
 studio-core **major** version, or carries a migration note naming it in the release notes (BV8 refuses otherwise).
 
 ## Core upgrades
 
 1. \`git fetch upstream --tags && git merge <studio-core tag>\`. Every home above is \`merge=ours\` in
-   \`.gitattributes\` (the driver is set by \`git config merge.ours.driver true\`, which \`berlo:init\` runs): a core
+   \`.gitattributes\` (the driver is set by \`git config merge.ours.driver true\`, which \`tenant:init\` runs): a core
    merge never changes a tenant file. A file the core adds (a new tenant entry point, like this manifest) arrives
    as a new file with the sample tenant's empty content.
-2. Read the release notes for berlo-api changes (a major version or a migration note).
+2. Read the release notes for tenant-api changes (a major version or a migration note).
 3. \`npm install\`, \`npm run lastmod\`, \`npm run pages:utak\`, \`${DOKSI_PARANCS}\`, then \`npm run check\`.
 
 ## Local development
@@ -516,13 +541,13 @@ You need read access to this web repo and a content snapshot. No Vercel, store o
 \`\`\`bash
 git clone <this web repo> && cd <it>
 npm install
-npm run berlo:snapshot -- --tar <the content repo's path or git URL, or a .zip of it>
+npm run tenant:snapshot -- --tar <the content repo's path or git URL, or a .zip of it>
 npm run studio:dev            # prints the dev server line and the session cookie
 STUDIO_CONTENT_BACKEND=file … npm run dev   # the line studio:dev printed
 npm run check                 # every core and tenant gate
 \`\`\`
 
-\`berlo:snapshot\` copies what the site serves, the company data (\`ceg.json\`) and the copy rules (\`szabalyok/\`) into
+\`tenant:snapshot\` copies what the site serves, the company data (\`ceg.json\`) and the copy rules (\`szabalyok/\`) into
 \`.set/berlo-snapshot/\` and refreshes the \`content/\` mirror and its manifest; \`editors.json\`, drafts and archives stay
 behind, and a snapshot that still carries a password hash, a key or a token is refused as a whole. \`studio:dev\` builds a
 throwaway store from \`content/\` and the snapshot, with one local admin, and prints the server line and the session
@@ -530,12 +555,12 @@ cookie. Nothing you do locally reaches the real store: push a branch, and review
 
 ## The gates of this page
 
-- \`npm run check:bovitmenyek\` — BV1 declared but missing, BV2 present but undeclared, BV3 malformed
+- \`npm run check:extensions\` — BV1 declared but missing, BV2 present but undeclared, BV3 malformed
   declaration, BV4 a core route shadowed, BV5 block types or templates rejected by the core, BV6 this page
   stale, BV7 a client file on the server surface, BV8 the tenant API changed without a version, BV9 a
   locale-independent page the proxy would not let through.
 - \`npm run check:mag\` — M15 core imports outside the tenant API; M6 the homes are \`merge=ours\`.
-- \`npm run check:berlo\` — runs every tenant gate and its test.
+- \`npm run check:tenant\` — runs every tenant gate and its test.
 `;
 }
 
@@ -549,20 +574,29 @@ function fajlok(root) {
 
 async function betolt(root) {
   const be = (p) => import(pathToFileURL(join(root, p)).href);
-  const { bovitmenyekOlvas } = await be('src/lib/bovitmenyek.ts');
+  const { readTenantExtensions } = await be('src/lib/tenant-extensions.ts');
   const { berloBlokkTipusok, berloSablonok } = await be('src/lib/blocks/berlo-tipusok.ts');
   const { foHosztNyersElotagok } = await be('src/tenant/hosztok.ts');
   const { azonossag } = await be('src/tenant/identity.ts');
   const { KNOWN_TYPES } = await be('src/lib/blocks/registry.ts');
-  return { bovitmenyekOlvas, berloBlokkTipusok, berloSablonok, foHosztNyersElotagok, azonossag, magTipusDb: KNOWN_TYPES.length };
+  return { readTenantExtensions, berloBlokkTipusok, berloSablonok, foHosztNyersElotagok, azonossag, magTipusDb: KNOWN_TYPES.length };
 }
 
+/** EX0's one fixed sentence (it never echoes file content). */
+export const EX0_SENTENCE = `this tree still uses the old (Hungarian) tenant names: run \`${MIGRATE_COMMAND}\`, review and commit its changes, then run this gate again`;
+
 async function main() {
+  // EX0 first, before any import of the tree's code (the reader would load the release's empty sample manifest)
+  const regi = oldPathPresent(ROOT);
+  if (regi) {
+    console.error(`ERROR EX0 ${regi}: ${EX0_SENTENCE}`);
+    process.exit(1);
+  }
   const b = await betolt(ROOT);
   let m;
   const hibak = [];
   try {
-    m = b.bovitmenyekOlvas();
+    m = b.readTenantExtensions();
     b.berloBlokkTipusok();
     b.berloSablonok();
   } catch (e) {
@@ -576,16 +610,15 @@ async function main() {
 
   if (process.argv.includes('--felulet')) {
     const p = join(ROOT, FELULET);
-    const regi = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
-    const v = feluletValtozas(regi, felulet, changelogUj(ROOT));
+    const v = feluletValtozas(feluletRogzitett(ROOT).surface, felulet, changelogUj(ROOT));
     for (const f of v.figy) console.warn(`${TAG} ${f}`);
     if (v.hibak.length) {
       for (const h of v.hibak) console.error(h);
-      console.error(`${TAG} felulet.json NOT written`);
+      console.error(`${TAG} surface.json NOT written`);
       process.exit(1);
     }
     writeFileSync(p, `${JSON.stringify(felulet, null, 2)}\n`);
-    console.log(`${TAG} INFO ${FELULET} written: ${felulet.verzio}, ${nevLista(felulet).length} names (${v.uj.length} new, ${v.eltunt.length} removed)`);
+    console.log(`${TAG} INFO ${FELULET} written: ${felulet.version}, ${nevLista(felulet).length} names (${v.uj.length} new, ${v.eltunt.length} removed)`);
     return;
   }
 
@@ -601,12 +634,11 @@ async function main() {
   hibak.push(...kliensSzerverImport(fa, (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), 'utf8') : null)));
   const dp = join(ROOT, DOKSI);
   if (!existsSync(dp) || readFileSync(dp, 'utf8') !== lap) hibak.push(`ERROR BV6 ${DOKSI}: ${existsSync(dp) ? 'stale' : 'missing'} — regenerate: ${DOKSI_PARANCS}`);
-  const fp = join(ROOT, FELULET);
-  const rogzitett = existsSync(fp) ? JSON.parse(readFileSync(fp, 'utf8')) : null;
-  if (JSON.stringify(rogzitett) !== JSON.stringify(felulet)) {
+  const { surface: rogzitett, fromV1 } = feluletRogzitett(ROOT);
+  if (fromV1 || JSON.stringify(rogzitett) !== JSON.stringify(felulet)) {
     const v = feluletValtozas(rogzitett, felulet, changelogUj(ROOT));
     hibak.push(...v.hibak);
-    if (!v.hibak.length) hibak.push(`ERROR BV8 ${FELULET}: ${rogzitett ? 'stale' : 'missing'} (${v.uj.length} new, ${v.eltunt.length} removed name(s)) — regenerate: ${FELULET_PARANCS}`);
+    if (!v.hibak.length) hibak.push(`ERROR BV8 ${FELULET}: ${rogzitett && !fromV1 ? 'stale' : 'missing'} (${v.uj.length} new, ${v.eltunt.length} removed name(s)) — regenerate: ${FELULET_PARANCS}`);
   }
 
   if (hibak.length) {
@@ -616,8 +648,8 @@ async function main() {
   }
   const n = (l) => l.length;
   console.log(
-    `${TAG} INFO the manifest and the tree agree: ${n(m.blokkTipusok)} block type(s), ${n(m.sablonok)} template(s), ${n(m.lapok)} page(s), ` +
-      `${n(m.vegpontok)} endpoint(s), ${n(m.kapuk)} gate(s), ${n(m.skillek)} skill(s); tenant API ${felulet.verzio}, ${nevLista(felulet).length} names; ${DOKSI} fresh`,
+    `${TAG} INFO the manifest and the tree agree: ${n(m.blockTypes)} block type(s), ${n(m.templates)} template(s), ${n(m.pages)} page(s), ` +
+      `${n(m.endpoints)} endpoint(s), ${n(m.gates)} gate(s), ${n(m.skills)} skill(s); tenant API ${felulet.version}, ${nevLista(felulet).length} names; ${DOKSI} fresh`,
   );
 }
 

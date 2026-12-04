@@ -123,8 +123,8 @@ export function sharedThrottle(config: ThrottleConfig): Throttle {
  * fire-and-forget promise. The sender never throws (`mail.ts` logs a failed send), so nothing is lost silently.
  */
 export function hatterben(kuld: MailSender): MailSender {
-  return async (to, url, lang) => {
-    const f = () => kuld(to, url, lang).catch((e: unknown) => console.warn(`[studio/mail] ⚠ background send failed: ${e instanceof Error ? e.name : 'error'}`));
+  return async (to, url, lang, code) => {
+    const f = () => kuld(to, url, lang, code).catch((e: unknown) => console.warn(`[studio/mail] ⚠ background send failed: ${e instanceof Error ? e.name : 'error'}`));
     try {
       after(f);
     } catch {

@@ -18,11 +18,16 @@ const NOT_REFUSALS = new Set([
   'protectionOff', 'deployReady', 'vercelHostsRead', 'devDeploymentsPruned', 'redeployed', 'vercelOk', 'envRowsWritten',
   'secretRowsOk', 'tokensOk', 'tokenRenewed', 'envOk', 'webhookRotated', 'sessionRotated', 'oauthRotated', 'siteOk',
   'seedOk', 'inviteOpened', 'adminOk', 'connectOk', 'goliveOk', 'secretRule', 'clipboardClear', 'paidClaudePlan',
-  'vercelPlanTerms', 'vercelSignOut', 'langNote', 'downloadsNotice', 'ghSigninNotice', 'vercelLoginNotice',
+  'vercelPlanTerms', 'vercelSignOut', 'langNote', 'ownServerOption', 'downloadsNotice', 'ghSigninNotice', 'vercelLoginNotice',
   'sensitiveBox', 'protectionNotice',
+  // the contact form's optional step: what it is and how to set it (the missing note has an entry)
+  'formMail', 'formMailHowTo',
   // selfhost-install-path: help, the runtime offer and restart, the prereq coverage line and the plugin line are notices
   'help', 'vercelLoginHelp', 'runtimesOffer', 'runtimesLinux', 'runtimesNoAdmin', 'restartNeeded', 'runtimeInstallCommand',
   'runtimeInstallLinux', 'runtimesNoBrew', 'tokensHowTo', 'prereqNotChecked', 'pluginListed', 'pluginListedNoVersion', 'pluginNotPublished', 'pluginListUnreadable',
+  // selfhost-update-path: the update's help, status lines, passes and the notes a merge or resolve gives
+  'updateHelp', 'updateUpToDate', 'updateAvailable', 'updateCoreEdits', 'updateDriverMissing', 'updateDriverSet', 'updateMerged',
+  'updateDroppedFile', 'updateDroppedFilePreview', 'updateKindEdited', 'updateKindAdded', 'updateKindDeleted', 'updateCoreTookUpstream', 'updateTenantKept', 'updateResolved', 'updateAborted', 'updateChecksOk', 'updatePushed',
 ]);
 
 /** The `studio:admin` keys that report a pass or prompt for input: no fault, so no entry. */

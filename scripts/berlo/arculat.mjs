@@ -2,11 +2,11 @@
 /**
  * A BÉRLŐ ALAP-ARCULATA — `studio-packaging` 4.2; a márkakészlet logójából — `marka-keszlet` D6.
  *
- *   npm run berlo:arculat -- --leiro <berlo.json> --cel <repó-gyökér>
+ *   npm run tenant:brand -- --leiro <berlo.json> --cel <repó-gyökér>
  *
  * A szómárkából és az akcentusból generált favicon-készlet és megosztási kép, cég-logó nélkül
  * (a `scripts/favicon.mjs` és `scripts/og-image.mjs` mintájára). Kiinduló arculat: a bérlő a saját
- * képeivel bármikor felülírja — a fájlok bérlő-tulajdonúak (`tulajdon.json` → `berlo`).
+ * képeivel bármikor felülírja — a fájlok bérlő-tulajdonúak (`ownership.json` → `tenant`).
  *
  * `marka-keszlet` D6: with a brand kit (`arculatIr(leiro, cel, marka)`, called by `scripts/berlo/marka.mjs`) the same
  * files come from the LOGO: the icon source is the kit's square mark, else the logo when its `viewBox` is near square
@@ -29,7 +29,7 @@ import { pathToFileURL } from 'node:url';
 
 import { ellenoriz } from './leiro.mjs';
 
-const TAG = `[${'berlo'}:arculat]`;
+const TAG = `[${'tenant'}:brand]`;
 /** A mag sötét felülete (`src/tenant/layout/styles/globals.css` → `--color-bg-primary`) és tinta-színei. */
 const T = { bg: '#16161c', ink: '#f0f0f0', muted: '#7e7e91' };
 
@@ -224,7 +224,7 @@ async function main() {
     return i > 0 ? process.argv[i + 1] : undefined;
   };
   if (!arg('leiro') || !arg('cel')) {
-    console.error('használat: npm run berlo:arculat -- --leiro <berlo.json> --cel <repó-gyökér>');
+    console.error('használat: npm run tenant:brand -- --leiro <berlo.json> --cel <repó-gyökér>');
     process.exit(2);
   }
   const leiroUt = resolve(arg('leiro'));

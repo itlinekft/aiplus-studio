@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { MAX_ASSET_BYTES, MAX_ASSET_MB } from './assets.ts';
@@ -8,17 +7,11 @@ import { resolveCopy } from '../copy-resolver.ts';
 import { lapSzerkezetOlvas } from './lap-olvasas.ts';
 import { createFileStore } from '../content-store/store-file.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
+import { studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 // SELFTEST — `studio-images` 2.4, 3.4.
 
-const ROUTE = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
-const HIVAS = `server.register${'Tool('}`;
-const szakasz = (nev: string) => {
-  const k = ROUTE.indexOf(`${HIVAS}\n      '${nev}'`);
-  assert.ok(k > 0, `${nev} nincs regisztrálva`);
-  const v = ROUTE.indexOf(HIVAS, k + 10);
-  return ROUTE.slice(k, v === -1 ? undefined : v);
-};
+const szakasz = (nev: string) => studioToolSource(nev);
 
 test('KEPMCP-JEGY a válasz a referencia mezőit adja; a `next` kimondja, hogy a feltöltés CSAK tárol; titok nélkül not_configured', () => {
   const v = createImageUploadValasz({ uploadUrl: 'https://x/api/studio/assets/', ticket: 't', expiresAt: '2026-09-29T02:15:00.000Z' });
@@ -57,15 +50,22 @@ test('KEPMCP-SLOTOK a get_page_layout a lap kép-slotjait `imageSlots` néven ad
   assert.ok(lap.lap.imageSlots.every((x) => !('mezoUt' in x)), 'belső mező szivárog az MCP-válaszba');
 });
 
-test('IMAGE-UPLOAD-EN: the upload instructions are English, and the Hungarian is pinned byte for byte', () => {
+test('IMAGE-UPLOAD-EN: data only, no shell command and no URL in `next`; English, and the Hungarian is pinned byte for byte', () => {
   const jegy = { uploadUrl: 'https://x.hu/api/assets', ticket: 't', expiresAt: '2026-01-01T00:00:00Z' };
   const hu = createImageUploadValasz(jegy as never, 'hu');
   const en = createImageUploadValasz(jegy as never, 'en');
+  assert.equal(hu.uploadUrl, 'https://x.hu/api/assets');
+  assert.equal(hu.ticket, 't');
   assert.equal(
     hu.next,
-    `curl -sS -X POST "https://x.hu/api/assets" -H "Authorization: Bearer <ticket>" -F "file=@kep.png" — legfeljebb ${MAX_ASSET_MB} MB, a típust a bájtok döntik el (SVG nem). A válasz \`asset.url\`-je a \`/api/assets/<név>\` cím; ezzel hívd a \`set_block_image\`-et (a kép a lap DRAFT-jába kerül). A jegy EGY sikeres feltöltésre szól, és 15 percig él. A feltöltés CSAK tárol — semmi nem jelenik meg tőle.`,
+    `Legfeljebb ${MAX_ASSET_MB} MB, a típust a bájtok döntik el (SVG nem). Az uploadUrl-re a jegyet Bearer fejlécben küldd, a képet a multipart kérés \`file\` mezőjében. Ez a \`kep\` skill rögzített lépése. A válasz \`asset.url\`-je a \`/api/assets/<név>\` cím; ezzel hívd a \`set_block_image\`-et (a kép a lap DRAFT-jába kerül). A jegy EGY sikeres feltöltésre szól, és 15 percig él. A feltöltés CSAK tárol — semmi nem jelenik meg tőle.`,
   );
-  assert.match(String(en.next), /^curl -sS -X POST "https:\/\/x\.hu\/api\/assets" -H "Authorization: Bearer <ticket>" -F "file=@image\.png" — at most \d+ MB/);
+  for (const v of [hu, en]) {
+    assert.doesNotMatch(String(v.next), /curl|-F |https?:\/\//, 'the answer carries no command and no URL in its text');
+    assert.ok(!JSON.stringify(v).includes('curl'), 'no curl anywhere in the answer');
+    assert.ok(String(v.next).includes('`file`'), 'next names the file field');
+  }
+  assert.match(String(en.next), /^At most \d+ MB/);
   assert.doesNotMatch(String(en.next), /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/);
   const nincs = createImageUploadValasz(null, 'en');
   assert.doesNotMatch(String(nincs.message), /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/);

@@ -6,6 +6,7 @@ import { barShown, measurementIdFor, ownReopen as needsOwnReopen } from '@/lib/i
 import { privacyNoticePath } from '@/lib/integrations/privacy-page';
 import { publishedPrivacyNoticePage, renderedGa } from '@/lib/integrations/server';
 import { urlFor } from '@/lib/site-map';
+import { siteEnv } from '@/lib/site-env';
 import { meresKore, sutiSzovegKulcs } from '@/lib/suti-hozzajarulas';
 import type { Integraciok } from '@/lib/tenant-szerzodes';
 import { berlo } from '@/tenant';
@@ -33,8 +34,10 @@ import SutiHozzajarulas from './SutiHozzajarulas';
 // so the CSP's 'self' already covers them.
 // Read through the contract, not the tenant's literal types (a sample tenant's `false` would narrow it).
 const integraciok: Integraciok = berlo.integraciok;
-const PRODUCTION = process.env.VERCEL_ENV === 'production';
-const VERCEL_ANALYTICS = PRODUCTION && integraciok.vercelWebAnalytics === true;
+// studio-vps-mode D2: the deploy kind comes from `SITE_ENV` (a VPS) or `VERCEL_ENV` (Vercel). Vercel Web Analytics keeps
+// `VERCEL_ENV` itself: its beacon (`/_vercel/insights`) exists only on Vercel.
+const PRODUCTION = siteEnv(process.env) === 'production';
+const VERCEL_ANALYTICS = process.env.VERCEL_ENV === 'production' && integraciok.vercelWebAnalytics === true;
 const KOR = meresKore(integraciok);
 
 // The privacy link: the site's published privacy notice (`src/lib/integrations/privacy-page.ts`: `/adatkezeles`, …, or

@@ -46,6 +46,11 @@ export type ResolveEnv = Record<string, string | undefined>;
 export type ResolveOptions = {
   readonly gitTransport?: GitTransport;
   readonly blobTransport?: BlobTransport;
+  /**
+   * The git store's own head TTL (`GitStoreConfig.headTtlMs`; default 2000 ms). The public deploy passes 0: its cached
+   * store (server.ts) keeps the head already, and a second, inner copy would outlive the webhook's head drop.
+   */
+  readonly gitHeadTtlMs?: number;
 };
 
 /** A `git` úthoz KÖTELEZŐ koordináták. A lista a hibaüzenetben is megjelenik. */
@@ -159,7 +164,15 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
     );
   }
 
+  const assetDir = env.STUDIO_ASSET_DIR?.trim() || null;
+
   if (kind === 'file') {
+    if (assetDir !== null) {
+      throw new Error(
+        '[content-store] STUDIO_ASSET_DIR only pairs with STUDIO_CONTENT_BACKEND=git (studio-vps-mode D1); the "file" ' +
+          'backend keeps its images in <STUDIO_CONTENT_DIR>/.assets. Remove STUDIO_ASSET_DIR.',
+      );
+    }
     const dir = contentDir(env.STUDIO_CONTENT_DIR);
     return {
       kind,
@@ -170,12 +183,48 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
 
   // ── `git` — MINDEN koordináta megvan, vagy dobunk. ─────────────────────────
   const { repo, branch } = gitCoordinates(env);
+
+  // studio-vps-mode D1: on a host with a PERSISTENT disk (a VPS), the images may stay on that disk. The half-right state
+  // D5 forbids (the document in git, the image on a disk that vanishes) stays unreachable: Vercel (`VERCEL` is set in
+  // its build and runtime) refuses the disk, two answers are refused, and an ephemeral path is refused in production.
+  if (assetDir !== null) {
+    if (env.VERCEL?.trim()) {
+      throw new Error(
+        "[content-store] STUDIO_ASSET_DIR is refused on Vercel: a Vercel function's disk is ephemeral, so an image saved " +
+          'there would vanish at the next cold start. Remove STUDIO_ASSET_DIR and set BLOB_READ_WRITE_TOKEN (Vercel Blob).',
+      );
+    }
+    if (env.BLOB_READ_WRITE_TOKEN?.trim()) {
+      throw new Error(
+        '[content-store] STUDIO_ASSET_DIR and BLOB_READ_WRITE_TOKEN are both set: the images go to one place, never two. ' +
+          'Keep STUDIO_ASSET_DIR on a VPS, or BLOB_READ_WRITE_TOKEN on Vercel, and remove the other.',
+      );
+    }
+    if (process.env.NODE_ENV === 'production' && !nodePath.isAbsolute(assetDir)) {
+      // A relative path resolves against the process's cwd (`current/<role>` on a VPS), which a deploy prunes.
+      throw new Error('[content-store] STUDIO_ASSET_DIR must be an absolute path in production (a relative one would live inside a release directory).');
+    }
+    ensureNotEphemeral(assetDir, 'STUDIO_ASSET_DIR');
+    if (!options.gitTransport) {
+      throw new Error(
+        '[content-store] the "git" backend needs a transport (gitTransport). The caller passes it, so the selftest can ' +
+          'measure this branch without a network.',
+      );
+    }
+    return {
+      kind,
+      store: createGitStore({ repo, branch, transport: options.gitTransport, root: contentDir(env.STUDIO_CONTENT_DIR), headTtlMs: options.gitHeadTtlMs }),
+      assets: createDiskAssetStore(assetDir, env.STUDIO_ASSET_PREFIX ?? ''),
+    };
+  }
+
   if (!env.BLOB_READ_WRITE_TOKEN?.trim()) {
     // 3.2: a bináris tengely UGYANEZ a kapcsoló. Ha a git-út él, a Blob-út is kell —
     // különben a dokumentum a gitben lenne, a kép meg a törlődő lemezen.
     throw new Error(
       '[content-store] a "git" backendhez BLOB_READ_WRITE_TOKEN is kell: a bináris tengely ' +
-        'ugyanahhoz a kapcsolóhoz kötött (D5), külön selector nélkül.',
+        'ugyanahhoz a kapcsolóhoz kötött (D5), külön selector nélkül. On a VPS with a persistent disk, set ' +
+        'STUDIO_ASSET_DIR instead (studio-vps-mode D1).',
     );
   }
   if (!options.gitTransport || !options.blobTransport) {
@@ -193,6 +242,7 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
       transport: options.gitTransport,
       // ⚠ UGYANAZ az érték, mint a `file`-ágon — csak más bázishoz értve (0.1).
       root: contentDir(env.STUDIO_CONTENT_DIR),
+      headTtlMs: options.gitHeadTtlMs,
     }),
     assets: createBlobAssetStore({
       transport: options.blobTransport,
@@ -248,7 +298,8 @@ export function ensureNotEphemeral(dir: string, envName: string): void {
   if (process.env.NODE_ENV !== 'production') return;
 
   const absolute = nodePath.resolve(process.cwd(), dir);
-  const ephemeralRoots = ['/tmp', nodeOs.tmpdir()].map((r) => nodePath.resolve(r));
+  // /run and /dev/shm are tmpfs on a server: they vanish on reboot like /tmp (studio-vps-mode).
+  const ephemeralRoots = ['/tmp', '/run', '/dev/shm', nodeOs.tmpdir()].map((r) => nodePath.resolve(r));
   const ephemeral = ephemeralRoots.some(
     (root) => absolute === root || absolute.startsWith(root + nodePath.sep),
   );

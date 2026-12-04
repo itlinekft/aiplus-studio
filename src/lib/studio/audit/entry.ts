@@ -61,6 +61,11 @@ export type AuditEntry = {
    * go-live has none. The later question it answers: who set this page to appear at that time.
    */
   readonly scheduledFor?: string;
+  /**
+   * `shared-studio-plugin` D4: the codes a check recorded on this call (for example `named_client`, `banned_phrase`,
+   * `rule_lists_skipped`), on the outcome entry only. Codes, never a matched value (principle 8). Absent when none.
+   */
+  readonly codes?: readonly string[];
 };
 
 /** A napló háttere. Append-only: nincs `update`, nincs `delete`. */

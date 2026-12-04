@@ -1,7 +1,7 @@
 /**
  * A PLACEHOLDER NEVER SHOWS ON A REAL TENANT — `first-tenant-fixes` 2.3, design D6, spec `site-contact`.
  *
- * `berlo:init` writes sample values (`MINTA: telefonszám`) so a demo and the first-run construction page have
+ * `tenant:init` writes sample values (`MINTA: telefonszám`) so a demo and the first-run construction page have
  * something to show. On a tenant that is not a demo, such a value renders as nothing: the header, the contact
  * card and the footer call this before they print a phone, an email or a tax number.
  */
@@ -24,7 +24,7 @@ export function telHivatkozas(telefon: string): string {
 
 /**
  * A catalogue list as the public surfaces may show it (`kereshetoseg-skill` D3): an entry whose texts hold a template
- * sample (`berlo:init`'s „MINTA: szolgáltatás") is left out on a non-demo tenant. Every string value of the entry,
+ * sample (`tenant:init`'s „MINTA: szolgáltatás") is left out on a non-demo tenant. Every string value of the entry,
  * one level of `{hu, en}` objects included, is checked; ids and paths are not text and never match.
  */
 export function mintaNelkul<T extends object>(lista: readonly T[], demo: boolean): T[] {

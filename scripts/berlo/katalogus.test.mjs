@@ -1,4 +1,4 @@
-// A VÁLASZTÓ ADATAINAK TESZTJEI — `hosted-tenants` 5.10. A `check:berlo` futtatja.
+// A VÁLASZTÓ ADATAINAK TESZTJEI — `hosted-tenants` 5.10. A `check:tenant` futtatja.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { HAMAROSAN, KATALOGUS, katalogus, matchesCatalogue, szoveg, toPosixPath 
 const valodi = () => temaLista().filter((t) => !t.id.startsWith('zz-'));
 
 test('KT-01 a bevett katalógus bájtra a témákból generált', () => {
-  assert.equal(readFileSync(KATALOGUS, 'utf8'), `${JSON.stringify(katalogus(valodi()), null, 2)}\n`, 'elavult: npm run berlo:katalogus -- --ir');
+  assert.equal(readFileSync(KATALOGUS, 'utf8'), `${JSON.stringify(katalogus(valodi()), null, 2)}\n`, 'elavult: npm run tenant:catalogue -- --ir');
 });
 
 test('KT-02 minden telepíthető téma a katalógusban, létező előnézettel, a leíró adataival', () => {

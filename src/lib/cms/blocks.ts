@@ -302,8 +302,7 @@ export function writeBlock(body: string, id: string, text: string): BlockWriteRe
     return hiba(
       'image_block',
       'A kép-blokk nem írható át szövegesen.',
-      'A kép cseréje a Studióban, emberi lépésként történik — a törzsben a hivatkozás áll, ' +
-        'nem a kép.',
+      'A cikk képét az add_article_image cseréli: add meg a feltöltött kép címét és ezt a blokkot a replace mezőben.',
     );
   }
 
@@ -320,7 +319,7 @@ export function writeBlock(body: string, id: string, text: string): BlockWriteRe
     hiba(
       'image_text',
       'Szöveg-írással nem kerülhet kép a cikkbe — sem `<img>`, sem `![…](…)`, sem HERO/FIGURE jelölő.',
-      'A cikk képe ma emberi lépés a Studióban. Ha a kép említése kell, írd a sor KÖZEPÉRE, ne önálló sorba.',
+      'Saját feltöltött képet az add_article_image tesz a cikkbe, önálló blokkba. Ha a kép említése kell, írd a sor KÖZEPÉRE, ne önálló sorba.',
     );
 
   /*
@@ -351,4 +350,62 @@ export function writeBlock(body: string, id: string, text: string): BlockWriteRe
   // ⚠ 1.4: a lista a MÓDOSÍTOTT törzsből származik. A `cel` azonosítója is mozdulhatott
   // (címsor-átírás), és pont ezért utazik vissza a teljes, friss lista.
   return { ok: true, body: ujBody, blocks: deriveBlocks(ujBody) };
+}
+
+/** Where an image line goes: after a named block, in place of a named image block, or (neither) before the first block. */
+export type ImagePlacement = { readonly after?: string; readonly replace?: string };
+
+/** Why an image line was not placed; the caller words it from the catalogue. */
+export type ImagePlaceFault = 'unknown_block' | 'not_an_image' | 'not_placed';
+
+/** The result of placing an image line: the new body, the fresh block list and the image block's id. */
+export type ImagePlaceResult =
+  | { readonly ok: true; readonly body: string; readonly blocks: ArticleBlock[]; readonly blockId: string; readonly replaced: boolean }
+  | { readonly ok: false; readonly fault: ImagePlaceFault; readonly blockIds: readonly string[] };
+
+/**
+ * ONE IMAGE LINE INTO AN ARTICLE BODY (`add_article_image`, self-install image slot), as its own block.
+ *
+ * The line is built by the caller from an own asset (`<img src="/api/assets/…" …>`); this function only finds its place.
+ * Every other block stays byte-identical. The check is on the RESULT, as in `writeBlock`: the new body must hold exactly
+ * one more image block (as many, on a replace), and the block at the new place must be that line, otherwise nothing is
+ * written.
+ */
+export function placeImageLine(body: string, line: string, where: ImagePlacement): ImagePlaceResult {
+  const blocks = deriveBlocks(body);
+  const fail = (fault: ImagePlaceFault): ImagePlaceResult => ({ ok: false, fault, blockIds: blocks.map((b) => b.id) });
+  const lineStart = (pos: number): number => body.lastIndexOf('\n', pos - 1) + 1;
+  let next: string;
+  let index: number;
+  if (where.replace !== undefined) {
+    index = blocks.findIndex((b) => b.id === where.replace);
+    if (index < 0) return fail('unknown_block');
+    const target = blocks[index];
+    // a HERO / FIGURE marker is an image block too, but replacing it would silently drop the marker
+    if (target.type !== 'image' || target.text.trim().startsWith('<!--')) return fail('not_an_image');
+    next = body.slice(0, lineStart(target.start)) + line + body.slice(target.end);
+  } else if (where.after !== undefined) {
+    index = blocks.findIndex((b) => b.id === where.after);
+    if (index < 0) return fail('unknown_block');
+    const target = blocks[index];
+    const rest = body.slice(target.end);
+    // a block followed by text with no blank line between (`## H\nText.`): a blank line after the image keeps the image
+    // its own block instead of merging it into that text
+    const tight = /^\r?\n[ \t]*\S/.test(rest);
+    next = `${body.slice(0, target.end)}\n\n${line}${tight ? '\n' : ''}${rest}`;
+    index += 1;
+  } else if (blocks.length === 0) {
+    index = 0;
+    next = `${line}\n`;
+  } else {
+    index = 0;
+    const at = lineStart(blocks[0].start);
+    next = `${body.slice(0, at)}${line}\n\n${body.slice(at)}`;
+  }
+  const fresh = deriveBlocks(next);
+  const images = (bs: readonly ArticleBlock[]) => bs.filter((b) => b.type === 'image').length;
+  const expected = images(blocks) + (where.replace !== undefined ? 0 : 1);
+  const placed = fresh[index];
+  if (images(fresh) !== expected || placed === undefined || placed.type !== 'image' || placed.text.trim() !== line) return fail('not_placed');
+  return { ok: true, body: next, blocks: fresh, blockId: placed.id, replaced: where.replace !== undefined };
 }

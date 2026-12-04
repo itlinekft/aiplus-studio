@@ -81,3 +81,8 @@ export function isoToBudapestWall(iso: string): string {
   const n = formatScheduleTimeNeutral(iso);
   return `${n.slice(0, 10)}T${n.slice(11, 16)}`;
 }
+
+/** The dialog's starting wall time: the scheduled time, else Claude's suggestion, else tomorrow at the current time. */
+export function dialogStartWall(scheduledIso: string | null, suggestionIso: string | null, now: Date = new Date()): string {
+  return isoToBudapestWall(scheduledIso ?? suggestionIso ?? new Date(now.getTime() + 86_400_000).toISOString());
+}

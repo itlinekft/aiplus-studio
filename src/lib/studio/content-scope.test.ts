@@ -8,6 +8,8 @@ import {
   isDeniedForContentWrite,
   normalizeStoreKey,
 } from './content-scope.ts';
+import { AUTO_CONNECT_KEY } from './auto-connect.ts';
+import { PLUGIN_VERZIO_UT } from './plugin-marker.ts';
 
 // SELFTEST — `studio-editor-identity` 1.5, D2.
 //
@@ -91,4 +93,57 @@ test('az ÜRES lista átmegy, és nem ad hamis biztonságot', () => {
 test('a Unicode-normálforma nem kerülőút', () => {
   // NFD-ben írt, vizuálisan azonos kulcs — a normalizálás NFC-re hoz.
   assert.equal(isDeniedForContentWrite('editors.json'.normalize('NFD')), true);
+});
+
+// the shared tenant's plugin marker cannot be rewritten (or deleted) through a content write, or the
+// article gate would silently fall back to the per-tenant warning-only reading. The provisioner writes it in the repo.
+test('⚠ the plugin marker is denied on the content write path, with every evasion the editor store has', () => {
+  assert.equal(PLUGIN_VERZIO_UT, 'studio/plugin.json');
+  const evasions = [
+    'studio/plugin.json',
+    './studio/plugin.json',
+    '/studio/plugin.json',
+    'pages/../studio/plugin.json',
+    'studio/./plugin.json',
+    'studio//plugin.json',
+    '  studio/plugin.json  ',
+    'studio\\plugin.json',
+    'STUDIO/PLUGIN.JSON',
+    'Studio/Plugin.Json',
+    'studio/plugin.json'.normalize('NFD'),
+  ];
+  for (const key of evasions) assert.equal(isDeniedForContentWrite(key), true, `slipped through: ${JSON.stringify(key)}`);
+  assert.throws(
+    () => assertContentWriteScope(['pages/a.hu.json', 'studio/plugin.json']),
+    (err: unknown) => err instanceof ContentScopeError && err.deniedPaths.length === 1 && /plugin-path/.test(err.message),
+  );
+  for (const key of ['studio/plugin.json.bak', 'studio/plugins.json', 'plugin.json', 'pages/studio/plugin.json']) {
+    assert.equal(isDeniedForContentWrite(key), false, `wrongly denied: ${key}`);
+  }
+});
+
+// `studio-auto-connect` D4: the trusted-issuer setting names the Claude issuers whose assertions sign an editor in. A
+// content write that could set it could trust an issuer of its choice, so the path is denied like `editors.json`.
+test('⚠ the auto-connect setting is denied on the content write path, with every evasion the editor store has', () => {
+  assert.equal(AUTO_CONNECT_KEY, 'studio/auto-connect.json');
+  const evasions = [
+    'studio/auto-connect.json',
+    './studio/auto-connect.json',
+    '/studio/auto-connect.json',
+    'pages/../studio/auto-connect.json',
+    'studio/./auto-connect.json',
+    'studio//auto-connect.json',
+    '  studio/auto-connect.json  ',
+    'studio\\auto-connect.json',
+    'STUDIO/AUTO-CONNECT.JSON',
+    'studio/auto-connect.json'.normalize('NFD'),
+  ];
+  for (const key of evasions) assert.equal(isDeniedForContentWrite(key), true, `slipped through: ${JSON.stringify(key)}`);
+  assert.throws(
+    () => assertContentWriteScope(['pages/a.hu.json', 'studio/auto-connect.json']),
+    (err: unknown) => err instanceof ContentScopeError && err.deniedPaths.length === 1 && /auto-connect/.test(err.message),
+  );
+  for (const key of ['studio/auto-connect.json.bak', 'studio/auto-connects.json', 'auto-connect.json', 'pages/studio/auto-connect.json']) {
+    assert.equal(isDeniedForContentWrite(key), false, `wrongly denied: ${key}`);
+  }
 });

@@ -15,6 +15,7 @@ import type { CegAdat } from './ceg.ts';
 import type { ElesitesBemenet } from './elesites.ts';
 import { readCeg } from './read.ts';
 import { KAPCSOLAT_LAP, kapcsolatCel, kodosKapcsolatLinkek, vanKapcsolatSzakasz, type KapcsolatCel } from './kapcsolat-cel.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 const KULCS = /^pages(?:-draft)?\/(.+)\.([a-z]{2})\.json$/;
 
@@ -88,7 +89,7 @@ export async function elesitesBemenet(
     if (!l || !found) continue;
     const szoveg = new TextDecoder().decode(found.bytes);
     try {
-      if (isPublished(JSON.parse(szoveg) as PageDocument, o.most)) l.publikalt = szoveg;
+      if (isPublished(parsePageDocument(szoveg), o.most)) l.publikalt = szoveg;
     } catch {
       console.warn(`[oldal] WARNING nem értelmezhető lap-dokumentum az élesítés-ellenőrzésben: ${key}`);
     }
@@ -109,7 +110,7 @@ export async function elesitesBemenet(
   const halott: string[] = [];
   const dok = (l: { publikalt: string | null }): PageDocument | null => {
     try {
-      return l.publikalt === null ? null : (JSON.parse(l.publikalt) as PageDocument);
+      return l.publikalt === null ? null : (parsePageDocument(l.publikalt));
     } catch {
       return null;
     }

@@ -107,20 +107,36 @@ function htmlEscape(s: string): string {
  * The sign-in mail in `lang` (`studio-editor-ui-lang` D5). The copy is `studio.signInMail.*` in the Studio catalogue;
  * the Hungarian mail is byte for byte the one before the catalogue. Exported for the AI-tone check and the tests.
  */
-export function belepesiLevel(url: string, ttlPerc: number, lang: StudioUiLang): { targy: string; szoveg: string; html: string } {
+export function belepesiLevel(
+  url: string,
+  ttlPerc: number,
+  lang: StudioUiLang,
+  code?: string,
+): { targy: string; szoveg: string; html: string } {
   const t = (key: string, vars?: CopyVars) => resolveCopy(`studio.signInMail.${key}`, vars ?? {}, lang);
   const greeting = t('greeting');
   const line = t('line');
   const closing = `${t('validity', { minutes: ttlPerc })} ${t('ignore')}`;
-  const szoveg = `${greeting}\n\n${line}\n${url}\n\n${closing}\n`;
+  // `studio-sign-in-code` D3: the code on a line of its own, so it is easy to copy; without a code the mail is the
+  // one before the code, byte for byte.
+  const kodSzoveg = code === undefined ? '' : `${t('codeLine')}\n${code}\n${t('codeValidity', { minutes: ttlPerc })}\n\n`;
+  const kodHtml =
+    code === undefined
+      ? ''
+      : `<p>${htmlEscape(t('codeLine'))}<br><strong style="font-size:1.25em;letter-spacing:0.1em">${htmlEscape(code)}</strong><br>` +
+        `${htmlEscape(t('codeValidity', { minutes: ttlPerc }))}</p>`;
+  const szoveg = `${greeting}\n\n${line}\n${url}\n\n${kodSzoveg}${closing}\n`;
   const html =
     `<p>${htmlEscape(greeting)}</p><p>${htmlEscape(line)}<br><a href="${htmlEscape(url)}">${htmlEscape(t('linkText'))}</a></p>` +
-    `<p>${htmlEscape(closing)}</p>`;
+    `${kodHtml}<p>${htmlEscape(closing)}</p>`;
   return { targy: t('subject'), szoveg, html };
 }
 
-/** Sends the sign-in mail in `lang`, the editor's stored language (D5). */
-export type MailSender = (to: string, url: string, lang: StudioUiLang) => Promise<void>;
+/**
+ * Sends the sign-in mail in `lang`, the editor's stored language (D5), with the sign-in code beside the link
+ * (`studio-sign-in-code` D3). ⚠ The code is a credential: no branch logs it.
+ */
+export type MailSender = (to: string, url: string, lang: StudioUiLang, code: string) => Promise<void>;
 
 /** One message for Resend. `reply_to` only when the caller has a checked address. */
 export type ResendUzenet = {
@@ -192,8 +208,8 @@ export function createMailSender(
     if (resend === null) throw new Error('[studio/mail] resend mode has no configuration (parseResendConfig)');
     const fetchFn = opts.fetchFn ?? fetch;
     const ttlPerc = opts.ttlPerc ?? 10;
-    return async (to, url, lang) => {
-      const l = belepesiLevel(url, ttlPerc, lang);
+    return async (to, url, lang, code) => {
+      const l = belepesiLevel(url, ttlPerc, lang, code);
       // The idempotency key is a hash of the link, never the link: a retried request sends one mail.
       const { createHash } = await import('node:crypto');
       const azonossag = `studio-belepes-${createHash('sha256').update(url).digest('hex').slice(0, 32)}`;
@@ -211,6 +227,7 @@ export function createMailSender(
     };
   }
 
+  // ⚠ The console mode logs the link (the operator's tool) but never the code (`studio-sign-in-code` D3).
   return async (to, url, lang) => {
     log(`[studio/mail] ⚠ belépési link (console mód) — cím: ${to} · lang: ${lang} · link: ${url}`);
   };

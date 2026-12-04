@@ -15,7 +15,7 @@
  *
  * ## A válasz MINDIG azonos
  *
- * Létező és nem létező címre ugyanaz a 204, és a fékbe futásra is. Ez szándékos: bármilyen
+ * Létező és nem létező címre ugyanaz a válasz (JSON: 204, űrlap: 303 a `?kuldve=1` lapra), és a fékbe futásra is. Ez szándékos: bármilyen
  * különbség — státuszkód, szöveg, VÁLASZIDŐ — megmondaná, hogy a cím szerkesztőé-e.
  * A `login.ts` a válaszidőt is kiegyenlíti (ál-ellenőrzés).
  */
@@ -23,6 +23,7 @@ import { nemTamogatottMetodus, studioApiKapu } from '@/lib/studio/api-kapu';
 import { requestMagicLink } from '@/lib/studio/login';
 import { belepoEredet, describeStudioLogin, readStudioLoginConfig, studioLoginDeps } from '@/lib/studio/login-deps';
 import { studioEditorStore } from '@/lib/studio/server';
+import { linkRequestResponse } from '@/lib/studio/link-request-response';
 import { biztonsagosVisszaut, VISSZAUT_COOKIE } from '@/lib/studio/visszaut';
 import { getPublicOrigin } from 'mcp-handler';
 
@@ -62,7 +63,8 @@ export async function POST(request: Request): Promise<Response> {
   let email = '';
   let visszaNyers: string | null = null;
   const type = request.headers.get('content-type') ?? '';
-  if (type.includes('application/json')) {
+  const isJson = type.includes('application/json');
+  if (isJson) {
     const body = (await request.json().catch(() => ({}))) as { email?: unknown; vissza?: unknown };
     email = typeof body.email === 'string' ? body.email : '';
     visszaNyers = typeof body.vissza === 'string' ? body.vissza : null;
@@ -90,8 +92,9 @@ export async function POST(request: Request): Promise<Response> {
       `${VISSZAUT_COOKIE}=${encodeURIComponent(vissza)}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900`;
   }
 
-  // ⚠ 204 MINDIG. Se „elküldtük", se „nincs ilyen cím" — a kettő különbsége az enumeráció.
-  return new Response(null, { status: 204, headers: fejlecek });
+  // ⚠ The same answer for every address: JSON gets 204, the page's form a 303 to `?kuldve=1`, so the person
+  // sees the link-sent message. Never "sent" vs "no such address": that difference is the enumeration.
+  return linkRequestResponse(isJson, vissza, fejlecek);
 }
 
 // ⚠⚠ A HIÁNYZÓ IGÉK IS KAPUN MENNEK ÁT — l. `nemTamogatottMetodus`.

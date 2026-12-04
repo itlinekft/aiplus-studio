@@ -24,6 +24,7 @@ import { tarUtNyilvanosbol } from '../sarokkartya/resolve.ts';
 import { mentLapot, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { resolveCopy } from '../copy-resolver.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 export type SarokkartyaKeres = { path: string; kartya: string; locale?: string };
 
@@ -56,7 +57,7 @@ async function publikalt(store: ContentStore, tarUt: string, locale: string): Pr
   const found = await store.read(documentKey(tarUt, locale));
   if (found === null) return false;
   try {
-    return isPublished(JSON.parse(new TextDecoder().decode(found.bytes)) as PageDocument);
+    return isPublished(parsePageDocument(found.bytes));
   } catch {
     console.warn(`[sarokkartya] WARNING nem értelmezhető lap-dokumentum: ${documentKey(tarUt, locale)}`);
     return false;

@@ -29,6 +29,8 @@ import { contentStore } from '../content-store/server.ts';
 import type { PageDocument } from './block-model.ts';
 import { isPublished, validatePage } from './block-model.ts';
 import { allowForBerlo, osszesBlokkTipus } from './berlo-tipusok.ts';
+import { parsePageDocument } from './parse-page.ts';
+import { isTenantName } from './tenant-names.ts';
 
 import { PAGES_ARCHIVE_PREFIX, PAGES_PREFIX, documentKey, draftDocumentKey } from './document-key.ts';
 
@@ -37,21 +39,19 @@ export { documentKey, draftDocumentKey } from './document-key.ts';
 const fileBase = (path: string): string => path.replace(/\//g, '__');
 
 /**
- * Az `allow` lista egyezzen a sablonéval — a MAG-típusokra szigorúan; a bérlő-típusokra (`berlo-*`) a jelenlegi
+ * Az `allow` lista egyezzen a sablonéval — a MAG-típusokra szigorúan; a bérlő-típusokra (`tenant-*`) a jelenlegi
  * téma listája az irányadó.
  *
  * Miért kettéosztva (`design-import-complete` 7.2, mérve 2026-10-30): a publikált réteg EGY, de két layout olvassa — az
  * előnézet (`dev`, az új téma) és az élő oldal (`main`, a régi), az élesítésig. Egy téma, amely bérlő-típust hoz vagy
  * elvesz, a sablon engedélylistáját is változtatja, így a szigorú egyezés MINDEN design-telepítésnél eltörte az egyik
- * buildet (a publikált minta-lap régi listája az új témán: „Hiányzó: berlo-…"). A bérlő-típusok rése ezért a téma
+ * buildet (a publikált minta-lap régi listája az új témán: „Hiányzó: tenant-…"). A bérlő-típusok rése ezért a téma
  * listáját kapja; a blokkok ellenőrzése nem lazul: egy blokk, amelynek típusát a téma nem ismeri, a `validatePage`-ben
  * továbbra is dob, és élesítés előtt a publikálási őr (`content/design/elo.json`) nem enged ilyet publikálni.
  * A mag-típusok eltérése (egy lap-modell migráció) változatlanul dob, névvel.
  */
-const BERLO_TIPUS = /^berlo-/;
-
 export function allowIgazitas(doc: PageDocument, path: string, locale: string, expected: readonly string[]): PageDocument {
-  const mag = (l: readonly string[]) => l.filter((t) => !BERLO_TIPUS.test(t));
+  const mag = (l: readonly string[]) => l.filter((t) => !isTenantName(t));
   const extra = mag(doc.allow).filter((t) => !expected.includes(t));
   const missing = mag(expected).filter((t) => !doc.allow.includes(t));
   if (extra.length > 0 || missing.length > 0) {
@@ -112,7 +112,7 @@ export async function resolvePage(
 
 function parseStored(key: string, bytes: Uint8Array): PageDocument {
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as PageDocument;
+    return parsePageDocument(bytes);
   } catch (err) {
     throw new Error(
       `[blocks.read] a dokumentum nem értelmezhető JSON — ${key}: ${(err as Error).message}`,
@@ -135,7 +135,7 @@ async function readKey(
 
   // A public reader decides on publication before validation: a hidden page may use block types only the unreleased
   // design knows (the design installer's hidden copies on a site being built), and the public build never shows it
-  // (measured on a demo tenant, v0.10.11 — the main build stopped on „Ismeretlen blokktípus: berlo-gallery").
+  // (measured on a demo tenant, v0.10.11 — the main build stopped on „Ismeretlen blokktípus: tenant-gallery").
   if (publicAt && !isPublished(doc, publicAt)) return null;
   return validateStoredDocument(doc, path, locale);
 }

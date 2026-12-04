@@ -9,6 +9,7 @@
  */
 import { LANDING_PATH } from '../blocks/document-key.ts';
 import { KEY_FIELD, isValidKey } from '../blocks/item-key.ts';
+import type { NewsletterSignup } from '../newsletter/block.ts';
 
 /** The closed list of field kinds. The order is the order of the error sentence. */
 export const MEZO_FAJTAK = ['nev', 'ceg', 'telefon', 'email', 'valasztas', 'uzenet', 'szoveg', 'radio', 'jelolo', 'datum'] as const;
@@ -80,6 +81,8 @@ export type Kapcsolattarto = {
 export type KapcsolatBovites = {
   readonly urlap?: Urlap;
   readonly kapcsolattartok?: readonly Kapcsolattarto[];
+  /** `studio-newsletter` D1: the newsletter signup, checked by `newsletterErrors` in the block model. */
+  readonly newsletter?: NewsletterSignup;
 };
 
 /** The block types whose props carry `urlap` and `kapcsolattartok`. */

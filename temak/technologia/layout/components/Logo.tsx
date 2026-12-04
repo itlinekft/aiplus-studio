@@ -23,7 +23,7 @@ export default function Logo({
   animated?: boolean;
 }) {
   // A bérlő SVG-logója, ha van (studio-packaging 3.3) — <img> + data-URI, így az SVG-ben
-  // semmilyen szkript nem fut (a check:berlo B1 mellett a második zár).
+  // semmilyen szkript nem fut (a check:tenant B1 mellett a második zár).
   if (logoSvg) {
     return (
       <Link href="/" className={cn('inline-flex items-center', sizes[size], className)}>

@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const MANIFEST = 'src/tenant/bovitmenyek.ts';
+const MANIFEST = 'src/tenant/extensions.ts';
 const kapu = () => spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', 'scripts/berlo/bovitmenyek.mjs'], { cwd: ROOT, encoding: 'utf8' });
 const runner = () => spawnSync(process.execPath, ['scripts/berlo/kapuk-futtat.mjs'], { cwd: ROOT, encoding: 'utf8' });
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
@@ -31,47 +31,47 @@ const uj = (fajl, tartalom = 'export {};\n') => ({ fajl, tartalom });
 const manifestbe = (lista, elem) => csere(MANIFEST, `  ${lista}: [],`, `  ${lista}: [${elem}],`);
 
 const MUTACIOK = [
-  { nev: 'BV1 — a declared page with no file', lepesek: [manifestbe('lapok', "{ ut: '/kamara', fajl: 'src/app/[locale]/(berlo)/kamara/page.tsx', leiras: 'x' }")], celzott: 'ERROR BV1 src/app/[locale]/(berlo)/kamara/page.tsx' },
-  { nev: 'BV2 — an undeclared endpoint file', lepesek: [uj('src/app/api/berlo/rejtett/route.ts')], celzott: 'ERROR BV2 src/app/api/berlo/rejtett/route.ts' },
-  { nev: 'BV2 — an undeclared skill', lepesek: [uj('plugin-berlo/skills/rejtett/SKILL.md', '# x\n')], celzott: 'ERROR BV2 plugin-berlo/skills/rejtett/SKILL.md' },
+  { nev: 'BV1 — a declared page with no file', lepesek: [manifestbe('pages', "{ path: '/kamara', file: 'src/app/[locale]/(tenant)/kamara/page.tsx', description: 'x' }")], celzott: 'ERROR BV1 src/app/[locale]/(tenant)/kamara/page.tsx' },
+  { nev: 'BV2 — an undeclared endpoint file', lepesek: [uj('src/app/api/tenant/rejtett/route.ts')], celzott: 'ERROR BV2 src/app/api/tenant/rejtett/route.ts' },
+  { nev: 'BV2 — an undeclared skill', lepesek: [uj('plugin-tenant/skills/rejtett/SKILL.md', '# x\n')], celzott: 'ERROR BV2 plugin-tenant/skills/rejtett/SKILL.md' },
   {
-    nev: 'BV3 — `ut` disagrees with the file',
-    lepesek: [uj('src/app/[locale]/(berlo)/kamara/page.tsx'), manifestbe('lapok', "{ ut: '/kampany', fajl: 'src/app/[locale]/(berlo)/kamara/page.tsx', leiras: 'x' }")],
-    celzott: 'ERROR BV3 src/app/[locale]/(berlo)/kamara/page.tsx: `ut` is /kampany, the file serves /kamara',
+    nev: 'BV3 — `path` disagrees with the file',
+    lepesek: [uj('src/app/[locale]/(tenant)/kamara/page.tsx'), manifestbe('pages', "{ path: '/kampany', file: 'src/app/[locale]/(tenant)/kamara/page.tsx', description: 'x' }")],
+    celzott: 'ERROR BV3 src/app/[locale]/(tenant)/kamara/page.tsx: `path` is /kampany, the file serves /kamara',
   },
   {
     nev: 'BV4 — a tenant page on a core route (/mcp)',
-    lepesek: [uj('src/app/[locale]/(berlo)/mcp/page.tsx'), manifestbe('lapok', "{ ut: '/mcp', fajl: 'src/app/[locale]/(berlo)/mcp/page.tsx', leiras: 'x' }")],
-    celzott: 'ERROR BV4 src/app/[locale]/(berlo)/mcp/page.tsx (/mcp) shadows the core route src/app/[locale]/mcp/page.tsx',
+    lepesek: [uj('src/app/[locale]/(tenant)/mcp/page.tsx'), manifestbe('pages', "{ path: '/mcp', file: 'src/app/[locale]/(tenant)/mcp/page.tsx', description: 'x' }")],
+    celzott: 'ERROR BV4 src/app/[locale]/(tenant)/mcp/page.tsx (/mcp) shadows the core route src/app/[locale]/mcp/page.tsx',
   },
   {
     nev: 'BV4 — a tenant page with a leading dynamic segment',
-    lepesek: [uj('src/app/[locale]/(berlo)/[slug]/page.tsx'), manifestbe('lapok', "{ ut: '/[slug]', fajl: 'src/app/[locale]/(berlo)/[slug]/page.tsx', leiras: 'x' }")],
-    celzott: 'ERROR BV4 src/app/[locale]/(berlo)/[slug]/page.tsx (/[slug]) starts with a dynamic segment',
+    lepesek: [uj('src/app/[locale]/(tenant)/[slug]/page.tsx'), manifestbe('pages', "{ path: '/[slug]', file: 'src/app/[locale]/(tenant)/[slug]/page.tsx', description: 'x' }")],
+    celzott: 'ERROR BV4 src/app/[locale]/(tenant)/[slug]/page.tsx (/[slug]) starts with a dynamic segment',
   },
-  { nev: 'BV5 — a block type without the berlo- prefix', lepesek: [manifestbe('blokkTipusok', "{ tipus: 'galeria', cimke: 'G', sablonok: ['l1-landing'] }")], celzott: 'ERROR BV5 ' },
+  { nev: 'BV5 — a block type without the tenant- prefix', lepesek: [manifestbe('blockTypes', "{ type: 'galeria', label: 'G', templates: ['l1-landing'] }")], celzott: 'ERROR BV5 ' },
   {
     nev: 'BV5 — a tenant template that allows an unknown type',
-    lepesek: [manifestbe('sablonok', "{ kulcs: 'berlo-l6-csalad', cimke: 'C', allow: ['nincs-ilyen'] }")],
-    celzott: 'ERROR BV5 [berlo-tipusok] template „berlo-l6-csalad": unknown block type(s) on the allow list: nincs-ilyen',
+    lepesek: [manifestbe('templates', "{ key: 'tenant-l6-csalad', label: 'C', allow: ['nincs-ilyen'] }")],
+    celzott: 'ERROR BV5 [berlo-tipusok] template „tenant-l6-csalad": unknown block type(s) on the allow list: nincs-ilyen',
   },
-  { nev: 'BV6 — the page edited by hand', lepesek: [csere('docs/bovitesi-pontok.md', '# Extension points', '# Extension points (edited)')], celzott: 'ERROR BV6 docs/bovitesi-pontok.md: stale' },
+  { nev: 'BV6 — the page edited by hand', lepesek: [csere('docs/extension-points.md', '# Extension points', '# Extension points (edited)')], celzott: 'ERROR BV6 docs/extension-points.md: stale' },
   {
     nev: 'BV7 — a client file on the server surface',
-    lepesek: [uj('src/tenant/kliens-proba.tsx', "'use client';\nimport { cegAdatok } from '@/lib/berlo-api';\nexport const x = cegAdatok;\n")],
+    lepesek: [uj('src/tenant/kliens-proba.tsx', "'use client';\nimport { companyDetails } from '@/lib/tenant-api';\nexport const x = companyDetails;\n")],
     celzott: 'ERROR BV7 src/tenant/kliens-proba.tsx',
   },
-  { nev: 'BV8 — a tenant-API name removed without a major bump', lepesek: [csere('src/lib/berlo-api/index.ts', 'export { isPublished, seoRendereleshez }', 'export { seoRendereleshez }')], celzott: 'ERROR BV8 a breaking change to the tenant API: index.ts:isPublished removed' },
+  { nev: 'BV8 — a tenant-API name removed without a major bump', lepesek: [csere('src/lib/tenant-api/index.ts', 'export { isPublished, seoRendereleshez as seoForRender }', 'export { seoRendereleshez as seoForRender }')], celzott: 'ERROR BV8 a breaking change to the tenant API: index.ts:isPublished removed' },
   {
     nev: 'BV9 — a locale-independent page without its proxy prefix',
-    lepesek: [uj('src/app/(berlo)/hirlevel/page.tsx'), manifestbe('lapok', "{ ut: '/hirlevel', fajl: 'src/app/(berlo)/hirlevel/page.tsx', leiras: 'x' }")],
-    celzott: 'ERROR BV9 src/app/(berlo)/hirlevel/page.tsx (/hirlevel)',
+    lepesek: [uj('src/app/(tenant)/hirlevel/page.tsx'), manifestbe('pages', "{ path: '/hirlevel', file: 'src/app/(tenant)/hirlevel/page.tsx', description: 'x' }")],
+    celzott: 'ERROR BV9 src/app/(tenant)/hirlevel/page.tsx (/hirlevel)',
   },
   {
-    nev: 'runner — a red tenant gate turns check:berlo red',
+    nev: 'runner — a red tenant gate turns check:tenant red',
     futtat: runner,
-    lepesek: [uj('scripts/berlo/kapuk/piros.mjs', 'process.exit(4);\n')],
-    celzott: '[check:berlo kapuk] ERROR ✗ scripts/berlo/kapuk/piros.mjs (exit 4',
+    lepesek: [uj('scripts/tenant-gates/piros.mjs', 'process.exit(4);\n')],
+    celzott: '[check:tenant kapuk] ERROR ✗ scripts/tenant-gates/piros.mjs (exit 4',
   },
   {
     nev: 'BT-10 — allowForBerlo ignores the tenant templates',
@@ -100,8 +100,8 @@ const MUTACIOK = [
   {
     nev: 'S1 — a tenant page with no site-map node',
     futtat: node('scripts/check-sitemap.mjs'),
-    lepesek: [uj('src/app/[locale]/(berlo)/kamara/page.tsx', 'export default function P() { return null; }\n')],
-    celzott: 'ERROR S1 src/app/[locale]/(berlo)/kamara/page.tsx (/kamara)',
+    lepesek: [uj('src/app/[locale]/(tenant)/kamara/page.tsx', 'export default function P() { return null; }\n')],
+    celzott: 'ERROR S1 src/app/[locale]/(tenant)/kamara/page.tsx (/kamara)',
   },
   {
     nev: 'S3 — a node excluded without a reason',
@@ -170,7 +170,7 @@ for (const m of MUTACIOK) {
 }
 
 const vege = kapu();
-const tiszta = spawnSync('git', ['status', '--porcelain', '--', 'src/app', 'plugin-berlo', 'scripts/berlo/kapuk', 'src/tenant', 'src/lib/berlo-api', 'docs/bovitesi-pontok.md', 'src/lib/blocks/berlo-tipusok.ts', 'scripts/berlo/snapshot.mjs', 'src/tenant/site-map.ts', 'content/nav.hu.json', 'src/lib', 'scripts/arva-proba.mjs'], { cwd: ROOT, encoding: 'utf8' }).stdout;
+const tiszta = spawnSync('git', ['status', '--porcelain', '--', 'src/app', 'plugin-tenant', 'scripts/tenant-gates', 'src/tenant', 'src/lib/berlo-api', 'src/lib/tenant-api', 'docs/extension-points.md', 'src/lib/blocks/berlo-tipusok.ts', 'scripts/berlo/snapshot.mjs', 'src/tenant/site-map.ts', 'content/nav.hu.json', 'src/lib', 'scripts/arva-proba.mjs'], { cwd: ROOT, encoding: 'utf8' }).stdout;
 console.log(`${MUTACIOK.length - rossz}/${MUTACIOK.length} mutations fired on their targeted line; restored gate: ${vege.status === 0 ? 'green' : 'RED'}`);
 if (vege.status !== 0) console.log(vege.stderr);
 if (rossz || vege.status !== 0) process.exit(1);

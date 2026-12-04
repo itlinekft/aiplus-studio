@@ -37,6 +37,7 @@ import { ContentStoreConflictError } from '../content-store/contract.ts';
 import { resolveCopy, type CopyLang, type CopyVars } from '../copy-resolver.ts';
 import { eloBlokkTipusok, eloTipusHiba } from './elo-tipusok.ts';
 import { adatkezelesHiba } from './urlap-kapu.ts';
+import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
 import { requiredHeaderRefusal } from '../blocks/required-header.ts';
 import { placeholderRefusal } from './placeholder-gate.ts';
 import { guidanceRefusal } from './guidance-gate.ts';
@@ -74,8 +75,11 @@ import { MenuHelyKellHiba, assertElhelyezve, elerhetosegUtoirat } from './elerhe
 import { kepekOre } from './kep-or.ts';
 import { kepSlotok } from './lap-kep.ts';
 import { berloKepMintak } from '../blocks/berlo-tipusok.ts';
+import { KNOWN_TYPES } from '../blocks/registry.ts';
 import { ujSzovegHibak } from '../copy-rules/engine.ts';
 import { tombKulcsHibaUzenet } from './tomb-kulcsok.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
+import { mapLegacyTenantNames } from '../blocks/tenant-names.ts';
 
 export type MentesFuggosegek = {
   store: ContentStore;
@@ -189,6 +193,18 @@ export function uresKepFigyelmeztetes(
   }
 }
 
+/**
+ * The theme's image patterns the empty-slot warning counts. A theme row on a CORE type (the base theme's
+ * `landing-contact`) adds an optional slot whose renderer draws nothing while it is empty, so no placeholder can show
+ * there and it never warns; a row on the tenant's own type keeps warning.
+ */
+export function warnedImagePatterns(
+  patterns: Readonly<Record<string, readonly string[]>> = berloKepMintak(),
+): Readonly<Record<string, readonly string[]>> {
+  const core = new Set<string>(KNOWN_TYPES);
+  return Object.fromEntries(Object.entries(patterns).filter(([type]) => !core.has(type)));
+}
+
 /** The same check over the published documents themselves (the page go-live path writes through a plan). */
 export function uresKepFigyelmeztetesDokbol(
   docs: readonly PageDocument[],
@@ -198,7 +214,7 @@ export function uresKepFigyelmeztetesDokbol(
     const slotok = new Set<string>();
     for (const doc of docs) {
       if (!isPublished(doc)) continue;
-      for (const s of kepSlotok(doc, berloKepMintak())) if (!s.van) slotok.add(s.ut);
+      for (const s of kepSlotok(doc, warnedImagePatterns())) if (!s.van) slotok.add(s.ut);
     }
     if (slotok.size === 0) return null;
     const lista = [...slotok];
@@ -229,7 +245,7 @@ export const lapKulcs = documentKey;
 /** A DRAFT kulcsa. */
 export const draftKulcs = draftDocumentKey;
 
-const dekod = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as PageDocument;
+const dekod = (bytes: Uint8Array) => parsePageDocument(bytes);
 const bajtok = (d: PageDocument) => new TextEncoder().encode(`${JSON.stringify(d, null, 2)}\n`);
 
 /** A publikált FÁJL (`publishAt`-szűrés nélkül). */
@@ -321,6 +337,8 @@ export async function mentLapot(
     forras?: { oid: string };
   },
 ): Promise<MentesValasz> {
+  // A write input is mapped before any check (`english-public-names` D4): an older skill text may still say `berlo-…`.
+  input = { ...input, lap: mapLegacyTenantNames(input.lap) };
   const kulcs = draftKulcs(input.lap.path, input.locale);
   try {
     requireCapability(f.subject, 'content.write');
@@ -635,6 +653,11 @@ export async function kozzetetelIrasok(
     if (headerHiba !== null) return lapHiba('nem_tamogatott', headerHiba);
     const urlapHiba = override.includes('privacy') ? null : adatkezelesHiba(uj, page, l, lang);
     if (urlapHiba !== null) return overridableRefusal('privacy', urlapHiba);
+    // `studio-newsletter` D6: a visible signup needs a ready newsletter; no override
+    if (isPublished(uj)) {
+      const newsletterError = await newsletterReadinessRefusal(store, uj, page, l, process.env, lang);
+      if (newsletterError !== null) return lapHiba('nem_tamogatott', newsletterError);
+    }
     const placeholderError = override.includes('placeholder') ? null : placeholderRefusal(uj, page, l, lang);
     if (placeholderError !== null) return overridableRefusal('placeholder', placeholderError);
     // `check:iranymutatas`, the same measurer: a field-limit finding the draft adds would stop the next rollout.
@@ -682,6 +705,9 @@ export async function kozzetetelElesitesIrasok(store: ContentStore, page: string
     if (headerHiba !== null) return lapHiba('nem_tamogatott', headerHiba);
     const urlapHiba = adatkezelesHiba(uj, page, l, lang);
     if (urlapHiba !== null) return lapHiba('nem_tamogatott', urlapHiba);
+    // `studio-newsletter` D6: the page goes live, so its signup needs a ready newsletter; no override
+    const newsletterError = await newsletterReadinessRefusal(store, uj, page, l, process.env, lang);
+    if (newsletterError !== null) return lapHiba('nem_tamogatott', newsletterError);
     const placeholderError = placeholderRefusal(uj, page, l, lang);
     if (placeholderError !== null) return lapHiba('nem_tamogatott', placeholderError);
     // `check:iranymutatas`, the same measurer: a field-limit finding the draft adds would stop the next rollout.

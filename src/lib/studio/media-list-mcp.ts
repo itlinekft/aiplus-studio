@@ -29,6 +29,6 @@ export function listImagesAnswer(r: Awaited2<ReturnType<typeof listSiteImages>>)
 
 /** The `studio_set_image_alt` answer, with its `nextStep`. */
 export function setImageAltAnswer(r: Awaited2<ReturnType<typeof setImageAlt>>): Record<string, unknown> {
-  if (!r.ok) return { ...r, nextStep: mcpNext(r.error === 'not_found' ? 'media.noSuchImage' : 'media.fixRequest') };
+  if (!r.ok) return { ...r, nextStep: r.nextStep ?? mcpNext(r.error === 'not_found' ? 'media.noSuchImage' : 'media.fixRequest') };
   return { ...r, savedTo: 'image', pagesChanged: false, nextStep: mcpNext(r.differingUses.length > 0 ? 'media.differingUses' : 'media.saved') };
 }

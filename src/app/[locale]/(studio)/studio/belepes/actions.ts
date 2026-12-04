@@ -28,6 +28,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { BelepesHiba } from '@/lib/studio/belepes-hiba';
 import { studioEnvGate } from '@/lib/studio/gate';
 import { jelszavasBelepes } from '@/lib/studio/jelszavas-belepes';
+import { redeemSignInCode } from '@/lib/studio/login';
 import { readStudioLoginConfig, studioLoginDeps } from '@/lib/studio/login-deps';
 import { studioEditorStore } from '@/lib/studio/server';
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from '@/lib/studio/session';
@@ -76,4 +77,40 @@ export async function jelszavasBelepesAction(form: FormData): Promise<void> {
   console.log(`[studio.login] jelszavas belépés — ${r.claims.editorId}`);
 
   redirect(visszaut ?? '/studio/');
+}
+
+/**
+ * SIGN-IN WITH THE MAIL'S CODE — `studio-sign-in-code` D3. The same gates as the password action: the existence
+ * gate first, the shared sign-in throttle, one closed error code (`invalid-code`) for every failure. ⚠ The code is a
+ * credential: it goes into no log line and no URL; the log names the editor by id at most.
+ */
+export async function kodosBelepesAction(form: FormData): Promise<void> {
+  if (studioEnvGate(process.env).kind !== 'pass') notFound();
+
+  const email = form.get('email');
+  const kod = form.get('kod');
+  const visszaNyers = form.get('vissza');
+  const visszaut = biztonsagosVisszaut(typeof visszaNyers === 'string' ? visszaNyers : null);
+
+  const config = readStudioLoginConfig();
+  const r = await redeemSignInCode(
+    typeof email === 'string' ? email : '',
+    typeof kod === 'string' ? kod : '',
+    studioLoginDeps(config, studioEditorStore(), ''),
+  );
+  if (!r.ok) {
+    console.warn(`[studio.login] code sign-in refused — ${r.log}`);
+    vissza('invalid-code', visszaut);
+  }
+
+  const token = await signSession(r.claims, config.sessionSecret);
+  const maxAge = r.claims.expiresAt - Math.floor(Date.now() / 1000);
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, token, sessionCookieOptions(maxAge));
+  const ui = await restoreUiLangCookie(r.claims.editorId, (id) => studioEditorStore().get(id), (l) => console.warn(l));
+  if (ui !== null) jar.set(ui.name, ui.value, ui.options);
+  console.log(`[studio.login] code sign-in — ${r.claims.editorId}`);
+
+  // `studio-sign-in-code` D2: through the sign-in page, so a session the browser did not keep shows a message.
+  vissza('session-not-kept', visszaut ?? '/studio/');
 }

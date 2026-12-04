@@ -56,7 +56,7 @@ function tarSeed(): void {
   // A lapok a repó tükréből — hogy legyen mit szerkeszteni.
   const forras = join(GYOKER, 'content');
   if (existsSync(forras)) cpSync(forras, TARTALOM, { recursive: true });
-  // A content snapshot (`npm run berlo:snapshot`, `tenant-extension-points` 3.9) also carries what the mirror
+  // A content snapshot (`npm run tenant:snapshot`, `tenant-extension-points` 3.9) also carries what the mirror
   // does not: the company data and the copy rules. Already sanitised there (no editors.json, no secrets).
   const snapshot = join(GYOKER, '.set', 'berlo-snapshot', 'content');
   for (const f of ['ceg.json', 'szabalyok']) {

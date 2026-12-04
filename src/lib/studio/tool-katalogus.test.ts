@@ -218,3 +218,11 @@ test('studio-i18n-en D6 — every row has its four parts in the catalogue, and t
   const forras = kod('./tool-katalogus.ts');
   assert.ok(!/visszaad:\s*['"`][^'"`]*[áéíóöőúüű]/.test(forras), 'a description part is written inline again instead of in the catalogue');
 });
+
+test('the two rule writers are destructive, so a client that prompts only on destructive tools asks the person', () => {
+  for (const name of ['studio_set_skill_supplement', 'studio_add_rule_entry']) {
+    const t = STUDIO_TOOLS.find((x) => x.name === name);
+    assert.ok(t, name);
+    assert.deepEqual(t.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, name);
+  }
+});

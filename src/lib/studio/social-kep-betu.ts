@@ -12,7 +12,7 @@
  * - A missing weight falls back to the nearest one the family has (700 → 600, 800, 500, 400).
  * - Loaded files are kept in memory per process; a failure is not cached, so the next render tries again.
  * - It fails CLOSED: `null`, and the render is refused (`betu_nem_toltheto`). An image in a fallback font would be
- *   silently off-brand, and `berlo:arculat` follows the same rule.
+ *   silently off-brand, and `tenant:brand` follows the same rule.
  *
  * ⚠ Imports are RELATIVE (Node tests load this module with an injected `fetch`).
  */

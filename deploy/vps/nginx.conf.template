@@ -1,0 +1,43 @@
+# AI+ Studio on a VPS (studio-vps-mode D5). Rendered by install.sh into the Nginx site config.
+# @PUBLIC_NAME@ → the public site (127.0.0.1:48162), @STUDIO_NAME@ → the Studio (127.0.0.1:48163).
+# X-Forwarded-For is OVERWRITTEN with the connecting address, never appended: the Studio's store throttles key on it,
+# and an appended header would let a client choose its own address.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name @PUBLIC_NAME@ @STUDIO_NAME@;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+map $host $aiplus_studio_upstream {
+    @PUBLIC_NAME@ 127.0.0.1:48162;
+    @STUDIO_NAME@ 127.0.0.1:48163;
+}
+
+server {
+    # `listen … http2` (not `http2 on;`): Ubuntu 24.04's Nginx 1.24 has no `http2` directive (measured in the proof);
+    # newer Nginx only warns that the parameter is deprecated.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name @PUBLIC_NAME@ @STUDIO_NAME@;
+
+    ssl_certificate     @CERT@;
+    ssl_certificate_key @CERT_KEY@;
+
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://$aiplus_studio_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+}

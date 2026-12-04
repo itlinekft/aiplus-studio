@@ -22,6 +22,7 @@ import { nodeFor, type NodeRole } from '../site-map.ts';
 import { routing } from '../../i18n/routing.ts';
 import { resolveCopy, type CopyLang, type CopyCode } from '../copy-resolver.ts';
 import { MENU_JAVASLAT_KOD } from './elerhetoseg-szoveg.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 export type ElerhetosegCel = { readonly tipus: 'lap' | 'cikk'; readonly ut: string };
 
@@ -96,7 +97,7 @@ export async function eloLapok(store: ContentStore, most: Date): Promise<{ ut: s
     if (raw === null) continue;
     let doc: PageDocument;
     try {
-      doc = JSON.parse(dec.decode(raw.bytes)) as PageDocument;
+      doc = parsePageDocument(raw.bytes);
       if (!isPublished(doc, most)) continue;
     } catch (err) {
       // ⚠ Nem némán: egy olvashatatlan lap a forrás-listából kiesik, és a figyelmeztetés hamisan
@@ -263,7 +264,7 @@ export async function menuHelye(store: ContentStore, lap: string): Promise<MenuH
     for (const kulcs of [documentKey(tiszta, l), draftDocumentKey(tiszta, l)]) {
       const raw = await store.read(kulcs);
       if (raw === null) continue;
-      const doc = JSON.parse(dec.decode(raw.bytes)) as PageDocument;
+      const doc = parsePageDocument(raw.bytes);
       if (doc.menuKivetel !== undefined) {
         kivetel = doc.menuKivetel;
         break;

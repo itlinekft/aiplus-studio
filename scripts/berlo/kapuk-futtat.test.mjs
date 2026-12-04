@@ -27,7 +27,7 @@ test('KF-01 no home, or an empty one: a green run with nothing to run', () => {
 
 test('KF-02 every top-level gate and test runs from the repo root; one red gate makes the run red; subdirectories are not gates', () => {
   const gy = fa({
-    'jo.mjs': "import { existsSync } from 'node:fs'; process.exit(existsSync('scripts/berlo/kapuk/jo.mjs') ? 0 : 3);\n",
+    'jo.mjs': "import { existsSync } from 'node:fs'; process.exit(existsSync('scripts/tenant-gates/jo.mjs') ? 0 : 3);\n",
     'rossz.mjs': 'process.exit(2);\n',
     'jo.test.mjs': "import { test } from 'node:test'; test('x', () => {});\n",
     'lib/segit.mjs': 'process.exit(9);\n',

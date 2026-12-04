@@ -7,6 +7,7 @@
  */
 import type { PageDocument } from '../blocks/block-model.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { newsletterPrivacyMissing } from '../newsletter/block.ts';
 import { adatkezelesHianyzik } from '../urlap/mezok.ts';
 
 const LABEL = '[studio:urlap-kapu]';
@@ -19,7 +20,8 @@ export const ADATKEZELES_MONDAT = resolveCopy(ADATKEZELES_KULCS, {}, 'hu');
 
 /** The fixed refusal when a contact form lacks its privacy link, otherwise `null`. */
 export function adatkezelesHiba(doc: PageDocument, page: string, locale: string, lang: CopyLang = 'hu'): string | null {
-  const blokkok = doc.blocks.filter((b) => adatkezelesHianyzik(b.type, b.props)).map((b) => b.id);
+  // `studio-newsletter` D6: a contact block's newsletter signup needs its own privacy link too, under the same sentence
+  const blokkok = doc.blocks.filter((b) => adatkezelesHianyzik(b.type, b.props) || newsletterPrivacyMissing(b.type, b.props)).map((b) => b.id);
   if (blokkok.length === 0) return null;
   console.warn(`${LABEL} publish refused: ${page} (${locale}) has ${blokkok.length} form(s) without a privacy link: ${blokkok.join(', ')}`);
   return resolveCopy(ADATKEZELES_KULCS, {}, lang);

@@ -25,7 +25,7 @@
  * BUKTAT egy katalógus-sor nélküli regisztrációt, tehát ide ilyen név csak úgy juthat,
  * ha valaki a kaput megkerülve hív. Az a hívás pedig álljon meg.
  */
-import { withAudit, type AuditContext } from './audit/index.ts';
+import { withAudit, type AuditContext, type AuditNotes } from './audit/index.ts';
 import { readOnlyNames, STUDIO_TOOLS, type ToolLeirat } from './tool-katalogus.ts';
 import type { Subject } from './types.ts';
 
@@ -80,11 +80,12 @@ export function irE(toolNev: string, tools: readonly ToolLeirat[] = STUDIO_TOOLS
 export async function toolFutas<T>(
   toolNev: string,
   subject: Subject,
-  what: { readonly resource: string },
+  what: { readonly resource: string; readonly notes?: AuditNotes },
   ctx: AuditContext,
   fn: () => Promise<T>,
   tools: readonly ToolLeirat[] = STUDIO_TOOLS,
 ): Promise<T> {
   if (!irE(toolNev, tools)) return fn();
-  return withAudit(subject, { action: naploAction(toolNev), resource: what.resource }, ctx, fn);
+  // `shared-studio-plugin` D4: a check's codes (the article gate's) reach the outcome entry through `notes`.
+  return withAudit(subject, { action: naploAction(toolNev), resource: what.resource, ...(what.notes ? { notes: what.notes } : {}) }, ctx, fn);
 }

@@ -62,9 +62,19 @@ export function hosztDontes(hoszt: string, ut: string, csatolasok: readonly Hosz
     if (cs.utak && !cs.utak.includes(ut)) return { kind: 'nincs' };
     return { kind: 'atir', csatolas: cs, ut: ut === '/' ? `${cs.elotag}/` : `${cs.elotag}${ut}` };
   }
-  if (csatolasok.some((c) => ut === c.elotag || ut.startsWith(`${c.elotag}/`))) return { kind: 'nincs' };
+  // The v0.14 compatibility rewrite (`next.config.ts`, english-public-names D5) serves `/api/berlo/<p>` as
+  // `/api/tenant/<p>` AFTER this decision, so the old spelling is judged as the path it becomes: a mount under
+  // `/api/tenant/` stays unreachable on this host by either spelling. Next matches a custom route case-insensitively
+  // (no `caseSensitiveRoutes`), so the old segment is compared case-folded; the rest of the path is kept as sent.
+  // Removed in v0.15 with the rewrite.
+  const lower = ut.toLowerCase();
+  const served = lower === OLD_TENANT_API || lower.startsWith(`${OLD_TENANT_API}/`) ? `${NEW_TENANT_API}${ut.slice(OLD_TENANT_API.length)}` : ut;
+  if (csatolasok.some((c) => served === c.elotag || served.startsWith(`${c.elotag}/`))) return { kind: 'nincs' };
   return { kind: 'fo' };
 }
+
+const OLD_TENANT_API = '/api/berlo';
+const NEW_TENANT_API = '/api/tenant';
 
 // Next 16's own `trailingSlash: true` redirects, verbatim
 // (node_modules/next/dist/lib/load-custom-routes.js:532 and :546). With
@@ -97,11 +107,44 @@ export const SLASHLESS_API_PATHS: readonly string[] = [
   '/api/studio/sse',
   '/api/studio/oauth/token',
   '/api/studio/oauth/authorize',
+  // `studio-auto-connect` D8: Claude PUTs the express setup's issuer once and does not follow a redirect.
+  '/api/studio/oauth/ema-issuer',
 ];
 
 /** The slashed route a slash-less MCP/OAuth path is served by, or `null` (D1). */
 export function slashlessApiTarget(ut: string): string | null {
   return SLASHLESS_API_PATHS.includes(ut) ? `${ut}/` : null;
+}
+
+/**
+ * The person-facing Studio addresses an editor may paste into Claude's "Add custom connector" box instead of the MCP
+ * address. Measured 2026-12-04 on a client tenant: a connector saved with `/studio/belepes` finished the OAuth flow
+ * (the protected-resource metadata's `resource` is the origin, so the prefix check passed), then sent every MCP call to
+ * the sign-in page, got HTML back and retried in a loop. Exact paths only.
+ */
+export const PASTED_STUDIO_PATHS: readonly string[] = ['/', '/studio', '/studio/', '/studio/belepes', '/studio/belepes/'];
+
+/** The MCP route a pasted Studio address is served by, for an MCP client's request only. */
+export const PASTED_STUDIO_MCP_TARGET = '/api/studio/mcp/';
+
+/** What the proxy reads of a request to tell an MCP client from a browser. */
+export type McpProbe = { readonly method: string; readonly accept: string | null };
+
+/**
+ * True for an MCP Streamable HTTP request: the transport requires `Accept` to list `text/event-stream` (POST lists it
+ * with `application/json`, the stream GET alone). A browser's page load or form post lists `text/html` or `*\/*` and
+ * never `text/event-stream` without it, so the Studio pages stay the Studio pages for a person.
+ */
+export function isMcpClientRequest(p: McpProbe): boolean {
+  const accept = (p.accept ?? '').toLowerCase();
+  if (!accept.includes('text/event-stream') || accept.includes('text/html')) return false;
+  return p.method === 'POST' || p.method === 'GET' || p.method === 'DELETE';
+}
+
+/** The MCP route for an MCP client that calls a pasted Studio address, or `null`. */
+export function pastedStudioMcpTarget(ut: string, probe: McpProbe | undefined): string | null {
+  if (!probe || !PASTED_STUDIO_PATHS.includes(ut)) return null;
+  return isMcpClientRequest(probe) ? PASTED_STUDIO_MCP_TARGET : null;
 }
 
 export type ProxyPathStep =
@@ -114,10 +157,20 @@ export type ProxyPathStep =
  * The proxy's path steps, in their order (`src/proxy.ts`): the host decision first, so a mounted host never serves
  * the MCP path (it answers 404 there as before); then the slash-less MCP/OAuth rewrite; then Next's slash redirect.
  * The rewrite reaches the same route, and so the same per-route `requireStudioGate`, as the slashed URL.
+ * `probe` (method and `Accept`) lets an MCP client that was given a pasted Studio address reach the MCP route; without
+ * it the step behaves as before.
  */
-export function proxyPathStep(hoszt: string, ut: string, nextData: boolean, csatolasok: readonly HosztCsatolas[]): ProxyPathStep {
+export function proxyPathStep(
+  hoszt: string,
+  ut: string,
+  nextData: boolean,
+  csatolasok: readonly HosztCsatolas[],
+  probe?: McpProbe,
+): ProxyPathStep {
   const d = hosztDontes(hoszt, ut, csatolasok);
   if (d.kind !== 'fo') return { kind: 'mounted', decision: d };
+  const pasted = pastedStudioMcpTarget(ut, probe);
+  if (pasted) return { kind: 'rewrite', to: pasted };
   const rewrite = slashlessApiTarget(ut);
   if (rewrite) return { kind: 'rewrite', to: rewrite };
   const cel = perjelCel(ut, nextData);

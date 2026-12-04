@@ -50,7 +50,7 @@ test('KS-08 the script payload cannot close its tag', () => {
 test('KS-09 FAQPage from a page document: only landing-faq (the themes emit solution-faq), answers as visible text; none → null', () => {
   const doc = {
     blocks: [
-      { type: 'berlo-szotar', props: { items: [{ q: 'Mi az önerő?', a: 'Saját pénz.' }] } },
+      { type: 'tenant-szotar', props: { items: [{ q: 'Mi az önerő?', a: 'Saját pénz.' }] } },
       { type: 'landing-faq', props: { heading: 'Kérdések', items: [{ key: 'a', q: 'Ki pályázhat?', a: 'Lásd a [felhívást](https://palyazat.gov.hu/x).' }] } },
       { type: 'solution-faq', props: { items: [{ q: 'Mennyi idő?', a: 'Két hét.' }] } },
     ],
@@ -61,7 +61,7 @@ test('KS-09 FAQPage from a page document: only landing-faq (the themes emit solu
     [['Ki pályázhat?', 'Lásd a felhívást.']],
     'a glossary is not FAQ, solution-faq is the theme\'s; a link becomes its visible text',
   );
-  assert.equal(faqDokumentumbol({ blocks: [{ type: 'berlo-nyito', props: {} }] }), null);
+  assert.equal(faqDokumentumbol({ blocks: [{ type: 'tenant-nyito', props: {} }] }), null);
   assert.equal(faqDokumentumbol({ blocks: [{ type: 'solution-faq', props: { items: [{ q: 'K?', a: 'V.' }] } }] }), null);
   assert.equal(faqDokumentumbol(null), null);
   assert.equal(szovegGepnek('[itt](/jogi)'), 'itt');

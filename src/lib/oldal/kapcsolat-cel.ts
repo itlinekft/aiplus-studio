@@ -73,6 +73,31 @@ export function kodosKapcsolatLinkek(doc: LapDok): KodosLink[] {
   return ki;
 }
 
+/**
+ * Does a menu href lead where the header's contact button leads? The contact page with any fragment or
+ * query (`/kapcsolat`, `/kapcsolat/`, `/kapcsolat#lablec`), or the landing page's contact section (`/#kapcsolat`).
+ * Menu hrefs are canonical paths (no locale prefix), so no prefix is stripped.
+ */
+export function isContactHref(href: string): boolean {
+  const m = /^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/.exec(href.trim());
+  if (!m) return false;
+  const path = (m[1] ?? '').replace(/\/+$/, '') || '/';
+  if (path === KAPCSOLAT_LAP) return true;
+  return path === '/' && m[2] === KAPCSOLAT_HORGONY;
+}
+
+/** A menu document entry as far as the contact check needs it (`NavEntry` fits). */
+export type ContactCheckEntry = { readonly href?: string; readonly label: string; readonly parent?: string; readonly planned?: boolean };
+
+/**
+ * The top-level, linked menu entries that lead to the contact target, so the header shows „Kapcsolat" twice when it
+ * carries the contact button (release-demo finding 2). Checked on the menu as it is or will be, so an
+ * insert, a move to the top, a rename and a duplicate the menu already has are all named.
+ */
+export function contactEntriesOnTop<E extends ContactCheckEntry>(entries: readonly E[]): E[] {
+  return entries.filter((e) => e.parent === undefined && e.planned !== true && e.href !== undefined && isContactHref(e.href));
+}
+
 /** A header entry as the bar renders it: a localised href (absent for a parent with no page of its own) and a label. */
 export type HeaderEntry = { readonly href?: string; readonly label: string };
 

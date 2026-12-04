@@ -301,7 +301,7 @@ async function tarHibaval(fn) {
 
 if (opt.parancs === 'seed-content') {
   const locales = await tarHibaval(() => resolveLocales({ option: opt.locales, berloJsonPath: path.join(ROOT, 'berlo.json') }));
-  const r = await tarHibaval(() => seedContent(cel.store, { seedDir: path.join(ROOT, 'seed'), locales, branch: cel.branch }));
+  const r = await tarHibaval(() => seedContent(cel.store, { seedDir: path.join(ROOT, 'seed'), locales, branch: cel.branch, berloJsonPath: path.join(ROOT, 'berlo.json') }));
   console.log(`\n✓ ${msg('seedDone', { count: r.count, locales: r.locales.join(', ') })}\n  ${tar}\n`);
   process.exit(EXIT.OK);
 }

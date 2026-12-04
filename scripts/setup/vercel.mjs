@@ -57,6 +57,8 @@ export const ROW_MAP = Object.freeze({
   STUDIO_SESSION_SECRET: { source: 'generated', scope: 'preview:dev' },
   STUDIO_OAUTH_SIGNING_SECRET: { source: 'generated', scope: 'preview:dev' },
   STUDIO_OAUTH_CLIENTS: { source: 'plain', value: CLAUDE_AI_OAUTH_CLIENT, scope: 'preview:dev' },
+  // `studio-auto-connect` 8.5: the audience of an identity assertion is pinned on this line too (the Studio's own `dev` alias).
+  STUDIO_PUBLIC_ORIGIN: { source: 'plain', input: 'studioOrigin', optionalInput: true, scope: 'preview:dev' },
 });
 
 /** Rows the walk never writes: the content tokens (the person's) and the Blob binding's. */

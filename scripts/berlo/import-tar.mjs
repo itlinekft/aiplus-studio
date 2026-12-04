@@ -18,7 +18,7 @@
  * - keeps every other file byte-identical.
  *
  * Everything is decided in memory first. The counts are asserted and every page is validated with the core's own
- * read checks (`allowIgazitas` + `validatePage`, the extended type set = core types + exactly the map's `berlo-*`
+ * read checks (`allowIgazitas` + `validatePage`, the extended type set = core types + exactly the map's `tenant-*`
  * names) BEFORE the first byte is written; any finding stops the run and nothing is written. The output is a pure
  * function of the input (no clock, sorted walk), so a second run on the same input gives the same bytes.
  *
@@ -40,6 +40,7 @@ import { KNOWN_TYPES } from '../../src/lib/blocks/registry.ts';
 import { KNOWN_TEMPLATES, allowFor } from '../../src/lib/blocks/templates.ts';
 import { validatePage } from '../../src/lib/blocks/block-model.ts';
 import { allowBovitve } from '../../src/lib/blocks/berlo-tipusok.ts';
+import { TENANT_PREFIX, isTenantName } from '../../src/lib/blocks/tenant-names.ts';
 import { allowIgazitas } from '../../src/lib/blocks/read.ts';
 import { OLDAL_KULCS, isAllapot, oldalHibai, oldalJson } from '../../src/lib/oldal/allapot.ts';
 import { CEG_KULCS, cegHibai, cegJson } from '../../src/lib/oldal/ceg.ts';
@@ -56,7 +57,7 @@ const CEG_UT = `${TAR_GYOKER}/${CEG_KULCS}`;
 /** Page-document prefixes: published, draft, archive (`src/lib/blocks/document-key.ts`). */
 const LAP_ELOTAGOK = ['pages/', 'pages-draft/', 'pages-archive/'].map((p) => `${TAR_GYOKER}/${p}`);
 /** The tenant name rule of `berlo-tipusok.ts` (`NEV`), for block types and templates alike. */
-const BERLO_NEV = /^berlo-[a-z0-9]+(-[a-z0-9]+)*$/;
+const TENANT_NAME = new RegExp(`^${TENANT_PREFIX}[a-z0-9]+(-[a-z0-9]+)*$`);
 const SZAMLALOK = ['lapok', 'blokkok', 'allow'];
 
 const enc = new TextEncoder();
@@ -76,7 +77,7 @@ export function terkepHibai(t) {
     const celok = new Set();
     for (const [regi, uj] of Object.entries(m)) {
       if (mag.includes(regi)) h.push(`${nev}: „${regi}" mag-név — mag-típust vagy -sablont nem nevezünk át`);
-      if (typeof uj !== 'string' || !BERLO_NEV.test(uj)) h.push(`${nev}: „${regi}" → ${JSON.stringify(uj)}: berlo-előtagú kebab-név kell (${BERLO_NEV})`);
+      if (typeof uj !== 'string' || !TENANT_NAME.test(uj)) h.push(`${nev}: „${regi}" → ${JSON.stringify(uj)}: tenant-előtagú kebab-név kell (${TENANT_NAME})`);
       else if (mag.includes(uj)) h.push(`${nev}: „${uj}" ütközik egy mag-névvel`);
       if (celok.has(uj)) h.push(`${nev}: „${uj}" két régi névnek is célja`);
       celok.add(uj);
@@ -244,13 +245,13 @@ export function tervez({ forras, terkep, leiro, allapot, elesitve }) {
       hibak.push(`ERROR I2 ${f}: ismeretlen blokktípus "${t}" — se a mag, se a térkép nem ismeri`);
     }
     if (ismertSablonok.includes(doc.template) && ismeretlen.length === 0) {
-      const sajat = doc.allow.filter((t) => /^berlo-/.test(t));
+      const sajat = doc.allow.filter((t) => isTenantName(t));
       for (const t of sajat) (deklaraciok[t] ??= new Set()).add(doc.template);
       try {
         if (KNOWN_TEMPLATES.includes(doc.template)) {
           // The core read path: the core part of `allow` equals the template's; the tenant types the document carries
-          // are the ones the tenant must declare on this template (`berlo.blokkTipusok[].sablonok`).
-          const vart = allowBovitve(allowFor(doc.template), doc.template, sajat.map((tipus) => ({ tipus, cimke: tipus, sablonok: [doc.template] })));
+          // are the ones the tenant must declare on this template (`berlo.blockTypes[].templates`).
+          const vart = allowBovitve(allowFor(doc.template), doc.template, sajat.map((type) => ({ type, label: type, templates: [doc.template] })));
           validatePage(allowIgazitas(structuredClone(doc), path, locale, vart), ismertTipusok);
         } else {
           // A tenant template: the core cannot know its allow list, so it checks the document against itself.

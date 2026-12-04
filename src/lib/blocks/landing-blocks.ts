@@ -23,6 +23,7 @@
  * (`landingNumber`), nem rajzol `NaN`-t.
  */
 import type { KapcsolatBovites } from '../urlap/mezok.ts';
+import type { TartalomKep } from './kep.ts';
 
 /**
  * Egy szöveg, a közepén kiemelt szakasszal (`tx__key`).
@@ -173,4 +174,9 @@ export type LandingAboutProps = {
  */
 export type LandingContactProps = {
   heading: string;
+  /**
+   * An image slot a THEME may declare (`tema.ts` `kepMintak`, the preset does): the core declares none
+   * here, because the renderer is the tenant's and an older copy would not draw it.
+   */
+  kep?: TartalomKep;
 } & KapcsolatBovites;

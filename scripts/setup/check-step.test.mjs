@@ -15,7 +15,8 @@ import { msg } from '../studio-admin/messages.mjs';
 import * as vercelModule from './vercel.mjs';
 import { mergeDenyRules } from './deny-merge.mjs';
 import { readState, withLock, writeState } from './state.mjs';
-import { BERLO_CHECKS, BREW_INSTALL, CREDENTIAL_HELPER, RUNTIMES, SOURCE_MARKER, StepError, chromiumResult, githubOwner, installCommand, main, parseArgs, pluginListUrl, pluginNote, resultLine, tenantPathspecs } from './check-step.mjs';
+import { FORM_BLOCK_TYPES } from './github.mjs';
+import { BERLO_CHECKS, BREW_INSTALL, CREDENTIAL_HELPER, FORM_MAIL_ENV, RUNTIMES, SOURCE_MARKER, StepError, chromiumResult, githubOwner, installCommand, main, parseArgs, pluginListUrl, pluginNote, resultLine, tenantPathspecs } from './check-step.mjs';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 const OWNER = 'pelda-owner';
@@ -35,7 +36,7 @@ const CONTRACT = [
   ['mind', '', 'STUDIO_CONTENT_BACKEND'], ['mind', '', 'STUDIO_CONTENT_REPO'], ['mind', '', 'STUDIO_CONTENT_BRANCH'],
   ['mind', ' @secret', 'STUDIO_CONTENT_GITHUB_TOKEN'], ['mind', ' @secret', 'STUDIO_TAR_WEBHOOK_SECRET'], ['mind', ' @secret', 'BLOB_READ_WRITE_TOKEN'],
   ['preview:dev', '', 'STUDIO_ENABLED'], ['preview:dev', ' @secret', 'STUDIO_SESSION_SECRET'], ['preview:dev', ' @secret', 'STUDIO_OAUTH_SIGNING_SECRET'],
-  ['preview:dev', '', 'STUDIO_OAUTH_CLIENTS'],
+  ['preview:dev', '', 'STUDIO_OAUTH_CLIENTS'], ['preview:dev', '', 'STUDIO_PUBLIC_ORIGIN'],
 ].map(([scope, secret, name]) => `# @kotelezo @hatokor=${scope}\n# @line=all${secret}\n${name}=\n`).join('');
 
 /** The rows the person and the Blob binding make (never the walk). */
@@ -132,9 +133,11 @@ function ghWorld({ probe = { [PROD]: { probe: 'pass', code: 'permission' }, [DEV
 /** A fake `git`: `answers` maps a joined command to `{code, stdout}`; every call is recorded. */
 function gitWorld(answers = {}) {
   const calls = [];
+  // a clone the walk set up carries the merge driver (selfhost-update-path D1), unless a test says otherwise
+  const all = { 'config --local --get merge.ours.driver': { code: 0, stdout: 'true\n', stderr: '' }, ...answers };
   const git = async (args) => {
     calls.push(args.join(' '));
-    const a = answers[args.join(' ')];
+    const a = all[args.join(' ')];
     if (typeof a === 'function') return a();
     return a ?? { code: 0, stdout: '', stderr: '' };
   };
@@ -390,6 +393,8 @@ test('env: rows sent on stdin, redeploy, both hooks with the same webhook secret
   const names = posted(vercel).map((b) => b.key);
   for (const n of ['STUDIO_TAR_WEBHOOK_SECRET', 'STUDIO_SESSION_SECRET', 'STUDIO_OAUTH_SIGNING_SECRET', 'STUDIO_CONTENT_BACKEND', 'STUDIO_ENABLED']) assert.ok(names.includes(n), n);
   assert.ok(!names.includes('STUDIO_CONTENT_GITHUB_TOKEN') && !names.includes('BLOB_READ_WRITE_TOKEN'), 'the walk never writes a token or Blob row');
+  // studio-auto-connect 8.5: the audience is pinned on the own-Vercel line, to the Studio's own dev alias.
+  assert.equal(vercel.value('STUDIO_PUBLIC_ORIGIN', 'preview'), `https://${DEV}`);
   assert.equal(redeployed, 1);
   const webhook = vercel.value('STUDIO_TAR_WEBHOOK_SECRET', 'production');
   assert.equal(vercel.value('STUDIO_TAR_WEBHOOK_SECRET', 'preview'), webhook);
@@ -512,15 +517,53 @@ test('connect and golive read the store through gh', async () => {
   assert.equal((await step(world({ state: started(), gh: building, files }), ['golive'])).key, 'setup.notLive');
 });
 
+test('resume and golive name the missing form mail settings only when a page carries a form', async () => {
+  const page = (blocks) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ blocks })).toString('base64') });
+  const formGh = (blocks) => ghWorld({
+    store: { 'content/oldal.json': { allapot: 'epul' } },
+    routes: (line) => {
+      if (line === `api repos/${CONTENT}/contents/content/pages?ref=main`) return { code: 0, stdout: JSON.stringify([{ name: 'kapcsolat.hu.json' }]) };
+      if (line === `api repos/${CONTENT}/contents/content/pages/kapcsolat.hu.json?ref=main`) return { code: 0, stdout: JSON.stringify(page(blocks)) };
+      return null;
+    },
+  });
+  const form = [{ type: 'contact-section', props: { urlap: {} } }];
+  const files = { 'berlo.json': JSON.stringify({ id: 'pelda-muhely', displayName: 'Példa Műhely', siteHost: PROD }) };
+  const row = (key, target) => ({ key, target: [target], gitBranch: null, type: 'encrypted', value: 'x' });
+  // one set for Production, one only for Preview (does not count), one absent
+  const partial = () => vercelStore([...PERSON_ROWS, row('STUDIO_URLAP_CIMZETT', 'production'), row('STUDIO_URLAP_FELADO', 'preview')]);
+  const missing = 'STUDIO_URLAP_RESEND_KEY, STUDIO_URLAP_FELADO';
+  const noted = msg('formMailMissing', { names: missing }, 'hu', 'setup');
+
+  for (const command of ['golive', 'resume']) {
+    const r = await step(world({ state: started(), gh: formGh(form), vercel: partial(), files }), [command]);
+    assert.ok(r.text.includes(noted), `${command}: ${r.text}`);
+    const none = await step(world({ state: started(), gh: formGh([{ type: 'contact-section', props: {} }]), vercel: partial(), files }), [command]);
+    assert.ok(!none.text.includes('STUDIO_URLAP_'), `${command}: no form, no note`);
+    assert.deepEqual([none.exit, none.key], [r.exit, r.key], 'the note never changes the result');
+  }
+  const all = vercelStore([...PERSON_ROWS, ...['STUDIO_URLAP_RESEND_KEY', 'STUDIO_URLAP_CIMZETT', 'STUDIO_URLAP_FELADO'].map((k) => row(k, 'production'))]);
+  const set = await step(world({ state: started(), gh: formGh(form), vercel: all, files }), ['golive']);
+  assert.ok(!set.text.includes('STUDIO_URLAP_'), 'all set, no note');
+});
+
+test('the form note names the settings and block types the form itself reads', () => {
+  const source = (rel) => readFileSync(join(import.meta.dirname, '..', '..', rel), 'utf8');
+  const env = [...source('src/lib/urlap/kuldes.ts').matchAll(/export const URLAP_\w+_ENV = '(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...FORM_MAIL_ENV].sort(), env.sort());
+  const types = /KAPCSOLAT_TIPUSOK[^=]*=\s*\[([^\]]*)\]/.exec(source('src/lib/urlap/mezok.ts'))[1];
+  assert.deepEqual([...FORM_BLOCK_TYPES], [...types.matchAll(/'([\w-]+)'/g)].map((m) => m[1]));
+});
+
 // ── site (D5) ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A fixture ownership file: its `berlo` list in the shapes the real one uses (plain files, `<folder>/**`). */
-const OWNERSHIP = JSON.stringify({ mag: ['src/lib/**'], berlo: ['src/tenant/**', 'messages/berlo/**', 'berlo.json', 'logo.svg', 'src/app/[locale]/(berlo)/**'] });
+/** A fixture ownership file: its `tenant` list in the shapes the real one uses (plain files, `<folder>/**`). */
+const OWNERSHIP = JSON.stringify({ core: ['src/lib/**'], tenant: ['src/tenant/**', 'messages/tenant/**', 'berlo.json', 'logo.svg', 'src/app/[locale]/(tenant)/**'] });
 
 function tenantFiles({ sample = false, siteUrl = `https://${PROD}` } = {}) {
   return {
     'package.json': '{"type":"module"}',
-    'tulajdon.json': OWNERSHIP,
+    'ownership.json': OWNERSHIP,
     'berlo.json': JSON.stringify({ id: 'pelda-muhely', siteHost: PROD }),
     'src/tenant/identity.ts': `export const azonossag = { siteUrl: ${JSON.stringify(siteUrl)} } as const;\n`,
     'src/tenant/org.ts': `export const REGISTERED_DETAILS: { readonly phone: string } = { phone: ${JSON.stringify(sample ? 'MINTA: +36 1 234 5678' : '')} };\n`,
@@ -533,7 +576,7 @@ const HEAD = 'a'.repeat(40);
 const TENANT_SPECS = ':(literal)src/tenant :(literal)berlo.json';
 const siteGit = () => gitWorld({ 'rev-parse HEAD': { code: 0, stdout: `${HEAD}\n` }, 'ls-remote origin refs/heads/main refs/heads/dev': { code: 0, stdout: `${HEAD}\trefs/heads/dev\n${HEAD}\trefs/heads/main\n` } });
 
-test('site check: check:berlo members run as files; the tenant modules load by import() and hold no sample', async () => {
+test('site check: check:tenant members run as files; the tenant modules load by import() and hold no sample', async () => {
   const w = world({ state: started(), files: tenantFiles(), git: siteGit() });
   const r = await step(w, ['site', '--check']);
   assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.siteOk']);
@@ -678,13 +721,13 @@ test('13.1: site stages only the tenant files and berlo.json, never .claude/ and
   const g = gitWorld({
     'rev-parse HEAD': { code: 0, stdout: `${HEAD}\n` },
     'ls-remote origin refs/heads/main refs/heads/dev': { code: 0, stdout: `${HEAD}\trefs/heads/dev\n${HEAD}\trefs/heads/main\n` },
-    'ls-files -z --cached --others --exclude-standard -- :(literal)src/tenant :(literal)berlo.json :(literal)src/app/[locale]/(berlo)': { code: 0, stdout: 'src/tenant/org.ts\0berlo.json\0src/app/[locale]/(berlo)/extra/page.tsx\0' },
-    'diff --cached --name-only -z -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(berlo)/extra/page.tsx': { code: 0, stdout: 'src/tenant/org.ts\0berlo.json\0src/app/[locale]/(berlo)/extra/page.tsx\0' },
+    'ls-files -z --cached --others --exclude-standard -- :(literal)src/tenant :(literal)berlo.json :(literal)src/app/[locale]/(tenant)': { code: 0, stdout: 'src/tenant/org.ts\0berlo.json\0src/app/[locale]/(tenant)/extra/page.tsx\0' },
+    'diff --cached --name-only -z -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(tenant)/extra/page.tsx': { code: 0, stdout: 'src/tenant/org.ts\0berlo.json\0src/app/[locale]/(tenant)/extra/page.tsx\0' },
   });
   const files = {
     ...tenantFiles(),
     'berlo.json': '{"id":"pelda"}',
-    'src/app/[locale]/(berlo)/extra/page.tsx': 'export default function P() { return null; }\n',
+    'src/app/[locale]/(tenant)/extra/page.tsx': 'export default function P() { return null; }\n',
     '.claude/settings.local.json': '{"permissions":{"deny":["Bash(x:*)"]}}',
     '.claude/settings.local.json.bak-2026-11-01T00-00-00-000Z': '{}',
   };
@@ -692,9 +735,9 @@ test('13.1: site stages only the tenant files and berlo.json, never .claude/ and
   const r = await step(w, SITE_ARGS);
   assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.siteOk']);
   const adds = g.calls.filter((c) => c.startsWith('add'));
-  assert.deepEqual(adds, ['add -A -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(berlo)/extra/page.tsx']);
+  assert.deepEqual(adds, ['add -A -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(tenant)/extra/page.tsx']);
   assert.ok(!g.calls.some((c) => c.includes('.claude')), 'no path under .claude/ is staged');
-  assert.ok(g.calls.includes('commit -m Render the site from its descriptor -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(berlo)/extra/page.tsx'));
+  assert.ok(g.calls.includes('commit -m Render the site from its descriptor -- :(literal)src/tenant/org.ts :(literal)berlo.json :(literal)src/app/[locale]/(tenant)/extra/page.tsx'));
 });
 
 /** A real `git` in `root` (no global or system config, and no per-user ignore file such as `~/.config/git/ignore`), with the pushes and the remote read stubbed. */
@@ -741,7 +784,7 @@ test('15.2: a path staged before the walk stays out of the site commit, and stay
 
 test('15.2 round 3: an ownership folder git knows no file in does not stop the site commit', async () => {
   const files = { ...tenantFiles(), 'berlo.json': '{"id":"pelda"}', 'README.md': 'x\n', 'public/.keep-ignored': '' };
-  files['tulajdon.json'] = JSON.stringify({ berlo: ['src/tenant/**', 'berlo.json', 'public/**'] });
+  files['ownership.json'] = JSON.stringify({ tenant: ['src/tenant/**', 'berlo.json', 'public/**'] });
   const w = world({ state: started(), files, overrides: PROJECT_OK });
   writeFileSync(join(w.root, '.gitignore'), 'public/\n');
   const g = realGit(w.root);
@@ -756,7 +799,7 @@ test('15.2 round 3: an ownership folder git knows no file in does not stop the s
   assert.ok(!committed.some((p) => p.startsWith('public/')), 'the ignored folder stays out');
 });
 
-test('15.2 round 3: the shipped tulajdon.json passes the ownership screen', () => {
+test('15.2 round 3: the shipped ownership.json passes the ownership screen', () => {
   const root = resolve(import.meta.dirname, '..', '..');
   const ctx = { deps: { readText: (f) => readFileSync(join(root, f), 'utf8'), exists: (f) => existsSync(join(root, f)) } };
   const specs = tenantPathspecs(ctx);
@@ -765,11 +808,11 @@ test('15.2 round 3: the shipped tulajdon.json passes the ownership screen', () =
 
 test('15.2 round 3: a ./ prefix, a backslash or another letter case does not slip past the screen', () => {
   for (const g of ['./.env.production', '.ENV.production', 'src/.Env', '.Git/hooks/x', 'src\\..\\.env.production', '.claude\\x', 'src/./tenant', '.Claude/x', '.STUDIO-SETUP/state.json', 'src//tenant', 'a/.envrc']) {
-    const ctx = { deps: { readText: () => JSON.stringify({ berlo: ['src/tenant/**', g] }), exists: () => true } };
+    const ctx = { deps: { readText: () => JSON.stringify({ tenant: ['src/tenant/**', g] }), exists: () => true } };
     assert.throws(() => tenantPathspecs(ctx), (e) => e instanceof StepError && e.key === 'setup.ownershipUnreadable', g);
   }
   for (const g of ['.env.berlo.example', 'config/.env.example', 'src/environment.ts']) {
-    const ctx = { deps: { readText: () => JSON.stringify({ berlo: [g] }), exists: () => true } };
+    const ctx = { deps: { readText: () => JSON.stringify({ tenant: [g] }), exists: () => true } };
     assert.ok(tenantPathspecs(ctx).includes(`:(literal)${g}`), g);
   }
 });
@@ -778,17 +821,17 @@ test('15.2: each refused glob form and an unreadable ownership file end site wit
   const refused = ['', 'src/*.ts', '**', '/etc/passwd', '../outside/**', 'src/../.claude/x', '.claude/settings.local.json', 'src/.claude/**',
     '.git/**', '.git/hooks/pre-commit', '.studio-setup/**', '.studio-setup/state.json', '.env', '.env.local', '.env.production/**', '.envrc'];
   const ownership = [
-    ...refused.map((g) => JSON.stringify({ berlo: ['src/tenant/**', g] })),
+    ...refused.map((g) => JSON.stringify({ tenant: ['src/tenant/**', g] })),
     null, // missing
     '{ not json',
-    JSON.stringify({ berlo: 'src/tenant/**' }),
-    JSON.stringify({ berlo: ['src/tenant/**', 7] }),
-    JSON.stringify({ mag: ['src/lib/**'] }),
+    JSON.stringify({ tenant: 'src/tenant/**' }),
+    JSON.stringify({ tenant: ['src/tenant/**', 7] }),
+    JSON.stringify({ core: ['src/lib/**'] }),
   ];
   for (const text of ownership) {
     const files = { ...tenantFiles(), 'berlo.json': '{"id":"pelda"}', '.env': 'X=1\n', '.git/hooks/pre-commit': '' };
-    if (text === null) delete files['tulajdon.json'];
-    else files['tulajdon.json'] = text;
+    if (text === null) delete files['ownership.json'];
+    else files['ownership.json'] = text;
     const g = siteGit();
     const w = world({ state: started(), files, git: g, overrides: PROJECT_OK });
     const r = await step(w, SITE_ARGS);
@@ -951,6 +994,23 @@ test('13.7: repos --check fails with upstreamWrong and with repoNotPrivate', asy
   const pub = await step(world({ state, gh: ghWorld({ routes: repoRoutes({ site: true }, { sitePrivate: false, contentExists: true }) }), git: right }), ['repos', '--check']);
   assert.deepEqual([pub.exit, pub.key], [EXIT.FAILED, 'setup.repoNotPrivate']);
   assert.match(pub.text, new RegExp(SITE));
+});
+
+test('selfhost-update-path D1: repos sets the merge driver, and its check fails without it', async () => {
+  const created = {};
+  const git = freshCloneGit();
+  const w = world({ state: { v: 1, steps: {}, answers: {}, ids: {} }, gh: ghWorld({ routes: repoRoutes(created) }), git });
+  const r = await step(w, ['repos', '--site-repo', 'pelda-oldal', '--content-repo', 'pelda-tartalom']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.reposOk']);
+  assert.ok(git.calls.includes('config --local merge.ours.driver true'));
+  assert.ok(git.calls.indexOf('config --local merge.ours.driver true') < git.calls.indexOf('remote rename origin upstream'));
+  const state = started({ originUrl: ORIGIN });
+  const unset = gitWorld({ 'remote get-url upstream': ok(`${ORIGIN}\n`), 'config --local --get merge.ours.driver': { code: 1, stdout: '', stderr: '' } });
+  const missing = await step(world({ state, gh: ghWorld({ routes: repoRoutes({ site: true }, { contentExists: true }) }), git: unset }), ['repos', '--check']);
+  assert.deepEqual([missing.exit, missing.key], [EXIT.FAILED, 'setup.mergeDriverMissing']);
+  const other = gitWorld({ 'remote get-url upstream': ok(`${ORIGIN}\n`), 'config --local --get merge.ours.driver': ok('false\n') });
+  const wrong = await step(world({ state, gh: ghWorld({ routes: repoRoutes({ site: true }, { contentExists: true }) }), git: other }), ['repos', '--check']);
+  assert.deepEqual([wrong.exit, wrong.key], [EXIT.FAILED, 'setup.mergeDriverMissing']);
 });
 
 test('13.7: author with an unverified e-mail fails with authorNotVerified', async () => {

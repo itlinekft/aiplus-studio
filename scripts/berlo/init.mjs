@@ -2,11 +2,11 @@
 /**
  * A BÉRLŐ-RÉTEG RENDERELÉSE — `studio-packaging` 4.1 (design D1, D5, D11).
  *
- *   npm run berlo:init -- --leiro <berlo.json> --cel <repó-gyökér> [--tema <azonosító>] [--felulir]
+ *   npm run tenant:init -- --leiro <berlo.json> --cel <repó-gyökér> [--tema <azonosító>] [--felulir]
  *
  * A `berlo-sablon/` fájljaiból a cél-repóba írja a bérlő-réteget (`src/tenant/**`,
- * `messages/berlo/<nyelv>.json`) a leíró értékeivel, majd beállítja a `merge.ours.driver`-t, hogy
- * a `.gitattributes` `merge=ours` sorai hassanak (D5). A leírót előbb a `check:berlo` validálója
+ * `messages/tenant/<nyelv>.json`) a leíró értékeivel, majd beállítja a `merge.ours.driver`-t, hogy
+ * a `.gitattributes` `merge=ours` sorai hassanak (D5). A leírót előbb a `check:tenant` validálója
  * méri — érvénytelen leíróból nem renderel.
  *
  * ⚠ Meglévő `src/tenant/`-et NEM ír felül `--felulir` nélkül: egy bérlő kézzel gondozott rétegét
@@ -87,7 +87,7 @@ function* fajlokBenne(d) {
   }
 }
 
-const TAG = `[${'berlo'}:init]`;
+const TAG = `[${'tenant'}:init]`;
 
 const GA_CSP = {
   script: ['https://www.googletagmanager.com', 'https://www.google-analytics.com'],
@@ -142,7 +142,7 @@ export function szarmaztat(leiro, { alap, ev = new Date().getFullYear() } = {}) 
     wordmarkSzoveg: marka,
     logoSvg: logoUt ? readFileSync(logoUt, 'utf8') : null,
     accentSotet: brand.accentOnDark ?? brand.accent,
-    // `visitor-numbers` D8: the descriptor keeps the switch, so `berlo:init --felulir` never turns it off.
+    // `visitor-numbers` D8: the descriptor keeps the switch, so `tenant:init --felulir` never turns it off.
     vercelWebAnalytics: leiro.analytics.vercelWebAnalytics === true,
     csp: {
       script: leiro.analytics.ga4 ? GA_CSP.script : [],
@@ -231,7 +231,7 @@ function main() {
   const leiroUt = arg('leiro');
   const cel = arg('cel');
   if (!leiroUt || !cel) {
-    console.error('használat: npm run berlo:init -- --leiro <berlo.json> --cel <repó-gyökér> [--tema <azonosító>] [--felulir]');
+    console.error('használat: npm run tenant:init -- --leiro <berlo.json> --cel <repó-gyökér> [--tema <azonosító>] [--felulir]');
     process.exit(2);
   }
   const celGyoker = resolve(cel);
@@ -309,19 +309,19 @@ export function hatarGeneral(celGyoker, leiroUt) {
 }
 
 /**
- * The extension-point page (`docs/bovitesi-pontok.md`, `tenant-extension-points` 3.6) is tenant-owned and
- * generated from the tenant's manifest, so it is generated with the tenant layer — otherwise `check:bovitmenyek`
+ * The extension-point page (`docs/extension-points.md`, `tenant-extension-points` 3.6) is tenant-owned and
+ * generated from the tenant's manifest, so it is generated with the tenant layer — otherwise `check:extensions`
  * (BV6) is red from the first day. The TARGET's own generator runs (its core version).
  */
 export function bovitmenyDoksiGeneral(celGyoker) {
   const gen = join(celGyoker, 'scripts', 'berlo', 'bovitmenyek.mjs');
   if (!existsSync(gen)) {
-    console.warn(`${TAG} WARN the target has no ${relative(celGyoker, gen)} — docs/bovitesi-pontok.md not generated (npm run berlo:bovitmenyek -- --doc)`);
+    console.warn(`${TAG} WARN the target has no ${relative(celGyoker, gen)} — docs/extension-points.md not generated (npm run tenant:extensions -- --doc)`);
     return;
   }
   mkdirSync(join(celGyoker, 'docs'), { recursive: true });
   execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', gen, '--doc'], { cwd: celGyoker, stdio: ['ignore', 'inherit', 'inherit'] });
-  console.log(`${TAG} INFO docs/bovitesi-pontok.md generated from the manifest`);
+  console.log(`${TAG} INFO docs/extension-points.md generated from the manifest`);
 }
 
 /** A mappa fájljai (relatív út → bájtok), rekurzívan. */

@@ -1,6 +1,6 @@
 // A BÉRLŐ-LEÍRÓ VALIDÁLÓJÁNAK TESZTJEI — `studio-packaging` 2.4.
 //
-// A `check:berlo` futtatja. Minden eset egy ÉRVÉNYES leíróból indul (a valódi `pelda`), és
+// A `check:tenant` futtatja. Minden eset egy ÉRVÉNYES leíróból indul (a valódi `pelda`), és
 // egyetlen mezőt ront el; a teszt a CÉLZOTT mező hibasorát várja, nem csak „valami hibát".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

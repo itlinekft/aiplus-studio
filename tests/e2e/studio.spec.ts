@@ -1192,3 +1192,31 @@ test.describe('REQ-STUDIO-031: Az előnézetben a vh a virtuális asztali viewpo
     expect(await magassag(), 'a keret mérésről mérésre nő — a vh visszacsatol').toBe(elso);
   });
 });
+
+/**
+ * `studio-ai-guide` 9.1: the guide sent the person from the Cowork pane to the full Studio for the SEO fields. The pane
+ * stays in the agent view, so the page's SEO fields are a view of the agent page itself: the top bar's switch, and
+ * Claude's `?lap=…&tab=seo&mod=agent` link.
+ */
+test.describe('REQ-STUDIO-032: The agent view shows the page SEO fields in the pane', () => {
+  test('the top-bar switch and the tab=seo link open the SEO fields, and the mode stays agent', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
+    await varjAjtora(page);
+    const seo = page.locator('[data-lap-seo="agent"]');
+    await expect(seo, 'the preview first').toBeHidden();
+
+    await page.locator('[data-agent-seo-valto="seo"]').click();
+    await expect(seo.locator('[data-seo-mezo="title"]'), 'the SEO title field in the pane').toBeVisible();
+    expect(page.url(), 'the address keeps the view and the agent mode').toMatch(/tab=seo/);
+    expect(page.url()).toContain('mod=agent');
+
+    await page.locator('[data-agent-seo-valto="elonezet"]').click();
+    await expect(seo, 'back to the preview').toBeHidden();
+    expect(page.url()).not.toMatch(/tab=seo/);
+
+    await page.goto(studioUrl({ lap: LAP, mod: 'agent', tab: 'seo' }));
+    await varjAjtora(page);
+    await expect(page.locator('[data-lap-seo="agent"] [data-seo-mezo="description"]'), 'Claude’s link lands on the SEO fields').toBeVisible();
+  });
+});

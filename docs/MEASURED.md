@@ -56,3 +56,28 @@ and invented site data.
 
 - **Ran:** a read of the public marketplace `itlinekft/aiplus-plugins` (`.claude-plugin/marketplace.json`). Result:
   it lists four other plugins and no `aiplus-studio`. The walk's `connect` step reads the same list each time.
+
+## 2026-12-01: the full walk on v0.13.30, Windows 11, Code tab
+
+- **Machine:** a Windows 11 test machine; Claude Desktop's Code tab, permission mode Manual, model Opus 5.5; a fresh
+  folder and a clone of the core at v0.13.30 (before the public release, from a private copy of the repository with
+  the test account as a collaborator). A test GitHub account and a test Vercel account on the Hobby plan.
+- **Runtimes:** Node.js, git and gh were removed first. Claude offered the winget lines and ran them only after the
+  yes: git first (the clone needs it), then Node.js LTS and gh, then asked for a full restart of Claude Desktop.
+  The Windows user was an administrator, and the administrator prompt was not answered on the screen, so each install
+  was finished elevated outside Claude; after the restart `prereq` passed. Claude's own winget run to its end, by a
+  standard user who answers the prompt, is not measured.
+- **Ran:** the whole walk, `prereq` to `golive`, as the person would, with every sign-in, token and approval by hand.
+  `vercel-login.mjs` signed in with a device code, and signed out at the end.
+- **Result:** every step's check passed, `golive` included, and the closing `resume` said all 12 steps were in
+  place. Wall time from the first prompt to `golive`: 2 h 09 min.
+- **Found in this walk:** Vercel's forms changed (the environment variable's „Sensitive” box is now a
+  type choice; the Blob store's token switch is off by default), so two steps' click paths are out of date; the
+  connector writes no page text, so without the editor plugin the person rewrites the sample fields in the Studio by
+  hand; and the sample `/mcp` page can be neither archived nor hidden.
+- **The plugin:** `connect` named the plugin's state in one line; it was not in the public marketplace.
+
+## 2026-12-04: the editor plugin is listed
+
+- **Ran:** the `connect` step's own plugin read, from a clone of v0.14.8, on a Linux workstation. Result:
+  `itlinekft/aiplus-plugins` lists `aiplus-studio` 1.0.9. The older entries that say otherwise describe their own day.

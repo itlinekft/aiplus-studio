@@ -167,9 +167,12 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
   // L1: in-process. A fej idő-alapú, a dokumentumok oid-kulcsosak és örökre érvényesek.
   let headEntry: { version: ContentVersion; expiresAt: number } | null = null;
   const docL1 = new Map<string, ContentDoc | null>();
+  // Bumped by invalidateHead(): a head read that started before a drop must not write its (older) answer back.
+  let headGeneration = 0;
 
   const loadHead = async (): Promise<ContentVersion> => {
     if (headEntry && headEntry.expiresAt > now()) return headEntry.version;
+    const startedAt = headGeneration;
     // ⚠ A fej kulcsa NEM tartalmaz oid-ot (hiszen épp azt keressük), tehát ez az
     // egyetlen bejegyzés, ami MUTÁLHATÓ — és ezért van TTL-je.
     let version = await l2.wrap(`${prefix}head`, headTtl, async () => {
@@ -186,7 +189,8 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
       // the source itself gave no head: a named error, never an invalid head kept for the TTL
       if (!ervenyesFej(version)) throw new Error('[content-store] a tár feje nem olvasható (nincs oid)');
     }
-    headEntry = { version, expiresAt: now() + headTtl * 1000 };
+    // A drop landed while this read was in flight: the answer may be the old head, so it is returned but not kept.
+    if (startedAt === headGeneration) headEntry = { version, expiresAt: now() + headTtl * 1000 };
     return version;
   };
 
@@ -198,6 +202,7 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
       // érvénytelenek — egyszerűen nem lesznek megcímezve többé.
       //
       // ⚠ MINDKÉT RÉTEG. Az L1 egyedül nem elég: a fej az L2-ből jönne vissza elavultan.
+      headGeneration += 1;
       headEntry = null;
       l2.invalidate?.(`${prefix}head`);
     },

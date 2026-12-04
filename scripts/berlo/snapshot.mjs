@@ -3,7 +3,7 @@
  * A LOCAL CONTENT SNAPSHOT for developing a tenant without its store credentials — `tenant-extension-points`,
  * task 3.9 (D3): so that anyone can develop against a tenant locally.
  *
- *   npm run berlo:snapshot -- --tar <the content repo: a local path, a git URL, or a .zip of it>
+ *   npm run tenant:snapshot -- --tar <the content repo: a local path, a git URL, or a .zip of it>
  *   npm run studio:dev                       # a throwaway Studio store seeded from it
  *
  * What it does:
@@ -29,7 +29,7 @@ import { pathToFileURL } from 'node:url';
 
 import { MIRRORED, NEVER_MIRRORED } from '../content-sync.mjs';
 
-const TAG = `[${'berlo'}:snapshot]`;
+const TAG = `[${'tenant'}:snapshot]`;
 const ROOT = resolve(import.meta.dirname, '..', '..');
 export const SNAPSHOT = join('.set', 'berlo-snapshot');
 
@@ -147,7 +147,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const i = process.argv.indexOf('--tar');
   const tar = i > 0 ? process.argv[i + 1] : undefined;
   if (!tar) {
-    console.error(`${TAG} usage: npm run berlo:snapshot -- --tar <content repo path | git URL | .zip>`);
+    console.error(`${TAG} usage: npm run tenant:snapshot -- --tar <content repo path | git URL | .zip>`);
     process.exit(2);
   }
   try {

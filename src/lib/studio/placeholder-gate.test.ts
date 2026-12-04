@@ -14,7 +14,7 @@ test('HK-02 the refusal names the fields, never their text; a clean page passes'
   const doc = {
     path: 'kapcsolat', template: 'l5-explainer',
     header: { title: 'Kapcsolat', lede: 'Írj nekünk.' },
-    blocks: [{ id: 'bevezeto', type: 'berlo-text', props: { text: 'Megbeszéljük. [KITÖLTENDŐ: mikor válaszoltok]', paragraphs: ['ok', '[[KITÖLTENDŐ]]'] } }],
+    blocks: [{ id: 'bevezeto', type: 'tenant-text', props: { text: 'Megbeszéljük. [KITÖLTENDŐ: mikor válaszoltok]', paragraphs: ['ok', '[[KITÖLTENDŐ]]'] } }],
   };
   const h = placeholderRefusal(doc as never, 'kapcsolat', 'hu')!;
   assert.ok(h.startsWith(PLACEHOLDER_SENTENCE));
@@ -27,7 +27,7 @@ test('HK-02 the refusal names the fields, never their text; a clean page passes'
 test('HK-03 the refusal speaks the editor’s UI language: English sentence, same field paths, no Hungarian word', () => {
   const doc = {
     path: 'kapcsolat', template: 'l5-explainer', header: { title: 'Kapcsolat' },
-    blocks: Array.from({ length: 10 }, (_, i) => ({ id: `b${i}`, type: 'berlo-text', props: { text: '[[KITÖLTENDŐ]]' } })),
+    blocks: Array.from({ length: 10 }, (_, i) => ({ id: `b${i}`, type: 'tenant-text', props: { text: '[[KITÖLTENDŐ]]' } })),
   };
   const h = placeholderRefusal(doc as never, 'kapcsolat', 'hu', 'en')!;
   assert.match(h, /^A fill-in placeholder/);

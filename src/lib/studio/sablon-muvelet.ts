@@ -25,6 +25,8 @@ import type { MentesFuggosegek } from './lap-mentes.ts';
 import { uritLapot } from './lap-letrehozas.ts';
 import { lapUrl } from './lap-olvasas.ts';
 import { uritSzovegeket } from './mezo-fa.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
+import { mapLegacyTenantName } from '../blocks/tenant-names.ts';
 
 export type BlokkFelvetel = { type: string; id: string; utana?: string; mintaUt: string; mintaBlokkId: string };
 
@@ -62,7 +64,7 @@ const bukas = (message: string, missingBlockTypes?: string[]): SablonEredmeny =>
 /** Draft-first dokumentum-olvasás (a `get_page_layout` ugyanezt mutatja az agentnek). */
 async function olvasLapot(store: ContentStore, ut: string, l: string): Promise<PageDocument | null> {
   const raw = (await store.read(draftDocumentKey(ut, l))) ?? (await store.read(documentKey(ut, l)));
-  return raw === null ? null : (JSON.parse(dec.decode(raw.bytes)) as PageDocument);
+  return raw === null ? null : (parsePageDocument(raw.bytes));
 }
 
 /**
@@ -111,8 +113,16 @@ export function alkalmazElterest(
   return ki;
 }
 
-export async function generaljSablont(f: MentesFuggosegek, keres: SablonKeres): Promise<SablonEredmeny> {
-  // The core's templates + the tenant's `berlo-*` templates (`tenant-extension-points`, task 3.3, the extension manifest).
+export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): Promise<SablonEredmeny> {
+  // A write input is mapped before validation (`english-public-names` D4): an older skill text may say `berlo-…`.
+  const keres: SablonKeres = {
+    ...nyers,
+    sablon: mapLegacyTenantName(nyers.sablon),
+    ...(nyers.eltres?.felvesz
+      ? { eltres: { ...nyers.eltres, felvesz: nyers.eltres.felvesz.map((b) => ({ ...b, type: mapLegacyTenantName(b.type) })) } }
+      : {}),
+  };
+  // The core's templates + the tenant's `tenant-*` templates (`tenant-extension-points`, task 3.3, the extension manifest).
   const ismert = osszesSablonKulcs();
   if (!ismert.includes(keres.sablon)) {
     return bukas(resolveCopy('studio.templateOps.unknownTemplate', { template: keres.sablon, existing: ismert.join(', ') }, f.lang));

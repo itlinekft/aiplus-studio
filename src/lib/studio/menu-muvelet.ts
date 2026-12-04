@@ -41,7 +41,8 @@ import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { can } from './authz.ts';
 import { hianyzoHorgonyok, mentNavot, type NavMentesFuggosegek } from './nav-mentes.ts';
 import { ketFazisu } from './terv.ts';
-import { KAPCSOLAT_HORGONY, KAPCSOLAT_LAP } from '../oldal/kapcsolat-cel.ts';
+import { contactEntriesOnTop } from '../oldal/kapcsolat-cel.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 // ── A SZERZŐDÉS (a referencia-Studio alakja) ────────────────────────────────────────────────────────
 
@@ -329,7 +330,7 @@ async function rejtettCelok(store: ContentStore, docs: NavDocs, tarLapok: Readon
       const raw = await store.read(documentKey(ut, l));
       if (raw === null) continue;
       try {
-        if (isPublished(JSON.parse(dec.decode(raw.bytes)) as PageDocument, most)) latszik = true;
+        if (isPublished(parsePageDocument(raw.bytes), most)) latszik = true;
       } catch (err) {
         console.warn(`[menu-muvelet] WARNING: ${documentKey(ut, l)} nem olvasható: ${String(err)}`);
       }
@@ -366,18 +367,18 @@ function figyelmeztetes(
           return `− ${q(s.cel)} ${m('pageKept', lang)}`;
       }
     });
-  // Release-demo finding 2 (2026-12-01): the header's contact button already leads to the contact page or section;
-  // a top-level entry on the same target shows „Kapcsolat" twice in every tenant header that carries the button.
-  const contactTwice = sorok.some(
-    (s) => s.nyelv === KANONIKUS && s.fajta === 'beszur' && s.szulo == null && (s.href === KAPCSOLAT_LAP || s.href === `/#${KAPCSOLAT_HORGONY}`),
-  );
+  // Release-demo finding 2 (2026-12-01) and its follow-up: the header's contact button already leads to the contact page or
+  // section; a top-level entry on the same target shows „Kapcsolat" twice in every tenant header that carries the
+  // button. Judged on the menu AFTER the plan, so an insert, a move to the top, a rename and a duplicate the menu
+  // already has are all named (the first fix looked only at an inserted exact `/kapcsolat`).
+  const contactTwice = contactEntriesOnTop(navDoc(ujDocs, KANONIKUS).entries).map((e) => `${q(e.label)} (${e.href})`);
   const tobbi = LOCALES.filter((l) => l !== KANONIKUS).map((l) => ({ l, f: sorok.filter((s) => s.nyelv === l && s.ujFelirat !== undefined).map((s) => q(s.ujFelirat)) }));
   return [
     m(LOCALES.length > 1 ? 'headerAllLocales' : 'headerOneLocale', lang, { count: leiras.length }),
     ...leiras.map((l) => `  ${l}`),
     ...tobbi.filter((x) => x.f.length > 0).map((x) => m(FELIRAT_KULCS[x.l], lang, { labels: x.f.join(', ') })),
     ...(rejtett.length > 0 ? [m('hiddenPages', lang, { pages: rejtett.join(', ') })] : []),
-    ...(contactTwice ? [m('contactTwice', lang)] : []),
+    ...(contactTwice.length > 0 ? [m('contactTwice', lang, { entries: contactTwice.join(', ') })] : []),
     ...(gyokerErintett
       ? [m('barAfter', lang, { used: menuFor(navDoc(ujDocs, KANONIKUS), 'nav').length + 1, limit: NAV_SEAT_LIMIT })]
       : []),

@@ -111,3 +111,9 @@ test('KM-25 a failure never throws: a thrown fetch, a timeout and a 500 each bec
   const elfogad = await csendben(() => indexNowPing(be({ fetch: stub(202).f })));
   assert.equal(elfogad.e.kuldve && 'elfogadva' in elfogad.e && elfogad.e.elfogadva, true);
 });
+
+test('VPS-IN-01 a VPS deploy (SITE_ENV, no VERCEL_ENV) is not a local run; without either it is', () => {
+  const alap = { urlok: ['https://pelda.hu/'], siteUrl: 'https://pelda.hu', demo: false, allapot: 'elo' as const };
+  assert.equal(indexNowKihagyas({ ...alap, env: { STUDIO_TAR_WEBHOOK_SECRET: 'teszt-titok-0123456789', SITE_ENV: 'production' } }), null);
+  assert.equal(indexNowKihagyas({ ...alap, env: { STUDIO_TAR_WEBHOOK_SECRET: 'teszt-titok-0123456789' } }), 'helyi');
+});

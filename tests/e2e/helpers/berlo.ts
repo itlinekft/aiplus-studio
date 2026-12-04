@@ -7,7 +7,7 @@
  * route-listából vezetik le, nem beírt szövegből. A studio-core-ban a tükör a seed.
  *
  * ⚠ Ami egy bérlő SAJÁT tartalmát méri (darabszám, konkrét lap), az nem a mag e2e-je: egy
- * `*.berlo.spec.ts`-be tartozik, amit a kiemelés nem visz (`tulajdon.json` `kivetMag`).
+ * `*.berlo.spec.ts`-be tartozik, amit a kiemelés nem visz (`ownership.json` `coreExceptions`).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

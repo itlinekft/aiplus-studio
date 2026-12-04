@@ -14,7 +14,7 @@ import { validateNavDocument, type NavDocument } from '../../src/lib/nav/nav-mod
 export const TESZT_TAR = join('tests', 'fixtures', 'tar');
 
 /**
- * Whether the fixture store is present. It is not shipped (it is out of `tulajdon.json` `magEgyeb`), so a tenant tree
+ * Whether the fixture store is present. It is not shipped (it is out of `ownership.json` `coreOther`), so a tenant tree
  * or the public core has no `tests/fixtures/tar/`; there the tests that read it skip with `TEST_STORE_SKIP` as their reason.
  */
 export const TEST_STORE_PRESENT = existsSync(join(TESZT_TAR, 'nav.hu.json'));

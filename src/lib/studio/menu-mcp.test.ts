@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { MenuMuveletSchema, menuKovetkezoLepes, studioMcpLeiras } from './menu-mcp.ts';
+import { studioMcpSources, studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 // SELFTEST — `site-structure-and-menu` 3.1–3.2.
 
-const ROUTE = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
+const ROUTE = studioMcpSources();
 
 test('MCP-SEMA az ADPS-eset lista átmegy; ismeretlen fajta és hiányzó szülő-mező elutasítva', () => {
   const adps = [{ fajta: 'beszur', szulo: '/megoldasok', href: '/megoldasok/adps', label: { hu: 'ADPS', en: 'ADPS' } }];
@@ -45,12 +46,8 @@ test('MCP-LEIRAS a szerver-leírás a valóságot mondja — a régi hamis áll�
 });
 
 test('MCP-REG a get_site_structure és az edit_menu regisztrálva, a menü-író a közös sorosítón megy ki', () => {
-  const HIVAS = `server.register${'Tool('}`;
-  for (const nev of ['get_site_structure', 'edit_menu']) {
-    assert.ok(ROUTE.includes(`${HIVAS}\n      '${nev}'`), `${nev} nincs regisztrálva`);
-  }
-  const kezdet = ROUTE.indexOf(`${HIVAS}\n      'edit_menu'`);
-  const szakasz = ROUTE.slice(kezdet, ROUTE.indexOf(HIVAS, kezdet + 10) === -1 ? undefined : ROUTE.indexOf(HIVAS, kezdet + 10));
+  for (const nev of ['get_site_structure', 'edit_menu']) studioToolSource(nev);
+  const szakasz = studioToolSource('edit_menu');
   assert.ok(szakasz.includes('menuSzerkeszt('), 'az edit_menu nem a közös magot hívja');
 });
 

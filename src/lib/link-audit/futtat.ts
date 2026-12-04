@@ -16,6 +16,7 @@
  */
 import type { AssetStore, ContentStore } from '../content-store/contract.ts';
 import { isPublished, type PageDocument } from '../blocks/block-model.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 import { PAGES_ARCHIVE_PREFIX, PAGES_DRAFT_PREFIX, PAGES_PREFIX, archiveDocumentKey, documentKey, draftDocumentKey, publicPathOf, storePathOf } from '../blocks/document-key.ts';
 import kodbeliUtak from '../pages/statikus-utak.generated.json' with { type: 'json' };
 import { isArticlePublished, type ArticleDocument } from '../cms/article-document.ts';
@@ -146,7 +147,7 @@ export async function linkKornyezetCelokra(
     for (const n of kor.nyelvek) {
       const k = documentKey(tarUt, n);
       const raw = await store.read(k);
-      const doc = raw === null ? null : json<PageDocument>(raw.bytes, k);
+      const doc = raw === null ? null : jsonPage(raw.bytes, k);
       if (doc !== null) lapok[n].set(ut, lathato(doc, most, k) ? 'lathato' : 'rejtett');
       if (!draft && (await store.read(draftDocumentKey(tarUt, n))) !== null) draft = true;
       if (!archiv && (await store.read(archiveDocumentKey(tarUt, n))) !== null) archiv = true;
@@ -178,6 +179,16 @@ export function kodLapokSiteMapbol(): ReadonlyMap<string, KodLap> {
 function json<T>(bytes: Uint8Array, kulcs: string): T | null {
   try {
     return JSON.parse(dec.decode(bytes)) as T;
+  } catch (err) {
+    console.warn(`${CIMKE} WARNING ${kulcs}: nem olvasható JSON (${err instanceof Error ? err.name : 'hiba'})`);
+    return null;
+  }
+}
+
+/** A stored page document through the one parse helper (the legacy tenant names arrive mapped). */
+function jsonPage(bytes: Uint8Array, kulcs: string): PageDocument | null {
+  try {
+    return parsePageDocument(bytes);
   } catch (err) {
     console.warn(`${CIMKE} WARNING ${kulcs}: nem olvasható JSON (${err instanceof Error ? err.name : 'hiba'})`);
     return null;
@@ -219,7 +230,7 @@ export async function linkAuditFuttat(
     const m = LAP_KULCS.exec(k);
     if (!m || !kor.nyelvek.includes(m[2])) continue;
     const raw = await szamol('read', store.read(k));
-    const doc = raw === null ? null : json<PageDocument>(raw.bytes, k);
+    const doc = raw === null ? null : jsonPage(raw.bytes, k);
     if (doc === null) continue;
     const ut = publicPathOf(m[1].replaceAll('__', '/'));
     lapok[m[2]].set(ut, lathato(doc, most, k) ? 'lathato' : 'rejtett');
@@ -235,7 +246,7 @@ export async function linkAuditFuttat(
     // ⚠ A draftot CSAK akkor olvassuk, ha forrásként kérték — a teljes futás nem fizeti meg.
     if (keres.draft === true && kertUt === ut) {
       const raw = await szamol('read', store.read(k));
-      const doc = raw === null ? null : json<PageDocument>(raw.bytes, k);
+      const doc = raw === null ? null : jsonPage(raw.bytes, k);
       if (doc !== null) draftDok.set(`${m[2]}\u0000${ut}`, doc);
     }
   }

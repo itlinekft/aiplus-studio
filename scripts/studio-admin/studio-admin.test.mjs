@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +115,33 @@ test('seeding an empty repo writes the pages for the languages and oldal.json (e
   assert.deepEqual(JSON.parse(tree.get('content/oldal.json')), { v: 1, allapot: 'epul' });
   assert.ok(![...tree.keys()].some((p) => p.endsWith('editors.json')));
   assert.equal(r.count, [...tree.keys()].filter((p) => p.startsWith('content/')).length);
+});
+
+test('the seed has no article in a language the site lacks (#10)', async () => {
+  const { seedWrites } = await import('./seed.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'seed-lang-'));
+  mkdirSync(join(dir, 'pages'));
+  mkdirSync(join(dir, 'articles'));
+  writeFileSync(join(dir, 'pages', 'landing.hu.json'), '{"path":"landing"}\n');
+  writeFileSync(join(dir, 'articles', 'a.json'), '{"slug":"a","lang":"hu"}\n');
+  writeFileSync(join(dir, 'articles', 'b.json'), '{"slug":"b","lang":"en"}\n');
+  const paths = (await seedWrites(dir, ['hu'])).map((w) => w.path);
+  assert.ok(paths.includes('articles/a.json'));
+  assert.ok(!paths.includes('articles/b.json'), 'an en article on a hu-only seed is left out');
+  assert.ok((await seedWrites(dir, ['hu', 'en'])).some((w) => w.path === 'articles/b.json'));
+});
+
+test('the e-mail and phone given at the site step reach ceg.json; the tax number only when given (#11, #12)', async () => {
+  const { seedWrites } = await import('./seed.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'seed-ceg-'));
+  const berlo = join(dir, 'berlo.json');
+  writeFileSync(berlo, JSON.stringify({ org: { contactEmail: 'info@pelda.example', phone: '+36 1 234 5678', taxNumber: null } }));
+  const ceg = (await seedWrites(SEED, ['hu'], { berloJsonPath: berlo })).find((w) => w.path === 'ceg.json');
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(ceg.bytes)), { v: 1, telefon: '+36 1 234 5678', email: 'info@pelda.example' });
+  writeFileSync(berlo, JSON.stringify({ org: { contactEmail: 'info@pelda.example', phone: null } }));
+  const noPhone = (await seedWrites(SEED, ['hu'], { berloJsonPath: berlo })).find((w) => w.path === 'ceg.json');
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(noPhone.bytes)), { v: 1, email: 'info@pelda.example' });
+  assert.ok(!(await seedWrites(SEED, ['hu'])).some((w) => w.path === 'ceg.json'), 'no descriptor, no ceg.json');
 });
 
 test('a seeded repo is refused (4) and left as it was', async () => {
@@ -602,4 +629,42 @@ test('CLI invite-editor, revoke-editor, restore-editor: the link only to the ope
   assert.equal(back.passwordHash ?? null, null);
   assert.equal(meghivotKeres(eds, t2, new Date()).ok, true);
   assert.equal(eds.length, 2, 'no record was deleted or duplicated');
+});
+
+test('SEED-RULES the seed carries the rule set and the shared-plugin marker: the first article does not stop', async () => {
+  const { seedWrites } = await import('./seed.mjs');
+  const { createFileStore } = await import('../../src/lib/content-store/store-file.ts');
+  const { readTenantKit } = await import('../../src/lib/studio/tenant-kit.ts');
+  const { startingRuleDocuments } = await import('../../src/lib/studio/rules-seed.ts');
+  const writes = await seedWrites(SEED, ['hu', 'en']);
+  const byPath = new Map(writes.map((w) => [w.path, new TextDecoder().decode(w.bytes)]));
+  // One source: the same four documents the Studio's own-line fallback writes (`rules-seed.ts`).
+  for (const [key, text] of startingRuleDocuments()) assert.equal(byPath.get(key), text, key);
+  assert.deepEqual(JSON.parse(byPath.get('studio/plugin.json')), { path: 'shared' });
+  const dir = mkdtempSync(join(tmpdir(), 'seed-rules-'));
+  try {
+    const store = createFileStore(dir);
+    await store.commit(writes, { message: 'seed' });
+    // `selfHosted: false`: the kit is right even where the own-line detection does not fire (the VPS proof's symptom).
+    const kit = await readTenantKit(store, false);
+    assert.deepEqual(kit.lists, { nevesitettUgyfelek: [], jovahagyottReferenciak: [], tiltottFordulatok: [] });
+    assert.equal(kit.path, 'shared');
+    assert.deepEqual(kit.warnings, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SEED-RULES a seed folder that brings its own rules document keeps it', async () => {
+  const { seedWrites } = await import('./seed.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'seed-own-rules-'));
+  mkdirSync(join(dir, 'pages'));
+  mkdirSync(join(dir, 'szabalyok'));
+  writeFileSync(join(dir, 'pages', 'landing.hu.json'), '{"path":"landing"}\n');
+  const own = '{"lista":"tiltott-fordulatok","bejegyzesek":[]}\n';
+  writeFileSync(join(dir, 'szabalyok', 'tiltott-fordulatok.json'), own);
+  const writes = await seedWrites(dir, ['hu']);
+  const same = writes.filter((w) => w.path === 'szabalyok/tiltott-fordulatok.json');
+  assert.equal(same.length, 1, 'one write per path');
+  assert.equal(new TextDecoder().decode(same[0].bytes), own);
 });

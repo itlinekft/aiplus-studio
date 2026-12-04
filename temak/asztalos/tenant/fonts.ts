@@ -1,5 +1,5 @@
 /**
- * A bérlő betűi (renderelve: `berlo:init`, a téma írta át). A `next/font` hívás modul-szintű, literál opciókkal.
+ * A bérlő betűi (renderelve: `tenant:init`, a téma írta át). A `next/font` hívás modul-szintű, literál opciókkal.
  * A változó-nevek a mag `globals.css`-ének betű-tokenjeit táplálják (`brand.css`).
  *
  * A téma három betűje a terv szerint: Newsreader (címsor), Hanken Grotesk (törzs), JetBrains Mono

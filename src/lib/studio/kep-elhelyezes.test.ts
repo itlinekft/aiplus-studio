@@ -12,6 +12,8 @@ import { saveAsset } from './assets.ts';
 import { kepElhelyez } from './kep-elhelyezes.ts';
 import { setImageAlt } from './media-list.ts';
 import { kepSlotok } from './lap-kep.ts';
+import { PLUGIN_VERZIO_UT } from './plugin-marker.ts';
+import { ruleListKey, type RuleListKind } from './rule-lists.ts';
 import type { Subject } from './types.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 
@@ -178,5 +180,36 @@ test('KE-EN image-place error messages speak EN when lang is "en" (studio-i18n-e
   for (const key of keys) {
     const msg = resolveCopy(key, vars[key] ?? {}, 'en');
     assert.doesNotMatch(msg, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, `${key} not EN: ${msg}`);
+  }
+});
+
+test('ELH-NEV per-tenant: a named client in the alt is placed with a warning, never the name', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    const nev = 'Éjféli Bagoly Kft.';
+    const lista = (kind: RuleListKind, bejegyzesek: string[]) => ({
+      op: 'put' as const,
+      path: ruleListKey(kind),
+      bytes: new TextEncoder().encode(JSON.stringify({ lista: kind, bejegyzesek: bejegyzesek.map((szoveg) => ({ szoveg, hozzaadta: 'Admin', mikor: '2026-01-01' })) })),
+    });
+    await k.store.commit(
+      [
+        lista('nevesitett-ugyfelek', [nev]),
+        lista('jovahagyott-referenciak', []),
+        lista('tiltott-fordulatok', []),
+        { op: 'put', path: PLUGIN_VERZIO_UT, bytes: new TextEncoder().encode(JSON.stringify({ verzio: '0.1.0', path: 'per-tenant' })) },
+      ],
+      { message: 'lists', expectedVersion: await k.store.head() },
+    );
+    const a = await saveAsset(k.assets, PNG);
+    assert.ok(a.ok);
+    if (!a.ok) return;
+    const v = await kepElhelyez({ ...k.f, selfHosted: false }, { path: UT, field: await slot(k), imageUrl: a.asset.url, alt: `Az ${nev} irodája` });
+    assert.ok(v.ok, JSON.stringify(v));
+    if (!v.ok) return;
+    assert.deepEqual(v.warnings?.map((w) => [w.code, w.field, w.count]), [['named_client', 'alt', 1]]);
+    assert.ok(!JSON.stringify(v.warnings).includes('Éjféli'), 'the warning echoes the name');
+  } finally {
+    k.takarit();
   }
 });

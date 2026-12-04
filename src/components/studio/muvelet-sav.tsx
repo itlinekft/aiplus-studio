@@ -59,7 +59,7 @@ import {
 } from '@/lib/studio/gomb-megjelenes';
 import { diffSorHely, ertekSzoveg, kiemeles, type DiffSor } from '@/lib/studio/lap-diff';
 import { elsodlegesMuvelet } from '@/lib/studio/elsodleges-muvelet';
-import { budapestWallToIso, formatScheduleTimeNeutral, isoToBudapestWall } from '@/lib/pages/schedule-time-format';
+import { budapestWallToIso, dialogStartWall, formatScheduleTimeNeutral } from '@/lib/pages/schedule-time-format';
 import {
   valtozatAllapot,
   type LapAllapot,
@@ -85,6 +85,8 @@ export type MuveletSavProps = {
   lathatova: (idopont?: string) => Promise<MentesValasz>;
   /** `scheduled-publish`: the go-live time (UTC) of an `utemezett` item, shown beside its state. */
   utemezettIdo?: string | null;
+  /** the UTC time Claude planned (`?idopont=` on the Studio link), already checked; the dialog starts with it. */
+  idopontAjanlat?: string | null;
   visszavon: () => Promise<MentesValasz>;
   /**
    * A LAP ARCHIVÁLÁSA — KÉTFÁZISÚ (`studio-destructive-ops` 6.2, 6.3).
@@ -305,6 +307,7 @@ export default function MuveletSav({
   elvet,
   lathatova,
   utemezettIdo = null,
+  idopontAjanlat = null,
   visszavon,
   archival,
   ujraolvas,
@@ -404,7 +407,7 @@ export default function MuveletSav({
   /** `scheduled-publish`: the „Időzítve…” field, a Budapest wall time (`datetime-local`). */
   const [idoMezo, setIdoMezo] = useState('');
   const idozitesNyit = () => {
-    setIdoMezo(utemezettIdo ? isoToBudapestWall(utemezettIdo) : isoToBudapestWall(new Date(Date.now() + 86_400_000).toISOString()));
+    setIdoMezo(dialogStartWall(utemezettIdo, idopontAjanlat));
     setNyitott('idozites');
   };
   const idozit = async (): Promise<MentesValasz> => {

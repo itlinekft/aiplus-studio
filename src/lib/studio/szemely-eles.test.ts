@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { menuAlkalmazasSzemelye, studioMenuUrl } from './szemely-eles.ts';
+import { studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 test('STUDIO-LINK az edit_menu alkalmazó fázisának elutasítása: rögzített kód, a Studio menü-füle, nincs visszhang', () => {
   const v = menuAlkalmazasSzemelye('https://pelda-studio.pelda.hu/');
@@ -18,14 +19,7 @@ test('STUDIO-LINK a menü-link a záró perjelet nem duplázza', () => {
 });
 
 test('the MCP `edit_menu` no longer refuses the apply phase: the plan id goes to the menu writer', async () => {
-  const { readFileSync } = await import('node:fs');
-  const route = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
-  const kezd = route.indexOf("'edit_menu',");
-  assert.ok(kezd > 0, 'nincs edit_menu regisztráció');
-  // A blokk vége a KÖVETKEZŐ tool neve (a regisztráció sorrendje: edit_menu → get_page_layout).
-  const vege = route.indexOf("'get_page_layout',", kezd);
-  assert.ok(vege > kezd, 'a regisztráció sorrendje változott — igazítsd a blokk végét');
-  const blokk = route.slice(kezd, vege);
+  const blokk = studioToolSource('edit_menu');
   assert.equal(blokk.indexOf('menuAlkalmazasSzemelye('), -1, 'edit_menu still refuses the apply phase');
   assert.ok(blokk.indexOf('menuSzerkeszt(') > 0, 'edit_menu does not call the shared menu core');
   assert.match(blokk, /tervAzonosito: tervAzonosito as string/, 'the plan id does not reach the menu core');

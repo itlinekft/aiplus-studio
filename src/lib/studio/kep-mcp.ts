@@ -31,7 +31,9 @@ export function createImageUploadValasz(jegy: UploadTicket | null, lang?: CopyLa
     expiresAt: jegy.expiresAt,
     maxBytes: MAX_ASSET_BYTES,
     accepts: ELFOGADOTT_TIPUSOK,
-    next: resolveCopy('mcp.imageUpload.ticket', { url: jegy.uploadUrl, max: MAX_ASSET_MB }, lang),
+    // No shell command in the answer: the upload procedure is fixed in the `kep` skill, which pins the origin. The
+    // answer carries data only, as `create_brand_upload` and `create_design_upload` do.
+    next: resolveCopy('mcp.imageUpload.ticket', { max: MAX_ASSET_MB }, lang),
   };
 }
 
@@ -52,11 +54,13 @@ export function setBlockImageValasz(e: KepElhelyezesEredmeny): Record<string, un
     return {
       ...e,
       nextStep:
-        e.error === 'no_such_slot'
+        // `shared-studio-plugin` D4: the article gate's refusal brings its own way out.
+        e.nextStep ??
+        (e.error === 'no_such_slot'
           ? mcpNext('image.noSlot')
           : e.error === 'draft_conflict' || e.error === 'meret_ismeretlen'
             ? mcpNext('image.assetRetry')
-            : mcpNext('image.fixRequest'),
+            : mcpNext('image.fixRequest')),
     };
   }
   return {

@@ -276,3 +276,74 @@ test('CTS-02 the token service with the App key or the PAT: refused, naming both
   }
   assert.throws(() => resolveBackend({ ...SZO_GIT, STUDIO_CONTENT_TOKEN_SECRET: undefined }, opts), /hiányosak: STUDIO_CONTENT_TOKEN_SECRET/);
 });
+
+// ── studio-vps-mode D1: `git` content with its images on a persistent disk ──────────────────────────────────────────
+
+const VPS_GIT: ResolveEnv = (() => {
+  const { BLOB_READ_WRITE_TOKEN: _blob, ...rest } = FULL_GIT;
+  return rest;
+})();
+
+test('VPS-01 git + STUDIO_ASSET_DIR resolves without Blob, and the image lands on that disk', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cs-vps-assets-'));
+  const before = blobCalls.length;
+  const r = resolveBackend({ ...VPS_GIT, STUDIO_ASSET_DIR: dir }, { gitTransport });
+  assert.equal(r.kind, 'git');
+  const name = await r.assets.put(new Uint8Array([137, 80, 78, 71, 1, 2, 3]), 'image/png');
+  assert.ok(existsSync(join(dir, name)), 'the image is a file in STUDIO_ASSET_DIR');
+  assert.deepEqual(await r.assets.read(name), new Uint8Array([137, 80, 78, 71, 1, 2, 3]));
+  assert.equal(blobCalls.length, before, 'Blob was never called');
+});
+
+test('VPS-02 the disk pair is refused on Vercel, naming the fix', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cs-vps-assets-'));
+  assert.throws(() => resolveBackend({ ...VPS_GIT, STUDIO_ASSET_DIR: dir, VERCEL: '1' }, { gitTransport }), (e: Error) =>
+    /STUDIO_ASSET_DIR/.test(e.message) && /Vercel Blob/.test(e.message));
+});
+
+test('VPS-03 STUDIO_ASSET_DIR with BLOB_READ_WRITE_TOKEN is refused: one answer, never two', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cs-vps-assets-'));
+  assert.throws(() => resolveBackend({ ...FULL_GIT, STUDIO_ASSET_DIR: dir }, opts), (e: Error) =>
+    /STUDIO_ASSET_DIR/.test(e.message) && /BLOB_READ_WRITE_TOKEN/.test(e.message));
+});
+
+test('VPS-04 STUDIO_ASSET_DIR with the file backend is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cs-vps-assets-'));
+  assert.throws(() => resolveBackend({ STUDIO_CONTENT_DIR: dir, STUDIO_ASSET_DIR: dir }), /only pairs with STUDIO_CONTENT_BACKEND=git/);
+});
+
+test('VPS-05 an ephemeral STUDIO_ASSET_DIR is refused in production', () => {
+  const prev = process.env.NODE_ENV;
+  (process.env as Record<string, string>).NODE_ENV = 'production';
+  try {
+    assert.throws(() => resolveBackend({ ...VPS_GIT, STUDIO_CONTENT_DIR: 'content', STUDIO_ASSET_DIR: '/tmp/assets' }, { gitTransport }), /STUDIO_ASSET_DIR EFEMER/);
+  } finally {
+    (process.env as Record<string, string | undefined>).NODE_ENV = prev;
+  }
+});
+
+test('VPS-05b a tmpfs STUDIO_ASSET_DIR (/run, /dev/shm) is refused in production too', () => {
+  const prev = process.env.NODE_ENV;
+  (process.env as Record<string, string>).NODE_ENV = 'production';
+  try {
+    for (const dir of ['/run/assets', '/dev/shm/assets']) {
+      assert.throws(() => resolveBackend({ ...VPS_GIT, STUDIO_CONTENT_DIR: 'content', STUDIO_ASSET_DIR: dir }, { gitTransport }), /STUDIO_ASSET_DIR EFEMER/, dir);
+    }
+  } finally {
+    (process.env as Record<string, string | undefined>).NODE_ENV = prev;
+  }
+});
+
+test('VPS-05c a relative STUDIO_ASSET_DIR is refused in production', () => {
+  const prev = process.env.NODE_ENV;
+  (process.env as Record<string, string>).NODE_ENV = 'production';
+  try {
+    assert.throws(() => resolveBackend({ ...VPS_GIT, STUDIO_CONTENT_DIR: 'content', STUDIO_ASSET_DIR: 'data/assets' }, { gitTransport }), /absolute path/);
+  } finally {
+    (process.env as Record<string, string | undefined>).NODE_ENV = prev;
+  }
+});
+
+test('VPS-06 git without either asset answer still throws, and now names the VPS way out', () => {
+  assert.throws(() => resolveBackend(VPS_GIT, opts), (e: Error) => /BLOB_READ_WRITE_TOKEN/.test(e.message) && /STUDIO_ASSET_DIR/.test(e.message));
+});

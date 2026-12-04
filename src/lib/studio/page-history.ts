@@ -19,6 +19,7 @@ import type { ApiHibaKod } from './error-codes.ts';
 import { diffPage, type DiffSor } from './lap-diff.ts';
 import { mentLapot, olvasSzerkesztoiForrassal, type MentesFuggosegek } from './lap-mentes.ts';
 import { uiLabelVars } from './tool-katalogus.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 /** Which document of the page a version is: the draft, or the published page (design D2). */
 export type PageVersionKind = 'draft' | 'published';
@@ -126,7 +127,7 @@ async function readVersion(
   const bytes = await history.readAt(key, k.oid);
   if (bytes === null) return refuse('not_found', t('noSuchVersion', { oid: k.oid.slice(0, 7), kind: k.kind }, lang));
   try {
-    return { ok: true, doc: JSON.parse(new TextDecoder().decode(bytes)) as PageDocument };
+    return { ok: true, doc: parsePageDocument(bytes) };
   } catch {
     return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
   }

@@ -7,6 +7,6 @@ Version 2.0 (see LICENSE).
 A release of AI+ Studio consists of the core files and a sample site. The sample site is an invented company with
 placeholder text and images, so that the release builds and runs as it is.
 
-In a real site, the files at the sample-site paths (for example src/tenant/, messages/berlo/, public/, content/ and
+In a real site, the files at the sample-site paths (for example src/tenant/, messages/tenant/, public/, content/ and
 berlo.json) are replaced by the site owner's own files. Those files belong to the site owner and are not licensed by
 this release.

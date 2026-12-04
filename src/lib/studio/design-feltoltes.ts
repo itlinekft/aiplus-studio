@@ -496,6 +496,8 @@ export function createDesignUploadValasz(j: DesignJegy | null): Record<string, u
     ticket: j.ticket,
     expiresAt: j.expiresAt,
     maxBytes: MAX_ARCHIVUM_BAJT,
-    next: mcpNext('designUpload.createNext', { uploadUrl: j.uploadUrl, maxMb: MAX_ARCHIVUM_BAJT / 1024 / 1024 }),
+    // No shell command in the answer: the upload procedure is fixed in the `design-valtoztatas` skill, which pins the
+    // origin. The answer carries data only, as `create_brand_upload` does.
+    next: mcpNext('designUpload.createNext', { maxMb: MAX_ARCHIVUM_BAJT / 1024 / 1024 }),
   };
 }

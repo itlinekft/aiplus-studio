@@ -14,13 +14,25 @@
  * tokennel érkező hívó NEM adhat felhatalmazást — az épp a kiterjesztés volna, amit ez a
  * lépés meg akar akadályozni.
  */
+import { getPublicOrigin } from 'mcp-handler';
 import { redirect } from 'next/navigation';
 
 import { nemTamogatottMetodus, studioApiKapu } from '@/lib/studio/api-kapu';
 import { currentSubject } from '@/lib/studio/server';
-import { issueAuthorizationCode, OAuthError } from '@/lib/studio/oauth';
-import { parseOAuthClients, resolveOAuthClient, type OAuthClient } from '@/lib/studio/oauth-clients';
-import { authorizeParams, azonosEredet, fetchMetadataOk, hozzajarulasLap, tovabbLap, type AuthorizeParams } from '@/lib/studio/oauth-hozzajarulas';
+import { EMA_SETUP_SCOPE, issueAuthorizationCode, OAuthError } from '@/lib/studio/oauth';
+import { pinnedOrigin } from '@/lib/studio/auto-connect';
+import { setupDecision, type SetupDecision } from '@/lib/studio/oauth-ema-setup';
+import { parseOAuthClients, type OAuthClient } from '@/lib/studio/oauth-clients';
+import { resolveAuthorizeClient, sharedCimdResolver } from '@/lib/studio/oauth-cimd';
+import {
+  approvalRedirectUrl,
+  authorizeParams,
+  azonosEredet,
+  fetchMetadataOk,
+  hozzajarulasLap,
+  tovabbLap,
+  type AuthorizeParams,
+} from '@/lib/studio/oauth-hozzajarulas';
 import { resolveCopy, type CopyLang } from '@/lib/copy-resolver';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 
@@ -28,7 +40,17 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** The refusals' sentences (`studio.oauthAuthorize.*`), in the Studio's UI language: the person may see the body. */
-type Refusal = 'foreignOrigin' | 'formBody' | 'notSignedIn' | 'unknownClient' | 'responseType' | 'challengeMethod' | 'checkParams';
+type Refusal =
+  | 'foreignOrigin'
+  | 'formBody'
+  | 'notSignedIn'
+  | 'unknownClient'
+  | 'responseType'
+  | 'challengeMethod'
+  | 'checkParams'
+  | 'setupNotAdmin'
+  | 'setupOrigin'
+  | 'setupMismatch';
 
 /** The Studio's UI language; `hu` outside a request scope (tests). */
 async function pageLang(): Promise<CopyLang> {
@@ -74,9 +96,32 @@ export async function GET(request: Request): Promise<Response> {
     redirect(`/studio/belepes?vissza=${encodeURIComponent(vissza)}`);
   }
 
+  // `studio-auto-connect` D8: Claude asking for the setup scope gets the setup page, shown only to an admin on the
+  // pinned origin; another client asking for it gets the ordinary page (the scope is ignored).
+  const origin = getPublicOrigin(request);
+  const decision = decide(p, subject, origin);
+  if (decision.kind === 'refused') return refusal(decision.reason === 'origin' ? 'setupOrigin' : 'setupNotAdmin', 403);
+  const setup = decision.kind === 'setup' ? { site: new URL(pinnedOrigin(process.env, origin) ?? origin).host } : undefined;
+
   // ⚠⚠ A GET NEM AD KIADÁST (biztonsági review 2026-11-12): csak a jóváhagyó lapot. A kódot a
   // lap POST-ja adja ki — l. `oauth-hozzajarulas.ts`, miért.
-  return hozzajarulasLap(p, ellenorzott, url.pathname, subject.editor.email, await pageLang());
+  return hozzajarulasLap(p, ellenorzott, url.pathname, subject.editor.email, await pageLang(), setup);
+}
+
+/**
+ * D8: the setup grant is recomputed on the server from the client, the redirect URI, the requested scope and the
+ * approver's FRESH session subject, on GET and on POST alike. A hidden field carries only the request.
+ */
+function decide(p: AuthorizeParams, subject: NonNullable<Awaited<ReturnType<typeof currentSubject>>>, origin: string): SetupDecision {
+  return setupDecision({
+    scope: p.scope,
+    clientId: p.clientId,
+    redirectUri: p.redirectUri,
+    subject,
+    typedClients: parseOAuthClients(process.env.STUDIO_OAUTH_CLIENTS),
+    env: process.env,
+    requestOrigin: origin,
+  });
 }
 
 /** A jóváhagyó lap beküldése: ugyanaz az eredet, ugyanaz a kliens, belépett szerkesztő → kód. */
@@ -106,6 +151,19 @@ export async function POST(request: Request): Promise<Response> {
     return refusal('notSignedIn', 401);
   }
 
+  const origin = getPublicOrigin(request);
+  const decision = decide(p, subject, origin);
+  if (decision.kind === 'refused') {
+    console.warn(`[studio/oauth] authorize POST refused: reason=setup-${decision.reason}`);
+    return refusal(decision.reason === 'origin' ? 'setupOrigin' : 'setupNotAdmin', 403);
+  }
+  // The hidden `consent_kind` only narrows: the setup scope needs the setup page to have been the one approved, and
+  // a setup page's approval never turns into an ordinary grant.
+  if ((decision.kind === 'setup') !== (p.consentKind === 'setup')) {
+    console.warn('[studio/oauth] authorize POST refused: reason=setup-mismatch');
+    return refusal('setupMismatch');
+  }
+
   try {
     const code = await issueAuthorizationCode(
       {
@@ -115,17 +173,15 @@ export async function POST(request: Request): Promise<Response> {
         redirectUri: p.redirectUri,
         codeChallenge: p.challenge,
         codeChallengeMethod: p.method,
+        ...(decision.kind === 'setup' ? { scope: EMA_SETUP_SCOPE } : {}),
       },
       requireSigningSecret(),
     );
 
-    const target = new URL(p.redirectUri);
-    target.searchParams.set('code', code);
-    // ⚠ A `state` VISSZAMEGY, ha jött. Ez a kliens CSRF-védelme, nem a miénk — de ha
-    // elnyelnénk, a kliens védelmét vennénk el.
-    if (p.state !== null) target.searchParams.set('state', p.state);
-    console.info(`[studio/oauth] authorize approved client=${p.clientId} editor=${subject.editor.id}`);
-    return tovabbLap(target.toString(), await pageLang());
+    // `iss` (RFC 9207, studio-auto-connect D8) is the issuer the metadata publishes for this same origin.
+    const target = approvalRedirectUrl(p.redirectUri, code, p.state, origin);
+    console.info(`[studio/oauth] authorize approved client=${p.clientId} editor=${subject.editor.id} kind=${decision.kind}`);
+    return tovabbLap(target, await pageLang());
   } catch (err) {
     if (err instanceof OAuthError) {
       return refusal(err.code === 'unsupported_challenge_method' ? 'challengeMethod' : 'checkParams', 400, err.message);
@@ -141,7 +197,9 @@ export async function POST(request: Request): Promise<Response> {
  */
 async function kliensEsTipus(p: AuthorizeParams): Promise<OAuthClient | Response> {
   const clients = parseOAuthClients(process.env.STUDIO_OAUTH_CLIENTS);
-  const client = resolveOAuthClient(clients, p.clientId, p.redirectUri);
+  // A typed client first; else Claude's metadata document URL from the closed list (fetched, cached), else nothing.
+  // The fetch happens on GET and on POST alike: the POST's fields come from the browser (studio-auto-connect D2).
+  const client = await resolveAuthorizeClient(clients, p.clientId, p.redirectUri, sharedCimdResolver());
   // ⚠ The sentence does not say which of the two failed: that would be reconnaissance information.
   if (client === null) return refusal('unknownClient');
   if (p.responseType !== 'code') return refusal('responseType');

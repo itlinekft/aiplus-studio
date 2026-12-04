@@ -30,6 +30,11 @@ export type OAuthClient = {
   readonly clientId: string;
   /** ⚠ Több callback is lehet (pl. desktop és web); az egyezés mindegyikre PONTOS. */
   readonly redirectUris: readonly string[];
+  /**
+   * The name the consent page shows instead of the id. Set only for a client from the closed metadata-document list
+   * (`oauth-cimd.ts`, e.g. "Claude" rather than its URL); a typed client is shown by its id.
+   */
+  readonly displayName?: string;
 };
 
 /**

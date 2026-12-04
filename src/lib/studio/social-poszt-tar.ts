@@ -98,6 +98,8 @@ import { mcpNext } from './mcp-copy.ts';
 import type { Subject } from './types.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { vonalSzoveg } from './sajat-vonal.ts';
+import { readGateLists, unapprovedNameCount, type GateField, type GateLists } from './article-gate.ts';
+import type { SocialFinding } from './social-poszt.ts';
 
 /* ══════════════════════════════════════════════════════════════════════════
    DEPENDENCIES AND ANSWERS
@@ -120,6 +122,8 @@ export type SocialOlvasoFuggosegek = {
    * AI-surface result language (`studio-i18n-en` D6).
    */
   readonly lang?: CopyLang;
+  /** `shared-studio-plugin` D4: the own line, for the plugin path's fallback. Absent, `sajatVonalon()` decides. */
+  readonly selfHosted?: boolean;
 };
 
 export type SocialFuggosegek = SocialOlvasoFuggosegek & {
@@ -194,6 +198,52 @@ const ido = (f: SocialOlvasoFuggosegek) => (f.most ?? (() => new Date()))();
 /** The tenant is a demo company: the injected answer, else the tenant's own setting (fail closed: never assumed off). */
 const demoE = (f: SocialOlvasoFuggosegek) => f.demo ?? demoCegAktiv();
 
+/**
+ * `shared-studio-plugin` D4: the rules lists, read once per call (per deps object) and shared by every view it builds.
+ * Every exported function that builds a view reads them first; a view built without them throws, so no path can skip
+ * the named-client check silently (principle 2).
+ */
+const ruleGates = new WeakMap<SocialOlvasoFuggosegek, GateLists>();
+
+async function readRuleGate(f: SocialOlvasoFuggosegek): Promise<void> {
+  if (!ruleGates.has(f)) ruleGates.set(f, await readGateLists(f.store, f.selfHosted));
+}
+
+/**
+ * The rules-list findings of a post: each text that names an unapproved client, and on a shared site unreadable lists.
+ * Neither carries the name (the person's data stays in the post). On a `shared` site both block approval. On a
+ * `per-tenant` site the named client is `named_client_warning`, which does not block: D4 adds no new stop for a
+ * per-tenant tenant in this release (merge review 4.6).
+ */
+function listaFindings(f: SocialOlvasoFuggosegek, p: SocialPosztDraft): SocialFinding[] {
+  const g = ruleGates.get(f);
+  if (g === undefined) throw new Error('[social-poszt-tar] the rules lists were not read for this call (readRuleGate)');
+  const lang = nyelv(f);
+  if (g.lists === null) {
+    return g.path === 'shared'
+      ? [{ code: 'rule_lists_unreadable', severity: 'error', message: resolveCopy('studio.socialPostView.ruleListsUnreadable', {}, lang), nextStep: mcpNext('socialCheck.ruleListsUnreadable') }]
+      : [];
+  }
+  const lists = g.lists;
+  const yt = p.platform === 'youtube' ? (p.youtube ?? null) : null;
+  const texts: { field: GateField; text: string }[] = [
+    { field: 'postText', text: posztKommentar(p) },
+    { field: 'imageText', text: grafikaSzoveg(p.grafika) },
+    // The alt texts go out to the platform with the images.
+    { field: 'imageAlt', text: kepAltok(p).join('\n') },
+    ...(yt ? [{ field: 'youtubeTitle' as const, text: yt.cim }, { field: 'youtubeTags' as const, text: yt.cimkek.join('\n') }] : []),
+  ];
+  const shared = g.path === 'shared';
+  return texts
+    .filter((x) => x.text.trim() !== '' && unapprovedNameCount(x.text, lists) > 0)
+    .map((x) => {
+      const field = resolveCopy(`mcp.articleGate.field.${x.field}`, {}, lang);
+      return shared
+        ? { code: 'named_client' as const, severity: 'error' as const, message: resolveCopy('studio.socialPostView.namedClient', { field }, lang), nextStep: mcpNext('socialCheck.namedClient') }
+        : { code: 'named_client_warning' as const, severity: 'warn' as const, message: resolveCopy('studio.socialPostView.namedClientWarning', { field }, lang), nextStep: mcpNext('socialCheck.namedClient') };
+    });
+}
+
 function nezetE(f: SocialOlvasoFuggosegek, p: SocialPosztDraft): SocialPosztNezet {
   const kepSzoveg = grafikaSzoveg(p.grafika);
   // `youtube-platform` D5: on YouTube the title and the tags are checked with the description.
@@ -201,7 +251,13 @@ function nezetE(f: SocialOlvasoFuggosegek, p: SocialPosztDraft): SocialPosztNeze
   const altHibak = kepAltok(p)
     .map((a, i) => ({ sorszam: i + 1, hibak: a === '' ? [] : ellenor(f)(a) }))
     .filter((x) => x.hibak.length > 0);
-  return nezet(p, ellenor(f)(ellenorzottSzoveg(p)), kepSzoveg === '' ? [] : ellenor(f)(kepSzoveg), { demo: demoE(f), most: ido(f), altHibak, lang: nyelv(f) });
+  return nezet(p, ellenor(f)(ellenorzottSzoveg(p)), kepSzoveg === '' ? [] : ellenor(f)(kepSzoveg), {
+    demo: demoE(f),
+    most: ido(f),
+    altHibak,
+    lang: nyelv(f),
+    listaFindings: listaFindings(f, p),
+  });
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -524,6 +580,7 @@ const nincsIlyen = (lang: CopyLang = 'hu'): SocialHiba =>
   hiba('not_found', t('notFound', {}, lang), mcpNext('socialStore.notFound'));
 
 export async function olvasSocialPoszt(f: SocialOlvasoFuggosegek, id: string): Promise<SocialValasz<SocialPosztNezet>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   const rossz = idHiba(id, lang);
   if (rossz) return rossz;
@@ -536,6 +593,7 @@ export type SocialSzuro = { readonly allapot?: SocialPosztAllapot; readonly plat
 
 /** Newest first. Discarded posts are hidden unless asked for by state. */
 export async function listaSocialPoszt(f: SocialOlvasoFuggosegek, szuro: SocialSzuro = {}): Promise<SocialPosztNezet[]> {
+  await readRuleGate(f);
   const ki: SocialPosztNezet[] = [];
   for (const kulcs of await f.store.list(SOCIAL_POSZT_MAPPA)) {
     const id = /^social-posztok\/([^/]+)\.json$/.exec(kulcs)?.[1];
@@ -553,6 +611,7 @@ export async function listaSocialPoszt(f: SocialOlvasoFuggosegek, szuro: SocialS
 
 /** Every post, discarded ones too — the Studio tab filters by state itself. */
 export async function mindenSocialPoszt(f: SocialOlvasoFuggosegek): Promise<SocialPosztNezet[]> {
+  await readRuleGate(f);
   const elo = await listaSocialPoszt(f);
   const elvetett = await listaSocialPoszt(f, { allapot: 'elvetett' });
   return [...elo, ...elvetett].sort((a, b) => b.poszt.modositva.localeCompare(a.poszt.modositva));
@@ -582,6 +641,7 @@ export type SocialLetrehozas = {
 };
 
 export async function letrehozSocialPoszt(f: SocialFuggosegek, b: SocialLetrehozas): Promise<SocialValasz<SocialPosztNezet>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.write');
@@ -750,6 +810,7 @@ export async function frissitSocialPoszt(
   id: string,
   v: SocialValtozas,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszaallitva: boolean }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   const bemenet = szovegHiba(v.szoveg, v.hashtagek, lang) ?? celHiba(v.cel, lang) ?? kampanyHiba(v.kampany, lang);
   if (bemenet) return bemenet;
@@ -799,6 +860,7 @@ export async function kepBeallitSocialPoszt(
   kep: string | null | readonly string[],
   altValtozas?: AltValtozas,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszaallitva: boolean }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   const rossz = idHiba(id, lang);
   if (rossz) return rossz;
@@ -972,6 +1034,7 @@ export async function kepRajzolSocialPoszt(
   id: string,
   k: SocialKepKeres,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszaallitva: boolean; readonly figyelmeztetesek: readonly string[] }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.write');
@@ -1060,6 +1123,7 @@ export async function visszaPiszkozatbaSocialPoszt(
   f: SocialFuggosegek,
   id: string,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszaallitva: boolean }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.publish');
@@ -1083,6 +1147,7 @@ export async function atirasKerSocialPoszt(
   id: string,
   szoveg: string,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszaallitva: boolean }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   const tiszta = typeof szoveg === 'string' ? szoveg.normalize('NFC').trim() : '';
   if (tiszta === '' || karakterSzam(tiszta) > VISSZAJELZES_MAX) {
@@ -1112,6 +1177,7 @@ export async function masolSocialPoszt(
   f: SocialFuggosegek,
   id: string,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly forras: string; readonly kimaradt: readonly number[] }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.write');
@@ -1208,6 +1274,7 @@ export async function jovahagySocialPoszt(
   keres: { readonly id: string; readonly tervAzonosito?: string },
   eredet: string,
 ): Promise<SocialJovahagyas> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     const rossz = idHiba(keres.id, lang);
@@ -1305,6 +1372,7 @@ export async function kikuldesRogzit(
   f: SocialFuggosegek,
   j: SocialKikuldesJelentes,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly marRogzitve: boolean; readonly linkPotolva?: true }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.write');
@@ -1408,6 +1476,7 @@ export async function kikuldesVisszavonSocialPoszt(
   f: SocialFuggosegek,
   id: string,
 ): Promise<SocialValasz<SocialPosztNezet & { readonly visszavont: number }>> {
+  await readRuleGate(f);
   const lang = nyelv(f);
   try {
     const rossz = idHiba(id, lang);

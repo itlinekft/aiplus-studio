@@ -6,6 +6,7 @@
  * `kovetkezoLepes` sentence. No answer claims the post went anywhere: nothing posts (P1).
  */
 import { z } from 'zod';
+import { berlo } from '../../tenant/index.ts';
 import { mcpNext, mcpParam } from './mcp-copy.ts';
 import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
@@ -27,6 +28,7 @@ import {
   type SocialPosztNezet,
 } from './social-poszt.ts';
 import type { SocialHiba, SocialJovahagyas, SocialKikuldesJelentes } from './social-poszt-tar.ts';
+import { siteRef } from './site-identity.ts';
 
 const ID = z.string().min(1).max(40).describe(mcpParam('update_social_post', 'id'));
 const SZOVEG = z.string().min(1).max(70000).describe(mcpParam('update_social_post', 'szoveg'));
@@ -236,6 +238,9 @@ function nezetKi(n: SocialPosztNezet, eredet: string): Record<string, unknown> {
     tervAzonosito: n.tervAzonosito,
     lejart: n.lejart,
     studioUrl: socialPosztStudioUrl(eredet, n.poszt.id),
+    // `shared-studio-plugin` 3.6 (D5): the site this post belongs to, from the same sources as `studio_allapot`, so
+    // a local helper (the Meta door) can refuse a post that is not the site it is pinned to.
+    site: siteRef(eredet, berlo.azonossag.id),
   };
 }
 

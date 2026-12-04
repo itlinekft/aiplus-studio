@@ -62,6 +62,7 @@ import {
   type InviteFailure,
   type InviteSuccess,
 } from '@/lib/studio/editors/colleague-invite';
+import { setAutoConnect, type SetAutoConnectResult } from '@/lib/studio/auto-connect';
 import { stepUpFor, stepUpThrottle, type StepUp } from '@/lib/studio/editors/invite-step-up';
 import { parseThrottleConfig } from '@/lib/studio/login-throttle';
 import {
@@ -1031,7 +1032,7 @@ export async function markaElesitesAction(tervAzonosito: string): Promise<MarkaA
 export async function integrationPlanAction(input: { module: string; on?: boolean; settings?: Record<string, string | null> }): Promise<IntegrationChangeResult | AjtoHiba> {
   const f = await fuggosegek();
   if (alanyHiba(f)) return f;
-  return integrationChange({ store: f.store, subject: f.subject, audit: f.audit, privacyNoticePublished, tenant: tenantDefaults }, { module: input.module, on: input.on, settings: input.settings });
+  return integrationChange({ store: f.store, subject: f.subject, audit: f.audit, privacyNoticePublished, tenant: tenantDefaults, env: process.env }, { module: input.module, on: input.on, settings: input.settings });
 }
 
 export async function integrationApplyAction(
@@ -1041,7 +1042,7 @@ export async function integrationApplyAction(
   const f = await fuggosegek();
   if (alanyHiba(f)) return f;
   const v = await integrationChange(
-    { store: f.store, subject: f.subject, audit: f.audit, privacyNoticePublished, tenant: tenantDefaults },
+    { store: f.store, subject: f.subject, audit: f.audit, privacyNoticePublished, tenant: tenantDefaults, env: process.env },
     { module: input.module, on: input.on, settings: input.settings, tervAzonosito },
   );
   if (v.ok && v.fazis === 'alkalmazva' && v.irva) revalidatePath('/', 'layout');
@@ -1090,6 +1091,20 @@ export async function revokeColleagueAction(editorId: string): Promise<Awaited<R
   const d = await inviteDeps();
   if ('ok' in d) return d;
   const r = await revokeColleague(d, { editorId });
+  if (r.ok) frissitStudiot();
+  return r;
+}
+
+/**
+ * `studio-auto-connect` D4: the admin's row in the editors section turns auto-connect on or off and sets the trusted
+ * Claude issuers. The pane is a signed-in HUMAN admin's (the page shows it to no one else), and the core checks
+ * `editors.manage` again. The refusal's `error` code is mapped to the catalogue by the panel, never echoed text.
+ */
+export async function setAutoConnectAction(input: { enabled?: boolean; issuers?: string[] }): Promise<SetAutoConnectResult | AjtoHiba> {
+  const f = await fuggosegek();
+  if (alanyHiba(f)) return f;
+  if (f.subject.origin !== 'human') return { ok: false, error: 'not_allowed', message: '' };
+  const r = await setAutoConnect({ store: f.store, subject: f.subject }, { ...(input.enabled === undefined ? {} : { enabled: input.enabled }), ...(input.issuers === undefined ? {} : { issuers: input.issuers }) });
   if (r.ok) frissitStudiot();
   return r;
 }

@@ -6,7 +6,7 @@ import { currentSubject } from '@/lib/studio/server';
 import { biztonsagosVisszaut } from '@/lib/studio/visszaut';
 import { resolveCopy } from '@/lib/copy-resolver';
 
-import { jelszavasBelepesAction } from './actions';
+import { jelszavasBelepesAction, kodosBelepesAction } from './actions';
 import { vonalSzoveg } from '@/lib/studio/sajat-vonal';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import { azonossag } from '@/tenant/identity';
@@ -34,6 +34,12 @@ import { azonossag } from '@/tenant/identity';
  * tulajdonosi döntés. A két űrlap szándékosan KÜLÖN `<form>`: más a céljuk (server action
  * kontra API route), és egy közös űrlapban az egyik gomb a másik mezőit is elküldené.
  * ⚠ Egyik sem kíván kliens-JavaScriptet.
+ *
+ * ## The code form and the landing hop — `studio-sign-in-code` D2, D3
+ *
+ * A third form signs in with the address and the code from the sign-in mail, for a link that opened in another browser.
+ * The link route and the code action land here with `hiba=session-not-kept&vissza=…`: a browser that kept the session
+ * goes straight on to the whitelisted `vissza`, one that did not sees the message, never a silent loop.
  */
 
 export default async function StudioLogin({
@@ -41,10 +47,11 @@ export default async function StudioLogin({
 }: {
   searchParams: Promise<{ token?: string; hiba?: string; kuldve?: string; vissza?: string }>;
 }) {
-  const subject = await currentSubject();
-  if (subject !== null) redirect('/studio/');
-
   const { token, hiba, kuldve, vissza } = await searchParams;
+  const subject = await currentSubject();
+  // ⚠ A signed-in browser goes on to the WHITELISTED return path (`studio-sign-in-code` D2), else to `/studio/`.
+  if (subject !== null) redirect(biztonsagosVisszaut(vissza) ?? '/studio/');
+
   if (typeof token === 'string' && token !== '') {
     redirect(`/api/studio/belepes/valto/?token=${encodeURIComponent(token)}`);
   }
@@ -124,6 +131,42 @@ export default async function StudioLogin({
         />
         <button type="submit" className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900">
           {resolveCopy('studio.signIn.requestLink', {}, lang)}
+        </button>
+      </form>
+
+      <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.codeIntro', {}, lang)}</p>
+
+      <form action={kodosBelepesAction} className="mt-3 space-y-3">
+        {visszaut !== null && <input type="hidden" name="vissza" value={visszaut} />}
+        <label htmlFor="kod-email" className="block text-sm text-neutral-300">
+          {resolveCopy('studio.signIn.emailLabel', {}, lang)}
+        </label>
+        <input
+          id="kod-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
+        />
+        <label htmlFor="kod" className="block text-sm text-neutral-300">
+          {resolveCopy('studio.signIn.codeLabel', {}, lang)}
+        </label>
+        <input
+          id="kod"
+          name="kod"
+          type="text"
+          required
+          inputMode="text"
+          autoComplete="one-time-code"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={12}
+          placeholder="XXXX-XXXX"
+          className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm tracking-widest"
+        />
+        <button type="submit" className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900">
+          {resolveCopy('studio.signIn.signInWithCode', {}, lang)}
         </button>
       </form>
 

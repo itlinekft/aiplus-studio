@@ -26,6 +26,11 @@ export const BELEPES_HIBAK = {
   // jelszó · rossz jelszó. Bármelyik megkülönböztetése címlistát adna (D4).
   'nincs-belepes': 'studio.signIn.error.nincs-belepes',
   'hianyzo-mezo': 'studio.signIn.error.hianyzo-mezo',
+  // `studio-sign-in-code` D2, D5 (new codes are English; the older Hungarian ones keep their names).
+  // A redemption that lands here while the browser holds no accepted session: the page sends a signed-in browser on.
+  'session-not-kept': 'studio.signIn.error.session-not-kept',
+  // ⚠ ONE code for every code-sign-in failure: unknown address, revoked, wrong, expired, used, throttled.
+  'invalid-code': 'studio.signIn.error.invalid-code',
 } as const;
 
 export type BelepesHiba = keyof typeof BELEPES_HIBAK;

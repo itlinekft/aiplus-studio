@@ -26,6 +26,7 @@ import { createEditorStore, serializeEditorsDoc } from './store.ts';
 import { stepUpFor } from './invite-step-up.ts';
 import { createThrottle } from '../login-throttle.ts';
 import { hashPassword } from '../password.ts';
+import { studioToolSource } from '../mcp-register/__fixtures__/source.ts';
 
 /*
  * SELFTEST — `invite-colleague` D2–D5, D7. The claims: only a human admin acts; the token appears only in the
@@ -416,8 +417,7 @@ test('IC-19 studio_list_editors answers through listEditorsAnswer: an admin gets
   assert.equal(JSON.stringify(answer).includes('scrypt$x'), false);
   await assert.rejects(() => listEditorsAnswer({ editor: editor({ role: 'szerkeszto' }), origin: 'machine' }, deps.editors, 'NEXT', NOW), MissingCapabilityError);
   // The route's handler calls the gated answer, never the ungated list (a swap would list everyone to any editor).
-  const route = readFileSync(new URL('../../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
-  const block = route.slice(route.indexOf("'studio_list_editors',"), route.indexOf('server.registerTool', route.indexOf("'studio_list_editors',")));
+  const block = studioToolSource('studio_list_editors');
   assert.ok(block.includes('listEditorsAnswer('), 'the tool does not call listEditorsAnswer');
   assert.equal(/\blistEditors\(/.test(block), false, 'the tool calls the ungated listEditors');
 });

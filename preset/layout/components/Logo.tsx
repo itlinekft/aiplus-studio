@@ -27,7 +27,7 @@ export default function Logo({
   // A bérlő SVG-logója, ha van (studio-packaging 3.3). A szöveg-logó mozdulata nem fut rajta:
   // a LineMark a szó szélességét és a betű-alapvonalat méri, egy rajzolt logónak egyik sincs.
   // ⚠ <img> + data-URI, nem beágyazott SVG: képként betöltve az SVG-ben semmilyen szkript nem fut,
-  // a leíró-kapu (check:berlo B1) mellett ez a második zár. Inline stílus, nem Tailwind-osztály —
+  // a leíró-kapu (check:tenant B1) mellett ez a második zár. Inline stílus, nem Tailwind-osztály —
   // egy új osztály a szöveg-logós bérlőknél is bekerülne a közös CSS-be (mérve: check:azonossag).
   if (logoSvg) {
     return (

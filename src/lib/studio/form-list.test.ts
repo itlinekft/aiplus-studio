@@ -8,6 +8,7 @@ import { createFileStore } from '../content-store/store-file.ts';
 import { erdeklodesLevel } from '../urlap/kuldes.ts';
 import { formMail, listSiteForms, MAX_FORMS } from './form-list.ts';
 import { listFormsAnswer } from './form-list-mcp.ts';
+import { ADATKEZELES_MONDAT, adatkezelesHiba } from './urlap-kapu.ts';
 
 // `form-enquiries` 2.2 / 2.3 — the walk over the page documents for contact forms, on a throwaway store with invented
 // page documents.
@@ -93,4 +94,22 @@ test('2.3 the reported search finds the subject of the site\'s own enquiry mail;
   const some = listFormsAnswer({ ok: true, forms: [{ path: 'a', locale: 'hu', in: 'published', block: 'b', blockType: 'contact-section', valid: true, fields: [], privacyLink: true }], mail: m, pages: 1, skipped: 0, truncated: false, scope: 's' });
   assert.notEqual(none.nextStep, some.nextStep);
   assert.doesNotMatch(String(some.nextStep), /\[mcp\./);
+});
+
+test('studio-newsletter: a signup without its privacy link leaves the form\'s own link reported present; the publish is refused for the signup', async () => {
+  const block = { id: 'b1', type: 'contact-section', props: { urlap: { adatkezeles: privacy }, newsletter: { heading: 'Hírlevél' } } };
+  const e = env({ 'pages/kapcsolat.hu.json': { blocks: [block] } });
+  try {
+    const r = await listSiteForms(e.store, { siteName: SITE });
+    assert.ok(r.ok, JSON.stringify(r));
+    if (!r.ok) return;
+    assert.equal(r.forms.length, 1);
+    assert.equal(r.forms[0]!.privacyLink, true, 'the form keeps its own privacy link');
+    const doc = { path: 'kapcsolat', blocks: [block] } as unknown as Parameters<typeof adatkezelesHiba>[0];
+    assert.equal(adatkezelesHiba(doc, 'kapcsolat', 'hu'), ADATKEZELES_MONDAT, 'the signup\'s missing link refuses the publish');
+    const both = { ...block, props: { ...block.props, newsletter: { heading: 'Hírlevél', privacy: { href: '/adatkezeles', label: 'Adatkezelés' } } } };
+    assert.equal(adatkezelesHiba({ ...doc, blocks: [both] } as typeof doc, 'kapcsolat', 'hu'), null);
+  } finally {
+    e.done();
+  }
 });

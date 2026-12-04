@@ -10,24 +10,27 @@
  * which a tenant tree does not carry. The design worker's `kit.test.ts` checks this table against the kit's props
  * type, so a kit change that renames a field fails there, not on a tenant (D6).
  *
- * ⚠ ONLY LONG-STANDING FIELDS: a tenant tree keeps the `kitBlocks.tsx` copy of its design run, so a sample uses no
- * field added later (`embed`). Texts are empty: nothing made up goes live. A list type carries one keyed item, so a
+ * ⚠ ONLY LONG-STANDING FIELDS: a tenant tree keeps the `kitBlocks.tsx` copy of its design run, so this table uses no
+ * field added later. The one exception is the picture block's empty `embed` (map slot), added by `withKitSamples`: an old kit copy ignores it. Texts are empty: nothing made up goes live. A list type carries one keyed item, so a
  * further row can be cloned from it. No sample carries a picture: the slots come from the tenant's `kepMintak`.
  *
  * ⚠ Imports are RELATIVE with extensions: Node tests load this module.
  */
 
-/** The file name of the kit's renderer, as the lean run declares it (`renderelo`). */
+/** The file name of the kit's renderer, as the lean run declares it (`renderer`). */
 export const KIT_RENDERER_FILE = 'kitBlocks.tsx';
 
 /** Whether a declared renderer path is the lean kit's. */
-export function isKitRenderer(renderelo: string | undefined): boolean {
-  return typeof renderelo === 'string' && (renderelo === KIT_RENDERER_FILE || renderelo.endsWith(`/${KIT_RENDERER_FILE}`));
+export function isKitRenderer(renderer: string | undefined): boolean {
+  return typeof renderer === 'string' && (renderer === KIT_RENDERER_FILE || renderer.endsWith(`/${KIT_RENDERER_FILE}`));
 }
 
 const item = (fields: Record<string, string>): Record<string, unknown> => ({ key: 'elem-1', ...fields });
 
-/** One neutral sample per kit type (the keys of the design worker's `KIT_TYPES`). */
+/**
+ * One neutral sample per kit type. The design worker's `KIT_TYPES` spell the `tenant-` prefix since v0.14; this table's
+ * keys keep the old spelling, and `withKitSamples` reads a declared `tenant-x` under either one.
+ */
 export const KIT_BLOCK_SAMPLES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'berlo-hero': { kicker: '', title: '', text: '', items: [item({ title: '' })] },
   'berlo-cards': { title: '', text: '', items: [item({ title: '', text: '' })] },

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { validatePage, type PageDocument } from './block-model.ts';
 import { allowForBerlo, osszesBlokkTipus } from './berlo-tipusok.ts';
 import tukorManifest from '../../data/content-sync.generated.json' with { type: 'json' };
+import { parsePageDocument } from './parse-page.ts';
 import { allowIgazitas, readDocument } from './read.ts';
 import { readNavDocument } from '../nav/nav-read.ts';
 import { validateNavDocument } from '../nav/nav-document.ts';
@@ -83,7 +84,8 @@ test('3.4 a tár-út ÉRTÉK-SZINTEN azt adja, ami a fájlban van', async () => 
   for (const { file, path, locale } of DOCS) {
     // The tenant types of `allow` are the running theme's (`allowIgazitas`, v0.7.2): a page published under the
     // previous theme reads with the current list; everything else is the file, value for value.
-    const fajl = JSON.parse(readFileSync(`content/pages/${file}`, 'utf8')) as PageDocument;
+    // through the one parse helper, as the read path does: a stored pre-v0.14 `berlo-` name reads as `tenant-` (D4)
+    const fajl: PageDocument = parsePageDocument(readFileSync(`content/pages/${file}`, 'utf8'));
     const onDisk = validatePage(allowIgazitas(fajl, path, locale, allowForBerlo(fajl.template)), osszesBlokkTipus());
     assert.deepEqual(
       await readDocument(path, locale),

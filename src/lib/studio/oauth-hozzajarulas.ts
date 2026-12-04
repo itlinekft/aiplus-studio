@@ -28,6 +28,13 @@ export type AuthorizeParams = {
   readonly challenge: string;
   readonly method: string;
   readonly responseType: string;
+  /** The requested `scope` (D8); carried back by the form as the request, never as the grant. */
+  readonly scope: string | null;
+  /**
+   * Which consent page the person saw (`setup` for the express setup's page). The POST only NARROWS with it: a setup
+   * grant whose page was not the setup page is refused. It never grants anything.
+   */
+  readonly consentKind: string | null;
 };
 
 export function authorizeParams(q: URLSearchParams): AuthorizeParams {
@@ -38,6 +45,8 @@ export function authorizeParams(q: URLSearchParams): AuthorizeParams {
     challenge: q.get('code_challenge') ?? '',
     method: q.get('code_challenge_method') ?? '',
     responseType: q.get('response_type') ?? '',
+    scope: q.get('scope'),
+    consentKind: q.get('consent_kind'),
   };
 }
 
@@ -75,8 +84,20 @@ function sentence(key: string, lang: CopyLang, marks: Readonly<Record<string, st
   return out;
 }
 
-/** A jóváhagyó lap: a kérés MINDEN paramétere rejtett mezőben megy vissza ugyanerre az útra. */
-export function hozzajarulasLap(p: AuthorizeParams, client: OAuthClient, action: string, szerkeszto: string, lang: CopyLang = 'hu'): Response {
+/**
+ * A jóváhagyó lap: a kérés MINDEN paramétere rejtett mezőben megy vissza ugyanerre az útra.
+ *
+ * With `setup` it is the express admin setup's page (`studio-auto-connect` D8): it names the site, says that approval
+ * turns auto-connect on and replaces the trusted issuers, and is shown only to an admin (the caller decided that).
+ */
+export function hozzajarulasLap(
+  p: AuthorizeParams,
+  client: OAuthClient,
+  action: string,
+  szerkeszto: string,
+  lang: CopyLang = 'hu',
+  setup?: { readonly site: string },
+): Response {
   const cel = new URL(p.redirectUri).host;
   const rejtett = (
     [
@@ -86,23 +107,44 @@ export function hozzajarulasLap(p: AuthorizeParams, client: OAuthClient, action:
       ['code_challenge', p.challenge],
       ['code_challenge_method', p.method],
       ...(p.state === null ? [] : [['state', p.state]]),
+      ...(p.scope === null ? [] : [['scope', p.scope]]),
+      ...(setup === undefined ? [] : [['consent_kind', 'setup']]),
     ] as const
   )
     .map(([n, v]) => `<input type="hidden" name="${n}" value="${esc(v)}">`)
     .join('');
-  const title = sentence('title', lang);
+  const title = sentence(setup === undefined ? 'title' : 'setupTitle', lang);
+  const body =
+    setup === undefined
+      ? `<p>${sentence('asks', lang, { client: `<code>${esc(client.displayName ?? client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>` })}</p>`
+      : `<p>${sentence('setupAsks', lang, { client: `<code>${esc(client.displayName ?? client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>`, site: `<code>${esc(setup.site)}</code>` })}</p>` +
+        `<p id="studio-oauth-setup-replaces">${sentence('setupReplaces', lang)}</p>` +
+        `<p id="studio-oauth-setup-warn"><strong>${sentence('setupWarn', lang)}</strong></p>`;
   return html(
     // Stable ids: an automated, owner-approved test sign-in (devauth on the test machines) proves it reached this
     // page by element id, not by text. Same ids in every language; they carry no tenant or person data.
     `<title>${title}</title>${STILUS}</head><body><main id="studio-oauth-consent">` +
       `<h1>${title}</h1>` +
-      `<p>${sentence('asks', lang, { client: `<code>${esc(client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>` })}</p>` +
+      body +
       `<p>${sentence('next', lang, { host: `<code>${esc(cel)}</code>` })}</p>` +
       `<p>${sentence('notYou', lang)}</p>` +
       `<form method="post" action="${esc(action)}">${rejtett}<div class="sor"><button type="submit" id="studio-oauth-approve">${sentence('approve', lang)}</button><a href="/studio/" id="studio-oauth-cancel">${sentence('cancel', lang)}</a></div></form>` +
       `</main></body>`,
     lang,
   );
+}
+
+/**
+ * The success redirect after the consent: the client's callback with `code`, the `state` it sent (the client's own CSRF
+ * guard, so it is never swallowed) and `iss` (RFC 9207, `studio-auto-connect` D8), the issuer the metadata publishes.
+ * This is the only redirect back to a client: every authorize refusal is answered on the Studio's own origin.
+ */
+export function approvalRedirectUrl(redirectUri: string, code: string, state: string | null, issuer: string): string {
+  const target = new URL(redirectUri);
+  target.searchParams.set('code', code);
+  if (state !== null) target.searchParams.set('state', state);
+  target.searchParams.set('iss', issuer);
+  return target.toString();
 }
 
 /** A POST válasza: meta refresh a kliens callbackjére (l. a fejlécet: miért nem 303). */

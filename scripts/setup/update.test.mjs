@@ -1,0 +1,621 @@
+// selfhost-update-path: the update walk on real throwaway git repositories, with a throwaway SSH signing key. An
+// invented upstream ("up") publishes signed release tags; a person's clone renames origin to upstream, pushes to its
+// own bare "site" repository, and works on top. npm is stubbed; git, the lock and the state file are real.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { EXIT } from '../studio-admin/exit.mjs';
+import { cleanState, defaultDeps, main, parseArgs, signerLine, STATE_VERSION, UPDATE_FILE } from './update.mjs';
+
+const ID = ['-c', 'user.name=Pelda Kiado', '-c', 'user.email=kiado@pelda.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'init.defaultBranch=main'];
+const git = (cwd, ...args) => execFileSync('git', [...ID, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const write = (root, rel, text) => {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), text);
+};
+const read = (root, rel) => readFileSync(join(root, rel), 'utf8');
+
+const OWNERSHIP = {
+  mag: ['src/lib/**'],
+  magEgyeb: ['SECURITY.md', '.gitattributes', 'tulajdon.json', 'scripts/**'],
+  berlo: ['src/tenant/**', 'docs/extension-points.md'],
+  kivetMag: [],
+  generaltFajlok: ['src/lib/gen.generated.json'],
+};
+const ATTRS = 'src/tenant/** merge=ours\ndocs/extension-points.md merge=ours\npackage-lock.json merge=ours\n';
+const security = (line) => `# Security\n\n## Verifying a release\n\nSave this line as \`allowed_signers\`:\n\n\`\`\`\n${line}\n\`\`\`\n\n## Reporting\n\nPrivately.\n`;
+const lines = (n, tag) => Array.from({ length: n }, (_, i) => `line ${i + 1}${tag && i === 4 ? ` ${tag}` : ''}`).join('\n') + '\n';
+
+function keypair(dir, name) {
+  const key = join(dir, name);
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', name, '-f', key]);
+  const [type, body] = readFileSync(`${key}.pub`, 'utf8').trim().split(/\s+/);
+  return { key, line: `kiado@pelda.invalid ${type} ${body}` };
+}
+
+function signedTag(cwd, tag, key) {
+  git(cwd, '-c', 'gpg.format=ssh', '-c', `user.signingkey=${key}`, 'tag', '-s', tag, '-m', `release ${tag}`);
+}
+
+/**
+ * The upstream: v1.0.0 and v1.1.0, both signed with the publisher key. v1.1.0 changes a core file, a core file the
+ * person will also change (send.ts line 5), a tenant file the person will also change (Landing.tsx), a tenant file the
+ * person never touches (theme.css), and README.md (neither list); it deletes src/lib/old.ts.
+ */
+function makeUpstream(base, { securityLine } = {}) {
+  const up = join(base, 'up');
+  mkdirSync(up);
+  git(up, 'init', '-q', '-b', 'main');
+  const pub = keypair(base, 'publisher');
+  write(up, 'tulajdon.json', `${JSON.stringify(OWNERSHIP, null, 2)}\n`);
+  write(up, '.gitattributes', ATTRS);
+  write(up, '.gitignore', '.studio-setup/\n');
+  write(up, 'SECURITY.md', securityLine === undefined ? security(pub.line) : securityLine);
+  write(up, 'src/lib/core.ts', lines(10));
+  write(up, 'src/lib/send.ts', lines(10));
+  write(up, 'src/lib/old.ts', lines(3));
+  write(up, 'src/tenant/Landing.tsx', lines(10));
+  write(up, 'src/tenant/theme.css', lines(3));
+  write(up, 'README.md', lines(10));
+  write(up, 'package.json', '{"name":"pelda","version":"1.0.0"}\n');
+  write(up, 'package-lock.json', '{"version":"1.0.0"}\n');
+  git(up, 'add', '-A');
+  git(up, 'commit', '-q', '-m', 'release v1.0.0');
+  signedTag(up, 'v1.0.0', pub.key);
+  write(up, 'src/lib/core.ts', lines(10).replace('line 9', 'line 9 upstream'));
+  write(up, 'src/lib/send.ts', lines(10, 'upstream fix'));
+  write(up, 'src/tenant/Landing.tsx', lines(10, 'upstream fix'));
+  write(up, 'src/tenant/theme.css', lines(3).replace('line 1', 'line 1 upstream'));
+  write(up, 'README.md', lines(10, 'upstream'));
+  write(up, 'package-lock.json', '{"version":"1.1.0"}\n');
+  git(up, 'rm', '-q', 'src/lib/old.ts');
+  git(up, 'add', '-A');
+  git(up, 'commit', '-q', '-m', 'release v1.1.0');
+  signedTag(up, 'v1.1.0', pub.key);
+  return { up, pub };
+}
+
+/** The person's clone at `tag`, as the setup walk leaves it: upstream renamed, the own site repository as origin. */
+function makeSite(base, up, { tag = 'v1.0.0', driver = true } = {}) {
+  const person = join(base, 'person');
+  const site = join(base, 'site.git');
+  git(base, 'clone', '-q', up, person);
+  git(person, 'switch', '-q', '-C', 'main', tag);
+  git(person, 'remote', 'rename', 'origin', 'upstream');
+  git(base, 'init', '-q', '--bare', '-b', 'main', site);
+  git(person, 'remote', 'add', 'origin', site);
+  for (const [k, v] of [['user.name', 'Pelda Szemely'], ['user.email', 'szemely@pelda.invalid'], ['commit.gpgsign', 'false']]) git(person, 'config', k, v);
+  if (driver) git(person, 'config', 'merge.ours.driver', 'true');
+  git(person, 'push', '-q', 'origin', 'main', 'main:dev');
+  return { person, site };
+}
+
+function personCommit(person, edits, message = 'own work') {
+  for (const [rel, text] of Object.entries(edits)) {
+    if (text === null) git(person, 'rm', '-q', rel);
+    else write(person, rel, text);
+  }
+  git(person, 'add', '-A');
+  git(person, 'commit', '-q', '-m', message);
+  git(person, 'push', '-q', 'origin', 'main');
+}
+
+function fixture(opts = {}) {
+  const base = mkdtempSync(join(tmpdir(), 'studio-update-'));
+  const { up, pub } = makeUpstream(base, opts);
+  const { person, site } = makeSite(base, up, opts);
+  return { base, up, pub, person, site, cleanup: () => rmSync(base, { recursive: true, force: true }) };
+}
+
+/** The real transports of the clone, with npm stubbed: `npmAnswers[command]` or a pass; `npmCalls` records them. */
+function depsFor(person, { npm = {} } = {}) {
+  const calls = [];
+  const d = defaultDeps(person);
+  d.npm = async (args) => {
+    const key = args.join(' ');
+    calls.push(key);
+    const a = npm[key];
+    if (typeof a === 'function') return a();
+    return a ?? { code: 0, stdout: '', stderr: '' };
+  };
+  d.npmCalls = calls;
+  return d;
+}
+
+async function run(deps, ...argv) {
+  const r = await main([...argv, '--lang', 'en'], deps);
+  const result = JSON.parse(r.lines[r.lines.length - 1]);
+  return { exit: r.code, key: result.key, step: result.step, text: r.lines.slice(0, -1).join('\n') };
+}
+
+const headOf = (cwd, rev = 'HEAD') => git(cwd, 'rev-parse', rev);
+const stateOf = (person) => JSON.parse(read(person, join('.studio-setup', UPDATE_FILE)));
+
+// ── units ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('signerLine takes only the one key line of the fixed block', () => {
+  const line = 'kiado@pelda.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMxnR1w7qAgyc7h4rNPboe9RLQXirJ5ys87Ij1QHlGW';
+  assert.equal(signerLine(security(line)), line);
+  assert.equal(signerLine(security(line).replace(/\n/g, '\r\n')), line);
+  assert.equal(signerLine('# Security\n\nno block\n'), null);
+  assert.equal(signerLine(security(`${line} extra`)), null);
+  assert.equal(signerLine(security('ssh-ed25519 AAAA')), null);
+  assert.equal(signerLine(security(`${line}\nother@pelda.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMx`)), line, 'only the first line counts');
+  assert.equal(signerLine('## Verifying a release\n\n## Reporting\n```\n' + line + '\n```\n'), null, 'a fence under the next heading is not the block');
+});
+
+test('parseArgs: closed values, flags only where they belong', () => {
+  assert.deepEqual(parseArgs(['merge', '--tag', 'v1.2.3', '--core-edits', 'keep']).flags, { '--tag': 'v1.2.3', '--core-edits': 'keep' });
+  assert.throws(() => parseArgs(['merge', '--tag', 'latest']), (e) => e.key === 'setup.flagInvalid' && e.exit === EXIT.USAGE);
+  assert.throws(() => parseArgs(['merge', '--core-edits', 'drop']), (e) => e.key === 'setup.flagInvalid');
+  assert.throws(() => parseArgs(['push']), (e) => e.key === 'setup.flagMissing' && e.exit === EXIT.USAGE);
+  assert.throws(() => parseArgs(['merge', '--target', 'preview']), (e) => e.key === 'setup.flagUnknown');
+  assert.throws(() => parseArgs(['status', '--force', 'yes']), (e) => e.key === 'setup.flagUnknown');
+  assert.throws(() => parseArgs(['pull']), (e) => e.key === 'setup.stepUnknown');
+  assert.throws(() => parseArgs([]), (e) => e.key === 'setup.updateUsage');
+});
+
+test('cleanState keeps tags and commit ids only, with its version', () => {
+  const sha = 'a'.repeat(40);
+  assert.deepEqual(cleanState({ from: 'v1.0.0', to: 'v1.1.0; rm -rf', preMergeHead: sha, checkedHead: 'HEAD', x: 1 }), { v: STATE_VERSION, from: 'v1.0.0', preMergeHead: sha });
+});
+
+test('--help prints the usage and does nothing else', async () => {
+  const r = await main(['--help', '--lang', 'en'], { exists: () => { throw new Error('touched'); } });
+  assert.equal(r.code, EXIT.OK);
+  assert.match(r.lines[0], /update\.mjs <command>/);
+});
+
+// ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('status: a newer release, a core edit and a tenant file whose upstream change would be dropped; nothing changes', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  personCommit(f.person, { 'src/lib/core.ts': lines(10).replace('line 1\n', 'line 1 mine\n'), 'src/tenant/Landing.tsx': lines(10).replace('line 1\n', 'line 1 mine\n') });
+  const before = headOf(f.person);
+  const r = await run(depsFor(f.person), 'status');
+  assert.deepEqual([r.exit, r.key, r.step], [EXIT.OK, 'setup.updateAvailable', 'update-status']);
+  assert.match(r.text, /you are on v1\.0\.0, the newest is v1\.1\.0/);
+  assert.match(r.text, /src\/lib\/core\.ts \(edited\)/);
+  assert.match(r.text, /src\/tenant\/Landing\.tsx is your file, and the release changed it too\. The update keeps your version.*git diff v1\.0\.0 v1\.1\.0 -- src\/tenant\/Landing\.tsx/);
+  assert.doesNotMatch(r.text, /theme\.css is your file/, 'a tenant file only upstream changed arrives, so it is not named');
+  const hu = await main(['status', '--lang', 'hu'], depsFor(f.person));
+  assert.match(hu.lines.join('\n'), /src\/lib\/core\.ts \(módosítva\)/, 'the kind word in the person\'s language');
+  assert.doesNotMatch(r.text, /package-lock\.json is your file/);
+  assert.equal(headOf(f.person), before);
+  assert.equal(git(f.person, 'status', '--porcelain'), '');
+});
+
+test('status: already on the newest release; a tag the person made is not a release', async (t) => {
+  const f = fixture({ tag: 'v1.1.0' });
+  t.after(f.cleanup);
+  git(f.person, 'tag', 'v9.0.0');
+  const r = await run(depsFor(f.person), 'status');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateUpToDate']);
+  assert.match(r.text, /\(v1\.1\.0\)/);
+});
+
+test('no upstream remote: every command stops with updateNoUpstream (2)', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  git(f.person, 'remote', 'remove', 'upstream');
+  for (const argv of [['status'], ['merge'], ['after'], ['push', '--target', 'preview']]) {
+    const r = await run(depsFor(f.person), ...argv);
+    assert.deepEqual([r.exit, r.key], [EXIT.USAGE, 'setup.updateNoUpstream'], argv.join(' '));
+  }
+});
+
+test('the source repository is refused with 4', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  write(f.person, 'services/provisioner/package.json', '{}\n');
+  const r = await run(depsFor(f.person), 'status');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.sourceRepoRefused']);
+});
+
+test('a state file of another shape is not guessed at', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  write(f.person, join('.studio-setup', UPDATE_FILE), '{"v": 0, "to": "v1.1.0"}\n');
+  const r = await run(depsFor(f.person), 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.USAGE, 'setup.updateStateUnknown']);
+});
+
+// ── merge ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('merge: a core edit stops it with 4 and nothing changes; --core-edits keep merges and carries it', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const mine = lines(10).replace('line 1\n', 'line 1 mine\n');
+  personCommit(f.person, { 'src/lib/core.ts': mine });
+  const before = headOf(f.person);
+  const refused = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([refused.exit, refused.key], [EXIT.REFUSED, 'setup.updateCoreEditsRefused']);
+  assert.match(refused.text, /src\/lib\/core\.ts \(edited\)/);
+  assert.equal(headOf(f.person), before);
+  const r = await run(depsFor(f.person), 'merge', '--core-edits', 'keep');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateMerged']);
+  assert.equal(read(f.person, 'src/lib/core.ts'), mine.replace('line 9', 'line 9 upstream'), 'both changes, different hunks');
+  assert.equal(git(f.person, 'rev-list', '--count', '--merges', `${before}..HEAD`), '1', 'a merge commit, never a fast-forward');
+  assert.equal(stateOf(f.person).to, 'v1.1.0');
+  assert.equal(stateOf(f.person).preMergeHead, before);
+});
+
+test('merge, the customise-then-update walk 2: the tenant file keeps the person\'s copy, and the dropped upstream change is named', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const mine = lines(10).replace('line 5', 'line 5 mine');
+  personCommit(f.person, { 'src/tenant/Landing.tsx': mine, 'package-lock.json': '{"version":"1.0.0","mine":true}\n' });
+  const r = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateMerged']);
+  assert.equal(read(f.person, 'src/tenant/Landing.tsx'), mine);
+  assert.match(r.text, /src\/tenant\/Landing\.tsx is your file.*git diff v1\.0\.0 v1\.1\.0 -- src\/tenant\/Landing\.tsx/);
+  assert.equal(read(f.person, 'src/tenant/theme.css'), lines(3).replace('line 1', 'line 1 upstream'), 'upstream-only change arrives');
+  assert.doesNotMatch(r.text, /package-lock\.json is your file/, 'the lock is rebuilt by after, not reported');
+  assert.equal(existsSync(join(f.person, 'src/lib/old.ts')), false);
+});
+
+test('merge, the customise-then-update walk 4: without the driver the merge sets it, and the tenant file does not conflict', async (t) => {
+  const f = fixture({ driver: false });
+  t.after(f.cleanup);
+  personCommit(f.person, { 'src/tenant/Landing.tsx': lines(10).replace('line 5', 'line 5 mine') });
+  const s = await run(depsFor(f.person), 'status');
+  assert.match(s.text, /merge driver \(merge\.ours\.driver\) is not set/);
+  const r = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateMerged']);
+  assert.match(r.text, /I set git's merge driver/);
+  assert.equal(git(f.person, 'config', '--local', 'merge.ours.driver'), 'true');
+});
+
+test('merge: an unsigned tag, a tag signed by another key, and a renamed tag object are refused with 4', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const before = headOf(f.person);
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'unsigned');
+  git(f.up, 'tag', '-a', 'v1.2.0', '-m', 'release v1.2.0');
+  const unsigned = await run(depsFor(f.person), 'merge', '--tag', 'v1.2.0');
+  assert.deepEqual([unsigned.exit, unsigned.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+  const other = keypair(f.base, 'intruder');
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'foreign');
+  signedTag(f.up, 'v1.3.0', other.key);
+  const foreign = await run(depsFor(f.person), 'merge', '--tag', 'v1.3.0');
+  assert.deepEqual([foreign.exit, foreign.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+  // an old signed object published under a newer name: the object names itself v1.1.0
+  git(f.up, 'update-ref', 'refs/tags/v9.9.9', headOf(f.up, 'refs/tags/v1.1.0'));
+  const replay = await run(depsFor(f.person), 'merge', '--tag', 'v9.9.9');
+  assert.deepEqual([replay.exit, replay.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+  assert.equal(headOf(f.person), before);
+});
+
+test('merge: a release in use with no key block cannot verify anything (4)', async (t) => {
+  const f = fixture({ securityLine: '# Security\n\nNo key here.\n' });
+  t.after(f.cleanup);
+  const r = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateSignerMissing']);
+});
+
+test('merge: a key edited in the working tree is not used; the release in use\'s committed SECURITY.md is', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const other = keypair(f.base, 'intruder');
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'foreign');
+  signedTag(f.up, 'v1.3.0', other.key);
+  write(f.person, 'SECURITY.md', security(other.line));
+  git(f.person, 'update-index', '--assume-unchanged', 'SECURITY.md');
+  const r = await run(depsFor(f.person), 'merge', '--tag', 'v1.3.0', '--core-edits', 'keep');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+});
+
+test('merge refuses a dirty tree, another branch, a main behind origin, and an older tag', async (t) => {
+  const f = fixture({ tag: 'v1.1.0' });
+  t.after(f.cleanup);
+  const older = await run(depsFor(f.person), 'merge', '--tag', 'v1.0.0');
+  assert.deepEqual([older.exit, older.key], [EXIT.REFUSED, 'setup.updateTagNotNewer']);
+  const unknown = await run(depsFor(f.person), 'merge', '--tag', 'v7.0.0');
+  assert.deepEqual([unknown.exit, unknown.key], [EXIT.USAGE, 'setup.updateTagUnknown']);
+  write(f.person, 'README.md', 'dirty\n');
+  const dirty = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([dirty.exit, dirty.key], [EXIT.REFUSED, 'setup.updateTreeDirty']);
+  git(f.person, 'checkout', '-q', '--', 'README.md');
+  git(f.person, 'switch', '-q', '-c', 'feature');
+  const branch = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([branch.exit, branch.key], [EXIT.REFUSED, 'setup.updateNotOnMain']);
+  git(f.person, 'switch', '-q', 'main');
+  const other = join(f.base, 'other');
+  git(f.base, 'clone', '-q', '-b', 'main', f.site, other);
+  git(other, 'commit', '-q', '--allow-empty', '-m', 'from another machine');
+  git(other, 'push', '-q', 'origin', 'main');
+  const behind = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([behind.exit, behind.key], [EXIT.REFUSED, 'setup.updateBehindOrigin']);
+});
+
+test('merge: git refusing to start leaves nothing behind and shows git\'s reason', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const deps = depsFor(f.person);
+  const realGit = deps.git;
+  deps.git = async (args) => (args[0] === 'merge' && args[1] === '--no-ff' ? { code: 128, stdout: '', stderr: 'fatal: refusing to merge for a test reason' } : realGit(args));
+  const before = headOf(f.person);
+  const r = await run(deps, 'merge');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updateMergeFailed']);
+  assert.match(r.text, /\| fatal: refusing to merge for a test reason/);
+  assert.equal(headOf(f.person), before);
+  assert.deepEqual(stateOf(f.person), { v: STATE_VERSION });
+});
+
+// ── conflicts, resolve, abort ─────────────────────────────────────────────────────────────────────────────────────
+
+test('resolve: a conflicted core file takes upstream\'s side; an own file waits for the person', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  personCommit(f.person, { 'src/lib/send.ts': lines(10, 'my fix'), 'README.md': lines(10, 'mine') });
+  const m = await run(depsFor(f.person), 'merge', '--core-edits', 'keep');
+  assert.deepEqual([m.exit, m.key], [EXIT.FAILED, 'setup.updateConflicts']);
+  assert.match(m.text, /core src\/lib\/send\.ts, your site -, other files of yours README\.md/);
+  const early = await run(depsFor(f.person), 'after');
+  assert.deepEqual([early.exit, early.key], [EXIT.REFUSED, 'setup.updateMergeInProgress']);
+  const r1 = await run(depsFor(f.person), 'resolve');
+  assert.deepEqual([r1.exit, r1.key], [EXIT.FAILED, 'setup.updateOwnConflictsLeft']);
+  assert.match(r1.text, /These core files took the release's version: src\/lib\/send\.ts/);
+  assert.equal(read(f.person, 'src/lib/send.ts'), lines(10, 'upstream fix'));
+  assert.ok(existsSync(join(f.person, '.git', 'MERGE_HEAD')), 'nothing committed while an own file is unmerged');
+  write(f.person, 'README.md', lines(10, 'mine and upstream'));
+  git(f.person, 'add', 'README.md');
+  const r2 = await run(depsFor(f.person), 'resolve');
+  assert.deepEqual([r2.exit, r2.key], [EXIT.OK, 'setup.updateResolved']);
+  assert.equal(existsSync(join(f.person, '.git', 'MERGE_HEAD')), false);
+});
+
+test('resolve: a core file the person edited and upstream deleted is deleted; a tenant file the person deleted stays deleted', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  // a delete on one side and a change on the other conflicts with or without the driver (modify/delete)
+  personCommit(f.person, { 'src/lib/old.ts': 'mine\n', 'src/tenant/Landing.tsx': null });
+  const m = await run(depsFor(f.person), 'merge', '--core-edits', 'keep');
+  assert.deepEqual([m.exit, m.key], [EXIT.FAILED, 'setup.updateConflicts']);
+  const r = await run(depsFor(f.person), 'resolve');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateResolved']);
+  assert.equal(existsSync(join(f.person, 'src/lib/old.ts')), false);
+  assert.equal(existsSync(join(f.person, 'src/tenant/Landing.tsx')), false);
+});
+
+test('abort restores the state before the merge; with no merge it refuses', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  personCommit(f.person, { 'README.md': lines(10, 'mine') });
+  const before = headOf(f.person);
+  const m = await run(depsFor(f.person), 'merge');
+  assert.equal(m.key, 'setup.updateConflicts');
+  const a = await run(depsFor(f.person), 'abort');
+  assert.deepEqual([a.exit, a.key], [EXIT.OK, 'setup.updateAborted']);
+  assert.equal(headOf(f.person), before);
+  assert.equal(git(f.person, 'status', '--porcelain'), '');
+  const again = await run(depsFor(f.person), 'abort');
+  assert.deepEqual([again.exit, again.key], [EXIT.REFUSED, 'setup.updateNoMergeInProgress']);
+});
+
+test('a conflicted tulajdon.json blocks neither abort nor resolve: the rule is read from the committed tree', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const rule = (glob) => `${JSON.stringify({ ...OWNERSHIP, kivetMag: [{ glob }] }, null, 2)}\n`;
+  write(f.up, 'tulajdon.json', rule('src/lib/theirs/**'));
+  git(f.up, 'commit', '-q', '-am', 'release v1.2.0');
+  signedTag(f.up, 'v1.2.0', f.pub.key);
+  personCommit(f.person, { 'tulajdon.json': rule('src/lib/mine/**') });
+  const before = headOf(f.person);
+  const m = await run(depsFor(f.person), 'merge', '--core-edits', 'keep');
+  assert.deepEqual([m.exit, m.key], [EXIT.FAILED, 'setup.updateConflicts']);
+  assert.match(read(f.person, 'tulajdon.json'), /^<<<<<<< /m, 'the working-tree rule holds conflict markers');
+  const a = await run(depsFor(f.person), 'abort');
+  assert.deepEqual([a.exit, a.key], [EXIT.OK, 'setup.updateAborted']);
+  assert.equal(headOf(f.person), before);
+  assert.equal((await run(depsFor(f.person), 'merge', '--core-edits', 'keep')).key, 'setup.updateConflicts');
+  const r = await run(depsFor(f.person), 'resolve');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateResolved']);
+  assert.equal(read(f.person, 'tulajdon.json'), rule('src/lib/theirs/**'));
+});
+
+test('resolve finishes only the merge that merge started', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  personCommit(f.person, { 'src/lib/send.ts': lines(10, 'my fix') });
+  assert.equal((await run(depsFor(f.person), 'merge', '--core-edits', 'keep')).key, 'setup.updateConflicts');
+  git(f.person, 'merge', '--abort');
+  write(f.up, 'README.md', lines(10, 'later, not a release'));
+  git(f.up, 'commit', '-q', '-am', 'after v1.1.0');
+  git(f.person, 'fetch', '-q', 'upstream');
+  try {
+    git(f.person, 'merge', '--no-ff', '--no-commit', 'upstream/main');
+  } catch {
+    // a conflict also leaves the hand-started merge in progress
+  }
+  assert.ok(existsSync(join(f.person, '.git', 'MERGE_HEAD')));
+  const r = await run(depsFor(f.person), 'resolve');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateMergeNotOurs']);
+});
+
+test('merge: a release two steps behind a key rotation names the next release to step through', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const rotated = keypair(f.base, 'publisher-2');
+  write(f.up, 'SECURITY.md', security(rotated.line));
+  git(f.up, 'commit', '-q', '-am', 'release v1.2.0: the new key');
+  signedTag(f.up, 'v1.2.0', f.pub.key);
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'release v1.3.0');
+  signedTag(f.up, 'v1.3.0', rotated.key);
+  const r = await run(depsFor(f.person), 'merge');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+  assert.match(r.text, /merge the next release first: merge --tag v1\.1\.0/);
+  const named = await run(depsFor(f.person), 'merge', '--tag', 'v1.1.0', '--core-edits', 'keep');
+  assert.notEqual(named.key, 'setup.updateTagUnverified');
+});
+
+test('merge: a tag name written in the tag message is not the tag\'s name', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'release v1.2.0');
+  git(f.up, '-c', 'gpg.format=ssh', '-c', `user.signingkey=${f.pub.key}`, 'tag', '-s', 'v1.2.0', '-m', 'release v1.2.0', '-m', 'tag v9.0.0');
+  git(f.up, 'update-ref', 'refs/tags/v9.0.0', headOf(f.up, 'refs/tags/v1.2.0'));
+  const before = headOf(f.person);
+  const r = await run(depsFor(f.person), 'merge', '--tag', 'v9.0.0');
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
+  assert.equal(headOf(f.person), before);
+});
+
+// ── after and push ────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('after: installs, checks, commits only the lock and generated files, records the checked commit; then preview before production', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const m = await run(depsFor(f.person), 'merge');
+  assert.equal(m.key, 'setup.updateMerged');
+  const early = await run(depsFor(f.person), 'push', '--target', 'preview');
+  assert.deepEqual([early.exit, early.key], [EXIT.REFUSED, 'setup.updateNotChecked']);
+  const deps = depsFor(f.person, {
+    npm: {
+      'install --no-audit --no-fund': () => (write(f.person, 'package-lock.json', '{"version":"1.1.0","rebuilt":true}\n'), { code: 0, stdout: '', stderr: '' }),
+      'run -s tenant:extensions -- --doc': () => (write(f.person, 'docs/extension-points.md', '# generated\n'), { code: 0, stdout: '', stderr: '' }),
+    },
+  });
+  const merged = headOf(f.person);
+  const a = await run(deps, 'after');
+  assert.deepEqual([a.exit, a.key], [EXIT.OK, 'setup.updateChecksOk']);
+  assert.deepEqual(deps.npmCalls, [
+    'install --no-audit --no-fund',
+    'run -s lastmod',
+    'run -s pages:utak',
+    'run -s tenant:extensions -- --doc',
+    'run -s lastmod -- --check',
+    'run -s check',
+    'exec -- tsc --noEmit -p .',
+  ]);
+  assert.deepEqual(git(f.person, 'diff', '--name-only', merged, 'HEAD').split('\n').sort(), ['docs/extension-points.md', 'package-lock.json']);
+  assert.equal(stateOf(f.person).checkedHead, headOf(f.person));
+  const prod = await run(depsFor(f.person), 'push', '--target', 'production');
+  assert.deepEqual([prod.exit, prod.key], [EXIT.REFUSED, 'setup.updatePreviewFirst']);
+  const pre = await run(depsFor(f.person), 'push', '--target', 'preview');
+  assert.deepEqual([pre.exit, pre.key], [EXIT.OK, 'setup.updatePushed']);
+  assert.equal(git(f.site, 'rev-parse', 'dev'), headOf(f.person));
+  assert.notEqual(git(f.site, 'rev-parse', 'main'), headOf(f.person));
+  const live = await run(depsFor(f.person), 'push', '--target', 'production');
+  assert.deepEqual([live.exit, live.key], [EXIT.OK, 'setup.updatePushed']);
+  assert.equal(git(f.site, 'rev-parse', 'main'), headOf(f.person));
+});
+
+test('after: a failing check records nothing and shows the output tail; a stray change stops it; a new commit needs after again', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  const long = Array.from({ length: 80 }, (_, i) => `out ${i + 1}`).join('\n');
+  const failing = await run(depsFor(f.person, { npm: { 'run -s check': { code: 1, stdout: long, stderr: '' } } }), 'after');
+  assert.deepEqual([failing.exit, failing.key], [EXIT.FAILED, 'setup.updateChecksFailed']);
+  assert.match(failing.text, /A check failed: npm run check/);
+  assert.match(failing.text, /\| out 80/);
+  assert.doesNotMatch(failing.text, /\| out 20\n/, 'only the last lines');
+  assert.equal(stateOf(f.person).checkedHead, undefined);
+  const stray = await run(depsFor(f.person, { npm: { 'run -s check': () => (write(f.person, 'src/tenant/x.ts', 'x\n'), { code: 0, stdout: '', stderr: '' }) } }), 'after');
+  assert.deepEqual([stray.exit, stray.key], [EXIT.FAILED, 'setup.updateLeftChanges']);
+  assert.match(stray.text, /src\/tenant\/x\.ts/);
+  rmSync(join(f.person, 'src/tenant/x.ts'));
+  const ok = await run(depsFor(f.person), 'after');
+  assert.equal(ok.key, 'setup.updateChecksOk');
+  personCommit(f.person, { 'src/tenant/y.ts': 'y\n' }, 'more own work');
+  const pushed = await run(depsFor(f.person), 'push', '--target', 'preview');
+  assert.deepEqual([pushed.exit, pushed.key], [EXIT.REFUSED, 'setup.updateNotChecked']);
+});
+
+test('after: the generated files are committed before the checks, which run on a clean tree; a manifest that never settles stops', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  let stamp = 0;
+  const regenerate = () => (write(f.person, 'src/lib/gen.generated.json', `{"stamp":${(stamp += 1)}}\n`), { code: 0, stdout: '', stderr: '' });
+  let cleanAtCheck = null;
+  const deps = depsFor(f.person, {
+    npm: {
+      'run -s lastmod': regenerate,
+      'run -s check': () => ((cleanAtCheck = git(f.person, 'status', '--porcelain') === ''), { code: 0, stdout: '', stderr: '' }),
+    },
+  });
+  const merged = headOf(f.person);
+  const a = await run(deps, 'after');
+  assert.deepEqual([a.exit, a.key], [EXIT.OK, 'setup.updateChecksOk']);
+  assert.equal(cleanAtCheck, true, 'npm run check saw the committed tree');
+  assert.deepEqual(git(f.person, 'diff', '--name-only', merged, 'HEAD').split('\n'), ['src/lib/gen.generated.json']);
+  assert.equal(stateOf(f.person).checkedHead, headOf(f.person));
+
+  const restless = depsFor(f.person, { npm: { 'run -s lastmod': regenerate, 'run -s lastmod -- --check': { code: 1, stdout: '', stderr: '' } } });
+  const before = headOf(f.person);
+  const r = await run(restless, 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updateChecksFailed']);
+  assert.match(r.text, /npm run lastmod -- --check/);
+  assert.equal(restless.npmCalls.filter((c) => c === 'run -s lastmod').length, 3, 'three rounds, then it stops');
+  assert.ok(!restless.npmCalls.includes('run -s check'), 'no check runs on a tree that did not settle');
+  assert.equal(stateOf(f.person).checkedHead, undefined);
+  assert.notEqual(headOf(f.person), before);
+});
+
+test('push: a moved remote branch is never overwritten', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  assert.equal((await run(depsFor(f.person), 'after')).key, 'setup.updateChecksOk');
+  const other = join(f.base, 'other');
+  git(f.base, 'clone', '-q', '-b', 'dev', f.site, other);
+  git(other, 'commit', '-q', '--allow-empty', '-m', 'someone else on dev');
+  git(other, 'push', '-q', 'origin', 'dev');
+  const moved = headOf(other);
+  const r = await run(depsFor(f.person), 'push', '--target', 'preview');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updatePushRejected']);
+  assert.equal(git(f.site, 'rev-parse', 'dev'), moved);
+});
+
+test('the update state file is owner-only and holds tags and commit ids only', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  const s = stateOf(f.person);
+  assert.deepEqual(Object.keys(s).sort(), ['from', 'preMergeHead', 'to', 'v']);
+  if (process.platform !== 'win32') {
+    const { statSync } = await import('node:fs');
+    assert.equal(statSync(join(f.person, '.studio-setup', UPDATE_FILE)).mode & 0o777, 0o600);
+  }
+});
+
+// ── a release that renames a tenant file (english-public-names D12) ──────────────────────────────────────────────
+
+/** v1.2.0 on top of the fixture's upstream: the tenant file `Landing.tsx` moves to `Home.tsx`, content unchanged. */
+function renameRelease(f) {
+  git(f.up, 'mv', 'src/tenant/Landing.tsx', 'src/tenant/Home.tsx');
+  git(f.up, 'commit', '-q', '-m', 'release v1.2.0');
+  signedTag(f.up, 'v1.2.0', f.pub.key);
+}
+
+test('merge across a release that renames a tenant file the person edited: it stops on "deleted by them" and the person keeps the content', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  renameRelease(f);
+  const own = lines(10).replace('line 9', 'line 9 own text');
+  personCommit(f.person, { 'src/tenant/Landing.tsx': own });
+  const m = await run(depsFor(f.person), 'merge', '--tag', 'v1.2.0');
+  assert.deepEqual([m.exit, m.key], [EXIT.FAILED, 'setup.updateConflicts'], m.text);
+  assert.equal(git(f.person, 'status', '--porcelain', '--', 'src/tenant/Landing.tsx'), 'UD src/tenant/Landing.tsx', 'modified by us, deleted by them');
+  assert.equal(read(f.person, 'src/tenant/Landing.tsx'), own, 'the person\'s own content stays on the old path');
+});
+
+test('mutation: the same merge without the strategy options goes through silently, so the options are what the test above proves', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  renameRelease(f);
+  personCommit(f.person, { 'src/tenant/Landing.tsx': lines(10).replace('line 9', 'line 9 own text') });
+  const deps = depsFor(f.person);
+  deps.mergeOptions = [];
+  const m = await run(deps, 'merge', '--tag', 'v1.2.0');
+  // git's default strategy detects the rename and merges with no conflict: the walk never stops for the person
+  assert.equal(m.key, 'setup.updateMerged', m.text);
+  assert.equal(existsSync(join(f.person, 'src/tenant/Landing.tsx')), false);
+});

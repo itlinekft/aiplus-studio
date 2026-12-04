@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { auditArticle, BEVEZETO_FORDULATOK } from './cikk-audit.ts';
 import { tesztCikkek } from '../cms/teszt-cikkek.ts';
+import { studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 /**
  * SELFTEST — a cikk-audit, `studio-native-articles` 3.1–3.5.
@@ -203,7 +204,7 @@ test('⚠⚠ 4.5 — a PONTOZÁS EGY HELYEN ÉL, és a szerver ADJA, nem a klien
 
   // A tool a TELJES eredményt adja vissza (pontszám is), tehát a hívónak nincs mit
   // újraszámolnia. ⚠ A route forrását nézzük: a futtatása belépőt és tárat kívánna.
-  const route = readFileSync(join(ROOT, 'src', 'app', 'api', 'studio', '[transport]', 'route.ts'), 'utf8');
+  const route = studioToolSource('cikk_audit');
   assert.match(route, /JSON\.stringify\(eredmeny/, 'a route nem a kész audit-eredményt adja ki');
 });
 
@@ -221,4 +222,40 @@ test('AUDIT-EN the findings speak the language they are given; Hungarian stays t
   assert.equal(hu.pontszam, en.pontszam, 'the score does not depend on the language');
   assert.deepEqual(hu.findings.map((f) => f.code), en.findings.map((f) => f.code));
   assert.ok(hu.findings.some((f) => f.message === 'A törzs `#` (H1) címsort tartalmaz. A cikk címét a LAP rendereli — a törzs `##`-val kezdődik, különben két H1 lesz a lapon.'));
+});
+
+// ── the site's own rule lists ──
+
+const LIST_PHRASE = 'forradalmi megoldás';
+const LIST_CLIENT = 'Zöldmező Kft';
+const gateOf = (over: Partial<{ nevesitettUgyfelek: string[]; jovahagyottReferenciak: string[]; tiltottFordulatok: string[] }> = {}) => ({
+  path: 'shared' as const,
+  lists: { nevesitettUgyfelek: [LIST_CLIENT], jovahagyottReferenciak: [] as string[], tiltottFordulatok: [LIST_PHRASE], ...over },
+});
+const CLEAN = '## Mérés\n\nA válasz 42 százalék.\n';
+
+test('rule lists — a banned phrase is a warning, scored, and the value is never echoed', () => {
+  const plain = auditArticle({ body: CLEAN, gate: gateOf() });
+  const r = auditArticle({ body: `## Mérés\n\nEz egy ${LIST_PHRASE}, 42 százalékkal.\n`, gate: gateOf() });
+  const f = r.findings.find((x) => x.code === 'banned_phrase');
+  assert.ok(f, 'no banned_phrase finding');
+  assert.equal(f.severity, 'figyelmeztetes');
+  assert.ok(r.pontszam < plain.pontszam, 'the score did not drop');
+  assert.ok(!JSON.stringify(r).includes(LIST_PHRASE), 'the phrase was echoed');
+});
+
+test('rule lists — an unapproved watched name is an error naming the field; an approved one is not a finding', () => {
+  const r = auditArticle({ title: `Eset: ${LIST_CLIENT}`, body: CLEAN, gate: gateOf() });
+  const f = r.findings.find((x) => x.code === 'named_client');
+  assert.ok(f, 'no named_client finding');
+  assert.equal(f.severity, 'hiba');
+  assert.ok(!JSON.stringify(r).includes(LIST_CLIENT), 'the name was echoed');
+  const approved = auditArticle({ title: `Eset: ${LIST_CLIENT}`, body: CLEAN, gate: gateOf({ jovahagyottReferenciak: [LIST_CLIENT] }) });
+  assert.ok(!kodok(approved).includes('named_client'));
+});
+
+test('rule lists — unreadable lists fail closed as a finding; no gate keeps the audit structural', () => {
+  assert.ok(kodok(auditArticle({ body: CLEAN, gate: { path: 'shared', lists: null } })).includes('rule_lists_unreadable'));
+  const none = auditArticle({ body: `Ez egy ${LIST_PHRASE}.`, tags: ['x'] });
+  assert.ok(!kodok(none).includes('banned_phrase'));
 });

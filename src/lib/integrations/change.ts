@@ -14,6 +14,7 @@
  * ⚠ Imports RELATIVE with extensions: Node tests load it.
  */
 import { ContentStoreConflictError, type ContentStore } from '../content-store/contract.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import { withAudit, type AuditContext } from '../studio/audit/index.ts';
 import { MissingCapabilityError, requireCapability, requireConfirmedDestructive } from '../studio/authz.ts';
 import { assertContentWriteScope } from '../studio/content-scope.ts';
@@ -44,6 +45,11 @@ export type IntegrationChangeDeps = {
   readonly privacyNoticePublished: () => Promise<boolean>;
   /** The tenant file's values: the baseline of a module the content has no entry for (D3). */
   readonly tenant: TenantDefaults;
+  /**
+   * The site's environment (`process.env`), REQUIRED: the newsletter plan names a missing `STUDIO_NEWSLETTER_API_KEY`
+   * (`studio-newsletter` D4). Only the presence of that name is read, never a value into an answer.
+   */
+  readonly env: Readonly<Record<string, string | undefined>>;
 };
 
 export type IntegrationChangeRequest = {
@@ -137,10 +143,21 @@ export function fieldChanges(m: IntegrationModule, before: IntegrationEntry, aft
 
 /** The yes-question the agent asks, naming the module and the new id (security review: the person sees the value). */
 function question(m: IntegrationModule, next: IntegrationEntry): string {
+  if (m.kind === 'server') {
+    const listId = Object.hasOwn(next.settings, 'listId') ? next.settings.listId! : '–';
+    return next.on ? resolveCopy('studio.integrations.newsletter.questionOn', { listId }) : resolveCopy('studio.integrations.newsletter.questionOff');
+  }
   const id = Object.hasOwn(next.settings, 'measurementId') ? next.settings.measurementId : null;
   return next.on
     ? `„Bekapcsoljam a(z) ${m.label} mérést${id ? ` a ${id} azonosítóval` : ''}? Írd: igen”`
     : `„Kikapcsoljam a(z) ${m.label} mérést? Írd: igen”`;
+}
+
+/** The plan's reminder per module (`studio-newsletter` D4): the measurement sentence for a tag, the newsletter's own otherwise. */
+function reminderFor(m: IntegrationModule, next: IntegrationEntry, env: Readonly<Record<string, string | undefined>>): string {
+  if (m.kind === 'tag') return REMINDER;
+  const keyNote = next.on && !env.STUDIO_NEWSLETTER_API_KEY?.trim() ? ` ${resolveCopy('studio.integrations.newsletter.keyMissing')}` : '';
+  return `${resolveCopy('studio.integrations.newsletter.reminder')}${keyNote}`;
 }
 
 export async function integrationChange(d: IntegrationChangeDeps, req: IntegrationChangeRequest): Promise<IntegrationChangeResult> {
@@ -169,7 +186,11 @@ export async function integrationChange(d: IntegrationChangeDeps, req: Integrati
   const changes = fieldChanges(m, current, next);
   const turnsOn = next.on && !current.on;
   if (turnsOn && !(await d.privacyNoticePublished())) {
-    return refuse('privacy_notice_missing', 'A mérés nem kapcsolható be, amíg az oldalon nincs közzétett adatkezelési tájékoztató. Semmi nem íródott.', {
+    const sentence =
+      m.kind === 'server'
+        ? resolveCopy('studio.integrations.newsletter.privacyMissing')
+        : 'A mérés nem kapcsolható be, amíg az oldalon nincs közzétett adatkezelési tájékoztató. Semmi nem íródott.';
+    return refuse('privacy_notice_missing', sentence, {
       kovetkezoLepes: `Előbb tedd közzé az adatkezelési tájékoztatót ezen utak egyikén: ${privacyNoticeCandidatesText()}. Utána kérj új tervet.`,
     });
   }
@@ -213,7 +234,7 @@ export async function integrationChange(d: IntegrationChangeDeps, req: Integrati
       fazis: 'terv',
       tervAzonosito: r.terv.id,
       changes,
-      reminder: REMINDER + unreadableNote,
+      reminder: reminderFor(m, next, d.env) + unreadableNote,
       kovetkezoLepes: `Mutasd meg a változást és a reminder mondatot a szerkesztőnek változatlanul, és kérdezd meg: ${question(m, next)}. Csak kifejezett igen után hívd újra ugyanígy, tervAzonosito="${r.terv.id}" mezővel.`,
     };
   }

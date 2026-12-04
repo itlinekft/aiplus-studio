@@ -2,15 +2,15 @@
 /**
  * A VÁLASZTÓ ADATAI — `hosted-tenants` 5.10, design D23.
  *
- *   npm run berlo:katalogus            # mér: a `temak/katalogus.json` a `temak/`-ből generáltnak felel-e meg
- *   npm run berlo:katalogus -- --ir    # újraírja
+ *   npm run tenant:catalogue          # mér: a `temak/katalogus.json` a `temak/`-ből generáltnak felel-e meg
+ *   npm run tenant:catalogue -- --ir    # újraírja
  *
  * A `licensing-portal` regisztrációja EZT olvassa: a választható témák (név, ágazat, előnézet) és a
  * „Hamarosan" bemenetek (meglévő weboldal, Claude Design) egy helyen. A felállító (6.8) is ezt
  * olvassa: az aktiválási esemény `tema` mezője csak egy itt álló azonosító lehet.
  *
  * A fájl GENERÁLT: a forrás a témák `tema.json`-ja (`temaLista()`). Kézzel szerkesztett katalógus
- * csendben elcsúszna a telepíthető témáktól — ezért a `check:berlo` méri az egyezést.
+ * csendben elcsúszna a telepíthető témáktól — ezért a `check:tenant` méri az egyezést.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -27,7 +27,7 @@ export const HAMAROSAN = [
   { id: 'claude-design', nev: 'Claude Design', leiras: 'A Claude Designban készült tervedből.' },
 ];
 
-const TAG = '[berlo:katalogus]';
+const TAG = '[tenant:catalogue]';
 
 /**
  * A path inside the catalogue, with `/` on every OS: the file is committed once and read everywhere, and on Windows
@@ -53,7 +53,7 @@ export function katalogus(lista = temaLista()) {
     return { id: t.id, nev: t.nev, agazat: t.agazat, leiras: t.leiras, elonezet: toPosixPath(relative(ROOT, elonezet)) };
   });
   return {
-    $comment: 'GENERÁLT a temak/*/tema.json-ból — npm run berlo:katalogus -- --ir. Kézzel ne szerkeszd.',
+    $comment: 'GENERÁLT a temak/*/tema.json-ból — npm run tenant:catalogue -- --ir. Kézzel ne szerkeszd.',
     schema: 1,
     temak,
     bemenetek: [
@@ -74,7 +74,7 @@ function main() {
   }
   const van = existsSync(KATALOGUS) ? readFileSync(KATALOGUS, 'utf8') : null;
   if (!matchesCatalogue(van, uj)) {
-    console.error(`${TAG} ERROR ${relative(ROOT, KATALOGUS)} ${van === null ? 'hiányzik' : 'elavult'} — futtasd: npm run berlo:katalogus -- --ir`);
+    console.error(`${TAG} ERROR ${relative(ROOT, KATALOGUS)} ${van === null ? 'hiányzik' : 'elavult'} — futtasd: npm run tenant:catalogue -- --ir`);
     process.exit(1);
   }
   console.log(`${TAG} INFO a katalógus a témákkal egyezik (${katalogus().temak.length} téma, ${HAMAROSAN.length} „Hamarosan" bemenet)`);

@@ -13,6 +13,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 
 import { CONTENT_TAG } from '@/lib/content-store/l2-cache';
 import { frissitUt, ROUTE_HANDLEREK } from '@/lib/content-store/frissit-ut';
+import { invalidateContentHead } from '@/lib/content-store/server';
 import { pushUtak, verifySignature } from '@/lib/content-store/tar-webhook';
 import { tokenProbePing } from '@/lib/content-store/token-probe';
 
@@ -56,8 +57,10 @@ export async function POST(request: Request): Promise<Response> {
   });
   if (probe) return probe;
 
-  // A nyilvános deploy L2-bejegyzései (`l2-next.ts`, `public-read-cache`) ezt a címkét viszik: ez ejti a
-  // fejet és vele minden dokumentumot. A többi meleg példány L1-feje legfeljebb 10 mp-ig él még.
+  // The public deploy's L2 entries (`l2-next.ts`, `public-read-cache`) carry this tag: dropping it drops the head and
+  // every document with it. This instance's own L1 head goes too (server.ts). On a VPS this instance is the only one;
+  // on a multi-instance host every OTHER warm instance keeps its L1 head for up to 10 s (a known residual).
+  invalidateContentHead();
   revalidateTag(CONTENT_TAG, EXPIRE_NOW);
 
   // `store-page-catch-all` D5 — a push változás-listájából az érintett utak; bizonytalanul MINDEN.

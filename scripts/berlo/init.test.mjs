@@ -1,4 +1,4 @@
-// A BÉRLŐ-RENDERELŐ TESZTJEI — `studio-packaging` 4.1. A `check:berlo` futtatja.
+// A BÉRLŐ-RENDERELŐ TESZTJEI — `studio-packaging` 4.1. A `check:tenant` futtatja.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ test('a minta-leíróból minden sablon renderelődik, maradék jelölő nélkü
   assert.ok(fajlok.length >= 17, `csak ${fajlok.length} fájl`);
   for (const { ut, tartalom } of fajlok) assert.ok(!/⟦/.test(tartalom), `${ut}: maradék jelölő`);
   const nevek = fajlok.map((f) => f.ut);
-  for (const kell of ['src/tenant/index.ts', 'src/tenant/app.tsx', 'src/tenant/fonts.ts', 'messages/berlo/hu.json', 'messages/berlo/en.json'])
+  for (const kell of ['src/tenant/index.ts', 'src/tenant/app.tsx', 'src/tenant/fonts.ts', 'messages/tenant/hu.json', 'messages/tenant/en.json'])
     assert.ok(nevek.includes(kell), `hiányzik: ${kell}`);
 });
 
@@ -32,7 +32,7 @@ test('one family for text and code: fonts.ts imports the name once (a duplicate 
 
 test('a renderelt katalógus érvényes JSON, és a leíró adatait viszi', () => {
   const fajlok = renderelMind(PELDA, { alap, ev: 2026 });
-  const hu = JSON.parse(fajlok.find((f) => f.ut === 'messages/berlo/hu.json').tartalom);
+  const hu = JSON.parse(fajlok.find((f) => f.ut === 'messages/tenant/hu.json').tartalom);
   assert.equal(hu.contact.email, PELDA.org.contactEmail);
   assert.equal(hu.contact.companyName, PELDA.legalName);
   assert.equal(hu.footer.copyright, `© 2026 ${PELDA.legalName} Minden jog fenntartva.`);
@@ -115,11 +115,11 @@ test('arculat: a monogram a szómárka első betűje, a sötét-alapos akcentus 
 });
 
 test('preset (hosted-tenants M1.3): a friss bérlő minden layout-belépőt a presetből kap, bájtra', () => {
-  const tulajdon = JSON.parse(readFileSync(join(ROOT, 'tulajdon.json'), 'utf8'));
+  const ownership = JSON.parse(readFileSync(join(ROOT, 'ownership.json'), 'utf8'));
   const fajlok = renderelMind(PELDA, { alap });
   const preset = new Map(fajlok.filter((f) => f.preset).map((f) => [f.ut, f.tartalom]));
-  const belepok = tulajdon.berloBelepok.filter((b) => b.startsWith('src/tenant/layout/'));
-  assert.ok(belepok.length > 0, 'nincs layout-belépő a tulajdon.json-ban — a teszt üresen zöld volna');
+  const belepok = ownership.tenantEntryPoints.filter((b) => b.startsWith('src/tenant/layout/'));
+  assert.ok(belepok.length > 0, 'nincs layout-belépő az ownership.json-ban — a teszt üresen zöld volna');
   for (const b of belepok) {
     assert.ok(preset.has(b), `a preset nem adja a(z) ${b} belépőt`);
     assert.deepEqual(preset.get(b), readFileSync(join(ROOT, 'preset', 'layout', b.slice('src/tenant/layout/'.length))));
@@ -248,7 +248,7 @@ test('TM-07 erintetlenPreset: bájtra azonos igen; egy módosított, egy hiányz
   }
 });
 
-test('HG-01 a berlo:init a cél saját határ-generátorát futtatja, a leíró útjával', () => {
+test('HG-01 a tenant:init a cél saját határ-generátorát futtatja, a leíró útjával', () => {
   // A cél generátora itt egy próba-szkript: csak azt írja ki, milyen leíróval hívták.
   const cel = klonSzeruCel();
   try {
@@ -306,7 +306,7 @@ test('SS-04 studio-self-host-setup D5: null phone and tax number render empty, w
   assert.match(org, /taxNumber: "",/);
   assert.match(org, /phone: "",/);
   for (const n of ['hu', 'en']) {
-    const k = JSON.parse(fajlok.find((f) => f.ut === `messages/berlo/${n}.json`).tartalom);
+    const k = JSON.parse(fajlok.find((f) => f.ut === `messages/tenant/${n}.json`).tartalom);
     assert.equal(k.contact.phone, '');
     assert.equal(k.contact.companyTax, '');
   }

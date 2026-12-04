@@ -15,6 +15,9 @@
  */
 import { getPublicOrigin } from 'mcp-handler';
 
+import { emaAdvertised } from '@/lib/studio/oauth-ema';
+import { authorizationServerMetadata } from '@/lib/studio/oauth-metadata';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -22,17 +25,8 @@ export function GET(request: Request): Response {
   const origin = getPublicOrigin(request);
 
   return Response.json(
-    {
-      issuer: origin,
-      authorization_endpoint: `${origin}/api/studio/oauth/authorize/`,
-      token_endpoint: `${origin}/api/studio/oauth/token/`,
-      response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code', 'refresh_token'],
-      token_endpoint_auth_methods_supported: ['none'],
-      // ⚠ CSAK S256. A `plain` nem visszafelé kompatibilitás, hanem a PKCE kikapcsolása,
-      // és az `oauth.ts` is dob rá.
-      code_challenge_methods_supported: ['S256'],
-    },
+    // `studio-auto-connect` D11: the JWT bearer grant is listed only on the pinned origin.
+    authorizationServerMetadata(origin, { emaGrant: emaAdvertised(process.env, origin) }),
     { headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' } },
   );
 }

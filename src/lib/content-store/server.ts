@@ -34,6 +34,12 @@ import { createVercelBlobTransport } from './transport-blob.ts';
 
 let source: ResolvedBackend | null = null;
 let assembled: ResolvedBackend | null = null;
+/** The public deploy's cached store's head drop (`CachedStore.invalidateHead`); null where no cache is built. */
+// ⚠ On globalThis: the webhook route and the pages may be bundled with separate copies of this module, and a
+// module-level handle would then be null in the route (the drop would silently do nothing).
+const DROP_KEY = Symbol.for('content-store.head-drop');
+type DropHolder = { [DROP_KEY]?: (() => void) | null };
+const dropHolder = globalThis as unknown as DropHolder;
 
 /**
  * A NYILVÁNOS deploy olvasási cache-e — `public-read-cache` D1. A `git`-ágon, és CSAK ott, ahol a Studio
@@ -45,7 +51,20 @@ function nyilvanosCache(env: Record<string, string | undefined>, src: ResolvedBa
   if (src.kind !== 'git' || env.STUDIO_ENABLED?.trim() === 'true') return src;
   const { branch } = gitCoordinates(env);
   const cached = createCachedStore(src.store, { l2: resolveL2(env, nextL2), prefix: `${CACHE_PREFIX}${branch}:` });
+  dropHolder[DROP_KEY] = cached.invalidateHead;
   return { ...src, store: cached.store };
+}
+
+/**
+ * Drop this process's cached content head, so the next read asks the source (the content webhook calls it, D7).
+ *
+ * ⚠ Measured on a real VPS (2026-12-02): the webhook dropped only the Next cache (the L2 tag and the paths),
+ * not the in-process L1 head (10 s). One long-lived `next start` serves every request there, so a page re-rendered
+ * within 10 s of the previous head read was built from the OLD commit and then cached as if fresh: 3 of 6 outside
+ * changes never reached the public site. A no-op where no cache was built (the Studio, the `file` backend).
+ */
+export function invalidateContentHead(): void {
+  dropHolder[DROP_KEY]?.();
 }
 
 /**
@@ -86,7 +105,11 @@ export function contentStoreSource(): ResolvedBackend {
             : // content-token-service D2: a Studio ír, a nyilvános oldal olvas — ugyanaz a kapcsoló, mint a cache-é
               { tokenService: { url: auth.url, secret: auth.secret, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } },
       ),
-      blobTransport: createVercelBlobTransport({ token: env.BLOB_READ_WRITE_TOKEN ?? '' }),
+      // studio-vps-mode D1: with STUDIO_ASSET_DIR the images stay on disk, so no Blob transport is built (it throws on a
+      // missing token). The resolver judges the pair, conflicts included; this only skips what the pair does not use.
+      ...(env.STUDIO_ASSET_DIR?.trim() ? {} : { blobTransport: createVercelBlobTransport({ token: env.BLOB_READ_WRITE_TOKEN ?? '' }) }),
+      // The public deploy's head is cached once, in nyilvanosCache's store, where the webhook can drop it.
+      ...(env.STUDIO_ENABLED?.trim() === 'true' ? {} : { gitHeadTtlMs: 0 }),
     };
   }
 
@@ -104,4 +127,5 @@ export function contentStoreSource(): ResolvedBackend {
 export function resetContentStoreForTests(): void {
   assembled = null;
   source = null;
+  dropHolder[DROP_KEY] = null;
 }

@@ -14,7 +14,7 @@
  * `fonts.ts`-ben (`htmlClassName`), mert a `next/font` modul-szintű, literál hívást kíván, és
  * a betű-CSS darabolása az import HELYÉTŐL függ: csak a layout importálja, a CSS-importok előtt.
  * A márka-tokenek a `brand.css`-ben (a `globals.css` a mag @theme-je UTÁN importálja). A mag
- * csak a bérlő-belépőket érheti el (a mag-kapu M2-je; a lista a `tulajdon.json`-ban). ⚠ Kettősponttal
+ * csak a bérlő-belépőket érheti el (a mag-kapu M2-je; a lista az `ownership.json`-ban). ⚠ Kettősponttal
  * írt kapu-név itt NEM állhat: a Tailwind a `src/`-t osztály-jelöltekért olvassa, és egy ilyen szóból
  * CSS-szabályt gyárt (mérve 2026-09-28).
  *
@@ -86,7 +86,7 @@ export type Azonossag = {
   /** A szöveg-szómárka két fele: az akcentus-színű és a tinta-színű rész. */
   wordmark: { accent: string; rest: string };
   /**
-   * A bérlő SVG-logója (a `berlo.json` `logo.svg`-je, a `check:berlo` B1-jén átment: nincs
+   * A bérlő SVG-logója (a `berlo.json` `logo.svg`-je, a `check:tenant` B1-jén átment: nincs
    * `<script>`, `on*`, külső `href`), vagy `null` — akkor a `Logo` a kétszínű szómárkát rendereli.
    * A `LineMark` szignatúra-mozdulat csak a szöveg-logón fut (studio-packaging D1).
    */
@@ -106,7 +106,7 @@ export type MeresKore = 'statisztika' | 'statisztika-hirdetes';
 /** A bérlő külső szolgáltatói — CSAK szerveren olvasott adat (a kliens-JS-be nem kerülhet). */
 export type Integraciok = {
   /**
-   * GA4 mérési azonosító, ha a bérlő mér. Csak `VERCEL_ENV=production` alatt és csak a látogató
+   * GA4 mérési azonosító, ha a bérlő mér. Csak `siteEnv() === 'production'` alatt (`src/lib/site-env.ts`) és csak a látogató
    * „Elfogadom”-ja után töltődik be; `null`: nincs GA és nincs süti-sáv (`src/lib/suti-hozzajarulas.ts`).
    */
   gaMeasurementId: string | null;
@@ -122,7 +122,7 @@ export type Integraciok = {
    * (the `consent-analytics` spec): `statisztika` — visitor statistics only (`analytics_storage`);
    * `statisztika-hirdetes` — statistics and ad measurement (Google Ads: also `ad_storage`,
    * `ad_user_data`, `ad_personalization`). The bar's sentence is `consent.text` / `consent.textAds`
-   * in `messages/mag`, overridable in `messages/berlo`. Missing: `statisztika`.
+   * in `messages/mag`, overridable in `messages/tenant`. Missing: `statisztika`.
    */
   meresKore?: MeresKore;
   /** Keresőmotor-tulajdon igazolás, meta-tag módszer. A környezet ehhez hozzáadhat. */
@@ -133,7 +133,7 @@ export type Integraciok = {
    *
    * `frame`: the video block's click-to-load YouTube player (`solution-video` with `youtube`,
    * `src/components/YouTubeLejatszo.tsx`) is an iframe from `https://www.youtube-nocookie.com` —
-   * without that entry here the browser blocks it after the click. `berlo:init` writes it for every
+   * without that entry here the browser blocks it after the click. `tenant:init` writes it for every
    * new tenant; a tenant that never embeds a video may remove it. The poster fallback
    * (`i.ytimg.com`) is an image and is already covered by the core's `img-src https:`.
    */
@@ -162,16 +162,16 @@ export type BerloAdat = {
    */
   tartalmiIranymutatas?: IranymutatasTabla;
   /**
-   * A bérlő SAJÁT blokktípusai (`hosted-tenants` 5.4a, D22): a téma által hozott blokkok (pl.
+   * A bérlő SAJÁT blokktípusai (`hosted-tenants` 5.4a, D22; `blockTypes`, `tenant-` előtaggal): a téma által hozott blokkok (pl.
    * galéria), a mag 34 típusa MELLÉ. A renderelő a bérlő `BLOCK_COMPONENTS`-táblája (a layout a
    * bérlőé), a mag csak a típus létezését, az engedő sablonokat és a Studio-címkét ismeri.
    * Hiányában a bérlőnek nincs saját típusa — a referencia-bérlő ma így fut.
    */
-  blokkTipusok?: readonly BerloBlokkTipus[];
+  blockTypes?: readonly TenantBlockType[];
   /**
    * The image slots of the tenant's OWN block types (`design-import-complete` 4.1, D6): block type → paths inside its
    * props where a content image stands (`kep`, or `items`, a star, `kep` for each array element). The Studio and the MCP list and
-   * fill exactly these, as they do the core's declared slots. A row may only name a declared `berlo-` type, and it
+   * fill exactly these, as they do the core's declared slots. A row may only name a declared `tenant-` type, and it
    * claims that the type's TSX draws the image.
    */
   kepMintak?: Readonly<Record<string, readonly string[]>>;
@@ -208,86 +208,86 @@ export type DemoCeg = {
  * a saját blokktípusait és azok mező-kereteit. A téma `src/tenant/tema.ts`-e adja, a renderelt
  * `index.ts` kiteríti (`...tema`); a preset (az `alap` téma) üres objektumot ad.
  */
-export type TemaAdat = Pick<BerloAdat, 'blokkTipusok' | 'tartalmiIranymutatas' | 'kepMintak'>;
+export type TemaAdat = Pick<BerloAdat, 'blockTypes' | 'tartalmiIranymutatas' | 'kepMintak'>;
 
 /**
- * Egy bérlő-saját blokktípus (`hosted-tenants` 5.4a). A név `berlo-` előtagú, hogy egy későbbi
- * mag-típussal soha ne ütközzön; a `sablonok` azok a sablon-kulcsok (`l1-landing` …), amelyek
- * engedélylistájára a típus felkerül. A propok alakja a bérlő TS-típusa — a mag nem ismeri.
+ * A tenant's OWN BLOCK TYPE (`hosted-tenants` 5.4a). The name carries the `tenant-` prefix, so it can never collide with a
+ * later core type; `templates` are the template keys (`l1-landing` …) whose allow list the type joins. The shape of
+ * the props is the tenant's TypeScript type — the core does not know it.
  */
-export type BerloBlokkTipus = {
-  tipus: `berlo-${string}`;
-  /** A Studio blokk-felirata (pl. „Galéria"). */
-  cimke: string;
-  sablonok: readonly string[];
-  /** The renderer file relative to the repo root (`src/tenant/…`) — when given, `check:bovitmenyek` checks it exists. */
-  renderelo?: string;
+export type TenantBlockType = {
+  type: `tenant-${string}`;
+  /** The Studio label of the block (e.g. „Galéria"). */
+  label: string;
+  templates: readonly string[];
+  /** The renderer file relative to the repo root (`src/tenant/…`) — when given, `check:extensions` checks it exists. */
+  renderer?: string;
 };
 
 /**
  * A tenant's OWN TEMPLATE (`tenant-extension-points`, task 3.3, D3): a page type of the tenant NEXT TO the
- * core's templates (`l1-landing` …). The key carries the `berlo-` prefix (it can never collide with a core
+ * core's templates (`l1-landing` …). The key carries the `tenant-` prefix (it can never collide with a core
  * template); `allow` lists core and tenant block types. The renderer sits in the tenant's `TEMPLATE_RENDERERS`
  * (the layout is the tenant's); the core knows that the key exists (`allowFor`, `validatePage`), its allow
  * list and its Studio label.
  */
-export type BerloSablon = {
-  kulcs: `berlo-${string}`;
+export type TenantTemplate = {
+  key: `tenant-${string}`;
   /** The Studio label of the template (e.g. „Termékcsalád"). */
-  cimke: string;
-  /** The allow list: core types and the tenant's `berlo-` types. Not empty. */
+  label: string;
+  /** The allow list: core types and the tenant's `tenant-` types. Not empty. */
   allow: readonly string[];
   /** The renderer file relative to the repo root (`src/tenant/…`) — when given, the gate checks it exists. */
-  renderelo?: string;
+  renderer?: string;
 };
 
 /**
- * A tenant's OWN PAGE (D3): a hand-written Next route in a tenant home. `fajl` is relative to the repo root:
- * `src/app/[locale]/(berlo)/<path>/page.tsx` (served with the locale prefix) or `src/app/(berlo)/<path>/page.tsx`
+ * A tenant's OWN PAGE (D3): a hand-written Next route in a tenant home. `file` is relative to the repo root:
+ * `src/app/[locale]/(tenant)/<path>/page.tsx` (served with the locale prefix) or `src/app/(tenant)/<path>/page.tsx`
  * (locale-independent — its first segment must be listed in `hosztok.ts` `foHosztNyersElotagok`, otherwise the
- * proxy rewrites it under the default locale). `ut` follows from the file (`/kamara/[slug]`); the gate checks both agree.
+ * proxy rewrites it under the default locale). `path` follows from the file (`/kamara/[slug]`); the gate checks both agree.
  */
-export type BerloLap = { ut: string; fajl: string; leiras: string };
+export type TenantPage = { path: string; file: string; description: string };
 
-/** A tenant's OWN ENDPOINT (D3): `src/app/api/berlo/<path>/route.ts`, served at `/api/berlo/<path>`. */
-export type BerloVegpont = { ut: `/api/berlo/${string}`; fajl: string; leiras: string };
+/** A tenant's OWN ENDPOINT (D3): `src/app/api/tenant/<path>/route.ts`, served at `/api/tenant/<path>`. */
+export type TenantEndpoint = { path: `/api/tenant/${string}`; file: string; description: string };
 
 /**
- * A tenant's OWN GATE (D3): `scripts/berlo/kapuk/<nev>.mjs`, run by `check:berlo` (part of `npm run check`).
- * Exit code 0 is green, anything else red. `<nev>.test.mjs` is the gate's own test, run by `check:berlo` too.
+ * A tenant's OWN GATE (D3): `scripts/tenant-gates/<name>.mjs`, run by `check:tenant` (part of `npm run check`).
+ * Exit code 0 is green, anything else red. `<name>.test.mjs` is the gate's own test, run by `check:tenant` too.
  */
-export type BerloKapu = { nev: string; fajl: string; leiras: string };
+export type TenantGate = { name: string; file: string; description: string };
 
-/** A tenant's OWN SKILL (D3): `plugin-berlo/skills/<nev>/SKILL.md` — goes into the tenant's generated plugin. */
-export type BerloSkill = { nev: string; leiras: string };
+/** A tenant's OWN SKILL (D3): `plugin-tenant/skills/<name>/SKILL.md` — goes into the tenant's generated plugin. */
+export type TenantSkill = { name: string; description: string };
 
 /**
  * A SUPPORT file in an extension home that is not itself a page, endpoint or gate (a shared component, a gate
- * helper). `fajl` may be a glob (`src/app/[locale]/(berlo)/_kozos/**`); the gate checks it matches something.
+ * helper). `file` may be a glob (`src/app/[locale]/(tenant)/_kozos/**`); the gate checks it matches something.
  */
-export type BerloSeged = { fajl: string; leiras: string };
+export type TenantHelper = { file: string; description: string };
 
 /**
  * THE TENANT'S EXTENSION MANIFEST — `tenant-extension-points`, task 3.1, D3. Every place where the
- * tenant's own code connects to the core, declared in ONE place: `src/tenant/bovitmenyek.ts`. The gate
- * (`check:bovitmenyek`) checks that the declaration and the tree agree; `docs/bovitesi-pontok.md` is generated from it.
+ * tenant's own code connects to the core, declared in ONE place: `src/tenant/extensions.ts`. The gate
+ * (`check:extensions`) checks that the declaration and the tree agree; `docs/extension-points.md` is generated from it.
  *
  * Every list may be left out (empty): an older tenant whose manifest arrived only with a core merge still
- * builds. `blokkTipusok` is read NEXT TO `berlo.blokkTipusok` (from the theme's `tema.ts`) — the two give one
- * list (`src/lib/bovitmenyek.ts`); a duplicate is an error.
+ * builds. `blockTypes` is read NEXT TO `berlo.blockTypes` (from the theme's `tema.ts`) — the two give one
+ * list (`src/lib/tenant-extensions.ts`); a duplicate is an error.
  */
-export type BerloBovitmenyek = {
-  blokkTipusok?: readonly BerloBlokkTipus[];
-  sablonok?: readonly BerloSablon[];
-  lapok?: readonly BerloLap[];
-  vegpontok?: readonly BerloVegpont[];
-  kapuk?: readonly BerloKapu[];
-  skillek?: readonly BerloSkill[];
-  segedek?: readonly BerloSeged[];
+export type TenantExtensions = {
+  blockTypes?: readonly TenantBlockType[];
+  templates?: readonly TenantTemplate[];
+  pages?: readonly TenantPage[];
+  endpoints?: readonly TenantEndpoint[];
+  gates?: readonly TenantGate[];
+  skills?: readonly TenantSkill[];
+  helpers?: readonly TenantHelper[];
   /** A reference to the existing seam: the tenant's outside services (`src/tenant/integraciok.ts`). */
-  integraciok: Integraciok;
+  integrations: Integraciok;
   /** A reference to the existing seam: the hosts besides the main one (`src/tenant/hosztok.ts`). */
-  hosztok: readonly HosztCsatolas[];
+  hosts: readonly HosztCsatolas[];
 };
 
 /**

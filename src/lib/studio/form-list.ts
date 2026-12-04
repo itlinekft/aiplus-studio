@@ -14,6 +14,7 @@ import { utNormal } from '../pages/ut-or.ts';
 import { erdeklodesKereses, erdeklodesTargy, mezoCimke } from '../urlap/kuldes.ts';
 import { adatkezelesHianyzik, KAPCSOLAT_TIPUSOK, urlapHibak, urlapMezoi, type MezoFajta, type Urlap } from '../urlap/mezok.ts';
 import type { ApiHibaKod } from './error-codes.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 /** Answer cap (design D2): a product limit, the same for every company profile. */
 export const MAX_FORMS = 100;
@@ -102,7 +103,7 @@ export async function listSiteForms(
     if (doc === null) continue;
     let page: PageDocument;
     try {
-      page = JSON.parse(dec.decode(doc.bytes)) as PageDocument;
+      page = parsePageDocument(doc.bytes);
       if (!Array.isArray(page.blocks)) throw new Error('no blocks');
     } catch {
       skipped += 1;

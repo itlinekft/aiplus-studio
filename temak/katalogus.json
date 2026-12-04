@@ -1,5 +1,5 @@
 {
-  "$comment": "GENERÁLT a temak/*/tema.json-ból — npm run berlo:katalogus -- --ir. Kézzel ne szerkeszd.",
+  "$comment": "GENERÁLT a temak/*/tema.json-ból — npm run tenant:catalogue -- --ir. Kézzel ne szerkeszd.",
   "schema": 1,
   "temak": [
     {

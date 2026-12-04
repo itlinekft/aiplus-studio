@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { alany, csendben, memoriaTar } from './__fixtures__/social-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import { rajzolasValaszKi } from './social-mcp.ts';
+import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
+import { mcpNext } from './mcp-copy.ts';
 import { posztKulcs, tervAzonosito, type SzovegHiba } from './social-poszt.ts';
 import { ALAP_TOKENEK } from './social-kep-tokenek.ts';
 import type { RajzolasEredmeny, SocialKepKeres } from './social-kep-rajzolo.ts';
@@ -52,6 +54,8 @@ function kornyezet(rajzolas?: (k: SocialKepKeres) => RajzolasEredmeny) {
     },
     siteUrl: 'https://www.pelda.hu',
     nyelvek: ['hu', 'en'],
+    // the assertions below read Hungarian copy: pin it, whatever the tenant's own AI-surface language
+    lang: 'hu',
     szovegEllenor: ellenor,
     // tenant-neutral: a real company, whatever the tree's own `demoCeg` (the demo tests set it)
     demo: false,
@@ -102,7 +106,8 @@ test('KT-02 a 3-slide carousel: three assets in order; the answer names it and l
   assert.deepEqual(k.tar.json(id).kepek, k.tarolt);
   assert.equal(k.tarolt.length, 3);
   const ki = rajzolasValaszKi(v as never, 'https://studio.pelda.hu');
-  assert.match(String(ki.kovetkezoLepes), /a 3 képből álló körhintát, 1:1 négyzet, 1080 × 1080 méretben/);
+  // `nextStep` is in the tenant's AI-surface language; the Hungarian wording is asserted where that language is Hungarian
+  if (resultLang(aiSurfaceLanguage()) === 'hu') assert.match(String(ki.kovetkezoLepes), /a 3 képből álló körhintát, 1:1 négyzet, 1080 × 1080 méretben/);
   assert.match(String(ki.kovetkezoLepes), /https:\/\/studio\.pelda\.hu\/studio\?tab=kozossegi&mod=agent&poszt=[a-z0-9-]+#/);
   assert.doesNotMatch(String(ki.kovetkezoLepes), /jóváhagytam|kikerült|közzétett/i);
 });
@@ -126,7 +131,7 @@ test('KT-04 a renderer refusal is named, with the way out, and writes nothing', 
   if (v.ok) return;
   assert.equal(v.error, 'szoveg_nem_fer');
   assert.match(v.message, /^A 2\. dia szövege/);
-  assert.match(v.nextStep, /Rövidítsd/);
+  assert.equal(v.nextStep, mcpNext('socialStore.textDoesNotFitBody')); // the tenant's AI-surface language, so the same text in a tenant tree
   assert.equal(k.tarolt.length, 0);
   assert.equal(k.tar.json(id).kepek.length, 0);
   const emoji = kornyezet(() => ({ ok: false, error: 'hianyzo_betu', dia: 1, karakterek: ['😀'] }));

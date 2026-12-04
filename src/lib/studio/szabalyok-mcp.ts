@@ -22,6 +22,14 @@ import type { BerloAdat, BerloSzabalyok } from '../tenant-szerzodes.ts';
 import { sablonIranymutatasai, type IranymutatasTabla } from '../tartalmi-iranymutatas.ts';
 import { berloIranymutatasTabla } from '../tartalmi-iranymutatas-berlo.ts';
 import type { SupplementsField } from './skill-supplements.ts';
+import { SHARED_PLUGIN_MIN, kitVersion, type TenantKit } from './tenant-kit.ts';
+import { DIRECTION_KEY } from './rule-lists.ts';
+
+/**
+ * `shared-studio-plugin` 3.3: the kit's new fields, and whether this caller may see names. Every MCP caller holds
+ * `content.write` today (the transport's floor); the per-field check keeps the names gated if that floor is lowered.
+ */
+export type KitInput = { readonly tenant: TenantKit; readonly canSeeNames: boolean };
 
 export const SzabalyokSchema = {
   template: z
@@ -38,7 +46,7 @@ export const SzabalyokSchema = {
  * last (`marka-keszlet` D9). Closed, as the provisioner's `iranyHibak` checks it; another shape is `null` with a warning.
  */
 export type Irany = { readonly megszolitas: 'te' | 'on'; readonly hangnem: readonly string[]; readonly kepStilus: string };
-export const IRANY_KULCS = 'szabalyok/irany.json';
+export const IRANY_KULCS = DIRECTION_KEY;
 
 export function iranyOlvas(x: unknown): Irany | null {
   const o = x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null;
@@ -80,14 +88,34 @@ export function szabalyokValasz(
   lang?: CopyLang,
   /** `skill-supplements` D2: absent (`undefined`) leaves the field out; `null` is a failed read. */
   supplements?: SupplementsField | null,
+  /** `shared-studio-plugin` 3.3: absent leaves the kit fields out (an older caller); the route always passes it. */
+  kit?: KitInput,
 ): Record<string, unknown> {
+  const hangValasz = hangOsszefuz(szabalyok, hang, lang);
+  // A caller without `content.write` gets neither the lists nor the compiled names (design D3, defence in depth).
+  const nevekRejtve = kit !== undefined && !kit.canSeeNames;
+  const rules = szabalyok ? (nevekRejtve ? { ...szabalyok, nevek: null } : szabalyok) : null;
+  const lists = kit === undefined ? undefined : kit.canSeeNames ? kit.tenant.lists : null;
+  const kitMezok =
+    kit === undefined
+      ? {}
+      : {
+          lists,
+          // Over what THIS caller receives: without `content.write` the hash says nothing about the lists.
+          kitVersion: kitVersion({ hang: hangValasz, rules, lists, supplements: supplements ?? null, path: kit.tenant.path }),
+          minPlugin: SHARED_PLUGIN_MIN,
+          path: kit.tenant.path,
+          kitWarnings: kit.canSeeNames ? kit.tenant.warnings : kit.tenant.warnings.filter((w) => w.code === 'plugin_marker_malformed'),
+          ...(nevekRejtve ? { namesNote: resolveCopy('mcp.szabalyok.namesNote', null, lang) } : {}),
+        };
   return {
     ok: true,
-    hang: hangOsszefuz(szabalyok, hang, lang),
+    hang: hangValasz,
     // ⚠ Hiányzó szabálykészlet KIMONDVA `null`, nem üres objektum: egy üres lista azt
     // sugallná, hogy a bérlőnek nincs tiltott fordulata, pedig csak nem adott meg semmit.
-    rules: szabalyok ?? null,
+    rules,
     ...(szabalyok ? {} : { rulesNote: resolveCopy('mcp.szabalyok.rulesNote', null, lang) }),
+    ...kitMezok,
     guideline: {
       template: template ?? null,
       // A sablonok, amikre a táblában felülírás van — ezekre érdemes `template`-tel újrakérni.
@@ -120,6 +148,6 @@ export async function hangBemenet(store: ContentStore): Promise<HangBemenet> {
 }
 
 /** A bérlő adatára kötve — amit a route hív. */
-export function berloSzabalyokValasz(template?: string, hang?: HangBemenet, supplements?: SupplementsField | null): Record<string, unknown> {
-  return szabalyokValasz((berlo as BerloAdat).szabalyok, berloIranymutatasTabla(), template, hang, resultLang(aiSurfaceLanguage()), supplements);
+export function berloSzabalyokValasz(template?: string, hang?: HangBemenet, supplements?: SupplementsField | null, kit?: KitInput): Record<string, unknown> {
+  return szabalyokValasz((berlo as BerloAdat).szabalyok, berloIranymutatasTabla(), template, hang, resultLang(aiSurfaceLanguage()), supplements, kit);
 }

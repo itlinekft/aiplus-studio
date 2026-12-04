@@ -50,25 +50,26 @@ test('üres bemenet ⇒ üres minta-halmaz, nem kivétel', () => {
 const KIT = 'src/tenant/layout/components/blocks/kitBlocks.tsx';
 
 test('BTS-M1 a declared kit-rendered type with no instance gains the kit sample, a copy', () => {
-  const m = withKitSamples({}, [{ tipus: 'berlo-image', renderelo: KIT }]);
-  assert.deepEqual(m['berlo-image'], KIT_BLOCK_SAMPLES['berlo-image']);
-  assert.notEqual(m['berlo-image'], KIT_BLOCK_SAMPLES['berlo-image']);
+  // The kit table is keyed by the kit's own (still `berlo-`) names; a declared `tenant-image` finds its sample there.
+  const m = withKitSamples({}, [{ type: 'tenant-image', renderer: KIT }]);
+  assert.deepEqual(m['tenant-image'], { ...KIT_BLOCK_SAMPLES['berlo-image'], embed: '' }, 'the picture block has the map slot');
+  assert.notEqual(m['tenant-image'], KIT_BLOCK_SAMPLES['berlo-image']);
 });
 
 test('BTS-M2 an instance on the site wins over the kit sample', () => {
-  const kollektalt = { 'berlo-cards': { title: 'Szolgáltatások', items: [] } };
-  const m = withKitSamples(kollektalt, [{ tipus: 'berlo-cards', renderelo: KIT }]);
-  assert.equal(m['berlo-cards'], kollektalt['berlo-cards']);
+  const kollektalt = { 'tenant-cards': { title: 'Szolgáltatások', items: [] } };
+  const m = withKitSamples(kollektalt, [{ type: 'tenant-cards', renderer: KIT }]);
+  assert.equal(m['tenant-cards'], kollektalt['tenant-cards']);
 });
 
 test('BTS-M3 another renderer, no renderer, or an unknown type gains nothing; no declaration keeps the map', () => {
   const kollektalt = { 'solution-faq': { items: [] } };
   assert.equal(withKitSamples(kollektalt, []), kollektalt);
   const m = withKitSamples(kollektalt, [
-    { tipus: 'berlo-image', renderelo: 'src/tenant/layout/components/blocks/Kep.tsx' },
-    { tipus: 'berlo-stats' },
-    { tipus: 'berlo-sajat', renderelo: KIT },
-    { tipus: 'berlo-quotes', renderelo: 'src/tenant/layout/components/blocks/notkitBlocks.tsx' },
+    { type: 'tenant-image', renderer: 'src/tenant/layout/components/blocks/Kep.tsx' },
+    { type: 'tenant-stats' },
+    { type: 'tenant-sajat', renderer: KIT },
+    { type: 'tenant-quotes', renderer: 'src/tenant/layout/components/blocks/notkitBlocks.tsx' },
   ]);
   assert.deepEqual(Object.keys(m), ['solution-faq']);
 });
@@ -93,6 +94,6 @@ test('BTS-M4 every kit sample carries no text, no picture, and valid item keys',
 });
 
 test('BTS-M5 a declared name on the object prototype gains nothing and does not throw', () => {
-  const m = withKitSamples({}, [{ tipus: 'constructor' as `berlo-${string}`, renderelo: KIT }]);
+  const m = withKitSamples({}, [{ type: 'constructor' as `tenant-${string}`, renderer: KIT }]);
   assert.deepEqual(m, {});
 });

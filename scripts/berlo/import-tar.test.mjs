@@ -1,4 +1,4 @@
-// THE EXISTING-SITE IMPORT's tests — tasks 4.1 and 4.2 of the tenant-import change (spec `existing-site-import`). `check:berlo` runs them.
+// THE EXISTING-SITE IMPORT's tests — tasks 4.1 and 4.2 of the tenant-import change (spec `existing-site-import`). `check:tenant` runs them.
 //
 // The fixture is a small synthetic store built here (no real tenant's data): a home page on core blocks, a home page
 // in the second locale carrying a type the map renames, a page on a template the map renames (published and draft),
@@ -69,8 +69,8 @@ const KEP = new Uint8Array([0, 255, 1, 2, 137, 80]);
 
 const TERKEP = {
   v: 1,
-  blokkTipusok: { 'csalad-sav': 'berlo-csalad-sav', 'csalad-bemutato': 'berlo-csalad-bemutato' },
-  sablonok: { 'l6-csalad': 'berlo-l6-csalad' },
+  blokkTipusok: { 'csalad-sav': 'tenant-csalad-sav', 'csalad-bemutato': 'tenant-csalad-bemutato' },
+  sablonok: { 'l6-csalad': 'tenant-l6-csalad' },
   // 2 pages (published + draft) on the renamed template; 1 + 2 + 1 block instances; 3 allow entries
   vart: { lapok: 2, blokkok: 4, allow: 3 },
 };
@@ -145,11 +145,11 @@ test('the map renames types and templates, editors.json is stripped, everything 
   assert.deepEqual(new Uint8Array(ki['content/kep.bin']), KEP);
 
   const termek = json(r.cel, 'content/pages/termek.hu.json');
-  assert.equal(termek.template, 'berlo-l6-csalad');
-  assert.deepEqual(termek.allow, ['berlo-csalad-bemutato', 'solution-faq']);
-  assert.deepEqual(termek.blocks.map((b) => [b.id, b.type]), [['csalad-bemutato', 'berlo-csalad-bemutato'], ['masik', 'berlo-csalad-bemutato'], ['gyik', 'solution-faq']], 'ids are the instances\', never renamed');
-  assert.equal(json(r.cel, 'content/pages-draft/termek.hu.json').template, 'berlo-l6-csalad', 'drafts are renamed too');
-  assert.deepEqual(r.deklaraciok, { 'berlo-csalad-sav': ['l1-landing'], 'berlo-csalad-bemutato': ['berlo-l6-csalad'] });
+  assert.equal(termek.template, 'tenant-l6-csalad');
+  assert.deepEqual(termek.allow, ['tenant-csalad-bemutato', 'solution-faq']);
+  assert.deepEqual(termek.blocks.map((b) => [b.id, b.type]), [['csalad-bemutato', 'tenant-csalad-bemutato'], ['masik', 'tenant-csalad-bemutato'], ['gyik', 'solution-faq']], 'ids are the instances\', never renamed');
+  assert.equal(json(r.cel, 'content/pages-draft/termek.hu.json').template, 'tenant-l6-csalad', 'drafts are renamed too');
+  assert.deepEqual(r.deklaraciok, { 'tenant-csalad-sav': ['l1-landing'], 'tenant-csalad-bemutato': ['tenant-l6-csalad'] });
 
   assert.equal(readFileSync(join(r.cel, 'content/oldal.json'), 'utf8'), '{"v":1,"allapot":"elo"}\n');
   assert.deepEqual(json(r.cel, 'content/ceg.json'), { v: 1, email: LEIRO.org.contactEmail, terulet: LEIRO.org.serviceArea });
@@ -177,7 +177,7 @@ test('a second run on the same input produces the same output', () => {
 });
 
 test('a type the map does not cover is unknown: the run stops and reports it', () => {
-  const r = futtat({ terkep: { ...TERKEP, blokkTipusok: { 'csalad-sav': 'berlo-csalad-sav' }, vart: { lapok: 2, blokkok: 1, allow: 1 } } });
+  const r = futtat({ terkep: { ...TERKEP, blokkTipusok: { 'csalad-sav': 'tenant-csalad-sav' }, vart: { lapok: 2, blokkok: 1, allow: 1 } } });
   assert.equal(r.irt, false);
   assert.ok(r.hibak.some((h) => /^ERROR I2 content\/pages\/termek\.hu\.json: ismeretlen blokktípus "csalad-bemutato"/.test(h)), r.hibak.join(' | '));
   assert.ok(r.szamok.ismeretlen > 0);
@@ -212,11 +212,11 @@ test('never in place, never over a non-empty target', () => {
   assert.equal(futtat({ forras: f, cel: ures }).irt, true, 'an empty directory is a fresh target');
 });
 
-test('the map is checked: no core name is renamed, every target carries the berlo- prefix', () => {
+test('the map is checked: no core name is renamed, every target carries the tenant- prefix', () => {
   assert.deepEqual(terkepHibai(TERKEP), []);
-  const h = terkepHibai({ ...TERKEP, blokkTipusok: { 'solution-faq': 'berlo-gyik', 'csalad-sav': 'csalad-sav-2' }, sablonok: { 'l2-solution': 'berlo-l2' } });
+  const h = terkepHibai({ ...TERKEP, blokkTipusok: { 'solution-faq': 'tenant-gyik', 'csalad-sav': 'csalad-sav-2' }, sablonok: { 'l2-solution': 'tenant-l2' } });
   assert.ok(h.some((x) => /„solution-faq" mag-név/.test(x)), h.join(' | '));
-  assert.ok(h.some((x) => /csalad-sav-2.*berlo-előtagú/.test(x)), h.join(' | '));
+  assert.ok(h.some((x) => /csalad-sav-2.*tenant-előtagú/.test(x)), h.join(' | '));
   assert.ok(h.some((x) => /„l2-solution" mag-név/.test(x)), h.join(' | '));
   assert.ok(terkepHibai({ ...TERKEP, vart: { lapok: 2 } }).some((x) => /vart\.blokkok/.test(x)));
   const r = futtat({ terkep: { ...TERKEP, sablonok: { 'l6-csalad': 'l6-csalad-uj' } } });
@@ -288,10 +288,10 @@ test('4.2 a renamed tenant block on a core template passes the core\'s read chec
   const lap = json(r.cel, 'content/pages/landing.en.json');
   // The composition of `validateStoredDocument` (read.ts) with a tenant declaration instead of the reference tenant's.
   const olvas = (dekl) =>
-    validatePage(allowIgazitas(structuredClone(lap), 'landing', 'en', allowBovitve(allowFor(lap.template), lap.template, dekl)), [...KNOWN_TYPES, ...dekl.map((d) => d.tipus)]);
-  const dekl = Object.entries(r.deklaraciok).map(([tipus, sablonok]) => ({ tipus, cimke: tipus, sablonok }));
-  assert.deepEqual(olvas(dekl).blocks.map((b) => b.type), ['landing-hero', 'berlo-csalad-sav']);
-  assert.throws(() => olvas([]), /Ismeretlen blokktípus: "berlo-csalad-sav"/, 'undeclared, the core refuses it by name');
+    validatePage(allowIgazitas(structuredClone(lap), 'landing', 'en', allowBovitve(allowFor(lap.template), lap.template, dekl)), [...KNOWN_TYPES, ...dekl.map((d) => d.type)]);
+  const dekl = Object.entries(r.deklaraciok).map(([type, templates]) => ({ type, label: type, templates }));
+  assert.deepEqual(olvas(dekl).blocks.map((b) => b.type), ['landing-hero', 'tenant-csalad-sav']);
+  assert.throws(() => olvas([]), /Ismeretlen blokktípus: "tenant-csalad-sav"/, 'undeclared, the core refuses it by name');
 });
 
 test('SS-08 cegLeirobol (studio-self-host-setup D5): a null phone or tax number is skipped, a missing one too, a value is kept', async () => {

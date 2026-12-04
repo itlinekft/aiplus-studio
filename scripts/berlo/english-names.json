@@ -1,0 +1,184 @@
+{
+  "description": "The old (Hungarian) to new (English) name table of the tenant extension contract (openspec change english-public-names, design D2). One object per group. `tenant:migrate-names` applies it to a tenant tree; the v1 compatibility files under src/lib/berlo-api are generated from it (scripts/berlo/compat-api.mjs); a unit test checks that every v1 tenant-API name has a row. Removed in v0.15 together with the compatibility files.",
+  "version": 1,
+  "vocabulary": { "old": "berlo", "new": "tenant" },
+  "prefix": {
+    "description": "Tenant block types and template keys: `berlo-<word>` becomes `tenant-<word>`. Stored page documents keep the old prefix and are read through the mapping (design D4).",
+    "old": "berlo-",
+    "new": "tenant-"
+  },
+  "paths": [
+    { "old": "src/tenant/bovitmenyek.ts", "new": "src/tenant/extensions.ts" },
+    { "old": "src/lib/bovitmenyek.ts", "new": "src/lib/tenant-extensions.ts" },
+    { "old": "src/lib/berlo-api", "new": "src/lib/tenant-api" },
+    { "old": "src/app/[locale]/(berlo)", "new": "src/app/[locale]/(tenant)" },
+    { "old": "src/app/(berlo)", "new": "src/app/(tenant)" },
+    { "old": "src/app/api/berlo", "new": "src/app/api/tenant" },
+    { "old": "scripts/berlo/kapuk", "new": "scripts/tenant-gates" },
+    { "old": "plugin-berlo/skills", "new": "plugin-tenant/skills" },
+    { "old": "messages/berlo", "new": "messages/tenant" },
+    { "old": "tulajdon.json", "new": "ownership.json" },
+    { "old": "docs/bovitesi-pontok.md", "new": "docs/extension-points.md" }
+  ],
+  "urls": [{ "old": "/api/berlo/", "new": "/api/tenant/" }],
+  "manifest": {
+    "description": "The manifest file's export and type, and its keys.",
+    "export": { "old": "bovitmenyek", "new": "extensions" },
+    "type": { "old": "BerloBovitmenyek", "new": "TenantExtensions" },
+    "keys": {
+      "blokkTipusok": "blockTypes",
+      "sablonok": "templates",
+      "lapok": "pages",
+      "vegpontok": "endpoints",
+      "kapuk": "gates",
+      "skillek": "skills",
+      "segedek": "helpers",
+      "integraciok": "integrations",
+      "hosztok": "hosts"
+    }
+  },
+  "itemFields": {
+    "description": "The fields of each manifest item, by the manifest key (old key) it sits under. The theme's `berlo.blokkTipusok` is the same declaration as the manifest's blockTypes and shares its fields.",
+    "blokkTipusok": { "tipus": "type", "cimke": "label", "sablonok": "templates", "renderelo": "renderer" },
+    "sablonok": { "kulcs": "key", "cimke": "label", "allow": "allow", "renderelo": "renderer" },
+    "lapok": { "ut": "path", "fajl": "file", "leiras": "description" },
+    "vegpontok": { "ut": "path", "fajl": "file", "leiras": "description" },
+    "kapuk": { "nev": "name", "fajl": "file", "leiras": "description" },
+    "skillek": { "nev": "name", "leiras": "description" },
+    "segedek": { "fajl": "file", "leiras": "description" }
+  },
+  "itemTypes": {
+    "BerloBlokkTipus": "TenantBlockType",
+    "BerloSablon": "TenantTemplate",
+    "BerloLap": "TenantPage",
+    "BerloVegpont": "TenantEndpoint",
+    "BerloKapu": "TenantGate",
+    "BerloSkill": "TenantSkill",
+    "BerloSeged": "TenantHelper"
+  },
+  "reader": {
+    "description": "The core reader of the manifest: src/lib/bovitmenyek.ts becomes src/lib/tenant-extensions.ts.",
+    "bovitmenyekOlvas": "readTenantExtensions",
+    "normalizal": "normalizeExtensions",
+    "Bovitmenyek": "TenantExtensionsFull"
+  },
+  "api": {
+    "description": "The tenant API: module path, entry files, version constant and surface list.",
+    "path": { "old": "src/lib/berlo-api", "new": "src/lib/tenant-api" },
+    "alias": { "old": "@/lib/berlo-api", "new": "@/lib/tenant-api" },
+    "entries": {
+      "index.ts": "index.ts",
+      "kozos.ts": "shared.ts",
+      "kapu.ts": "gate.ts",
+      "kapu-tipusok.ts": "gate-types.ts"
+    },
+    "componentsDir": { "old": "komponens", "new": "components" },
+    "components": {
+      "BlokkHorgony": "BlockAnchor",
+      "KapcsolatUrlap": "ContactForm",
+      "SutiBeallitasokGomb": "ConsentSettingsButton",
+      "YouTubeLejatszo": "YouTubePlayer"
+    },
+    "surfaceFile": { "old": "felulet.json", "new": "surface.json" },
+    "surfaceKeys": { "verzio": "version", "belepok": "entries" },
+    "versionConstant": { "old": "BERLO_API_VERZIO", "new": "TENANT_API_VERSION" },
+    "version": { "old": "1.0.0", "new": "2.0.0" }
+  },
+  "apiNames": {
+    "description": "Every Hungarian name the v1 tenant API exports (felulet.json at 299325fe) and its English name. Names already English stay and have no row. A name added to the API before the apply gets its row here.",
+    "values": {
+      "ALAP_MEZOK": "DEFAULT_FORM_FIELDS",
+      "MEZO_FAJTAK": "FIELD_KINDS",
+      "HOZZAJARULAS_SUTI": "CONSENT_COOKIE",
+      "URLAP_KODOK": "FORM_CODES",
+      "BEALLITASOK_ESEMENY": "CONSENT_SETTINGS_EVENT",
+      "TARTALOM_MAPPA": "CONTENT_DIR",
+      "BERLO_API_VERZIO": "TENANT_API_VERSION",
+      "allowForBerlo": "allowForTenant",
+      "berloBlokkTipusok": "tenantBlockTypes",
+      "berloSablonok": "tenantTemplates",
+      "bovitmenyekOlvas": "readTenantExtensions",
+      "cegAdatok": "companyDetails",
+      "meresBetoltheto": "measurementMayLoad",
+      "meresKore": "measurementScope",
+      "oldalKeret": "siteFrame",
+      "olvasValasz": "readConsentChoice",
+      "osszesBlokkTipus": "allBlockTypes",
+      "osszesSablonKulcs": "allTemplateKeys",
+      "seoRendereleshez": "seoForRender",
+      "sutiSavKell": "consentBarNeeded",
+      "szukit": "toLocalized",
+      "urlapHibak": "formErrors",
+      "urlapMezoi": "formFields"
+    },
+    "types": {
+      "Azonossag": "Identity",
+      "BerloAdat": "TenantData",
+      "BerloApp": "TenantApp",
+      "BerloCikkKeret": "TenantArticleFrame",
+      "BerloLlms": "TenantLlms",
+      "BerloSitemap": "TenantSitemap",
+      "BerloBovitmenyek": "TenantExtensions",
+      "BerloBlokkTipus": "TenantBlockType",
+      "BerloSablon": "TenantTemplate",
+      "BerloLap": "TenantPage",
+      "BerloVegpont": "TenantEndpoint",
+      "BerloKapu": "TenantGate",
+      "BerloSkill": "TenantSkill",
+      "BerloSeged": "TenantHelper",
+      "CegNezet": "CompanyView",
+      "GeoAdat": "GeoData",
+      "Integraciok": "Integrations",
+      "KatalogusAdat": "CatalogueData",
+      "LlmsLap": "LlmsPage",
+      "MagSzoveg": "CoreText",
+      "MeresKore": "MeasurementScope",
+      "MezoFajta": "FieldKind",
+      "OrgAdat": "OrgData",
+      "TemaAdat": "ThemeData",
+      "Urlap": "Form",
+      "UrlapKod": "FormCode",
+      "UrlapMezo": "FormField",
+      "UrlapValasz": "FormResponse",
+      "SiteNodeTipus": "SiteNodeType",
+      "MezoSlot": "FieldSlot",
+      "UrlapAdat": "ContactFormData",
+      "UrlapOsztalyok": "FormClasses",
+      "UrlapSlotok": "FormSlots",
+      "YouTubeLejatszoProps": "YouTubePlayerProps"
+    }
+  },
+  "ownership": {
+    "description": "tulajdon.json becomes ownership.json: the keys, by nesting level. Nested key maps are listed under the old parent key.",
+    "keys": {
+      "leiras": "description",
+      "mag": "core",
+      "magEgyeb": "coreOther",
+      "berlo": "tenant",
+      "kivetMag": "coreExceptions",
+      "berloBelepok": "tenantEntryPoints",
+      "berloApi": "tenantApi",
+      "m13Kivetelek": "m13Exceptions",
+      "m3Kivetelek": "m3Exceptions",
+      "generaltFajlok": "generatedFiles",
+      "fuggosegek": "dependencies"
+    },
+    "nested": {
+      "kivetMag": { "glob": "glob", "indok": "reason", "uresLehet": "mayBeEmpty" },
+      "berloApi": { "leiras": "description", "felulet": "surface", "szerzodes": "contract", "belso": "internal", "layout": "layout" },
+      "m13Kivetelek": { "fajl": "file", "indok": "reason" },
+      "m3Kivetelek": { "fajl": "file", "tartalmaz": "contains", "indok": "reason", "db": "count" },
+      "fuggosegek": { "leiras": "description", "mag": "core" }
+    }
+  },
+  "npmScripts": {
+    "check:bovitmenyek": "check:extensions",
+    "check:berlo": "check:tenant",
+    "berlo:init": "tenant:init",
+    "berlo:arculat": "tenant:brand",
+    "berlo:katalogus": "tenant:catalogue",
+    "berlo:import-tar": "tenant:import-store",
+    "berlo:bovitmenyek": "tenant:extensions",
+    "berlo:snapshot": "tenant:snapshot"
+  }
+}

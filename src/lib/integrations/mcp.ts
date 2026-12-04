@@ -6,6 +6,8 @@
  */
 import { z } from 'zod';
 
+import { resolveCopy } from '../copy-resolver.ts';
+
 import type { IntegrationChangeResult } from './change.ts';
 import { MODULES } from './registry.ts';
 import type { IntegrationRows } from './rows.ts';
@@ -16,7 +18,7 @@ export const SetIntegrationSchema = {
   settings: z
     .record(z.string(), z.string().nullable())
     .optional()
-    .describe('A modul mezői, például { "measurementId": "G-ABC123XYZ" }. Csak a megadott mezők változnak; null törli a mezőt.'),
+    .describe('A modul mezői, például { "measurementId": "G-ABC123XYZ" } vagy { "provider": "brevo", "listId": "7" }. Csak a megadott mezők változnak; null törli a mezőt.'),
   tervAzonosito: z
     .string()
     .min(1)
@@ -29,7 +31,7 @@ export function getIntegrationsValasz(r: IntegrationRows): Record<string, unknow
     ...r,
     nextStep: r.unreadable
       ? 'A beállítás-fájl nem olvasható, ezért az oldal mérés nélkül fut. Egy set_integration terv és alkalmazás lecseréli.'
-      : 'A mérést a set_integration kapcsolja: előbb tervet ad, és csak a szerkesztő kifejezett igene után alkalmazd.',
+      : `A mérést a set_integration kapcsolja: előbb tervet ad, és csak a szerkesztő kifejezett igene után alkalmazd. ${resolveCopy('studio.integrations.newsletter.nextStep')}`,
   };
 }
 

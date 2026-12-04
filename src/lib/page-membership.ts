@@ -13,7 +13,18 @@ import { indexableStaticNodes, nodeFor, type SiteNode } from './site-map.ts';
 import { sortByMenu } from './nav/nav-model.ts';
 import { readNavDocument } from './nav/nav-read.ts';
 import { readArchivedPagePaths, readPublishedPagePaths, readStorePagePaths } from './blocks/read.ts';
-import { publicPathOf } from './blocks/document-key.ts';
+import { ROUTE_HOSTED, publicPathOf } from './blocks/document-key.ts';
+
+/**
+ * The public paths of the OPTIONAL route-hosted documents (`mcp` → `/mcp`): the person may withdraw or archive them, and
+ * their route answers 404 without one. The home page's document is required (its route stops the build without it, and
+ * the lifecycle refuses removing it), so its code-page fallback is left as it was.
+ */
+const OPTIONAL_ROUTE_PATHS: ReadonlySet<string> = new Set(
+  Object.entries(ROUTE_HOSTED)
+    .filter(([doc]) => doc !== 'landing')
+    .map(([, pub]) => pub),
+);
 
 export type NyilvanosLap = {
   path: string;
@@ -61,7 +72,9 @@ export function tagsagBol(be: {
 }): NyilvanosLap[] {
   const { tar, publikalt, archivalt } = be;
   const kod: NyilvanosLap[] = indexableStaticNodes
-    .filter((n) => !tar.has(n.path) && !archivalt.has(n.path))
+    // An optional route-hosted page (`/mcp`) is a page only while its document is published: with the document missing
+    // it is no code page either (a store with no `mcp` document).
+    .filter((n) => !tar.has(n.path) && !archivalt.has(n.path) && !OPTIONAL_ROUTE_PATHS.has(n.path))
     .map((n) => ({ path: n.path, node: n, locales: [...routing.locales], tarbeli: false }));
 
   const tarbeli: NyilvanosLap[] = [...tar].flatMap((path) => {

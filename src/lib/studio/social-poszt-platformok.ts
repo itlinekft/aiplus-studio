@@ -256,6 +256,9 @@ export const JOVAHAGYAST_BLOKKOLO: ReadonlySet<string> = new Set([
   'hashtag-szam',
   'kep-hianyzik',
   'szovegszabaly',
+  // `shared-studio-plugin` D4: an unapproved named client, and unreadable rules lists on a shared site.
+  'named_client',
+  'rule_lists_unreadable',
   'kep-darab',
   'demo-jeloles',
   'demo-kep',

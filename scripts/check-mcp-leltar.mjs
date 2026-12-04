@@ -138,6 +138,9 @@ const FELULETEK = [
   {
     cimke: 'studio',
     utPrefix: `src${sep}app${sep}api${sep}studio${sep}`,
+    // `mcp-per-feature-registration`: the Studio tools are registered by one function per feature in this folder; the
+    // route only calls them. The folder is under `src/lib/studio/`, so the prose-count scope below already covers it.
+    extraPrefixek: [`src${sep}lib${sep}studio${sep}mcp-register${sep}`],
     tools: STUDIO_TOOLS,
     katalogusFajl: 'src/lib/studio/tool-katalogus.ts',
   },
@@ -155,9 +158,13 @@ function feluletOf(f) {
   const r = relative(ROOT, f);
   // A leghosszabb illeszkedő prefix nyer — különben a studio-route a nyilvánosba esne.
   let talalt = null;
+  let hossz = -1;
   for (const fel of FELULETEK) {
-    if (r.startsWith(fel.utPrefix) && (talalt === null || fel.utPrefix.length > talalt.utPrefix.length)) {
-      talalt = fel;
+    for (const pre of [fel.utPrefix, ...(fel.extraPrefixek ?? [])]) {
+      if (r.startsWith(pre) && pre.length > hossz) {
+        talalt = fel;
+        hossz = pre.length;
+      }
     }
   }
   return talalt;
@@ -201,6 +208,48 @@ for (const fel of FELULETEK) {
       error('  ⚠ Egy Studio-tool a nyilvános route-on HITELESÍTÉS NÉLKÜL lenne hívható.');
     }
   }
+}
+
+// ── 3a. A REGISZTRÁCIÓ HELYE: a Studio route nem regisztrál, a nyilvános felület nem éri el a regisztrációkat ──
+//
+// `mcp-per-feature-registration`. Active once `src/lib/studio/mcp-register/index.ts` exists (the apply's last wiring
+// step); before that the route still holds the registrations, as the old gate expected.
+//
+// ⚠ A path-alapú besorolás a fenti 3. pontban azt méri, HOL van a regisztráció. Az áthelyezés után minden Studio tool
+// a `mcp-register/` mappában van, ezért a besorolás önmagában nem veszi észre, ha a NYILVÁNOS (hitelesítés nélküli)
+// route hívja meg a Studio regisztrációját. Ezt a három próba méri.
+const REG_MAPPA = join(SRC, 'lib', 'studio', 'mcp-register');
+const REG_INDEX = join(REG_MAPPA, 'index.ts');
+if (existsSync(REG_INDEX)) {
+  const STUDIO_ROUTE = join(SRC, 'app', 'api', 'studio', '[transport]', 'route.ts');
+  // (a) a Studio route nem regisztrál maga
+  for (const [nev, f] of regisztraciok) {
+    if (f === STUDIO_ROUTE) error(`${rel(f)}: a Studio route maga regisztrálja a(z) ${nev} toolt — a regisztrációk helye a src/lib/studio/mcp-register/.`);
+  }
+  // (b) minden exportált register*Tools függvényt az index.ts hív (a registerStudioTools maga az index-é)
+  const hivasok = kod(REG_INDEX);
+  for (const f of walk(REG_MAPPA)) {
+    if (f === REG_INDEX || f.endsWith('.test.ts') || f.includes(`${sep}__fixtures__${sep}`)) continue;
+    for (const m of kod(f).matchAll(/export (?:async )?function (register\w+Tools)\b/g)) {
+      if (m[1] === 'registerStudioTools') continue;
+      if (!new RegExp(`\\b${m[1]}\\s*\\(`).test(hivasok)) {
+        error(`${rel(f)}: a(z) ${m[1]} nincs meghívva az index.ts-ből — a hozzá tartozó toolok némán kimaradnának a szerverről.`);
+      }
+    }
+  }
+  // (c) a nyilvános felület (src/app/api/ a Studio route kivételével, és src/lib/mcp/) nem importálja és nem hívja a regisztrációt
+  const nyilvanos = forrasok.filter((f) => {
+    const r = rel(f);
+    if (f === STUDIO_ROUTE) return false;
+    return r.startsWith('src/app/api/') || r.startsWith('src/lib/mcp/');
+  });
+  for (const f of nyilvanos) {
+    const src = kod(f);
+    if (/mcp-register/.test(src) || /\bregister\w+Tools\s*\(/.test(src)) {
+      error(`${rel(f)}: a nyilvános felület eléri a Studio tool-regisztrációt (mcp-register) — hitelesítés nélkül hívható Studio-toolok lennének.`);
+    }
+  }
+  info(`regisztráció-hely: a Studio route nem regisztrál, minden register*Tools hívva, a nyilvános felület nem éri el (${nyilvanos.length} fájl)`);
 }
 
 // ── 3b. A NYILVÁNOS katalógus egyöntetűen CSAK OLVASÓ, és TENANT-HORDOZÓ (6.1, 6.2) ──

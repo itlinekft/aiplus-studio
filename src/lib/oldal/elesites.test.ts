@@ -12,7 +12,7 @@ import { articleFrameValues, type RenderedFrameValue } from './article-frame-val
 import { elesitesEllenorzes, sampleFields } from './elesites.ts';
 import { elesitesBemenet } from './elesites-gyujto.ts';
 
-/** Fixture frames (never `src/tenant/*`): a finished one, a sample one, and the empty one `berlo:init` renders. */
+/** Fixture frames (never `src/tenant/*`): a finished one, a sample one, and the empty one `tenant:init` renders. */
 const KERET_KESZ: BerloCikkKeret = {
   nyelv: 'hu',
   felsoLinkek: [{ href: '/', cimke: 'kavezo.example' }],
@@ -150,4 +150,24 @@ test('the sample finding names the field: the SEO title and description, a block
 test('sampleFields: unreadable bytes name no field, so the finding names the page alone', () => {
   assert.deepEqual(sampleFields('MINTA: not json'), []);
   assert.deepEqual(sampleFields(JSON.stringify({ a: ['x', 'MINTA: y'] })), ['a.1']);
+});
+
+test('GL-CT-01 a top-level menu entry on the contact target advises (never blocks), named by file and path only', async () => {
+  const menu = JSON.stringify({
+    entries: [
+      { label: 'Rólunk', href: '/rolunk', order: 1 },
+      { label: 'Elérhetőség', href: '/kapcsolat#lablec', order: 2 },
+      { label: 'Kapcsolat', href: '/kapcsolat', parent: '/rolunk', order: 1 },
+    ],
+  });
+  const e = await futtat(tar({ menu }), [{ hol: 'org.phone', ertek: '+36 1 234 5678' }]);
+  // No contact page in this store, so the dead-link check blocks on its own; the contact advice never does.
+  assert.ok(!kodok(e.blokkolo).includes('contact_twice_in_menu'));
+  assert.deepEqual(e.tanacs.map((x) => [x.kod, x.hol]), [['contact_twice_in_menu', ['nav.hu.json → /kapcsolat#lablec']]]);
+  assert.ok(!JSON.stringify(e.tanacs).includes('Elérhetőség'), 'the label is a value and stays out');
+});
+
+test('GL-CT-02 a broken menu file raises no contact advice (other checks name it)', async () => {
+  const e = await futtat(tar({ menu: '{ nem json' }), [{ hol: 'org.phone', ertek: '+36 1 234 5678' }]);
+  assert.ok(!kodok(e.tanacs).includes('contact_twice_in_menu'));
 });

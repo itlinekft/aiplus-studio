@@ -154,6 +154,18 @@ export const API_HIBA_KODOK = [
   'tiltott-karakter',
   'tul-hosszu',
   'tul-sok-kiegeszites',
+  // The rules-list writer (`rule-list-writer.ts`); `nincs-jog`, `tul-hosszu`, `tiltott-karakter`, `elavult-terv`, `utkozes` are above.
+  'duplikalt-bejegyzes',
+  'ervenytelen-lista',
+  'lista-olvashatatlan',
+  'ures-szoveg',
+  // The article gate (`article-gate.ts`, `shared-studio-plugin` D4): an unapproved named client (also a social post's
+  // blocking finding), unreadable rules lists on a shared site, a hidden or control character. Nothing is written.
+  'hidden_character',
+  'named_client',
+  // On a per-tenant site a social post's named client is this non-blocking finding instead (merge review 4.6).
+  'named_client_warning',
+  'rule_lists_unreadable',
   // Image upload (`assets.ts`).
   'bad_base64',
   'too_large',
@@ -207,6 +219,13 @@ export const API_HIBA_KODOK = [
   'server_error',
   'unsupported_challenge_method',
   'unsupported_grant_type',
+  // The JWT bearer grant of auto-connect (`studio-auto-connect` D3, D6): RFC 8707's resource refusal, and ID-JAG's refusal
+  // of a valid assertion whose address is no active editor here.
+  'access_denied',
+  'invalid_target',
+  // The express admin setup's endpoint (`studio-auto-connect` D8): RFC 6750's refusal of a missing, foreign, expired or
+  // used setup token.
+  'invalid_token',
   // An article's body blocks (`cms/blocks.ts`) and saving an article (`cikk-mentes.ts`).
   'article_exists',
   'blank_line',
@@ -339,6 +358,13 @@ export const AKCIO_HIBA_KODOK = [
   'password_required',
   // `page-redirects` D3: the pane's frame save passes the frame save's refusal through.
   'redirect_from_unservable',
+  // `studio-auto-connect` D4 (`auto-connect.ts`): the admin's auto-connect row. The pane maps each to its catalogue line.
+  'invalid_issuer',
+  'too_many_issuers',
+  'no_pinned_origin',
+  'nothing_to_change',
+  // 8.3: the MCP tool only narrows; switching on and adding an issuer are the pane's.
+  'needs_pane',
 ] as const;
 
 /** The sign-in page's codes: the keys of `BELEPES_HIBAK` (the map stays where it is). */
@@ -361,6 +387,7 @@ export const BELSO_HIBA_KODOK = {
   olvashatatlan: 'Why `readOldal` fell back to the protected reading (`oldal/read.ts`): logged; the person sees the page state.',
   nincs_kulcs: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
   boritek: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
+  content_token_rejected: "The content token lapsed (`oldal-allapot` console query, answered 503): read by the operator console, which logs it.",
   kulcs: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
   alairas: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
   ido: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",

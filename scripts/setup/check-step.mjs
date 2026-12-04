@@ -40,7 +40,7 @@ import * as vercelModule from './vercel.mjs';
 import { childEnv, coreScript, npmCommand, readVercelPin, run, runWithStdin, stageVercelLock, toolCommand, vercelCommand, vercelInstallCommand } from './spawn.mjs';
 import { STEPS, STATE_DIR, STATE_FILE, markPassed, readState, resume, stripUserinfo, withLock, writeState } from './state.mjs';
 import { denyRules, mergeDenyRules } from './deny-merge.mjs';
-import { GithubError, authStatus, defaultBranch, findHook, ghCall, ghJson, ghToken, hookUrl, pingProbe, readStoreFile, upsertHook } from './github.mjs';
+import { GithubError, authStatus, defaultBranch, findHook, ghCall, ghJson, ghToken, hookUrl, pingProbe, readStoreFile, storeHasForm, upsertHook } from './github.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 
@@ -145,7 +145,7 @@ export const ROTATABLE = Object.freeze({ session: 'STUDIO_SESSION_SECRET', oauth
 /** The files whose values must hold no sample after `site`, read as values by dynamic `import()`. */
 export const SAMPLE_FILES = Object.freeze([path.join('src', 'tenant', 'org.ts'), path.join('src', 'tenant', 'cikk-keret.ts')]);
 const IDENTITY_FILE = path.join('src', 'tenant', 'identity.ts');
-/** `check:berlo`'s member scripts, run as files (its `node --test` part is the unit suite's). */
+/** `check:tenant`'s member scripts, run as files (its `node --test` part is the unit suite's). */
 export const BERLO_CHECKS = Object.freeze([
   ['scripts/berlo/katalogus.mjs'],
   ['scripts/berlo/leiro.mjs', 'berlo.json', 'berlo-sablon/pelda.berlo.json'],
@@ -428,7 +428,8 @@ async function sendWebhookSecret(ctx, secret) {
 }
 
 async function envInputs(ctx) {
-  return { contentRepo: ids(ctx, 'contentRepo').contentRepo, contentBranch: await contentBranch(ctx) };
+  const studioHost = ctx.state.ids?.devAlias;
+  return { contentRepo: ids(ctx, 'contentRepo').contentRepo, contentBranch: await contentBranch(ctx), ...(studioHost ? { studioOrigin: `https://${studioHost}` } : {}) };
 }
 
 const pass = (key, vars) => ({ ok: true, key, findings: [], ...(vars ? { vars } : {}) });
@@ -536,6 +537,9 @@ const repos = {
     for (const f of ['--site-repo', '--content-repo']) if (!REPO_NAME.test(need(ctx.flags, f))) throw new StepError('setup.flagInvalid', EXIT.USAGE, { flag: f, values: 'name' });
   },
   async action(ctx) {
+    // selfhost-update-path D1: without the driver the `merge=ours` lines of .gitattributes do nothing on an update; set
+    // first, so a re-run after a failed `gh` call still sets it
+    await gitMust(ctx, ['config', '--local', 'merge.ours.driver', 'true'], 'setup.mergeDriverMissing');
     const gh = ctx.deps.gh;
     const login = (await ghJson(gh, 'user'))?.login;
     if (typeof login !== 'string' || !/^[A-Za-z0-9-]{1,39}$/.test(login)) throw new StepError('setup.ghOutputUnreadable');
@@ -573,6 +577,8 @@ const repos = {
     }
     const upstream = await gitOut(ctx, ['remote', 'get-url', 'upstream']);
     if (upstream.code !== 0 || !ctx.state.originUrl || stripUserinfo(upstream.text) !== ctx.state.originUrl) f.push({ key: 'setup.upstreamWrong' });
+    const driver = await gitOut(ctx, ['config', '--local', '--get', 'merge.ours.driver']);
+    if (driver.code !== 0 || driver.text !== 'true') f.push({ key: 'setup.mergeDriverMissing' });
     return f.length ? fail(f) : pass('setup.reposOk');
   },
 };
@@ -664,12 +670,12 @@ export function sampleStrings(value, seen = new Set()) {
   return Object.values(value).flatMap((v) => sampleStrings(v, seen));
 }
 
-/** The ownership file whose `berlo` globs name the tenant's files (studio-packaging D5). */
-export const OWNERSHIP_FILE = 'tulajdon.json';
+/** The ownership file whose `tenant` globs name the tenant's files (studio-packaging D5). */
+export const OWNERSHIP_FILE = 'ownership.json';
 
 /**
- * The `site` step's pathspecs: each `berlo` glob of the ownership file that exists in the clone, as a literal pathspec
- * (`dir/**` becomes the folder `dir`, so a `[locale]` or `(berlo)` segment is never read as a pattern). Every glob of
+ * The `site` step's pathspecs: each `tenant` glob of the ownership file that exists in the clone, as a literal pathspec
+ * (`dir/**` becomes the folder `dir`, so a `[locale]` or `(tenant)` segment is never read as a pattern). Every glob of
  * that list is a plain file or `<folder>/**`; any other shape is refused. The glob is read as a POSIX path and checked
  * segment by segment, letter case ignored (Windows and macOS find `.ENV` as `.env`): a backslash, an empty, `.` or `..`
  * segment, `.git`, `.studio-setup` or `.claude` anywhere, and an env file (`.env`, `.env.<name>`, `.envrc`) refuse the
@@ -686,7 +692,7 @@ function refusedSegment(segment) {
 export function tenantPathspecs(ctx) {
   let globs;
   try {
-    globs = JSON.parse(ctx.deps.readText(OWNERSHIP_FILE))?.berlo;
+    globs = JSON.parse(ctx.deps.readText(OWNERSHIP_FILE))?.tenant;
   } catch {
     globs = null;
   }
@@ -930,7 +936,23 @@ const connect = {
   },
 };
 
+/** The contact form's mail settings (`src/lib/urlap/kuldes.ts`); without all three the form answers "not sent". */
+export const FORM_MAIL_ENV = Object.freeze(['STUDIO_URLAP_RESEND_KEY', 'STUDIO_URLAP_CIMZETT', 'STUDIO_URLAP_FELADO']);
+
+/**
+ * The status note of `resume` and `golive`: a page carries a contact form and Production lacks some of the mail
+ * settings, by name (a value is never read). Null otherwise. Optional step: the note never changes an exit.
+ */
+async function formMailNote(ctx) {
+  const rows = await ctx.deps.vercel.readRows(client(ctx));
+  const names = FORM_MAIL_ENV.filter((n) => !rows.some((r) => r.key === n && r.targets.includes('production')));
+  if (names.length === 0) return null;
+  if (!(await storeHasForm(ctx.deps.gh, ids(ctx, 'contentRepo').contentRepo, { branch: await contentBranch(ctx) }))) return null;
+  return { key: 'setup.formMailMissing', vars: { names: names.join(', ') } };
+}
+
 const golive = {
+  notes: async (ctx) => [await formMailNote(ctx)].filter(Boolean),
   async check(ctx) {
     const doc = await readStoreFile(ctx.deps.gh, ids(ctx, 'contentRepo').contentRepo, 'site', { branch: await contentBranch(ctx) });
     if (doc?.allapot !== 'elo') return fail([{ key: 'setup.notLive' }]);
@@ -1107,12 +1129,14 @@ export async function main(argv, deps = defaultDeps()) {
   };
   try {
     const outcome = await deps.withLock(work);
-    // a step's notes (selfhost-install-path D3, D5) follow its own command only, never `resume`; they run after the lock is
-    // released (the plugin note reads the network) and a failed note is dropped, so a note never changes the exit
+    // a step's notes (selfhost-install-path D3, D5) follow its own command, `resume` takes golive's only; they run after the lock is
+    // released (the plugin note reads the network) and a failed note is dropped, so a note never changes the exit.
+    // `resume` is the walk's status output, so it carries the contact form's note
     let notes = [];
-    if (STEP_TABLE[command]?.notes) {
+    const noted = command === 'resume' ? golive : STEP_TABLE[command];
+    if (noted?.notes) {
       try {
-        notes = await STEP_TABLE[command].notes(ctx);
+        notes = await noted.notes(ctx);
       } catch {
         notes = [];
       }

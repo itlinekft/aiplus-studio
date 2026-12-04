@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { contentStore, contentStoreSource, resetContentStoreForTests } from './server.ts';
+import { contentStore, contentStoreSource, invalidateContentHead, resetContentStoreForTests } from './server.ts';
 
 // SELFTEST — `content-store-activation` 2.4.
 //
@@ -138,5 +138,71 @@ test('public-read-cache D1: a `file`-ágon nincs cache (lokális fejlesztés)', 
   const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_BACKEND: undefined, STUDIO_CONTENT_DIR: dir, STUDIO_ENABLED: undefined }, () => {
     assert.equal(contentStore().store, contentStoreSource().store);
+  });
+});
+
+test('webhook head drop: the webhook\'s head drop reaches the public deploy\'s cached head — the next read asks GitHub', async () => {
+  // Measured on a real VPS (2026-12-02): one long-lived process, the webhook dropped only the Next cache, and a page
+  // re-rendered within the 10 s L1 window was built from the OLD commit. The head here moves from A to B between reads.
+  const g = globalThis as unknown as { fetch: typeof fetch };
+  const savedFetch = g.fetch;
+  let oid = 'a'.repeat(40);
+  let calls = 0;
+  g.fetch = (async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ data: { repository: { ref: { target: { oid } } } } }), { status: 200 });
+  }) as typeof fetch;
+  const saved = new Map<string, string | undefined>();
+  const patch = { ...GIT_ENV, STUDIO_ENABLED: undefined, STUDIO_TAR_L2: 'off' };
+  for (const [k, v] of Object.entries(patch)) {
+    saved.set(k, process.env[k]);
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  resetContentStoreForTests();
+  try {
+    const store = contentStore().store;
+    assert.equal((await store.head()).oid, 'a'.repeat(40));
+    oid = 'b'.repeat(40); // the push lands
+    assert.equal((await store.head()).oid, 'a'.repeat(40), 'within the TTL the cached head answers (no GitHub call)');
+    assert.equal(calls, 1);
+    invalidateContentHead(); // what POST /api/cms/revalidate does
+    assert.equal((await store.head()).oid, 'b'.repeat(40), 'after the drop the head comes from GitHub, past every cache layer');
+    assert.equal(calls, 2);
+  } finally {
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    resetContentStoreForTests();
+    g.fetch = savedFetch;
+  }
+});
+
+test('webhook head drop: invalidateContentHead is a no-op where no cache was built (the Studio deploy)', async () => {
+  const g = globalThis as unknown as { fetch: typeof fetch };
+  const savedFetch = g.fetch;
+  let calls = 0;
+  g.fetch = (async () => {
+    calls += 1;
+    return new Response('{}', { status: 200 });
+  }) as typeof fetch;
+  try {
+    withEnv({ ...GIT_ENV, STUDIO_ENABLED: 'true' }, () => {
+      const before = contentStore().store;
+      assert.doesNotThrow(() => invalidateContentHead());
+      assert.equal(contentStore().store, before);
+    });
+    assert.equal(calls, 0, 'a drop makes no network call');
+  } finally {
+    g.fetch = savedFetch;
+  }
+});
+
+test('webhook head drop: the drop handle lives on globalThis, so a second module copy (the route bundle) still reaches it', () => {
+  withEnv({ ...GIT_ENV, STUDIO_ENABLED: undefined, STUDIO_TAR_L2: 'off' }, () => {
+    contentStore();
+    const holder = globalThis as unknown as Record<symbol, unknown>;
+    assert.equal(typeof holder[Symbol.for('content-store.head-drop')], 'function');
   });
 });

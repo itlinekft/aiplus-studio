@@ -137,6 +137,31 @@ export async function readStoreFile(gh, repo, which, { branch } = {}) {
   }
 }
 
+/** The contact blocks that may carry a form (`src/lib/urlap/mezok.ts` `KAPCSOLAT_TIPUSOK`; a test keeps them equal). */
+export const FORM_BLOCK_TYPES = Object.freeze(['contact-section', 'landing-contact']);
+const PAGE_FILE = /^[A-Za-z0-9._-]+\.json$/;
+
+const hasForm = (doc) => Array.isArray(doc?.blocks) && doc.blocks.some((b) => FORM_BLOCK_TYPES.includes(b?.type) && typeof b?.props?.urlap === 'object' && b.props.urlap !== null);
+
+/** Whether any page of the content repo carries a contact form. Stops at the first one; a missing or unparsable page is skipped, any other gh error ends the scan. */
+export async function storeHasForm(gh, repo, { branch } = {}) {
+  checkRepo(repo);
+  const ref = branch ? `?ref=${encodeURIComponent(branch)}` : '';
+  const list = await ghJson(gh, `repos/${repo}/contents/content/pages${ref}`, { notFound: true });
+  if (!Array.isArray(list)) return false;
+  for (const entry of list) {
+    if (typeof entry?.name !== 'string' || !PAGE_FILE.test(entry.name)) continue;
+    const data = await ghJson(gh, `repos/${repo}/contents/content/pages/${entry.name}${ref}`, { notFound: true });
+    if (typeof data?.content !== 'string' || data.encoding !== 'base64') continue;
+    try {
+      if (hasForm(JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')))) return true;
+    } catch {
+      /* not a page document */
+    }
+  }
+  return false;
+}
+
 // ── webhooks ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The webhook URL of a deployment host. */

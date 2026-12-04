@@ -7,10 +7,10 @@
  * Ezért a `src/proxy.ts` (edge runtime) is tudja ellenőrizni az aláírást anélkül, hogy a
  * tárhoz nyúlna.
  *
- * `jose` nincs a projektben, és nem is hozunk be: egy HMAC-SHA256 aláírás és ellenőrzés
- * a `subtle` API-val néhány sor. Egy új függőség itt `pnpm add -w` + `pnpm install
- * --frozen-lockfile` lépést is jelentene (a `npm run build` a lockfile-sodródást NEM
- * látja), és semmit nem adna cserébe.
+ * The session HMAC stays on the `subtle` API: a HMAC-SHA256 signature and its check are a few lines, and `jose` would
+ * add nothing here. `jose` is in the project since `studio-auto-connect` group 4, for one job only: checking a
+ * Claude-issued identity assertion's ES256/RS256 signature against the issuer's key set (`oauth-ema.ts`), where
+ * Anthropic asks for the vendor's library rather than our own signature code.
  *
  * ## ⚠⚠ A SESSION NEM OLVASSA A TÁRAT
  *

@@ -238,6 +238,25 @@ export const UI_LABEL_KEYS = {
   socialTab: 'studio.tabs.kozossegi',
   requestRewriteButton: 'studio.socialPost.requestRewrite',
   markPostedButton: 'studio.socialPost.markPosted',
+  // `studio-ai-guide` D2: the buttons and sections the guide's steps name.
+  saveButton: 'studio.actionBar.save',
+  scheduleButton: 'studio.actionBar.schedule',
+  hideButton: 'studio.actionBar.hideEllipsis',
+  archiveButton: 'studio.actionBar.archiveEllipsis',
+  restoreButton: 'studio.archive.restore',
+  saveMenuButton: 'studio.navEditor.saveMenu',
+  launchGoLiveButton: 'studio.launch.goLive',
+  appearanceTitle: 'studio.appearance.title',
+  brandTitle: 'studio.brand.title',
+  editorsTitle: 'studio.editors.title',
+  inviteTitle: 'studio.editors.inviteTitle',
+  // `studio-ai-guide` 7.1: the page's SEO tab (full view only) and the agent top bar's link to the full Studio.
+  seoTab: 'studio.tabs.seo',
+  studioInBrowserLink: 'studio.editor.studioInBrowser',
+  // `studio-ai-guide` 8.4: the agent top bar's visible link, which opens the public page, not the full Studio.
+  fullViewLink: 'studio.editor.fullView',
+  // `studio-ai-guide` 9.1: the agent top bar's switch between the preview and the page's SEO fields.
+  previewTab: 'studio.tabs.elonezet',
 } as const;
 
 /** The UI labels as message arguments, in `lang`. */
@@ -298,8 +317,9 @@ function spec(
 const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
   spec(
     'studio_allapot',
-    'Megmondja, hogy a Studio MCP transport él-e, és hogy a belépő érvényes-e.',
-    'Reports whether the Studio MCP transport is alive and the credential is valid.',
+    // `shared-studio-plugin` 3.1: the answer also names the site (`site: {id, host, name}`).
+    'Megmondja, hogy a Studio MCP transport él-e, a belépő érvényes-e, és melyik oldalé.',
+    'Reports whether the Studio MCP transport is alive, the credential is valid, and which site it is.',
     olvaso(),
   ),
   spec(
@@ -432,11 +452,52 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     "One contact block's form fields (kind, label, required, options, placeholder, button) into the page's DRAFT, per language.",
     iro({ destructive: false, idempotent: true, openWorld: false }),
   ),
+  // `studio-newsletter` D8: the newsletter's state, the signup into a draft, and removing an address at the provider.
+  spec(
+    'studio_get_newsletter_status',
+    'A hírlevél állapota: be van-e kapcsolva, a beállítások, megvan-e a kulcs (csak a neve), a szolgáltató listája és a feliratkozók száma, a feliratkozást tartalmazó lapok, és a szolgáltatóba teendő szövegek. Csak olvas.',
+    "The newsletter's state: whether it is on, the settings, whether the key exists (its name only), the provider's list and subscriber count, the pages with a signup, and the texts to put into the provider. Read-only.",
+    // it reads the provider's list status over the network
+    { ...olvaso(), openWorldHint: true },
+  ),
+  spec(
+    'studio_set_newsletter_signup',
+    'Egy kapcsolati blokk hírlevél-feliratkozása a lap DRAFTJÁBA, nyelvenként (vagy le a blokkról). Nem publikál.',
+    "One contact block's newsletter signup into the page's DRAFT, per language (or off the block). It does not publish.",
+    iro({ destructive: false, idempotent: true, openWorld: false }),
+  ),
+  spec(
+    'studio_remove_newsletter_subscriber',
+    'Egy cím levétele a hírlevél-listáról a szolgáltatónál: előbb tervet ad, csak a terv azonosítójával hat. A szolgáltató ezután nem küld rá marketinglevelet.',
+    'Removes an address from the newsletter list at the provider: plans first, acts only with the plan id. The provider then sends it no marketing mail.',
+    // acts outside the site, at the provider; a repeat is harmless (the blocklist write is idempotent)
+    iro({ destructive: true, idempotent: true, openWorld: true }),
+  ),
   // `invite-colleague` D5: who can edit the site — read-only; the invitation itself is the pane's button (a credential).
   spec(
     'studio_list_editors',
     'Az oldal szerkesztői: név, e-mail, szerep, állapot és egy nyitott meghívó lejárata — csak olvas, titkot nem ad.',
     "The site's editors: name, e-mail, role, status and an open invitation's expiry — read-only, no secret.",
+    olvaso(),
+  ),
+  // `studio-auto-connect` D4: the trusted-issuer setting. Everyone reads it; only an admin writes it, as a whole.
+  spec(
+    'studio_get_auto_connect',
+    'Az automatikus csatlakozás beállítása: be van-e kapcsolva, és melyik Claude-szervezeteknek bízik a Studio — csak olvas.',
+    'The auto-connect setting: whether it is on and which Claude organisations the Studio trusts — read-only.',
+    olvaso(),
+  ),
+  spec(
+    'studio_set_auto_connect',
+    'Az automatikus csatlakozás kikapcsolása, és megbízott Claude-szervezet kivétele a listából — csak admin; bekapcsolni és szervezetet felvenni a Studio panelben lehet.',
+    'Switch auto-connect off and take a trusted Claude organisation out of the list — admin only; switching on and adding an organisation is done in the Studio pane.',
+    iro({ destructive: true, idempotent: true, openWorld: false }),
+  ),
+  // `studio-ai-guide` D2: the Studio's step-by-step guide by function, from this site's own release — read-only.
+  spec(
+    'studio_get_guide',
+    'A Studio útmutatója funkciónként: mit kérhet a szerkesztő, a lépések a gombokkal, mi piszkozat és mi élő — csak olvas.',
+    "The Studio's guide by function: what the editor can ask, the steps with the buttons, what is draft and what is live — read-only.",
     olvaso(),
   ),
   // `article-tags` D2: an article's whole tag list into its draft; the same list again writes nothing.
@@ -445,6 +506,15 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     'Egy cikk teljes címkelistája a cikk DRAFTJÁBA; az üres lista törli a címkéket.',
     "An article's whole tag list into the article's DRAFT; an empty list clears the tags.",
     iro({ destructive: false, idempotent: true, openWorld: false }),
+  ),
+  // self-install image slot: one own image into an article's draft — the article's side of `set_block_image`.
+  spec(
+    'add_article_image',
+    'Egy saját kép egy cikk DRAFTJÁBA, önálló blokkként — mért mérettel, alt szöveggel; a cikk elejére, egy blokk mögé vagy egy cikk-kép helyére.',
+    "One own image into an article's DRAFT as a block of its own — measured size, alt text; at the start, after a block or in place of an article image.",
+    // Not destructive (the draft only, the live article is untouched); not idempotent (a repeat adds a second image).
+    // No overlap row: a page slot and an article are different targets, and `set_block_image`'s pinned text stays as it is.
+    iro({ destructive: false, idempotent: false, openWorld: false }),
   ),
   // ── `port-audits` 3.1 — a referencia-Studio két auditja, ugyanazzal a névvel ──────────────────────
   spec(
@@ -516,9 +586,21 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     'studio_set_skill_supplement',
     'Egy skill kiegészítése (írási útmutató) a tárban — KÉT FÁZISBAN: terv, a szerkesztő igene, aztán alkalmazás.',
     "A skill's supplement (writing guidance) in the store — in TWO PHASES: the plan, the editor's yes, then the apply.",
-    // Two-phase: not idempotent (a second apply is a stale plan or unchanged). Not destructive: the old text stays in
-    // the store's history, and the plan plus the named yes guard the change (design D3).
-    iro({ destructive: false, idempotent: false, openWorld: false }),
+    // Two-phase: not idempotent (a second apply is a stale plan or unchanged). Destructive: the old text
+    // stays in the store's history, but the writer trusts the `content.publish` capability, not the chat, for the yes; the
+    // hint lets a client that prompts only on destructive tools ask the person. The guide already marks it person-step.
+    iro({ destructive: true, idempotent: false, openWorld: false }),
+  ),
+  // ── `shared-studio-plugin` D9 — one entry on a rules list, two-phase ──
+  spec(
+    'studio_add_rule_entry',
+    'Egy bejegyzés a szabálylistára (megnevezhető ügyfél, jóváhagyott hivatkozás, tiltott fordulat) — KÉT FÁZISBAN: terv, a szerkesztő igene, aztán alkalmazás.',
+    'One entry on a rules list (a client that may be named, an approved reference, a discouraged phrase) — in TWO PHASES: the plan, the editor\'s yes, then the apply.',
+    // Two-phase: not idempotent (a second apply is a stale plan or a duplicate). Destructive: it only
+    // appends, but an entry changes what the article gate lets through from then on, and the writer trusts the
+    // `content.publish` capability, not the chat, for the yes (D9); the hint lets a client that prompts only on
+    // destructive tools ask the person. The guide already marks it person-step.
+    iro({ destructive: true, idempotent: false, openWorld: false }),
   ),
   spec(
     'create_page',

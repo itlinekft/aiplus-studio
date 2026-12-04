@@ -44,5 +44,5 @@ GENERÁLT a `tema.json`-okból; új téma vagy átnevezés után:
 | Azonosító | Név | Forrás | Saját blokk |
 |---|---|---|---|
 | `alap` | Alap | a preset (kézi) | — |
-| `asztalos` | Műhely | K1-terv, Opus 5.5, `notes/m5.6-kapu-meres.md` | `berlo-galeria` |
+| `asztalos` | Műhely | K1-terv, Opus 5.5, `notes/m5.6-kapu-meres.md` | `tenant-galeria` |
 | `technologia` | Rács | K6-terv, Opus 5.5; a minta-szöveg kitalált cégé (nem a referencia-bérlőé) | — |

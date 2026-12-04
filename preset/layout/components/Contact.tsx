@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import ContactForm from './ContactForm';
 import { Mezo } from './blocks/Mezo';
+import { TartalomKepAbra } from './blocks/TartalomKepAbra';
 import { cegAdatok } from '@/lib/ceg-adatok';
 import { urlapAdat } from '@/components/urlap/adat';
 import type { Kapcsolattarto, Urlap } from '@/lib/urlap/mezok';
@@ -50,6 +51,7 @@ export default async function Contact({
   path = '/',
   urlap,
   kapcsolattartok,
+  kep,
 }: {
   locale: Locale;
   heading?: string;
@@ -57,6 +59,8 @@ export default async function Contact({
   path?: string;
   urlap?: Urlap;
   kapcsolattartok?: readonly Kapcsolattarto[];
+  /** The front page's image slot (`tema.ts` `kepMintak`), drawn after the contact rows; none, nothing. */
+  kep?: unknown;
 }) {
   const t = await getTranslations({ locale, namespace: 'contact' });
   const tc = await getTranslations({ locale, namespace: 'cegadat' });
@@ -209,6 +213,7 @@ export default async function Contact({
             </p>
           </div>
         </div>
+        <TartalomKepAbra kep={kep} b={blockId} />
       </div>
     </section>
   );

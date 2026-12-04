@@ -66,6 +66,9 @@ export async function GET(request: Request): Promise<Response> {
   const cel = biztonsagosVisszaut(nyers === null ? null : decodeURIComponent(nyers)) ?? '/studio/';
 
   const sutik = [sessionCookieHeader(sessionToken, maxAge)];
+  // `studio-sign-in-code` D2: land on the sign-in page with `session-not-kept` and the target. A browser that kept the
+  // cookie is sent straight on by the page; one that did not sees the message instead of a silent loop.
+  const atmenet = `/studio/belepes?${new URLSearchParams({ hiba: 'session-not-kept', vissza: cel }).toString()}`;
   // ⚠ Egyszer használatos: a visszaút sütije a felhasználás pillanatában törlődik.
   if (nyers !== null) sutik.push(`${VISSZAUT_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`);
 
@@ -73,7 +76,7 @@ export async function GET(request: Request): Promise<Response> {
   const ui = await restoreUiLangCookie(claims.editorId, (id) => studioEditorStore().get(id), (l) => console.warn(l));
   if (ui !== null) sutik.push(ui.line);
 
-  const headers = new Headers({ location: cel });
+  const headers = new Headers({ location: atmenet });
   for (const c of sutik) headers.append('set-cookie', c);
   return new Response(null, { status: 303, headers });
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { ContentStoreConflictError } from '../content-store/contract.ts';
@@ -377,11 +377,24 @@ test('landing-page-blocks 3.5 a főoldal nem vonható vissza és nem törölhet�
   const { store } = memoryStore({ 'pages/landing.hu.json': doc, 'pages/landing.en.json': doc });
   await assert.rejects(planWithdraw(store, 'landing'), /főoldal \(landing\) nem vonható vissza/);
   await assert.rejects(planDelete(store, 'landing'), /főoldal \(landing\) nem archiválható/);
-  // `content-pages-wave3`: a csatlakozó-lap dokumentumát is a route-ja olvassa.
-  const mcp = JSON.stringify({ path: 'mcp', template: 'l5-explainer', blocks: [] });
-  const { store: s2 } = memoryStore({ 'pages/mcp.hu.json': mcp, 'pages/mcp.en.json': mcp });
-  await assert.rejects(planDelete(s2, 'mcp'), /a\(z\) mcp lap nem archiválható/);
-  await assert.rejects(planWithdraw(s2, 'mcp'), /a\(z\) mcp lap nem vonható vissza/);
+});
+
+test('MCP-OPTIONAL the connector page (/mcp) can be withdrawn and archived: its route answers 404 without it', {
+  skip: existsSync('seed/pages/mcp.hu.json') ? false : 'seed/pages/mcp.hu.json is absent: no self-install seed in this tree',
+}, async () => {
+  // The self-install seed's own connector page, the one a self-install walk could neither hide nor archive.
+  const seedDoc = (l: string) => (existsSync(`seed/pages/mcp.${l}.json`) ? readFileSync(`seed/pages/mcp.${l}.json`, 'utf8') : null);
+  const files = Object.fromEntries(
+    ['hu', 'en'].flatMap((l) => (seedDoc(l) === null ? [] : [[`pages/mcp.${l}.json`, seedDoc(l)!]])),
+  );
+  const { store } = memoryStore(files);
+  const withdraw = await planWithdraw(store, 'mcp');
+  assert.equal(withdraw.op, 'withdraw');
+  // Every language the site has and the store holds (a Hungarian-only site plans `hu` alone), never none.
+  assert.ok(withdraw.locales.length > 0);
+  const archive = await planDelete(store, 'mcp');
+  assert.equal(archive.page, 'mcp');
+  assert.deepEqual(archive.locales, withdraw.locales);
 });
 
 // ── SEO-KAPU A LÁTHATÓVÁ TÉTELEN ────────────────────────────────────────────

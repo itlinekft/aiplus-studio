@@ -1,7 +1,7 @@
 /**
  * The canonical site URL — hosted-tenants D29 / 6.3a.
  *
- * The tenant's identity carries the URL `berlo:init` derived (`https://<siteHost>`). When the
+ * The tenant's identity carries the URL `tenant:init` derived (`https://<siteHost>`). When the
  * tenant's own domain is verified later, the provisioner sets `STUDIO_SITE_URL` on the Vercel
  * project and redeploys: from then on the canonical links, sitemap, robots, JSON-LD and llms.txt
  * use the own domain, and the hosted subdomain 308s to it (a Vercel domain redirect).

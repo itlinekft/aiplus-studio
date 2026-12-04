@@ -14,6 +14,7 @@
  * Pure apart from the injected `fetch`: `node --test` loads it. ⚠ Imports RELATIVE with extensions.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { siteEnv } from './site-env.ts';
 
 export const INDEXNOW_VEGPONT = 'https://api.indexnow.org/indexnow';
 /** The longest a ping may take; it runs after the response, so this bounds only the function's lifetime. */
@@ -57,8 +58,9 @@ export type IndexNowBemenet = {
   readonly idokorlatMs?: number;
 };
 
-/** Only a deployed Studio pings: a local `next dev` must never announce the tenant's real host. */
-const telepitve = (env: IndexNowBemenet['env']): boolean => env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview';
+/** Only a deployed Studio pings: a local `next dev` must never announce the tenant's real host. `SITE_ENV` on a VPS,
+ * `VERCEL_ENV` on Vercel (`studio-vps-mode` D2). */
+const telepitve = (env: IndexNowBemenet['env']): boolean => siteEnv(env) !== null;
 
 /** Why nothing is sent, or `null` when the ping may go. The order is the cheapest question first. */
 export function indexNowKihagyas(b: Omit<IndexNowBemenet, 'fetch' | 'idokorlatMs'>): IndexNowKihagyas | null {

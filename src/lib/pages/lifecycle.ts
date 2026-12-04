@@ -14,14 +14,17 @@ import { osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
 import { keyOf } from '../nav/menu-ops.ts';
 import { validateNavDocument, type NavDocument } from '../nav/nav-document.ts';
 import { assertContentWriteScope } from '../studio/content-scope.ts';
+import { newsletterPrivacyMissing } from '../newsletter/block.ts';
+import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
 import {
   PAGES_ARCHIVE_PREFIX,
   archiveDocumentKey,
   archiveDraftKey,
   draftDocumentKey,
-  isRouteHosted,
 } from '../blocks/document-key.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 // LAP-ÉLETCIKLUS — `menu-and-page-lifecycle` 3. csoport.
 //
@@ -113,7 +116,7 @@ async function readPage(
 ): Promise<PageDocument | null> {
   const doc = await store.read(documentPath(page, locale));
   if (doc === null) return null;
-  const parsed = JSON.parse(dec.decode(doc.bytes)) as PageDocument;
+  const parsed = parsePageDocument(doc.bytes);
   // A kapu a FÁT méri, ez a FUTÁST — ugyanaz a kettősség, amit a `validatePage`
   // fejléce indokol. Törött tartalomra DOB, nem renderel félig.
   validatePage(parsed, osszesBlokkTipus());
@@ -171,11 +174,11 @@ async function anchorAndMenu(
  * a léte nem.
  */
 function refuseLanding(page: string, op: string): void {
-  // `content-pages-wave3`: minden kód-route által renderelt dokumentum (`landing`, `mcp`) —
-  // a route-ja nélküle nem épül.
-  if (isRouteHosted(page)) {
+  // Only the home page: the connector page (`mcp`) is optional. Its route answers 404 without a published
+  // document, and the membership (sitemap, `llms.txt`, search) leaves it out, so withdrawing or archiving it is safe.
+  if (page === 'landing') {
     throw new PageOpError(
-      `[page] ${page === 'landing' ? 'a főoldal (landing)' : `a(z) ${page} lap`} nem ${op}: egy kód-route ` +
+      `[page] a főoldal (landing) nem ${op}: egy kód-route ` +
         'ebből renderel, nélküle a kiadás bukik. A szövege és a blokk-sorrendje szerkeszthető.',
     );
   }
@@ -215,6 +218,12 @@ async function planPublishState(
     if (op === 'publish') {
       const hiany = seoHianyLathatohoz(updated);
       if (hiany !== null) throw new PageOpError(`[page] ${seoHianyUzenet(hiany, page, locale)}`);
+      // `studio-newsletter` D6: a signup going live needs its privacy link and a ready newsletter; no override here
+      if (updated.blocks.some((b) => newsletterPrivacyMissing(b.type, b.props))) {
+        throw new PageOpError(`[page] ${resolveCopy('studio.publishGate.privacyMissing')}`);
+      }
+      const newsletterError = await newsletterReadinessRefusal(store, updated, page, locale, process.env);
+      if (newsletterError !== null) throw new PageOpError(`[page] ${newsletterError}`);
     }
     const path = documentPath(page, locale);
     writes.push({ op: 'put', path, bytes: serialise(updated) });
@@ -403,7 +412,7 @@ export async function planRestore(
     if (doc === null) throw new PageOpError(`[page] a(z) ${page} archivált dokumentuma hiányzik: ${locale}.`);
 
     const vissza: PageDocument = {
-      ...(JSON.parse(new TextDecoder().decode(doc.bytes)) as PageDocument),
+      ...(parsePageDocument(doc.bytes)),
       publishAt: null,
     };
     validatePage(vissza, osszesBlokkTipus());

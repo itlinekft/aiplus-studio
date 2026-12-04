@@ -55,3 +55,22 @@ test('EP-5 the copy cannot hang: the older command runs first inside the click, 
   assert.ok(copy.includes('setLink((cur) => (cur !== null && cur.url === url ?'), 'a stale link object is written back after the await');
   assert.equal(copy.includes('setLink({ ...link'), false);
 });
+
+test('EP-6 the auto-connect row (studio-auto-connect D4): copy from the catalogue, the action\'s answer is the newer state, a refusal is mapped by code', () => {
+  const row = src.slice(src.indexOf('function AutoConnectRow'));
+  assert.ok(row.includes("useTranslations('studio.autoConnect')"), 'the row copy is not from the catalogue');
+  assert.ok(row.includes('setAutoConnectAction(input)'), 'the row writes through the admin action');
+  assert.ok(row.includes('setState((s) => ({ ...s, ...v.autoConnect }))'), 'the row shows the props, not the action\'s answer');
+  assert.ok(row.includes('AUTO_CONNECT_ERRORS.has(v.error)') && row.includes('t(`error.${v.error}`)'), 'a refusal is not mapped by its code');
+  assert.equal(/\{v\.message\}|setNote\(v\.message/.test(row), false, 'the server text is echoed');
+  // 8.4: the row shows who changed the setting last and when
+  assert.ok(row.includes("t('updated', { at: state.updatedAt, by: state.updatedBy })"), 'the row does not show updatedAt and updatedBy');
+  assert.ok(src.includes('{autoConnect ? <AutoConnectRow initial={autoConnect} /> : null}'), 'the row is not mounted in the panel');
+  // every error code the core can answer has its catalogue line in both languages
+  for (const lang of ['hu', 'en']) {
+    const cat = JSON.parse(readFileSync(new URL(`../../../messages/mag/${lang}.json`, import.meta.url), 'utf8')) as { studio: { autoConnect: { error: Record<string, string> } } };
+    for (const code of ['not_allowed', 'invalid_issuer', 'too_many_issuers', 'no_pinned_origin', 'nothing_to_change', 'conflict', 'needs_pane', 'failed']) {
+      assert.ok(cat.studio.autoConnect.error[code], `${lang}: no catalogue line for ${code}`);
+    }
+  }
+});

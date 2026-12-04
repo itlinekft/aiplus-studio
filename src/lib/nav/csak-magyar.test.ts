@@ -1,7 +1,7 @@
 /**
  * F29 (2026-10-24) — egy CSAK MAGYAR bérlő menüje. Egy tesztbérlő Studio-kezdőlapja a hiányzó
  * `nav.en.json`-on dobott, mert a menü-modell beégetett `hu` + `en` párral dolgozott. A nyelvek azóta a
- * bérlőéi (`src/tenant/nyelvek.ts`, a `berlo:init` rendereli).
+ * bérlőéi (`src/tenant/nyelvek.ts`, a `tenant:init` rendereli).
  *
  * A `LOCALES` a modul betöltésekor olvasódik, ezért a csak magyar eset egy GYERMEK-folyamatban fut,
  * ahol a nyelv-modul `["hu"]`-ra van cserélve (`mock.module`). A mag saját nyelvei (hu + en) közben

@@ -1,8 +1,14 @@
 /**
- * OAUTH TOKEN — `studio-mcp-surface` 1.3, `studio-oauth-refresh` 1.3.
+ * OAUTH TOKEN — `studio-mcp-surface` 1.3, `studio-oauth-refresh` 1.3, `studio-auto-connect` group 4.
  *
  * Két grant: a kód beváltása PKCE-verifierrel, és a refresh token beváltása. Mindkettő access
  * tokent ÉS refresh tokent ad. ⚠ Node runtime: az aláírás-ellenőrzés `node:crypto`-t használ.
+ *
+ * The exception (`studio-auto-connect` D0, D8): a code that carries the express setup's scope yields ONLY a five-minute
+ * setup token with `ema_setup_endpoint`, no access token and no refresh token (`oauth-ema-setup.ts`).
+ *
+ * The third grant, the JWT bearer grant with a Claude-issued identity assertion (auto-connect, `oauth-ema.ts`), returns
+ * an access token and NO refresh token: Claude exchanges a new assertion when it expires (D7).
  *
  * ## ⚠ Ez a route sem kapuz — a KÓD maga a belépő
  *
@@ -10,27 +16,39 @@
  * később alannyá válik. A védelem a kód: rövid életű, egyszer használatos, aláírt, és a
  * PKCE-verifier nélkül használhatatlan.
  */
+import { getPublicOrigin } from 'mcp-handler';
+
+import { contentStoreSource } from '@/lib/content-store/server';
 import { nemTamogatottMetodus, studioApiKapu } from '@/lib/studio/api-kapu';
 import {
-  exchangeAuthorizationCode,
   exchangeRefreshToken,
-  ACCESS_TOKEN_TTL_SECONDS,
   OAuthError,
+  redeemAuthorizationCode,
   type TokenPair,
 } from '@/lib/studio/oauth';
+import { parseOAuthClients } from '@/lib/studio/oauth-clients';
+import { keroIp } from '@/lib/mcp/rata-fek';
+import { createThrottle, THROTTLE_MAX_KEYS } from '@/lib/studio/login-throttle';
+import { EMA_THROTTLE, emaLogLine, exchangeIdentityAssertion, JWT_BEARER_GRANT, sharedIssuerKeys } from '@/lib/studio/oauth-ema';
 import { studioEditorStore } from '@/lib/studio/server';
+import { accessOnlyResponse, jsonTokenResponse, oauthErrorResponse, tokenPairResponse } from '@/lib/studio/oauth-token-response';
+import { setupTokenResponse } from '@/lib/studio/oauth-ema-setup';
 import type { ApiHibaKod } from '@/lib/studio/error-codes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function oauthHiba(code: ApiHibaKod, message: string, nextStep: string, status = 400): Response {
+/**
+ * The JWT bearer grant's per-IP brake, per instance (review sac-g4 M1): it bounds the store reads an anonymous flood
+ * causes. Keyed by address (an IPv6 /64), so it takes the key cap (4.7): a flood of rotating addresses is refused rather
+ * than grown, and a refused member falls back to the ordinary sign-in.
+ */
+const emaThrottle = createThrottle(EMA_THROTTLE, { maxKeys: THROTTLE_MAX_KEYS });
+
+function oauthHiba(code: ApiHibaKod, message: string, nextStep: string, status = 400, headers: Readonly<Record<string, string>> = {}): Response {
   // ⚠ Az OAuth-szabvány hibakódjait adjuk vissza (`error`), mert a kliens EZEKRE tud
-  // reagálni — a `nextStep` az emberé, aki a naplót olvassa.
-  return new Response(JSON.stringify({ error: code, message, nextStep }), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  });
+  // reagálni — a `nextStep` az emberé, aki a naplót olvassa. The body is built in `oauth-token-response.ts`.
+  return oauthErrorResponse(code, message, nextStep, status, headers);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -54,10 +72,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const grant = params.get('grant_type');
-  if (grant !== 'authorization_code' && grant !== 'refresh_token') {
+  if (grant !== 'authorization_code' && grant !== 'refresh_token' && grant !== JWT_BEARER_GRANT) {
     return oauthHiba(
       'unsupported_grant_type',
-      'Only the `authorization_code` and `refresh_token` grants are supported.',
+      'Only the `authorization_code`, `refresh_token` and JWT bearer grants are supported.',
       'Access is revoked by stepping the editor\'s `tokenVersion`, which invalidates every token they hold.',
     );
   }
@@ -70,6 +88,50 @@ export async function POST(request: Request): Promise<Response> {
       'Set STUDIO_OAUTH_SIGNING_SECRET. ⚠ It must NOT fall back to the session secret.',
       503,
     );
+  }
+
+  if (grant === JWT_BEARER_GRANT) {
+    if (!emaThrottle.tryConsume(`ema:${keroIp(request)}`)) {
+      console.warn(emaLogLine('rate_limited'));
+      return oauthHiba(
+        'rate_limited',
+        'Too many sign-in attempts from this address in a short time; try again in a minute.',
+        `Wait ${EMA_THROTTLE.windowSeconds} seconds. The person can still connect with the ordinary sign-in (Connect in Claude).`,
+        429,
+        // studio-auto-connect 4.7 (review sac-g4 NOTE-2): a well-behaved client waits the window out instead of retrying.
+        { 'retry-after': String(EMA_THROTTLE.windowSeconds) },
+      );
+    }
+    // `studio-auto-connect` D3: every check fails closed inside `exchangeIdentityAssertion`. The setting and the editors
+    // are read from the store's SOURCE, never a cache: a removed issuer or a revoked editor stops on the next request.
+    const result = await exchangeIdentityAssertion(
+      {
+        assertion: params.get('assertion') ?? '',
+        clientId: params.get('client_id') ?? '',
+        resources: params.getAll('resource'),
+        requestOrigin: getPublicOrigin(request),
+      },
+      {
+        store: contentStoreSource().store,
+        editors: studioEditorStore(),
+        keys: sharedIssuerKeys(),
+        typedClients: parseOAuthClients(process.env.STUDIO_OAUTH_CLIENTS),
+        secret,
+      },
+    );
+    // Codes and counts only (task 4.5): never the address, the issuer id or the assertion.
+    if (result.ok) console.info(emaLogLine(result.audit));
+    else console.warn(emaLogLine(result.audit));
+    if (!result.ok) {
+      return oauthHiba(
+        result.error,
+        result.description,
+        result.error === 'access_denied'
+          ? 'A Studio admin invites the person as an editor; once they sign in once, auto-connect works for them.'
+          : 'The person can still connect with the ordinary sign-in (Connect in Claude).',
+      );
+    }
+    return accessOnlyResponse(result.accessToken);
   }
 
   if (grant === 'refresh_token') {
@@ -98,7 +160,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const pair = await exchangeAuthorizationCode(
+    const grant = await redeemAuthorizationCode(
       params.get('code') ?? '',
       {
         clientId: params.get('client_id') ?? '',
@@ -107,7 +169,20 @@ export async function POST(request: Request): Promise<Response> {
       },
       secret,
     );
-    return tokenValasz(pair);
+    if (grant.kind === 'tokens') return tokenValasz(grant.pair);
+    // `studio-auto-connect` D0/D8: a setup code yields ONLY the five-minute setup token and `ema_setup_endpoint`, never
+    // an access or a refresh token; only on the pinned origin (D11) and only for Claude's client.
+    const setup = setupTokenResponse(grant, {
+      env: process.env,
+      requestOrigin: getPublicOrigin(request),
+      typedClients: parseOAuthClients(process.env.STUDIO_OAUTH_CLIENTS),
+    });
+    if (!setup.ok) {
+      console.warn(`[studio/oauth] setup code refused reason=${setup.audit}`);
+      return oauthHiba(setup.error, setup.description, 'Start the auto-connect setup again in Claude, on the Studio’s own address.');
+    }
+    console.info('[studio/oauth] setup code exchanged');
+    return jsonTokenResponse(setup.body);
   } catch (err) {
     if (err instanceof OAuthError) {
       // ⚠ EGYETLEN üzenet minden beváltási kudarcra. Hogy lejárt, elgépelt, más klienshez
@@ -123,15 +198,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 function tokenValasz(pair: TokenPair): Response {
-  return new Response(
-    JSON.stringify({
-      access_token: pair.accessToken,
-      token_type: 'Bearer',
-      expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      refresh_token: pair.refreshToken,
-    }),
-    { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } },
-  );
+  return tokenPairResponse(pair);
 }
 
 // ⚠⚠ A HIÁNYZÓ IGÉK IS KAPUN MENNEK ÁT — l. `nemTamogatottMetodus`.

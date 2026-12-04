@@ -30,7 +30,7 @@ test('EL-01 no design install pending (no file): nothing is checked', async () =
   const { store, takarit } = tar();
   try {
     assert.equal(await eloBlokkTipusok(store), null);
-    assert.equal(eloTipusHiba(doc('solution-faq', 'berlo-arlista'), null, 'x', 'hu'), null);
+    assert.equal(eloTipusHiba(doc('solution-faq', 'tenant-arlista'), null, 'x', 'hu'), null);
   } finally {
     takarit();
   }
@@ -39,12 +39,13 @@ test('EL-01 no design install pending (no file): nothing is checked', async () =
 test('EL-02 a tenant type the live layout lacks is refused with the fixed sentence; a declared one and core types pass', async () => {
   const { store, takarit } = tar();
   try {
+    // The record was written before v0.14: its list value spells `berlo-galeria`, read as `tenant-galeria`.
     await store.commit([{ op: 'put', path: ELO_KULCS, bytes: bajt('{"schema":1,"blokkTipusok":["berlo-galeria"]}\n') }], { message: 'elo' });
     const elo = await eloBlokkTipusok(store);
-    assert.deepEqual([...elo!], ['berlo-galeria']);
-    assert.equal(eloTipusHiba(doc('solution-faq', 'berlo-arlista'), elo, 'arak', 'hu'), ELO_MONDAT);
-    assert.match(eloTipusHiba(doc('solution-faq', 'berlo-arlista'), elo, 'arak', 'hu', 'en') ?? '', /^This page uses the new design/);
-    assert.equal(eloTipusHiba(doc('solution-faq', 'berlo-galeria'), elo, 'galeria', 'hu'), null);
+    assert.deepEqual([...elo!], ['tenant-galeria']);
+    assert.equal(eloTipusHiba(doc('solution-faq', 'tenant-arlista'), elo, 'arak', 'hu'), ELO_MONDAT);
+    assert.match(eloTipusHiba(doc('solution-faq', 'tenant-arlista'), elo, 'arak', 'hu', 'en') ?? '', /^This page uses the new design/);
+    assert.equal(eloTipusHiba(doc('solution-faq', 'tenant-galeria'), elo, 'galeria', 'hu'), null);
     assert.equal(eloTipusHiba(doc('solution-faq'), elo, 'x', 'hu'), null);
   } finally {
     takarit();
@@ -57,7 +58,7 @@ test('EL-03 an unreadable file fails closed: only core types pass', async () => 
     await store.commit([{ op: 'put', path: ELO_KULCS, bytes: bajt('nem json') }], { message: 'elo' });
     const elo = await eloBlokkTipusok(store);
     assert.equal(elo!.size, 0);
-    assert.equal(eloTipusHiba(doc('berlo-galeria'), elo, 'x', 'hu'), ELO_MONDAT);
+    assert.equal(eloTipusHiba(doc('tenant-galeria'), elo, 'x', 'hu'), ELO_MONDAT);
     assert.equal(eloTipusHiba(doc('solution-faq'), elo, 'x', 'hu'), null);
   } finally {
     takarit();

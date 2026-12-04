@@ -32,6 +32,7 @@ import { assertContentWriteScope, isDeniedForContentWrite } from './content-scop
 import type { ApiHibaKod } from './error-codes.ts';
 import { ketFazisu } from './terv.ts';
 import type { Subject } from './types.ts';
+import { mapPageValue } from '../blocks/parse-page.ts';
 
 /** Where the snapshot records live (D1). Never in the scope, never mirrored (D8). */
 export const SNAPSHOTS_PREFIX = 'site-snapshots/';
@@ -383,7 +384,7 @@ export function validateSiteDocument(key: string, bytes: Uint8Array): void {
     case 'page': {
       const m = /^pages(?:-draft|-archive)?\/(.+)\.([a-z]{2})(?:\.draft)?\.json$/.exec(key);
       if (!m) throw new Error(`[site-snapshot] not a page key: ${key}`);
-      validateStoredDocument(raw as PageDocument, m[1]!.replaceAll('__', '/'), m[2]!);
+      validateStoredDocument(mapPageValue(raw), m[1]!.replaceAll('__', '/'), m[2]!);
       return;
     }
     case 'article':

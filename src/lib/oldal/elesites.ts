@@ -9,6 +9,7 @@
  */
 import { MINTA_RE, type CegAdat } from './ceg.ts';
 import { FILL_IN_RE } from '../studio/placeholder-gate.ts';
+import { contactEntriesOnTop, type ContactCheckEntry } from './kapcsolat-cel.ts';
 
 import type { RenderedFrameValue } from './article-frame-values.ts';
 
@@ -105,6 +106,18 @@ const helyMezokkel = (l: { path: string; locale: string; publikalt: string | nul
   return fields.length ? `${hely(l)} › ${fields.join(', ')}` : hely(l);
 };
 
+/** A menu file's entries, or none when it does not parse (the menu's own checks name a broken file). */
+function navEntries(szoveg: string): ContactCheckEntry[] {
+  try {
+    const doc = JSON.parse(szoveg) as { entries?: unknown };
+    return Array.isArray(doc.entries)
+      ? doc.entries.filter((e): e is ContactCheckEntry => !!e && typeof e === 'object' && typeof (e as { label?: unknown }).label === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
   const blokkolo: EllenorzesKod[] = [];
   const tanacs: EllenorzesKod[] = [];
@@ -149,6 +162,10 @@ export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
   const csakPiszkozat = b.lapok.filter((l) => l.piszkozat && l.publikalt === null).map(hely);
   if (csakPiszkozat.length) tanacs.push({ kod: 'csak_piszkozat', hol: csakPiszkozat });
   if (!b.ceg?.leiras) tanacs.push({ kod: 'nincs_leiras' });
+  // A top-level menu entry on the contact target repeats the header's contact button. Advice, not a
+  // block: a design may give the button a label of its own, and the site works either way. Where only: file → path.
+  const contactTwice = b.menu.flatMap((m) => contactEntriesOnTop(navEntries(m.szoveg)).map((e) => `nav.${m.locale}.json → ${e.href}`));
+  if (contactTwice.length) tanacs.push({ kod: 'contact_twice_in_menu', hol: contactTwice });
 
   return { mehet: blokkolo.length === 0, blokkolo, tanacs };
 }

@@ -3,6 +3,7 @@ import type { TemplateKey } from './template-key.ts';
 import { KNOWN_TYPES, type BlockPropsByType } from './registry.ts';
 import { routing } from '../../i18n/routing.ts';
 import { kapcsolatBlokkHibak } from '../urlap/mezok.ts';
+import { hasNewsletter, newsletterErrors } from '../newsletter/block.ts';
 
 // A LAP MINT DOKUMENTUM — a blokk-modell szerződése.
 //
@@ -387,7 +388,11 @@ export function validatePage<P extends PageDocument>(
 
     // (f) A kapcsolat-blokk űrlapja és kapcsolattartói (`first-tenant-fixes` D1, D6) — zárt lista:
     // ismeretlen mező-fajta vagy kulcs érvénytelen blokk, tehát a lap nem menthető és nem publikálható.
-    const urlapHibak = kapcsolatBlokkHibak(block.type, block.props);
+    // `studio-newsletter` D1: the signup on the same contact block, a closed object too
+    const urlapHibak = [
+      ...kapcsolatBlokkHibak(block.type, block.props),
+      ...(hasNewsletter(block.type, block.props) ? newsletterErrors((block.props as { newsletter?: unknown }).newsletter) : []),
+    ];
     if (urlapHibak.length > 0) {
       throw new Error(`${LABEL} Érvénytelen kapcsolat-blokk — ${pageLabel(page)}, ${blockLabel(block, index)}: ${urlapHibak.join(' ')}`);
     }

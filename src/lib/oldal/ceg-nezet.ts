@@ -130,7 +130,7 @@ export function cegNezet(a: CegAlap, c: CegAdat | null): CegNezet {
 }
 
 /**
- * THE PUBLIC VIEW — `kereshetoseg-skill` D3. A template sample line (`MINTA:`/`SAMPLE:`, `berlo:init`) is never a
+ * THE PUBLIC VIEW — `kereshetoseg-skill` D3. A template sample line (`MINTA:`/`SAMPLE:`, `tenant:init`) is never a
  * fact, so on a tenant that is not a demo it is ABSENT on every surface a visitor, crawler or agent reads: an empty
  * string for a single text (its line is left out by the caller), and no entry in a list. The same rule the header and
  * the footer already apply one field at a time (`first-tenant-fixes` D6, `valodiErtek`), here for the whole view.

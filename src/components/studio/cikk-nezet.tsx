@@ -47,6 +47,8 @@ export type CikkNezetProps = {
   ajtoSzoveg?: AjtoSzoveg;
   /** `scheduled-publish`: the go-live time (UTC) of a scheduled article. */
   utemezettIdo?: string | null;
+  /** Claude's planned time (UTC), for the schedule dialog. */
+  idopontAjanlat?: string | null;
   /** Whether the signed-in editor holds `content.publish` (the action bar holds the publish-class buttons without it). */
   publikalhat?: boolean;
 };
@@ -62,7 +64,7 @@ const frissit = (v: MentesValasz): MentesValasz => {
   return v;
 };
 
-export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSzoveg, utemezettIdo = null, publikalhat = true }: CikkNezetProps) {
+export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSzoveg, utemezettIdo = null, idopontAjanlat = null, publikalhat = true }: CikkNezetProps) {
   const t = useTranslations();
   useEffect(() => {
     const leKezelo = regisztralAjto(
@@ -166,6 +168,7 @@ export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSz
         elvet={async () => frissit(await cikkElvetAction(cikk.szlug))}
         lathatova={async (idopont) => frissit(await cikkMuveletAction('lathatova', cikk.szlug, idopont))}
         utemezettIdo={utemezettIdo}
+        idopontAjanlat={idopontAjanlat}
         visszavon={async () => frissit(await cikkMuveletAction('visszavonas', cikk.szlug))}
         archival={(tervAzonosito) => destruktivAjtonAction('archivalas', `articles/${cikk.szlug}`, tervAzonosito)}
       />

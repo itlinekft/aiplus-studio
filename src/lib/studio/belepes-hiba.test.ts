@@ -40,7 +40,17 @@ test('minden hibakulcs mindkét nyelven létezik, és a hu mondat a régi, byte 
     'hianyzo-mezo': 'Add meg a címet és a jelszót is.',
   };
   for (const [kod, kulcs] of Object.entries(BELEPES_HIBAK)) {
-    assert.equal(resolveCopy(kulcs, {}, 'hu'), REGI[kod]);
+    // The codes added later (`studio-sign-in-code` D5) have no older sentence; they only have to exist in both languages.
+    if (kod in REGI) assert.equal(resolveCopy(kulcs, {}, 'hu'), REGI[kod]);
+    else assert.notEqual(resolveCopy(kulcs, {}, 'hu'), `[${kulcs}]`);
     assert.notEqual(resolveCopy(kulcs, {}, 'en'), `[${kulcs}]`);
+  }
+});
+
+test('SC-E the two sign-in-code codes are own keys of the closed set', () => {
+  assert.equal(belepesHibaKod('session-not-kept'), 'studio.signIn.error.session-not-kept');
+  assert.equal(belepesHibaKod('invalid-code'), 'studio.signIn.error.invalid-code');
+  for (const k of ['session-not-kept', 'invalid-code']) {
+    assert.ok(!/\[studio\./.test(resolveCopy(`studio.signIn.error.${k}`, {}, 'hu') + resolveCopy(`studio.signIn.error.${k}`, {}, 'en')));
   }
 });

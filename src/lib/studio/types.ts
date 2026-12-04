@@ -108,6 +108,23 @@ export type Editor = {
   readonly invite?: EditorInvite;
   /** The editor's own Studio UI language; absent = never chosen (the default applies). */
   readonly uiLang?: StudioUiLang;
+  /**
+   * How many mail sign-in codes this editor has used (`studio-sign-in-code` D4); absent = 0. Every code is bound to
+   * this value, so stepping it on a successful code sign-in makes that code, and every other code in flight, unusable.
+   */
+  readonly signInCodeUses?: number;
+  /**
+   * The replay ledger of auto-connect (`studio-auto-connect` D5): the `jti` and `exp` of every identity assertion this
+   * editor was signed in with, until `exp` plus the clock skew; at most 16. Written only by the JWT bearer grant (and
+   * the express setup), kept by every other write, and never part of any tool's or panel's editor output.
+   */
+  readonly emaSeen?: readonly EmaSeenEntry[];
+};
+
+/** One accepted identity assertion: its id and its expiry (seconds since the epoch). */
+export type EmaSeenEntry = {
+  readonly jti: string;
+  readonly exp: number;
 };
 
 /** A meghívó tárolt alakja: a token sha256-a (64 kisbetűs hex) és a lejárat (ISO). */

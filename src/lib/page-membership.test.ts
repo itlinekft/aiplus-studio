@@ -40,3 +40,19 @@ test('⚠ a visszavont (mindkét nyelven nem publikált) tárbeli lap kiesik', {
   await tar({ 'oktatas.hu': lap('oktatas', { publishAt: null }), 'oktatas.en': lap('oktatas', { publishAt: null }) });
   assert.equal((await nyilvanosLapok()).some((l) => l.path === '/oktatas'), false);
 });
+
+// ── The connector page (`/mcp`) is a page only while its document is published ──────────────────
+
+test('MEMBERSHIP-MCP a store with no mcp document lists no /mcp; withdrawn, it is out; published, it is in', async () => {
+  const { tagsagBol } = await import('./page-membership.ts');
+  const nav = { entries: [] };
+  const run = (tar: string[], hu: string[], archivalt: string[] = []) =>
+    tagsagBol({ tar: new Set(tar), publikalt: new Map([['hu', new Set(hu)], ['en', new Set<string>()]]) as never, archivalt: new Set(archivalt), nav });
+  const has = (r: ReturnType<typeof run>) => r.some((l) => l.path === '/mcp');
+  assert.equal(has(run(['/'], ['/'])), false, 'no document: /mcp must not fall back to a code page');
+  assert.equal(has(run(['/', '/mcp'], ['/'])), false, 'withdrawn: out');
+  assert.equal(has(run(['/'], ['/'], ['/mcp'])), false, 'archived: out');
+  const live = run(['/', '/mcp'], ['/', '/mcp']).find((l) => l.path === '/mcp');
+  assert.deepEqual(live?.locales, ['hu'], 'published in hu: in, on that language only');
+  assert.equal(live?.tarbeli, true);
+});

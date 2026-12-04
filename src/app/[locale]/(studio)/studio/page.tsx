@@ -25,6 +25,7 @@ import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tab
 import TartalomJegyzek from '@/components/studio/tartalom-jegyzek';
 import ArchivumLista from '@/components/studio/archivum-lista';
 import { listArchivedPages } from '@/lib/pages/lifecycle';
+import { scheduleSuggestion } from '@/lib/pages/schedule-suggestion';
 import { listArchivedArticles } from '@/lib/cms/article-lifecycle';
 import NavSzerkeszto from '@/components/studio/nav-szerkeszto';
 import { ELHELYEZ_KULCS, LAP_TABOK, MENU_TERV_KULCS, TAB_KULCS, agentBelepok, agentPanelTab, aktivTab, menuTervOlvas } from '@/lib/studio/studio-tab';
@@ -61,12 +62,14 @@ import { siteMap } from '@/lib/site-map';
 import { berloBlokkTipusok, berloKepMintak, berloTipusCimkek } from '@/lib/blocks/berlo-tipusok';
 import AgentAttekintesFej from '@/components/studio/agent-attekintes-fej';
 import { contentTokenExpiry, expiryNotice } from '@/lib/content-store/token-expiry';
+import { ContentTokenRejectedError } from '@/lib/content-store/token-state';
 import IndulasPanel from '@/components/studio/indulas-panel';
 import KinezetPanel from '@/components/studio/kinezet-panel';
 import { designMunkak } from '@/lib/design-munka/tar';
 import MarkaPanel from '@/components/studio/marka-panel';
 import MeresPanel from '@/components/studio/meres-panel';
 import EditorsPanel from '@/components/studio/editors-panel';
+import { getAutoConnect } from '@/lib/studio/auto-connect';
 import { listEditors } from '@/lib/studio/editors/colleague-invite';
 import { createEditorStore } from '@/lib/studio/editors/store';
 import { integrationRows } from '@/lib/integrations/rows';
@@ -91,6 +94,7 @@ import { elesitesKeret, elesitesLinkKor, rendereltCegertekek } from '@/lib/studi
 import SocialPosztPanel from '@/components/studio/social-poszt-panel';
 import { mindenSocialPoszt } from '@/lib/studio/social-poszt-tar';
 import { azonossag } from '@/tenant/identity';
+import { parsePageDocument } from '../../../../lib/blocks/parse-page.ts';
 
 /**
  * A STUDIO BELÉPŐ LAPJA ÉS A LAP-SZERKESZTŐ — `studio-ui` 1.1, 1.2, 3.1–3.5.
@@ -130,7 +134,7 @@ async function olvasMintaPropokat(locale: Locale): Promise<MintaPropok> {
         const doc = await store.read(kulcs);
         if (doc === null) return null;
         try {
-          return JSON.parse(new TextDecoder().decode(doc.bytes)) as PageDocument;
+          return parsePageDocument(doc.bytes);
         } catch {
           // ⚠ Egy értelmezhetetlen dokumentum nem dönti el a szerkesztőt: kimarad a
           // mintákból. A dokumentum ÉRVÉNYESSÉGÉT a `check:content` kapu méri, nem ez.
@@ -368,6 +372,7 @@ export default async function StudioHome({
         ajtoSzoveg={szoveg}
         publikalhat={can(subject, 'content.publish')}
         utemezettIdo={cikkElo && isArticleScheduled(cikkElo) && typeof cikkElo.publishAt === 'string' ? cikkElo.publishAt : null}
+        idopontAjanlat={scheduleSuggestion(egyErtek('idopont'))}
       />
     ) : (
       <div data-studio-nincs-cikk={cikkArchivalt ? 'archivalt' : 'ismeretlen'}>
@@ -460,6 +465,7 @@ export default async function StudioHome({
         nyilvanosUrl={urlFor(publicPathOf(lap.path), locale)}
         lapAllapot={lapAllapot(publikalt)}
         utemezettIdo={publikalt && lapAllapot(publikalt) === 'utemezett' && typeof publikalt.publishAt === 'string' ? publikalt.publishAt : null}
+        idopontAjanlat={scheduleSuggestion(egyErtek('idopont'))}
         draftNyelvek={draftok.filter((d) => d.path === lap.path).map((d) => d.locale)}
         panel={mod === 'agent'}
         mezoKeretek={berloSablonIranymutatasai(lap.template)}
@@ -508,7 +514,16 @@ export default async function StudioHome({
   const editorsPanel =
     subject.origin === 'human' && can(subject, 'editors.manage')
       ? await listEditors(createEditorStore(store))
-          .then((list) => <EditorsPanel editors={list} selfId={subject.editor.id} />)
+          .then(async (list) => {
+            // `studio-auto-connect` D4: the admin's auto-connect row; a failed read hides only the row (principle 2).
+            const autoConnect = await getAutoConnect({ store, subject })
+              .then((a) => a.autoConnect)
+              .catch((e: unknown) => {
+                console.warn(`[studio] WARNING the auto-connect row is not shown: ${e instanceof Error ? e.name : 'unknown'}`);
+                return null;
+              });
+            return <EditorsPanel editors={list} selfId={subject.editor.id} autoConnect={autoConnect} />;
+          })
           .catch((e: unknown) => {
             console.warn(`[studio] WARNING the editors section is not shown: ${e instanceof Error ? e.name : 'unknown'}`);
             return null;
@@ -521,7 +536,19 @@ export default async function StudioHome({
     const attekintes =
       cikkTerulet === null && lapUt === null
         ? await (async () => {
-            const { indulas, kinezetMunka, kinezetForras } = await indulasAdat();
+            // A lapsed content token: readOldal refuses instead of reading „épül”; say which token and the fix.
+            const adat = await indulasAdat().catch((e: unknown) => {
+              if (e instanceof ContentTokenRejectedError) return null;
+              throw e;
+            });
+            if (adat === null) {
+              return (
+                <section className="studio-kartya" role="alert" data-studio-tartalom-token-lejart="">
+                  <p className="text-sm text-neutral-50">{resolveCopy('tartalomToken.lejart', {}, uiLang)}</p>
+                </section>
+              );
+            }
+            const { indulas, kinezetMunka, kinezetForras } = adat;
             return (
               <div data-studio-attekintes="1">
                 {/* The person-step panels are reachable from here, not only through Claude's links */}
@@ -538,7 +565,7 @@ export default async function StudioHome({
                   </Suspense>
                 </div>
                 {/* `port-integrations` D8: the measurement's „Mentés” is the person's step, so the pane's overview has it too */}
-                <div className="studio-kartya"><MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults)} canPublish={indulas.publikalhat} /></div>
+                <div className="studio-kartya"><MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults, process.env)} canPublish={indulas.publikalhat} /></div>
                 {/* `invite-colleague` D6: inviting a colleague is the person's act, so the pane's overview has it (admin only) */}
                 {editorsPanel ? <div className="studio-kartya">{editorsPanel}</div> : null}
                 <div className="studio-kartya">{lapValaszto}</div>
@@ -679,7 +706,7 @@ export default async function StudioHome({
                       <KeresoKonzolPanel />
                     </Suspense>
                     {/* `port-integrations` D8: the site's measurement (GA4) — the same rows as get_integrations */}
-                    <MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults)} canPublish={indulas.publikalhat} />
+                    <MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults, process.env)} canPublish={indulas.publikalhat} />
                     {editorsPanel}
                   </>
                 ),

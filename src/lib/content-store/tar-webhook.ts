@@ -107,6 +107,8 @@ export function pushUtak(payload: unknown): PushFrissites {
     // az `articles/<szlug>.json` törlésével jár, és AZ frissíti az utat.
     else if (
       k === 'editors.json' ||
+      // `studio-auto-connect` D4: the trusted-issuer setting is the Studio's, the visitor never sees it.
+      k === 'studio/auto-connect.json' ||
       k.startsWith('pages-draft/') ||
       k.startsWith('articles-draft/') ||
       k.startsWith('articles-archive/') ||

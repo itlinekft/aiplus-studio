@@ -15,9 +15,9 @@ const KIT_RENDERER = 'src/tenant/layout/components/blocks/kitBlocks.tsx';
 
 const LAP = (allow: string[]): PageDocument => ({
   path: 'rolunk',
-  template: 'berlo-proba',
+  template: 'tenant-proba',
   allow,
-  blocks: [{ id: 'nyito', type: 'berlo-text', props: { title: 'Rólunk' } }],
+  blocks: [{ id: 'nyito', type: 'tenant-text', props: { title: 'Rólunk' } }],
 });
 
 function tar(allow: string[], mintaPropsok: MintaPropok, kepMintak?: Record<string, readonly string[]>) {
@@ -47,60 +47,84 @@ test('BTS-01 a new gallery arrives without the other page\'s captions and pictur
     title: 'Tavaszi kert',
     items: Array.from({ length: 6 }, (_, i) => ({ key: `kep-${i + 1}`, title: `Felirat ${i + 1}`, kep: { ...KEP } })),
   };
-  const mintak: MintaPropok = { 'berlo-gallery': galeria };
+  const mintak: MintaPropok = { 'tenant-gallery': galeria };
   const elotte = structuredClone(galeria);
-  const t = tar(['berlo-text', 'berlo-gallery'], mintak);
-  const id = blokkId(t.blokkFelvesz('berlo-gallery'));
+  const t = tar(['tenant-text', 'tenant-gallery'], mintak);
+  const id = blokkId(t.blokkFelvesz('tenant-gallery'));
   const uj = t.lapMost().blocks.find((b) => b.id === id)!;
   const items = uj.props.items as Record<string, unknown>[];
   assert.equal(uj.props.title, '');
   assert.equal(items.length, 6);
   assert.deepEqual(items.map((x) => x.key), elotte.items.map((x) => x.key));
   assert.ok(items.every((x) => x.title === '' && !('kep' in x)), 'a caption or a picture came along');
-  assert.deepEqual(mintak['berlo-gallery'], elotte, 'the stored sample changed');
+  assert.deepEqual(mintak['tenant-gallery'], elotte, 'the stored sample changed');
 });
 
 test('BTS-02 links and closed values survive, the button label is emptied', () => {
   const mintak: MintaPropok = {
-    'berlo-callout': { title: 'Hívjon minket', tone: 'warm', buttons: [{ key: 'gomb', label: 'Ajánlatkérés', href: '/kapcsolat' }] },
+    'tenant-callout': { title: 'Hívjon minket', tone: 'warm', buttons: [{ key: 'gomb', label: 'Ajánlatkérés', href: '/kapcsolat' }] },
   };
-  const t = tar(['berlo-text', 'berlo-callout'], mintak);
-  const id = blokkId(t.blokkFelvesz('berlo-callout'));
+  const t = tar(['tenant-text', 'tenant-callout'], mintak);
+  const id = blokkId(t.blokkFelvesz('tenant-callout'));
   const props = t.lapMost().blocks.find((b) => b.id === id)!.props;
   assert.equal(props.tone, 'warm');
   assert.deepEqual(props.buttons, [{ key: 'gomb', label: '', href: '/kapcsolat' }]);
   assert.equal(props.title, '');
 });
 
+test('BTS-02b a block type an older skill text spells berlo- is added under the tenant- name (the write input is mapped before validation)', () => {
+  const mintak: MintaPropok = { 'tenant-gallery': { title: 'Galéria', items: [] } };
+  const t = tar(['tenant-text', 'tenant-gallery'], mintak);
+  const v = t.blokkFelvesz('berlo-gallery');
+  assert.equal(v.ok, true, JSON.stringify(v));
+  assert.equal(t.lapMost().blocks.at(-1)?.type, 'tenant-gallery');
+});
+
 test('BTS-03 a declared kit picture type with no instance is offered, added empty, and its slot is listed', () => {
-  const mintak = withKitSamples({}, [{ tipus: 'berlo-image', renderelo: KIT_RENDERER }]);
-  const kepMintak = { 'berlo-image': ['kep'] };
-  const t = tar(['berlo-text', 'berlo-image'], mintak, kepMintak);
-  assert.deepEqual(t.allapot().felvehetoTipusok, ['berlo-image']);
-  const id = blokkId(t.blokkFelvesz('berlo-image'));
+  // The kit table is keyed by the kit's own (still `berlo-`) names; a declared `tenant-` type finds its sample there.
+  const mintak = withKitSamples({}, [{ type: 'tenant-image', renderer: KIT_RENDERER }]);
+  const kepMintak = { 'tenant-image': ['kep'] };
+  const t = tar(['tenant-text', 'tenant-image'], mintak, kepMintak);
+  assert.deepEqual(t.allapot().felvehetoTipusok, ['tenant-image']);
+  const id = blokkId(t.blokkFelvesz('tenant-image'));
   const lap = t.lapMost();
   assert.equal(lap.blocks.at(-1)?.id, id);
-  assert.deepEqual(lap.blocks.at(-1)?.props, { title: '', text: '' });
+  assert.deepEqual(lap.blocks.at(-1)?.props, { title: '', text: '', embed: '' }, 'the map slot is there, with no picture string');
   const slot = kepSlotok(lap, kepMintak).find((s) => s.blokkId === id);
   assert.equal(slot?.mezoUt, 'kep');
   assert.equal(slot?.van, false);
   assert.deepEqual(t.kepIr(id, ['kep'], KEP), { ok: true });
 });
 
+test('BTS-03b a kit picture block already on the site gains the empty map slot; another renderer\'s does not', () => {
+  const on: MintaPropok = { 'tenant-image': { title: 'Kép', kep: { url: '/x.jpg' } } };
+  const kit = withKitSamples(on, [{ type: 'tenant-image', renderer: KIT_RENDERER }]);
+  assert.equal(kit['tenant-image']?.embed, '');
+  assert.equal(kit['tenant-image']?.title, 'Kép');
+  assert.equal(Object.hasOwn(on['tenant-image']!, 'embed'), false, 'the collected sample is not mutated');
+  const own = withKitSamples(on, [{ type: 'tenant-image', renderer: 'src/tenant/layout/components/blocks/Kep.tsx' }]);
+  assert.equal(Object.hasOwn(own['tenant-image']!, 'embed'), false);
+  const has = withKitSamples({ 'tenant-image': { embed: 'x' } }, [{ type: 'tenant-image', renderer: KIT_RENDERER }]);
+  assert.equal(has['tenant-image']?.embed, 'x');
+  const t = tar(['tenant-image'], kit);
+  const id = blokkId(t.blokkFelvesz('tenant-image'));
+  assert.equal(t.lapMost().blocks.find((b) => b.id === id)?.props.embed, '');
+});
+
 test('BTS-04 a tenant\'s own picture type, drawn by its own file, keeps today\'s refusal', () => {
-  const mintak = withKitSamples({}, [{ tipus: 'berlo-image', renderelo: 'src/tenant/layout/components/blocks/Kep.tsx' }]);
-  const t = tar(['berlo-text', 'berlo-image'], mintak);
+  const mintak = withKitSamples({}, [{ type: 'tenant-image', renderer: 'src/tenant/layout/components/blocks/Kep.tsx' }]);
+  const t = tar(['tenant-text', 'tenant-image'], mintak);
   assert.deepEqual(t.allapot().felvehetoTipusok, []);
-  const v = t.blokkFelvesz('berlo-image');
+  const v = t.blokkFelvesz('tenant-image');
   assert.equal(v.ok, false);
   assert.match(v.ok ? '' : v.uzenet, /nincs hozzá minta/);
 });
 
 test('BTS-05 the emptied text list of a kit text block still takes a new line', () => {
-  const mintak = withKitSamples({}, [{ tipus: 'berlo-text', renderelo: KIT_RENDERER }]);
-  const t = tar(['berlo-text'], mintak);
-  // the page already holds a berlo-text, so a real site would sample it; here the kit sample stands in on purpose
-  const id = blokkId(t.blokkFelvesz('berlo-text'));
+  const mintak = withKitSamples({}, [{ type: 'tenant-text', renderer: KIT_RENDERER }]);
+  const t = tar(['tenant-text'], mintak);
+  // the page already holds a tenant-text, so a real site would sample it; here the kit sample stands in on purpose
+  const id = blokkId(t.blokkFelvesz('tenant-text'));
   assert.deepEqual(t.lapMost().blocks.at(-1)?.props.paragraphs, []);
   const v = t.elemFelvesz(id, ['paragraphs']);
   assert.equal(v.ok, true, JSON.stringify(v));
@@ -108,9 +132,9 @@ test('BTS-05 the emptied text list of a kit text block still takes a new line', 
 });
 
 test('BTS-06 a list-type kit sample adds a further card with a fresh key', () => {
-  const mintak = withKitSamples({}, [{ tipus: 'berlo-table', renderelo: KIT_RENDERER }]);
-  const t = tar(['berlo-text', 'berlo-table'], mintak);
-  const id = blokkId(t.blokkFelvesz('berlo-table'));
+  const mintak = withKitSamples({}, [{ type: 'tenant-table', renderer: KIT_RENDERER }]);
+  const t = tar(['tenant-text', 'tenant-table'], mintak);
+  const id = blokkId(t.blokkFelvesz('tenant-table'));
   const v = t.elemFelvesz(id, ['items']);
   assert.equal(v.ok, true, JSON.stringify(v));
   const items = t.lapMost().blocks.at(-1)?.props.items as Record<string, unknown>[];

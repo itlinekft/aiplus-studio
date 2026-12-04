@@ -26,6 +26,8 @@ import { verifyPassword } from './password.ts';
 import type { Throttle } from './login-throttle.ts';
 import type { EditorStore } from './editors/store.ts';
 import { DEFAULT_UI_LANG, type StudioUiLang } from './ui-lang.ts';
+import { issueSignInCode, normalizeSignInCode, signInCodeMatches } from './sign-in-code.ts';
+import type { Editor } from './types.ts';
 
 /** ⚠ Egy fix, ÉRVÉNYES alakú scrypt-hash: az ál-ellenőrzés ezt használja (időzítés). */
 export const DUMMY_HASH =
@@ -52,9 +54,10 @@ export type LoginDeps = {
   readonly publicOrigin: string;
   /**
    * A levélküldés. ⚠ Csak LÉTEZŐ, aktív szerkesztőre hívjuk. `lang` is the editor's stored language, never the
-   * cookie's: the request may come from another browser (`studio-editor-ui-lang` D5).
+   * cookie's: the request may come from another browser (`studio-editor-ui-lang` D5). `code` is the sign-in code for
+   * the same mail (`studio-sign-in-code` D3): a credential, never logged.
    */
-  readonly sendMagicLink: (to: string, url: string, lang: StudioUiLang) => Promise<void>;
+  readonly sendMagicLink: (to: string, url: string, lang: StudioUiLang, code: string) => Promise<void>;
   readonly now?: () => Date;
 };
 
@@ -88,7 +91,9 @@ export async function requestMagicLink(email: string, deps: LoginDeps): Promise<
       deps.sessionSecret,
     );
     const url = `${deps.publicOrigin.replace(/\/+$/, '')}/studio/belepes?token=${encodeURIComponent(token)}`;
-    await deps.sendMagicLink(editor.email, url, editor.uiLang ?? DEFAULT_UI_LANG);
+    // `studio-sign-in-code` D3: the code for the browser where the sign-in was asked, if the link opens elsewhere.
+    const code = issueSignInCode(deps.sessionSecret, editor, now);
+    await deps.sendMagicLink(editor.email, url, editor.uiLang ?? DEFAULT_UI_LANG, code);
   }
 
   return { throttled: false };
@@ -110,11 +115,104 @@ export async function redeemMagicLink(token: string, deps: LoginDeps): Promise<S
   // ⚠ A visszavonás a kiküldött, még élő magic linket IS érvényteleníti.
   if (editor.tokenVersion !== claims.tokenVersion) return null;
 
+  // `studio-sign-in-code` D1: the link is the way to accept an invitation, so an invited editor becomes active
+  // here. Without this write `currentSubject` (active only) refused the new session and the editor looped back to the
+  // sign-in page with no message (measured 2026-12-03). An active editor causes no write.
+  if (editor.status === 'invited') {
+    const ok = await activateEditor(deps.editors, editor.id, claims.tokenVersion, null);
+    if (!ok) return null;
+  }
+
   return {
     purpose: 'session',
     editorId: editor.id,
     tokenVersion: editor.tokenVersion,
     expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
+  };
+}
+
+/** Thrown inside a `mutate` transformer: on the fresh list the sign-in is no longer valid. Never leaves this module. */
+class SignInRefused extends Error {}
+
+/**
+ * The new editor list for a sign-in — PURE, for `EditorStore.mutate()`, which may run it more than once (a conflict
+ * re-reads). It re-checks on the fresh list: the editor exists, is not `revoked`, and still has `tokenVersion`; with
+ * `codeUses` not `null`, its `signInCodeUses` still equals the value the code matched (one use, also under a race).
+ *
+ * The write: `invited` → `active` with `invite` removed; with a code, `signInCodeUses` stepped. `tokenVersion` is NOT
+ * stepped: the editor's other sessions and the Claude connector's tokens are bound to it (`studio-sign-in-code` D1).
+ */
+export function signInEditorList(
+  list: readonly Editor[],
+  editorId: string,
+  tokenVersion: number,
+  codeUses: number | null,
+): readonly Editor[] {
+  const e = list.find((x) => x.id === editorId);
+  if (e === undefined || e.status === 'revoked' || e.tokenVersion !== tokenVersion) throw new SignInRefused();
+  if (codeUses !== null && (e.signInCodeUses ?? 0) !== codeUses) throw new SignInRefused();
+  return list.map((x) => {
+    if (x.id !== editorId) return x;
+    let next: Editor = x;
+    if (x.status === 'invited') {
+      const { invite: _used, ...rest } = x;
+      void _used;
+      next = { ...rest, status: 'active' };
+    }
+    if (codeUses !== null) next = { ...next, signInCodeUses: codeUses + 1 };
+    return next;
+  });
+}
+
+/** One store write (CAS, re-checked on a conflict). `false` when the fresh list refuses the sign-in. */
+async function activateEditor(editors: EditorStore, editorId: string, tokenVersion: number, codeUses: number | null): Promise<boolean> {
+  try {
+    await editors.mutate(`studio: sign-in (${editorId})`, (list) => signInEditorList(list, editorId, tokenVersion, codeUses));
+    return true;
+  } catch (err) {
+    if (err instanceof SignInRefused) return false;
+    throw err;
+  }
+}
+
+/** A code sign-in's result. `log` goes to the server log: it names the editor by id at most, never the code. */
+export type CodeSignInResult =
+  | { readonly ok: true; readonly claims: SessionClaims }
+  | { readonly ok: false; readonly log: string };
+
+/**
+ * SIGN-IN WITH THE MAIL'S CODE — `studio-sign-in-code` D3: the browser where the code is typed is signed in.
+ *
+ * ⚠ One answer for every failure (the caller shows `invalid-code`): unknown address, revoked, wrong, expired, used or
+ * throttled. An unknown address runs the same match loop against a placeholder (enumeration by time).
+ * ⚠ One use: the success writes `signInCodeUses + 1` in the same write that activates an invited editor, and the
+ * transformer re-checks the counter, so a second use of the same code (also a concurrent one) is refused.
+ */
+export async function redeemSignInCode(email: string, code: unknown, deps: LoginDeps): Promise<CodeSignInResult> {
+  const now = deps.now?.() ?? new Date();
+  if (!deps.throttle.tryConsume(throttleKey(email), now)) return { ok: false, log: 'throttled' };
+
+  const normalized = email.trim().toLowerCase();
+  const found = (await deps.editors.list()).find((e) => e.email.trim().toLowerCase() === normalized) ?? null;
+  const editor = found !== null && found.status !== 'revoked' ? found : null;
+  const typed = normalizeSignInCode(code);
+
+  const match = signInCodeMatches(deps.sessionSecret, editor, typed, now, MAGIC_LINK_TTL_SECONDS);
+  if (editor === null || !match) {
+    return { ok: false, log: editor === null ? 'unknown or revoked address' : `${editor.id}: wrong, expired or used code` };
+  }
+
+  const ok = await activateEditor(deps.editors, editor.id, editor.tokenVersion, editor.signInCodeUses ?? 0);
+  if (!ok) return { ok: false, log: `${editor.id}: the code was used or the editor changed meanwhile` };
+
+  return {
+    ok: true,
+    claims: {
+      purpose: 'session',
+      editorId: editor.id,
+      tokenVersion: editor.tokenVersion,
+      expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
+    },
   };
 }
 

@@ -169,11 +169,14 @@ info(`kivételek (indokoltak): ${[...EXEMPT].map((p) => relative(ROOT, p)).join(
 //
 // A kapu azt méri, hogy aki `commit()`-ol, az hívja-e az `assertContentWriteScope`-ot.
 //
-// ⚠ KÉT indokolt kivétel: maga a tár-réteg (az implementálja a `commit`-ot), és a
-// szerkesztő-tár (az ÍRJA jogosan az `editors.json`-t — `editors.manage` képességgel).
+// ⚠ HÁROM indokolt kivétel: maga a tár-réteg (az implementálja a `commit`-ot), a
+// szerkesztő-tár (az ÍRJA jogosan az `editors.json`-t — `editors.manage` képességgel), és az
+// automatikus csatlakozás beállítása (a SAJÁT kulcsát írja, ugyanazzal a képességgel).
 const COMMIT_EXEMPT = [
   join(ROOT, 'src', 'lib', 'content-store'),
   join(ROOT, 'src', 'lib', 'studio', 'editors', 'store.ts'),
+  // `studio-auto-connect` D4: the trusted-issuer setting writes its own key, behind `can(subject, 'editors.manage')`.
+  join(ROOT, 'src', 'lib', 'studio', 'auto-connect.ts'),
 ];
 
 const commitCallers = files.filter((f) => {
@@ -361,7 +364,10 @@ const kodKomment = (p) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 const APP = join(ROOT, 'src', 'app');
-const appFajlok = files.filter((f) => f.startsWith(`${APP}${sep}`));
+// ⚠ `mcp-register-split`: the Studio MCP handlers moved out of `src/app/api/studio/[transport]/route.ts` into
+// `src/lib/studio/mcp-register/`. They are reachable from the network exactly as before, so the same scans cover them.
+const MCP_REGISTER = join(ROOT, 'src', 'lib', 'studio', 'mcp-register');
+const appFajlok = files.filter((f) => f.startsWith(`${APP}${sep}`) || f.startsWith(`${MCP_REGISTER}${sep}`));
 if (appFajlok.length === 0) {
   error('a src/app alatt egyetlen átvizsgálható fájl sincs — az 5.2-es ág nem mérne semmit.');
   process.exit(1);
@@ -545,6 +551,13 @@ if (routes.length === 0) {
       why:
         'a KÓD maga a belépő — rövid életű, egyszer használatos, aláírt, és PKCE-verifier ' +
         'nélkül használhatatlan. Itt születik az, amivel a hívó később alannyá válik',
+    },
+    {
+      path: 'src/app/api/studio/oauth/ema-issuer/route.ts',
+      why:
+        'the express admin setup (studio-auto-connect D8): Claude\'s server calls it with no session; its gate is the ' +
+        'setup token: signed, five minutes, for Claude\'s client only, used once (its jti goes into the approving ' +
+        'admin\'s ledger before anything is written), and the approver\'s editors.manage is checked again on the fresh record',
     },
     {
       path: 'src/app/api/studio/oldal-allapot/route.ts',

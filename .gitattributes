@@ -1,8 +1,8 @@
-# A BÉRLŐ-TULAJDONÚ UTAK — a `tulajdon.json` `berlo` listájának vetülete (studio-packaging D5).
-# Egy studio-core-merge ezeken a bérlő változatát tartja meg. A driver: git config merge.ours.driver true
-# (a berlo:init állítja). Kapu: npm run check:mag (M6).
+# TENANT-OWNED PATHS — the projection of the `tenant` list of `ownership.json` (studio-packaging D5).
+# A studio-core merge keeps the tenant's version on these. The driver: git config merge.ours.driver true
+# (tenant:init sets it). Gate: npm run check:mag (M6).
 src/tenant/** merge=ours
-messages/berlo/** merge=ours
+messages/tenant/** merge=ours
 berlo.json merge=ours
 logo.svg merge=ours
 .env.berlo.example merge=ours
@@ -17,13 +17,13 @@ docs/szerkeszto-hatar.md merge=ours
 docs/szerkeszto-ajto-szerzodes.json merge=ours
 # The extension homes (tenant-extension-points 3.2, D3). ⚠ `[` and `]` are escaped: in git's pattern language they
 # form a character class (unescaped, the line does NOT apply to the real `[locale]` directory — measured 2026-11-01, git check-attr).
-src/app/\[locale\]/(berlo)/** merge=ours
-src/app/(berlo)/** merge=ours
-src/app/api/berlo/** merge=ours
-scripts/berlo/kapuk/** merge=ours
-plugin-berlo/skills/** merge=ours
-docs/bovitesi-pontok.md merge=ours
-# A REPÓNKÉNT ÚJRAÉPÜLŐ FÁJLOK — a frissítés a merge után újraépíti őket (npm install, a mag scriptjei).
+src/app/\[locale\]/(tenant)/** merge=ours
+src/app/(tenant)/** merge=ours
+src/app/api/tenant/** merge=ours
+scripts/tenant-gates/** merge=ours
+plugin-tenant/skills/** merge=ours
+docs/extension-points.md merge=ours
+# FILES REBUILT PER REPO — the update rebuilds them after the merge (npm install, the core's scripts).
 src/data/lastmod.generated.json merge=ours
 src/data/content-sync.generated.json merge=ours
 src/lib/pages/statikus-utak.generated.json merge=ours

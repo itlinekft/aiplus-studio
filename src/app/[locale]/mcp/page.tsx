@@ -70,11 +70,12 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
+// The connector page is optional. The person may withdraw or archive it (or a store may never have had it):
+// with no published document this route answers 404, as the catch-all does for any other page, and the membership
+// (sitemap, `llms.txt`, search) leaves it out. A document of the wrong template is still a fault, and still stops.
 async function readMcpDocument(locale: Locale) {
   const doc = await readPublishedDocument('mcp', locale);
-  if (doc === null) {
-    throw new Error(`[mcp] nincs publikált csatlakozó-lap dokumentum (mcp, ${locale}) a tárban. A tár előbb, a kód utána.`);
-  }
+  if (doc === null) notFound();
   if (doc.template !== 'l5-explainer') {
     throw new Error(`[mcp] a(z) mcp (${locale}) dokumentuma "${doc.template}" sablonú, "l5-explainer" kellene.`);
   }

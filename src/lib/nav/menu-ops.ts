@@ -26,7 +26,7 @@ import { PUBLIC_CODE_ROUTES } from './public-code-routes.ts';
 // módosítani: a `NavDocs` a bérlő minden nyelvét viszi, és minden művelet mindet írja.
 // A FELIRAT nyelvenként más — a szerkezet nem lehet az.
 //
-// ⚠ A NYELVEK A BÉRLŐÉI (`src/tenant/nyelvek.ts`, a `berlo:init` rendereli), nem beégetett `hu` + `en`
+// ⚠ A NYELVEK A BÉRLŐÉI (`src/tenant/nyelvek.ts`, a `tenant:init` rendereli), nem beégetett `hu` + `en`
 // (F29, 2026-10-24): egy csak magyar bérlő tárában nincs `nav.en.json`, és a Studio kezdőlapja a
 // hiányzó angol menün dobott. A szerkezetet a bérlő alapnyelvén mérjük (`KANONIKUS`).
 

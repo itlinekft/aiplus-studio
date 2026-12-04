@@ -64,6 +64,7 @@ import {
 import { KEY_FIELD, freeKey, isValidKey, keySource } from '../blocks/item-key.ts';
 import { linkFormaHiba } from '../link/link-form.ts';
 import { locales } from '../../tenant/nyelvek.ts';
+import { mapLegacyTenantName } from '../blocks/tenant-names.ts';
 import { KAPCSOLAT_TIPUSOK, urlapHibak, urlapMezoi, type Urlap } from '../urlap/mezok.ts';
 
 /**
@@ -661,6 +662,8 @@ export function letrehozSzerkesztoTar(config: SzerkesztoTarConfig): SzerkesztoTa
       if (typeof tipus !== 'string' || tipus === '') {
         return hiba('rossz_argumentum', msg('blockTypeNotEmpty', 'A blokktípus nem üres szöveg kell legyen.'));
       }
+      // A write input is mapped before validation (`english-public-names` D4): an older skill text may say `berlo-…`.
+      tipus = mapLegacyTenantName(tipus);
       if (!lap.allow.includes(tipus)) {
         return hiba(
           'nem_engedett_blokktipus',

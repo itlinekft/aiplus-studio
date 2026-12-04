@@ -334,12 +334,12 @@ test('KEPIR-TAR a tár kepIr-je az érvénytelen képet (kitalált cím, üres a
 });
 
 test('KEPIR-BERLO design-import-complete 4.1: a bérlő-típus kép-mintája a Studio szerkesztő-tárában is slot, és oda ír', () => {
-  const lap = { ...LAP(), allow: ['berlo-illusztracio'], blocks: [{ id: 'abra', type: 'berlo-illusztracio', props: { cim: 'Ábra' } }] } as unknown as Parameters<typeof letrehozSzerkesztoTar>[0]['lap'];
+  const lap = { ...LAP(), allow: ['tenant-illusztracio'], blocks: [{ id: 'abra', type: 'tenant-illusztracio', props: { cim: 'Ábra' } }] } as unknown as Parameters<typeof letrehozSzerkesztoTar>[0]['lap'];
   const jo = { url: `/api/assets/${'a'.repeat(64)}.png`, szelesseg: 13, magassag: 7, alt: 'Ábra', forras: 'feltoltes' };
   const nelkule = letrehozSzerkesztoTar({ lap, mintaPropsok: {}, ment: async () => ({ ok: true }) });
   assert.deepEqual(nelkule.allapot().blokkok[0].kepek, []);
   assert.equal(nelkule.kepIr('abra', ['kep'], jo).ok, false);
-  const tar = letrehozSzerkesztoTar({ lap, mintaPropsok: {}, kepMintak: { 'berlo-illusztracio': ['kep'] }, ment: async () => ({ ok: true }) });
+  const tar = letrehozSzerkesztoTar({ lap, mintaPropsok: {}, kepMintak: { 'tenant-illusztracio': ['kep'] }, ment: async () => ({ ok: true }) });
   assert.deepEqual(tar.allapot().blokkok[0].kepek, [{ ut: 'kep', van: false }]);
   assert.ok(tar.kepIr('abra', ['kep'], jo).ok);
   assert.deepEqual(tar.allapot().blokkok[0].kepek, [{ ut: 'kep', van: true, url: jo.url, alt: 'Ábra' }]);

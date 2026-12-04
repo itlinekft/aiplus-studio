@@ -1,7 +1,7 @@
 /**
  * THE AI-SURFACE LANGUAGE — `studio-i18n-en` D6 (C12 rule 3, `aiplus-ux-language v1`).
  *
- * The site setting `aiSurfaceLanguage` (`berlo.json`, rendered by `berlo:init` into `src/tenant/nyelvek.ts`) chooses
+ * The site setting `aiSurfaceLanguage` (`berlo.json`, rendered by `tenant:init` into `src/tenant/nyelvek.ts`) chooses
  * the language of the Studio's model-facing text: tool descriptions, server instructions, `nextStep` sentences and
  * parameter descriptions. `hu` (the default), `en`, or `both` (Hungarian first, then English).
  *

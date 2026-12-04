@@ -78,14 +78,14 @@ test('KEPBERLO a bérlő-típus deklarált kép-mintája slotot ad (tömbben is)
   const lap: PageDocument = {
     path: 'proba',
     template: 'l1-landing',
-    allow: ['berlo-illusztracio'],
+    allow: ['tenant-illusztracio'],
     blocks: [
-      { id: 'abra', type: 'berlo-illusztracio', props: { cim: 'Hogyan dolgozunk' } },
-      { id: 'lepesek', type: 'berlo-lepesek', props: { items: [{ cim: 'Egy' }, { cim: 'Kettő' }] } },
+      { id: 'abra', type: 'tenant-illusztracio', props: { cim: 'Hogyan dolgozunk' } },
+      { id: 'lepesek', type: 'tenant-lepesek', props: { items: [{ cim: 'Egy' }, { cim: 'Kettő' }] } },
     ],
   } as unknown as PageDocument;
   assert.deepEqual(kepSlotok(lap).map((s) => s.ut), [], 'without the tenant patterns these types have no slot');
-  const mintak = { 'berlo-illusztracio': ['kep'], 'berlo-lepesek': ['items/*/kep'] };
+  const mintak = { 'tenant-illusztracio': ['kep'], 'tenant-lepesek': ['items/*/kep'] };
   assert.deepEqual(kepSlotok(lap, mintak).map((s) => s.ut), ['abra.kep', 'lepesek.items/0/kep', 'lepesek.items/1/kep']);
   const irt = irKepAtLapba(lap, 'lepesek.items/1/kep', KEP, mintak);
   assert.ok(irt.ok);

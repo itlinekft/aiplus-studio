@@ -135,17 +135,18 @@ export function checkSpawn(file, args) {
 }
 
 /**
- * Runs `file args` with no shell. Resolves `{code, signal, stdout, stderr}`; `input` (a string) goes on stdin.
+ * Runs `file args` with no shell. Resolves `{code, signal, stdout, stderr}`; `input` (a string) goes on stdin; `timeout`
+ * (ms) kills the child after that long (its `code` is then null).
  * A spawn error rejects with the error's code only.
  */
-export function run(file, args, { env, cwd, input, stdio } = {}) {
+export function run(file, args, { env, cwd, input, stdio, timeout } = {}) {
   try {
     checkSpawn(file, args);
   } catch (e) {
     return Promise.reject(e);
   }
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { shell: false, windowsHide: true, env, cwd, stdio: stdio ?? ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(file, args, { shell: false, windowsHide: true, env, cwd, stdio: stdio ?? ['pipe', 'pipe', 'pipe'], ...(timeout ? { timeout } : {}) });
     let stdout = '';
     let stderr = '';
     child.stdout?.setEncoding('utf8').on('data', (c) => (stdout += c));

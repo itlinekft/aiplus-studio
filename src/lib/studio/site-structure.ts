@@ -29,6 +29,7 @@ import { siteMap, type NodeRole } from '../site-map.ts';
 import { PUBLIC_CODE_ROUTES } from '../nav/public-code-routes.ts';
 import { eloLapok, kanonikus } from './elerhetoseg.ts';
 import { formatScheduleTimeNeutral } from '../pages/schedule-time.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 /** A referencia-Studio `LapAllapot`-ja: `draft` = nem látható (`publishAt: null`), `utemezett` = jövőbeli dátum. */
 export type LapAllapot = 'publikalt' | 'draft' | 'utemezett';
@@ -241,6 +242,16 @@ function idozites(publishAt: string): { scheduledFor: string; scheduledForLocal:
   return { scheduledFor: new Date(publishAt).toISOString(), scheduledForLocal: formatScheduleTimeNeutral(publishAt) };
 }
 
+/** A stored page document through the one parse helper (the legacy tenant names arrive mapped). */
+function olvasPage(bytes: Uint8Array, kulcs: string): PageDocument | null {
+  try {
+    return parsePageDocument(bytes);
+  } catch (err) {
+    console.warn(`[site-structure] WARNING: ${kulcs} nem olvasható: ${String(err)}`);
+    return null;
+  }
+}
+
 function olvasJson<T>(bytes: Uint8Array, kulcs: string): T | null {
   try {
     return JSON.parse(dec.decode(bytes)) as T;
@@ -306,7 +317,7 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
     const m = LAP_KULCS.exec(k);
     if (!m) continue;
     const raw = await store.read(k);
-    const doc = raw === null ? null : olvasJson<PageDocument>(raw.bytes, k);
+    const doc = raw === null ? null : olvasPage(raw.bytes, k);
     if (doc === null) continue;
     const ut = m[1].replaceAll('__', '/');
     const g = tarLapok.get(ut) ?? { docs: new Map(), draft: false };

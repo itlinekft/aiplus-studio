@@ -10,6 +10,7 @@ import type { ArticleDocument } from '../cms/article-document.ts';
 import { articleKey } from '../cms/article-read.ts';
 import { cikkAllapot, iroKontextus } from './iro-kontextus.ts';
 import { STUDIO_TOOLS } from './tool-katalogus.ts';
+import { studioMcpSources, studioToolSource } from './mcp-register/__fixtures__/source.ts';
 
 /**
  * SELFTEST — A BELÉPŐ KONTEXTUS AZ ÍRÓ VÁLASZOKON — `studio-native-articles` 5b.1.
@@ -182,10 +183,7 @@ test('⚠⚠ 5b.1 — MINDEN író tool válasza EGYETLEN sorosítási ponton me
    * hogy egyetlen hely sorosít. Ha egy ÚJ író tool a saját kezén adna vissza JSON-t, a
    * kontextus NÉMÁN maradna le róla — a hívás sikeres maradna.
    */
-  const route = readFileSync(
-    new URL('../../app/api/studio/[transport]/route.ts', import.meta.url),
-    'utf8',
-  );
+  const route = studioMcpSources();
 
   const irok = STUDIO_TOOLS.filter((t) => !t.readOnly).map((t) => t.name);
   assert.ok(irok.length > 0, 'nincs író tool — a mérésnek nincs tárgya');
@@ -196,14 +194,9 @@ test('⚠⚠ 5b.1 — MINDEN író tool válasza EGYETLEN sorosítási ponton me
    * sztring-literál legyen. Egy itt egyben kiírt hívás-név egy „számított nevű
    * regisztrációnak" látszana, és a kapu — helyesen — elbuktatná a láncot.
    */
-  const HIVAS = `server.register${'Tool('}`;
-
   for (const nev of irok) {
-    // A regisztráció és a következő regisztráció közti szakasz.
-    const kezdet = route.indexOf(`${HIVAS}\n      '${nev}'`);
-    assert.ok(kezdet > 0, `${nev}: nem találom a regisztrációját`);
-    const kovetkezo = route.indexOf(HIVAS, kezdet + 10);
-    const szakasz = route.slice(kezdet, kovetkezo === -1 ? route.length : kovetkezo);
+    // A regisztrációs hívás szövege (a hívás saját záró `);`-jéig).
+    const szakasz = studioToolSource(nev);
 
     assert.ok(szakasz.includes('iroValasz('), `${nev}: nem a közös sorosítón megy ki`);
     assert.ok(

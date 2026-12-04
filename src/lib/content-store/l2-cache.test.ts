@@ -317,3 +317,27 @@ test('L2-BAD-ENTRY: a head or list entry that is not one is dropped and the sour
   assert.deepEqual(await store.list('pages/'), ['pages/a.json']);
   assert.equal(entries.has('t:list:oid-7:pages/'), false, 'the bad list entry is not dropped from the cache');
 });
+
+test('invalidateHead during an in-flight head read: the older answer is returned but not kept', async () => {
+  let release: (() => void) | null = null;
+  let oid = 'oid-old';
+  let calls = 0;
+  const store: ContentStore = {
+    async head(): Promise<ContentVersion> {
+      calls += 1;
+      const answer = oid; // the answer is fixed when the request leaves, as a GitHub round trip would
+      if (calls === 1) await new Promise<void>((resolve) => (release = resolve));
+      return { oid: answer };
+    },
+    async read() { return null; },
+    async list() { return []; },
+    async commit() { return { oid }; },
+  };
+  const cached = createCachedStore(store, { l2: L2_OFF });
+  const inFlight = cached.store.head(); // starts before the push
+  oid = 'oid-new'; // the push lands
+  cached.invalidateHead(); // the webhook
+  release!();
+  assert.equal((await inFlight).oid, 'oid-old');
+  assert.equal((await cached.store.head()).oid, 'oid-new', 'the stale answer must not have been cached over the drop');
+});

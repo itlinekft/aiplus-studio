@@ -10,6 +10,12 @@ import type { ContentStore } from '../content-store/contract.ts';
 
 import { OLDAL_JAVITAS, OLDAL_KULCS, oldalHibai, type OldalAllapot } from './allapot.ts';
 import { CEG_KULCS, cegHibai, type CegAdat } from './ceg.ts';
+import {
+  ContentTokenRejectedError,
+  isTokenRejection,
+  noteTokenOk,
+  noteTokenRejected,
+} from '../content-store/token-state.ts';
 
 const TAG = '[oldal]';
 
@@ -26,7 +32,14 @@ export async function readOldal(store: ContentStore): Promise<OldalOlvasas> {
   let found;
   try {
     found = await store.read(OLDAL_KULCS);
+    noteTokenOk();
   } catch (err) {
+    // A lapsed content token is not an unfinished site: fail the read, so the last good render stays.
+    if (isTokenRejection(err)) {
+      noteTokenRejected();
+      console.error(`${TAG} content_token_rejected — a tartalom-token elutasítva; az utolsó jó oldal marad`);
+      throw new ContentTokenRejectedError();
+    }
     return vedett('olvashatatlan', `nem olvasható (${(err as Error).name})`);
   }
   if (found === null) return vedett('hianyzik', 'nincs a tárban');
@@ -49,7 +62,9 @@ export async function readCeg(store: ContentStore): Promise<CegAdat | null> {
   let found;
   try {
     found = await store.read(CEG_KULCS);
+    noteTokenOk();
   } catch (err) {
+    if (isTokenRejection(err)) noteTokenRejected();
     console.warn(`${TAG} WARNING ${CEG_KULCS} nem olvasható (${(err as Error).name}) — cégadat nélkül renderelünk`);
     return null;
   }

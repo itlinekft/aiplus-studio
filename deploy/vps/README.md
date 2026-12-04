@@ -1,0 +1,132 @@
+# The Studio on your own VPS — for the person's Claude
+
+This folder runs the AI+ Studio on one Linux server instead of Vercel (`openspec/changes/studio-vps-mode`). You, the
+person's Claude, carry the setup; the person does only the steps marked **person**. Speak to the person in their
+language; the commands below are exact.
+
+## What runs where
+
+| piece | on the server |
+|---|---|
+| public site | `aiplus-studio@public` (systemd), `127.0.0.1:48162`, env `/etc/aiplus-studio/public.env` |
+| Studio (editor, MCP) | `aiplus-studio@studio`, `127.0.0.1:48163`, env `/etc/aiplus-studio/studio.env` |
+| both behind | Nginx: the public name → public, the Studio name → Studio; TLS from certbot |
+| content | the person's **git content repo** on GitHub, as on Vercel (`STUDIO_CONTENT_BACKEND=git`) |
+| images | `/srv/aiplus-studio/data/assets` (`STUDIO_ASSET_DIR`; Vercel Blob is not used) |
+| code | `/srv/aiplus-studio/releases/<commit>/{public,studio}`; `current` and `previous` are symlinks |
+
+Both roles are built from the same commit, each with its own env (as Vercel builds Production and the `dev`
+preview separately). A deploy starts each new build beside the live one on `127.0.0.1:48164`, asks `/api/health`, and
+only then switches. A failed build or probe leaves the live site untouched.
+
+## Needs
+
+Ubuntu 24.04 or Debian 12 (any systemd Linux works), 2 vCPU, **4 GiB RAM** (or 2 GiB + 2 GiB swap: `next build` peaks
+there), 10 GiB disk, Node.js 24+, npm, git, curl, Nginx, sudo, openssl, certbot. Two DNS names (for example
+`example.com` and `studio.example.com`).
+
+Outbound **https** from the server to `claude.ai` and `identity.anthropic.com` (nothing else is new). The Studio fetches
+Claude's client metadata document from the first and a trusted issuer's signing keys from the second; a firewall or
+proxy that blocks them leaves the ordinary sign-in working and only turns off the one-click connection (see
+„Auto-connect” below).
+
+## Setup
+
+1. **Person:** rent the VPS, point both DNS names at it, and give you SSH access (their key, a sudo-capable user).
+2. You, over SSH: install what is missing. On Ubuntu/Debian: `sudo apt-get install -y git curl nginx sudo openssl
+   certbot python3-certbot-nginx`, and Node.js 24 from https://nodejs.org/en/download. Check `node -v` ≥ 24.
+3. You: clone the person's code repo (their copy of the Studio) anywhere, e.g. `git clone <code repo> ~/studio`.
+4. **Person** (the one root step; print it for them, do not run sudo on their behalf unless they say so):
+   `sudo sh ~/studio/deploy/vps/install.sh --public-name example.com --studio-name studio.example.com`
+   It prints a deploy key and what is left.
+5. **Person:** add that key to the code repo as a read-only deploy key (GitHub › repo › Settings › Deploy keys).
+6. You: fill `/etc/aiplus-studio/deploy.env` (`CODE_REMOTE=git@github.com:<owner>/<repo>.git`) and, in `public.env`
+   and `studio.env`, `STUDIO_CONTENT_REPO` and `STUDIO_CONTENT_GITHUB_TOKEN`. The **person** makes the two
+   fine-grained tokens on the content repo only: read-only for `public.env`, read-write for `studio.env`. Never print a
+   token back; edit the files with `sudo -u aiplus-studio`.
+7. **Person:** `sudo certbot --nginx -d example.com -d studio.example.com --redirect`.
+8. You: `sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh main`, then `… deploy.sh status`: both roles must say
+   health `200`, and `https://example.com/api/health/` must answer `{"ok":true}` (the site uses trailing slashes: without the slash it is a 308).
+   Then, on an empty content repo, write its first content from the live Studio release, with the Studio's own env
+   file (the token is read from it, never typed):
+   `sudo -u aiplus-studio sh -c 'cd /srv/aiplus-studio/current/studio && npm run studio:admin -- seed-content --env-file /etc/aiplus-studio/studio.env'`.
+   The seed holds the sample pages, the site state and the editing rule set (`szabalyok/`), so the editor plugin's first
+   article does not stop on a missing rule set. It refuses a repo that already has content.
+   **Person**, in their own SSH session (the password is typed at its silent prompt, never into a chat):
+   `sudo -u aiplus-studio sh -c 'cd /srv/aiplus-studio/current/studio && npm run studio:admin -- first-admin --env-file /etc/aiplus-studio/studio.env --email <e-mail> --name "<name>"'`.
+9. You: add the content repo's webhook (GitHub › content repo › Settings › Webhooks): URL
+   `https://example.com/api/cms/revalidate/`, content type JSON, push events, secret = `STUDIO_TAR_WEBHOOK_SECRET`
+   from `public.env`. Without it a Studio save reaches the public site within about 10 s anyway, the webhook makes it
+   immediate.
+10. Connect the person's Claude to the Studio: the connector URL is `https://studio.example.com/api/studio/mcp`.
+
+## The contact form's mail (optional)
+
+Until these three are set in `/etc/aiplus-studio/public.env`, a contact form tells the visitor the message was not sent:
+
+| setting | what it holds |
+|---|---|
+| `STUDIO_URLAP_RESEND_KEY` | a send-only API key of Resend (resend.com). A secret: the **person** pastes it into the file; never print it |
+| `STUDIO_URLAP_CIMZETT` | the e-mail address the enquiries arrive at |
+| `STUDIO_URLAP_FELADO` | the sender address, on a domain verified at Resend |
+
+Both addresses are bare (`info@example.com`, no name, no angle brackets), or the setting counts as missing. The
+visitor's message passes through Resend: name it in the site's privacy notice.
+
+The **person** edits the file (`sudo -u aiplus-studio nano /etc/aiplus-studio/public.env`), then restarts the public
+site: `sudo systemctl restart aiplus-studio@public`.
+
+## Auto-connect (Team and Enterprise Claude)
+
+On a Team or Enterprise Claude organisation the organisation's Owner can connect the Studio once, and its editors are
+then connected on first use, without a sign-in page. It runs inside the Studio and its content repo, so it works on
+this line exactly as on the hosted one; the person's Claude explains the steps to the Owner (the editor plugin's start
+skill).
+
+- **`STUDIO_PUBLIC_ORIGIN` must be set** in `studio.env`. `install.sh` sets it to `https://<studio name>` (step 4); do
+  not blank it. The Studio compares an assertion's audience with that pinned address, never with a request header, and
+  refuses auto-connect without it (the setup answers with the variable's name).
+- **The trusted issuer** is set by the Owner from Claude (Configuration › Auto-connect › Set up › „Claude-issued”, then
+  Connect, and a Studio admin approves). It is saved as `studio/auto-connect.json` in the content repo. Nothing is
+  configured on the server.
+- **The content repo must not trigger a site deploy.** Every token exchange records the assertion's use in
+  `editors.json`, so a team starting its day is a handful of commits to the content repo, each as a push. The
+  public site is not rebuilt for them: the content webhook of step 9 ignores `editors.json`, and the code repo
+  (the one `deploy.sh` fetches) is a different repo. Do not point any CI, deploy hook or Vercel project at the
+  **content** repo, or every sign-in would start a build.
+- **Check:** `https://<studio name>/.well-known/oauth-authorization-server` lists
+  `urn:ietf:params:oauth:grant-type:jwt-bearer` under `grant_types_supported`. If it does not, `STUDIO_PUBLIC_ORIGIN`
+  is blank or the request did not arrive on that name.
+- The container proof (`scripts/operator/vps-proof/`, step 8a) runs the grant against a stub issuer on this kit.
+
+## Every update
+
+The person's code repo merges a newer core tag (`git merge <tag>`, their own changes kept), pushes, and you run
+`sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh <tag or commit>`. A wrong release goes back with
+`deploy.sh rollback`. Only `current` and `previous` are kept. When the deploy prints `NOTE: … changed in this
+release; re-run install.sh`, the **person** re-runs step 4 (it keeps every env file). A re-run restarts both live
+roles once, so the site is down for a few seconds. Run one deploy at a time: two at once interleave `current` and
+`previous`.
+
+`SITE_ENV` belongs in the server's env files only. Never copy those files to a laptop: a local run that carries
+`SITE_ENV=production` would send IndexNow pings for the real host.
+
+## When it fails
+
+| symptom | look at |
+|---|---|
+| `BUILD FAILED` | the build output above it; memory: raise swap or `BUILD_HEAP_MB` in `deploy.env` |
+| `NEW BUILD NOT HEALTHY` | the probe log tail it prints; usually a missing or wrong value in the role's env file |
+| `/api/health` 503 | `journalctl -u aiplus-studio@public -n 50`: the content store did not resolve (the env); with `"code":"content_token_rejected"` the content token lapsed: renew it |
+| images missing | `STUDIO_ASSET_DIR` the same in both env files; the folder owned by `aiplus-studio` |
+| auto-connect refused with `keys` in the log | outbound https to `identity.anthropic.com` (firewall, proxy) |
+| auto-connect off in the metadata | `STUDIO_PUBLIC_ORIGIN` in `studio.env`; restart `aiplus-studio@studio` |
+
+## Measured
+
+Proven in a local container (`scripts/operator/vps-proof/`) and on a rented VPS (Hetzner cx23: 2 vCPU, 4 GB, no swap,
+Ubuntu 24.04; 2026-12-02, `docs/research/2026-12-01-vps-mode.md` §7): prerequisites 37 s, install 2 s, first deploy
+about 3 min, certbot 17 s, an update about 3 min, a broken build stopped in 99 s with the live site untouched, rollback
+5 s; the person's „Élesítés” in the Cowork side pane reached the public site in about 10 s (2026-12-03). Not
+measured yet: the GitHub deploy-key fetch and the expiry
+warning of a real fine-grained token. If the content token lapses, the public site keeps its last good render and `/api/health/` answers 503 `{"ok":false,"code":"content_token_rejected"}` from the first refused read on (per process, cleared by the next good read). Check that code when a push stops showing; renew the tokens before they expire.

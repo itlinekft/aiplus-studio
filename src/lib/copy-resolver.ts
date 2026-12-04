@@ -2,7 +2,7 @@
  * THE COPY RESOLVER — `studio-i18n-en` D2. One resolver for the Studio's person-facing and model-facing text: the UI,
  * the library and MCP read the same merged catalogue, so a tenant's override reads the same everywhere.
  *
- * - `studioMessages(lang)`: `messages/mag/<lang>.json` merged with `messages/berlo/<lang>.json`, the tenant winning
+ * - `studioMessages(lang)`: `messages/mag/<lang>.json` merged with `messages/tenant/<lang>.json`, the tenant winning
  *   (studio-packaging D3, the same merge next-intl gets in `src/i18n/katalogus/`).
  * - `resolveCopy(code, vars, lang)`: `use-intl/core`'s `createTranslator` over that merge, so every surface shares one
  *   ICU syntax.
@@ -16,7 +16,7 @@
  * ⚠ `mcp.*` and `studio.door.*` never show a key path (tasks 6.5, 7.1; the list is `copy-strict-prefixes.json`): the
  * model's instructions and tool text, and the door's warnings, the safety sentences among them. When it fails in `lang` (a broken tenant override), it falls back to the CORE entry of `lang`, then to the
  * core `hu`, never to the merged `hu` again and never to `[code]` while the core has the key. `check:studio-language`
- * (SL5, run by `check:berlo` too) refuses such an override before it ships.
+ * (SL5, run by `check:tenant` too) refuses such an override before it ships.
  *
  * ⚠ SERVER-ONLY. It bundles both catalogues and the ICU parser. No client component may import it, directly or
  * through a library module (`copy-resolver.test.ts` walks the `'use client'` files' imports). A module a client
@@ -29,8 +29,8 @@ import { createTranslator, type Locale } from 'use-intl/core';
 
 import magHu from '../../messages/mag/hu.json' with { type: 'json' };
 import magEn from '../../messages/mag/en.json' with { type: 'json' };
-import berloHu from '../../messages/berlo/hu.json' with { type: 'json' };
-import berloEn from '../../messages/berlo/en.json' with { type: 'json' };
+import berloHu from '../../messages/tenant/hu.json' with { type: 'json' };
+import berloEn from '../../messages/tenant/en.json' with { type: 'json' };
 import { egyesit } from '../i18n/egyesit.ts';
 import strictList from './copy-strict-prefixes.json' with { type: 'json' };
 
@@ -69,7 +69,7 @@ const cache = new Map<CopyLang, CopyMessages>();
 
 /**
  * The merged catalogue for `lang`. `tenant` replaces the tenant catalogue (a test injects one); without it the
- * tenant's own `messages/berlo/<lang>.json` is used, and the result is cached.
+ * tenant's own `messages/tenant/<lang>.json` is used, and the result is cached.
  */
 export function studioMessages(lang: CopyLang, tenant?: CopyMessages): CopyMessages {
   if (tenant !== undefined) return egyesit({ ...CORE[lang] }, { ...tenant });

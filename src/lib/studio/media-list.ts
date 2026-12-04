@@ -16,13 +16,15 @@ import { assetNevUrlbol, ASSET_NAME_RE, assetUrl } from '../content-store/asset-
 import type { AssetStore, ContentStore } from '../content-store/contract.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { utNormal } from '../pages/ut-or.ts';
-import { withAudit, type AuditContext } from './audit/index.ts';
+import { checkAlt, checkAltNames, noteGate, readGateLists, type GateWarning } from './article-gate.ts';
+import { withAudit, type AuditContext, type AuditNotes } from './audit/index.ts';
 import { requireCapability } from './authz.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { kepMezok } from './lap-kep.ts';
 import { valaszHibabol } from './lap-mentes.ts';
 import type { Subject } from './types.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 /** The record prefix in the content repo (design D3). */
 export const MEDIA_PREFIX = 'media/';
@@ -54,7 +56,7 @@ export type SiteImage = {
   readonly uses: readonly ImageUse[];
 };
 
-export type MediaRefusal = { readonly ok: false; readonly error: ApiHibaKod; readonly message: string };
+export type MediaRefusal = { readonly ok: false; readonly error: ApiHibaKod; readonly message: string; readonly nextStep?: string };
 
 const t = (key: string, vars: Record<string, string | number>, lang?: CopyLang) => resolveCopy(`mcp.media.${key}`, vars, lang);
 const refuse = (error: ApiHibaKod, message: string): MediaRefusal => ({ ok: false, error, message });
@@ -107,7 +109,7 @@ export async function listSiteImages(
     if (doc === null) continue;
     let page: PageDocument;
     try {
-      page = JSON.parse(dec.decode(doc.bytes)) as PageDocument;
+      page = parsePageDocument(doc.bytes);
       if (!Array.isArray(page.blocks)) throw new Error('no blocks');
     } catch {
       skipped += 1;
@@ -163,6 +165,10 @@ export type MediaDeps = {
   subject: Subject;
   audit: AuditContext;
   lang?: CopyLang;
+  /** The call's audit notes (`toolFutas`): the alt check's code goes there. */
+  notes?: AuditNotes;
+  /** Whether the site runs on its own line (the marker's fallback, `readGateLists`). Absent, `sajatVonalon()` decides. */
+  selfHosted?: boolean;
 };
 
 /** The asset name from a URL or a bare name; `null` when it is neither. */
@@ -178,7 +184,7 @@ export async function setImageAlt(
   f: MediaDeps,
   k: { image: string; alt: string },
 ): Promise<
-  | { ok: true; name: string; alt: string; changed: boolean; differingUses: ImageUse[]; message: string }
+  | { ok: true; name: string; alt: string; changed: boolean; differingUses: ImageUse[]; message: string; warnings?: readonly GateWarning[] }
   | MediaRefusal
 > {
   const lang = f.lang;
@@ -193,6 +199,18 @@ export async function setImageAlt(
 
   try {
     requireCapability(f.subject, 'content.write');
+    // `shared-studio-plugin` D4: the hook's alt check (a placeholder, a hidden character), here too. After the
+    // capability, so a caller without `content.write` gets the authorisation refusal first (merge review 4.6).
+    const altFault = checkAlt(alt, 'alt', lang);
+    if (altFault) {
+      noteGate(f.notes, [altFault.auditCode], true);
+      return { ok: false, error: altFault.refusal.error, message: altFault.refusal.message, nextStep: altFault.refusal.nextStep };
+    }
+    // an alt is public, so it gets the named-client check too (refused on a shared tenant, a warning on a
+    // per-tenant one), with the lists read once for this call.
+    const names = checkAltNames(await readGateLists(f.store, f.selfHosted), alt, 'alt', lang);
+    noteGate(f.notes, names.auditCodes, names.refusal !== null);
+    if (names.refusal) return { ok: false, error: names.refusal.error, message: names.refusal.message, nextStep: names.refusal.nextStep };
     const before = await readImageAlt(f.store, name);
     let changed = false;
     if (before !== alt) {
@@ -212,6 +230,7 @@ export async function setImageAlt(
       changed,
       differingUses,
       message: t(changed ? 'altSaved' : 'altUnchanged', { count: differingUses.length }, lang),
+      ...(names.warnings.length > 0 ? { warnings: names.warnings } : {}),
     };
   } catch (err) {
     // The save's own translation (design D3): a missing capability and a conflict become named

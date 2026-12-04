@@ -7,7 +7,7 @@ import { BLOCK_COMPONENTS, type BlockComponentProps } from './solutionBlocks';
  * A BÉRLŐ-SAJÁT BLOKKOK RENDERELŐ-TÁBLÁJA (`hosted-tenants` 5.4a, D22).
  *
  * A mag `BLOCK_COMPONENTS`-táblája a mag `BlockType`-jára szűkített — bérlő-típus nem fér bele.
- * A bérlő típusai (a deklaráció: `src/tenant/index.ts` `blokkTipusok`) ezért ebben a KÜLÖN
+ * A bérlő típusai (a deklaráció: `src/tenant/index.ts` `blockTypes`) ezért ebben a KÜLÖN
  * táblában állnak, és a renderelők a `blokkKomponens`-en át kérik a komponenst: előbb a mag
  * táblája, utána ez — és csak ha egyikben sincs, akkor dobnak.
  *
@@ -19,7 +19,7 @@ import { BLOCK_COMPONENTS, type BlockComponentProps } from './solutionBlocks';
 type AnyBlockComponent = ComponentType<BlockComponentProps<never>>;
 
 export const BERLO_BLOCK_COMPONENTS: Readonly<Record<string, AnyBlockComponent>> = {
-  'berlo-galeria': BerloGaleriaBlock,
+  'tenant-galeria': BerloGaleriaBlock,
 };
 
 /** A típus renderelője: a mag táblájából, különben a bérlőéből; ismeretlen típusra `undefined`. */

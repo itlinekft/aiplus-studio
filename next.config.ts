@@ -142,7 +142,12 @@ const nextConfig: NextConfig = {
   // file in `public/`); an App Router segment cannot be `[kulcs].txt`, so the name is rewritten. Main host only.
   async rewrites() {
     const kulcsFajl = { source: '/:kulcs([0-9a-f]{32}).txt', destination: '/api/indexnow/:kulcs' };
-    return [csakFoHoszt.length ? { ...kulcsFajl, missing: csakFoHoszt } : kulcsFajl];
+    // The v0.14 compatibility rewrite of the OLD tenant API home (`english-public-names` D5, task 3.3): an outside
+    // caller of `/api/berlo/<path>` (a webhook) keeps working against the renamed `src/app/api/tenant/<path>`. NO
+    // main-host condition (`missing`): an endpoint host is not the main host, and the proxy (`src/proxy.ts`) passes
+    // `/api/*` through untouched. Removed in v0.15 together with the other compatibility paths.
+    const regiTenantApi = { source: '/api/berlo/:path*', destination: '/api/tenant/:path*' };
+    return [regiTenantApi, csakFoHoszt.length ? { ...kulcsFajl, missing: csakFoHoszt } : kulcsFajl];
   },
 };
 

@@ -18,17 +18,17 @@
  * - `ERROR SL3 <key>: ICU arguments differ (hu: …, en: …)`  the two languages' messages take different arguments.
  * - `ERROR SL4 <key>: not a valid ICU message (<lang>)`  an unbalanced brace or a broken argument.
  * - `ERROR SL5 <key>: the tenant override does not format with the core key's variables (<lang>: <reason>)`  a tenant
- *   catalogue (`messages/berlo/<lang>.json`) overrides a model-facing `mcp.*` or door `studio.door.*` key with text
+ *   catalogue (`messages/tenant/<lang>.json`) overrides a model-facing `mcp.*` or door `studio.door.*` key with text
  *   that does not parse, uses a variable the core key does not pass, or is not a string. `copy-resolver.ts` falls
  *   back to the core text at run time; this makes the broken override fail the gate instead (task 6.5).
  * - `ERROR SL5 <ancestor>: the tenant override is not an object, …`  the tenant catalogue replaces a subtree that holds
  *   strict keys (`"studio": {"door": "x"}`) with a string, an array or null (task 7.1). The strict subtrees are one
  *   list with the resolver's: `src/lib/copy-strict-prefixes.json`.
  *
- * Parity is checked on the CORE catalogue only (`messages/mag`): a tenant's own keys (`messages/berlo`) never break
+ * Parity is checked on the CORE catalogue only (`messages/mag`): a tenant's own keys (`messages/tenant`) never break
  * it. In a tenant tree the scanned paths are the core's own, so the tenant's code is never counted.
  *
- * `--root <dir>` runs it on another tree (the tests). `--overrides` runs only SL5 (`check:berlo` runs it). Exit 0
+ * `--root <dir>` runs it on another tree (the tests). `--overrides` runs only SL5 (`check:tenant` runs it). Exit 0
  * green, 1 red.
  */
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -365,7 +365,7 @@ export function overrideErrors(core, tenant) {
 /** The tenant catalogues of a tree, `{ hu, en }`; a missing file is an empty catalogue. */
 function tenantCatalogues(root) {
   const read = (l) => {
-    const p = join(root, 'messages/berlo', `${l}.json`);
+    const p = join(root, 'messages/tenant', `${l}.json`);
     return existsSync(p) ? readJson(p) : {};
   };
   return { hu: read('hu'), en: read('en') };

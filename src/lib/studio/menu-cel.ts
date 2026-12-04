@@ -10,6 +10,7 @@ import type { PageDocument } from '../blocks/block-model.ts';
 import { documentKey, draftDocumentKey, publicPathOf } from '../blocks/document-key.ts';
 import { routing } from '../../i18n/routing.ts';
 import { elhelyezett, menuHelye } from './elerhetoseg.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 export type MenuCelLap = {
   /** A lap útja (`megoldasok/x`). */
@@ -42,7 +43,7 @@ export function feliratJavaslat(doc: PageDocument | null, lap: string, nyelv: st
 
 async function olvas(store: ContentStore, lap: string, l: string): Promise<PageDocument | null> {
   const raw = (await store.read(draftDocumentKey(lap, l))) ?? (await store.read(documentKey(lap, l)));
-  return raw === null ? null : (JSON.parse(dec.decode(raw.bytes)) as PageDocument);
+  return raw === null ? null : (parsePageDocument(raw.bytes));
 }
 
 export async function menuCelLap(store: ContentStore, lapParam: string): Promise<MenuCelLap | null> {

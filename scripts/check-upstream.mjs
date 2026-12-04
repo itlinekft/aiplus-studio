@@ -2,7 +2,7 @@
 /**
  * check:upstream — a mag érintetlensége a fogyasztó repóban (studio-packaging D6, hosted-tenants 2.4).
  *
- * Minden mag-tulajdonú fájl (a `tulajdon.json` `mag` + `magEgyeb`, a `kivetMag`, a `generaltFajlok` és a
+ * Minden mag-tulajdonú fájl (az `ownership.json` `core` + `coreOther`, a `coreExceptions`, a `generatedFiles` és a
  * `package.json` nélkül — PONTOSAN a `scripts/studio-core/kiemel.mjs` választása) bájtra egyezik az
  * utoljára beolvasztott studio-core-kiadással — a KIADÁS pillanatában (hosted-tenants D17): a mag a
  * referencia-bérlő repójában fejlődik, és minden www-kiadás előtt kiemelés → `vX.Y.Z` → merge. Ezért ez a kapu a
@@ -18,10 +18,10 @@
  * - `ERROR U2`         a `merge.ours.driver` nincs beállítva — a bérlő-utak egy merge-ben felülíródnának
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { globRe } from './env-leltar.mjs';
+import { ownership } from './setup/core-files.mjs';
 
 // A címke futáskor áll össze: a szögletes zárójelbe tett „név:érték” literál a Tailwind automatikus
 // forrás-felderítésének tetszőleges-tulajdonság osztálya, és szemét-szabályt tenne a bérlő CSS-ébe
@@ -58,11 +58,8 @@ if (!tag || !probal('rev-parse', '--verify', '-q', `${tag}^{commit}`)) {
 }
 
 // ── U1: a mag-fájlok, a kiemelés választásával ───────────────────────────────────────────
-const tulajdon = JSON.parse(readFileSync(join(ROOT, 'tulajdon.json'), 'utf8'));
-const magRe = [...tulajdon.mag, ...tulajdon.magEgyeb].map(globRe);
-const kivetRe = (tulajdon.kivetMag ?? []).map((k) => globRe(k.glob));
-const generalt = new Set(tulajdon.generaltFajlok ?? []);
-const magE = (f) => magRe.some((r) => r.test(f)) && !kivetRe.some((r) => r.test(f)) && !generalt.has(f) && f !== 'package.json';
+// The core rule is shared with check:core-edits and the update walk (selfhost-update-path D2).
+const magE = ownership(ROOT).isCore;
 
 const helyi = git('ls-files').split('\n').filter((f) => f && magE(f));
 const kiadas = new Map(

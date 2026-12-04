@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "megszolitas": "te",
+  "hangnem": [
+    "Konkrétumot írj jelző helyett: mit csinálsz, kinek, mennyi idő alatt — nem azt, hogy „kiváló\" vagy „professzionális\".",
+    "Egy bekezdés egy gondolat; rövid mondatok, a lényeg elöl.",
+    "Számot csak akkor írj, ha van forrása; becslést ne tüntess fel ténynek.",
+    "Az olvasó problémájából indulj, ne a cég bemutatásából.",
+    "Ne ígérj olyat, amit a cég nem vállalt írásban (határidő, ár, garancia)."
+  ],
+  "kepStilus": "Egyszerű, sötét, márka nélküli alap; egy visszafogott akcentusszín. Valódi tárgyak és helyzetek, nem stock-fotó-hangulat; szöveg a képen nincs.",
+  "forras": { "keszlet": "alap", "verzio": 1 }
+}

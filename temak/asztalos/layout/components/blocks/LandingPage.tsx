@@ -16,7 +16,7 @@ import { blokkKomponens } from './berloBlocks';
  * nincs — a szakaszok a saját szalagjukat maguk festik (a terv szerint).
  *
  * ⚠ A `planLanding` azért nem hívódik, mert a felület-térképe csak a mag tíz típusát ismeri, és
- * egy bérlő-saját blokkra (`berlo-galeria`) dobna. A hero-szabályát viszont a téma is tartja,
+ * egy bérlő-saját blokkra (`tenant-galeria`) dobna. A hero-szabályát viszont a téma is tartja,
  * ugyanazzal a hangos hibával: a hero az első blokk, és egyszer áll a lapon (az LCP-elem nem
  * kerülhet görgetés mögé).
  */

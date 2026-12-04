@@ -135,6 +135,8 @@ export type LapSzerkesztoProps = {
   lapAllapot?: LapAllapot;
   /** `scheduled-publish`: the go-live time (UTC) when the page is `utemezett`. */
   utemezettIdo?: string | null;
+  /** Claude's planned time (UTC), for the schedule dialog. */
+  idopontAjanlat?: string | null;
   /** Mely nyelveken van mentett, nem közzétett draft. */
   draftNyelvek?: readonly string[];
   /** Honnan jött a `lap`: a draftból vagy a publikáltból (`resolvePage`). */
@@ -186,6 +188,7 @@ export default function LapSzerkeszto({
   nyilvanosUrl = elonezetUrl,
   lapAllapot = 'el',
   utemezettIdo = null,
+  idopontAjanlat = null,
   draftNyelvek = [],
   forras = 'published',
   panel,
@@ -687,6 +690,15 @@ export default function LapSzerkeszto({
           blokkSzam={allapot.blokkok.length}
           verzio={allapot.verzio}
           elonezetUrl={nyilvanosUrl}
+          seoNyitva={nezet === 'seo'}
+          valtNezet={(n) => {
+            setNezet(n);
+            // the address keeps the view, so a reload (or Claude's link) lands on the same one, still `mod=agent`
+            const u = new URL(window.location.href);
+            if (n === 'seo') u.searchParams.set('tab', 'seo');
+            else u.searchParams.delete('tab');
+            window.history.replaceState(window.history.state, '', u.toString());
+          }}
         />
       ) : null}
       {/*
@@ -909,10 +921,12 @@ export default function LapSzerkeszto({
       </div>
       </div>
 
-      <div hidden={!panel && nezet !== 'elonezet'}>
+      {/* `studio-ai-guide` 9.1: the agent view has two views of the page, the preview and its SEO fields; the pane
+          stays in the agent view (`agent-view-person-steps`), so the SEO fields never need the full Studio there. */}
+      <div hidden={panel ? nezet === 'seo' : nezet !== 'elonezet'}>
         <Elonezet url={elonezetUrl} uzenetek={hatarUzenetek(hatar, (kod, count) => (t as unknown as (k: string, v: { count: number }) => string)(`studio.preview.limit.${kod}`, { count: count ?? 0 }))} agent={panel} tar={tar} mentett={lap} />
       </div>
-      <div hidden={panel || nezet !== 'seo'}>
+      <div hidden={nezet !== 'seo'} data-lap-seo={panel ? 'agent' : 'teljes'}>
         <LapSeoSzerkeszto tar={tar} tartalekCim={typeof lap.header?.title === 'string' ? lap.header.title : undefined} />
       </div>
       </div>
@@ -934,6 +948,7 @@ export default function LapSzerkeszto({
         elvet={async () => resolveOpenPage(await elvetDraftAction(lap.path, currentAnchor()), true, false)}
         lathatova={async (idopont) => resolveOpenPage(await lathatovaAction(lap.path, locale, idopont), false)}
         utemezettIdo={utemezettIdo}
+        idopontAjanlat={idopontAjanlat}
         visszavon={async () => resolveOpenPage(await (visszavon ?? (() => visszavonAction(lap.path, locale)))())}
         /* ⚠ UGYANAZ a server action, amit az ajtó is hív — egy végrehajtó, két felület (6.3). */
         archival={(tervAzonosito) => destruktivAjtonAction('archivalas', lap.path, tervAzonosito)}
@@ -1282,6 +1297,8 @@ function AgentFelsoSav({
   blokkSzam,
   verzio,
   elonezetUrl,
+  seoNyitva,
+  valtNezet,
 }: {
   lap: string;
   locale: Locale;
@@ -1291,6 +1308,9 @@ function AgentFelsoSav({
   verzio: string;
   /** A nyilvános lap — a „Teljes nézet" ezt nyitja a böngészőben. */
   elonezetUrl: string;
+  /** `studio-ai-guide` 9.1: the SEO fields are shown instead of the preview. */
+  seoNyitva: boolean;
+  valtNezet: (n: 'elonezet' | 'seo') => void;
 }) {
   const [nyitva, setNyitva] = useState(false);
   const t = useTranslations();
@@ -1328,6 +1348,16 @@ function AgentFelsoSav({
             onClick={() => window.dispatchEvent(new Event(ELONEZET_FRISSITES))}
           >
             {t('studio.editor.refreshPreview')}
+          </button>
+          {/* `studio-ai-guide` 9.1: the SEO fields in the pane itself, without leaving the agent view */}
+          <button
+            type="button"
+            className="rounded border border-neutral-600 px-1.5 text-neutral-200 hover:bg-neutral-800"
+            aria-pressed={seoNyitva}
+            data-agent-seo-valto={seoNyitva ? 'elonezet' : 'seo'}
+            onClick={() => valtNezet(seoNyitva ? 'elonezet' : 'seo')}
+          >
+            {seoNyitva ? t('studio.tabs.elonezet') : t('studio.tabs.seo')}
           </button>
           {/* ⚠ Tulajdonosi döntés 2026-09-25: a Teljes nézet a LAPOT nyitja a böngészőben (menüvel,
               ahogy a látogató látja), NEM a Studio teljes módját — Coworkön belül csak agent-nézet. */}

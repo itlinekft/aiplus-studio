@@ -39,6 +39,11 @@ test('a szerkesztő-tár, a draft és a tartalom-gyökéren kívüli fájl nem f
   );
 });
 
+test('studio-auto-connect D4: a push that touches only the auto-connect setting refreshes nothing', () => {
+  assert.deepEqual(pushUtak(push({ modified: ['content/studio/auto-connect.json'] })), { minden: false, utak: [] });
+  assert.deepEqual(pushUtak(push({ modified: ['content/studio/auto-connect.json', 'content/pages/a.hu.json'] })), { minden: true });
+});
+
 test('article-lifecycle D3: a cikk-draft és a cikk-archívum NEM ad teljes frissítést; az archiválás az élő úton frissít', () => {
   // ⚠ Nélküle minden cikk-mentés `minden: true`-t adna — a teljes oldal-cache minden gépelésre.
   assert.deepEqual(pushUtak(push({ modified: ['content/articles-draft/x.json'] })), { minden: false, utak: [] });

@@ -1,0 +1,35 @@
+# AI+ Studio on a VPS (studio-vps-mode D4). One template, two instances:
+#   aiplus-studio@public  the public site   (/etc/aiplus-studio/public.env, PORT 48162)
+#   aiplus-studio@studio  the Studio editor (/etc/aiplus-studio/studio.env, PORT 48163)
+# Installed by install.sh; deploy.sh swaps /srv/aiplus-studio/current and restarts both.
+[Unit]
+Description=AI+ Studio (%i)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/srv/aiplus-studio/current/%i
+
+[Service]
+Type=simple
+User=aiplus-studio
+Group=aiplus-studio
+WorkingDirectory=/srv/aiplus-studio/current/%i
+EnvironmentFile=/etc/aiplus-studio/%i.env
+# `-H localhost`, never `-H 127.0.0.1`: Next 16's router takes its own origin from -H, its middleware always from
+# `localhost`; with an IP they differ, every middleware rewrite (the default locale's `/` → `/hu`) is treated as an
+# external URL and proxied to itself — a redirect loop over HTTP, a 500 (EPROTO) behind X-Forwarded-Proto: https
+# (measured in the proof, 2026-12-01). `ipv4first` makes `localhost` bind 127.0.0.1, where Nginx points.
+# An env file that sets NODE_OPTIONS must keep --dns-result-order=ipv4first in it.
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--dns-result-order=ipv4first
+ExecStart=/usr/bin/env node node_modules/next/dist/bin/next start -H localhost -p ${PORT}
+Restart=on-failure
+RestartSec=5
+# Next exits 143 on SIGTERM; a stop or restart is not a failure.
+SuccessExitStatus=143
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/aiplus-studio
+
+[Install]
+WantedBy=multi-user.target

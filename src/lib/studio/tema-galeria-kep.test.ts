@@ -16,7 +16,7 @@ import { irKepAtLapba, kepSlotok } from './lap-kep.ts';
 // Loaded at runtime: the theme's own imports resolve only inside a tenant repo, so the typecheck must not follow it.
 const TEMA_UT = '../../../temak/asztalos/tenant/tema.ts';
 const { tema } = (await import(TEMA_UT)) as {
-  tema: { kepMintak: Record<string, readonly string[]>; blokkTipusok: Parameters<typeof ellenorizKepMintakat>[1] };
+  tema: { kepMintak: Record<string, readonly string[]>; blockTypes: Parameters<typeof ellenorizKepMintakat>[1] };
 };
 
 const galeriaLap = (): PageDocument =>
@@ -24,7 +24,7 @@ const galeriaLap = (): PageDocument =>
     blocks: [
       {
         id: 'galeria',
-        type: 'berlo-galeria',
+        type: 'tenant-galeria',
         props: {
           title: 'Munkáink',
           items: [
@@ -45,7 +45,7 @@ const kep: TartalomKep = {
 } as TartalomKep;
 
 test('TG1: the theme declaration passes the core checker', () => {
-  assert.deepEqual(ellenorizKepMintakat(tema.kepMintak, tema.blokkTipusok), { 'berlo-galeria': ['items/*/kep'] });
+  assert.deepEqual(ellenorizKepMintakat(tema.kepMintak, tema.blockTypes), { 'tenant-galeria': ['items/*/kep'] });
 });
 
 test('TG2: every tile is a slot, even before any tile has a kep', () => {

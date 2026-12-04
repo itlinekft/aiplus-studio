@@ -6,7 +6,7 @@ import { BLOCK_COMPONENTS, type BlockComponentProps } from './solutionBlocks';
  * THE TENANT'S OWN BLOCKS' RENDERER TABLE (`hosted-tenants` 5.4a, D22; `tema-karcsu` D8).
  *
  * The core's `BLOCK_COMPONENTS` is narrowed to the core `BlockType`; a tenant type does not fit it. A tenant's types
- * (declared in `src/tenant/tema.ts` `blokkTipusok`) stand in this separate table, and every page renderer asks
+ * (declared in `src/tenant/tema.ts` `blockTypes`) stand in this separate table, and every page renderer asks
  * `blokkKomponens`: the core table first, then this one. The preset brings no tenant block, so the table is empty; a
  * theme (a catalogue theme or the lean theme run's block kit) fills it together with the declaration.
  */

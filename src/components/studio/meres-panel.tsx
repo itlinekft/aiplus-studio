@@ -34,7 +34,9 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
   const t = useTranslations();
   const FAILED = t('studio.measurement.failed');
   const show = (v: string | null) => (v === null ? '–' : v === 'true' ? t('studio.measurement.yes') : v === 'false' ? t('studio.measurement.no') : v);
-  const row = data.rows[0]!;
+  // by id, not by position: the registry also lists the newsletter (`studio-newsletter` D4)
+  const row = data.rows.find((r) => r.module === 'ga4')!;
+  const newsletter = data.rows.find((r) => r.module === 'newsletter');
   const field = row.fields[0];
   const [on, setOn] = useState(row.on);
   const [measurementId, setMeasurementId] = useState(field?.value ?? '');
@@ -92,6 +94,18 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
         </p>
       ) : null}
       <p className="mt-1 text-[11px] text-neutral-500">{t('studio.measurement.webAnalytics', { state: data.vercelWebAnalytics ? 'on' : 'off' })}</p>
+      {newsletter ? (
+        // read-only: the person's Claude sets the newsletter through set_integration (`studio-newsletter` D4)
+        <p className="mt-2 text-xs text-neutral-300" data-newsletter-row data-newsletter-on={newsletter.on ? 'yes' : 'no'}>
+          {t('studio.measurement.newsletterRow')}:{' '}
+          {!newsletter.on
+            ? t('studio.measurement.newsletterOff')
+            : newsletter.missing && newsletter.missing.length > 0
+              ? t('studio.measurement.newsletterMissing', { missing: newsletter.missing.join(', ') })
+              : t('studio.measurement.newsletterReady')}{' '}
+          <span className="text-neutral-500">{t('studio.measurement.newsletterHow')}</span>
+        </p>
+      ) : null}
       {canPublish ? (
         <div className="mt-3 space-y-2">
           <label className="flex items-center gap-2 text-xs text-neutral-300">

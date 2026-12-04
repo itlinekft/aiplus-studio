@@ -1,6 +1,6 @@
 ---
 name: studio-setup
-description: Set up this AI+ Studio site on the person's own GitHub and Vercel accounts, step by step, with a check after each step and resume. Use when the person opened a fresh clone of the public Studio repository and asks to set it up or install it („telepítsd”, „állítsd be az oldalamat”), asks to renew a content token or rotate a secret of a site this walk set up, or asks to take that site down („szüntesd meg az oldalt”).
+description: Set up this AI+ Studio site on the person's own GitHub and Vercel accounts, step by step, with a check after each step and resume. Use when the person opened a fresh clone of the public Studio repository and asks to set it up or install it („telepítsd”, „állítsd be az oldalamat”), asks to renew a content token or rotate a secret of a site this walk set up, asks to set up the contact form's mail („állítsuk be az űrlap levélküldését”), or asks to take that site down („szüntesd meg az oldalt”).
 ---
 
 # Setting up your own AI+ Studio site
@@ -101,6 +101,23 @@ alone.
    says `setup.walkComplete`.
 3. When it warns `setup.tokenExpirySoon`, the content tokens are due: go to the renew path below first.
 
+## Own server (VPS) instead of Vercel
+
+Before step 1, say `setup.ownServerOption` and ask which way the person wants. **Vercel** is the walk below. **Own
+server** is a different path: the walk's scripts do not run it. Read `deploy/vps/README.md` and carry it, as its
+first lines say: the person rents or already has the server, points two DNS names at it and gives you SSH access;
+the one root step (`install.sh`), the deploy key on the code repository and the two content tokens stay the person's
+(rules 1–3 hold here too: no secret is printed, read or pasted into the chat). Content stays in the person's git
+content repository, and the images stay on the server's disk. Do not mix the two paths in one site. The
+"Taking the site down" section below is for the Vercel path only.
+
+**The content repository never starts a deploy, on either path.** Every sign-in through Claude's auto-connect on a Team
+or Enterprise organisation records its use in `editors.json` in the content repository, so a team starting its day is a
+handful of commits there, each a push. The public site is not rebuilt for them (the content webhook ignores that
+file). So connect no Vercel project, CI job or deploy hook to the **content** repository: only the code repository
+builds the site. Auto-connect also needs the Studio's public address pinned: on the server path `install.sh` sets
+`STUDIO_PUBLIC_ORIGIN`, on Vercel the walk relies on the project's own domains.
+
 ## The steps, in order
 
 1. **`prereq`.** Say `setup.paidClaudePlan`. Ask whether the site is for a business, and whether anyone is paid to
@@ -119,15 +136,17 @@ alone.
    policy (which blocks the `npm` and `npx` shims) does not stop it, and it says whether the sign-in finished: an
    expired code ends with `setup.vercelLoginNotFinished`, and the person runs it again. Then the
    person imports the site repository on vercel.com. If the Vercel GitHub app sees only selected repositories, they
-   add this one on GitHub's app settings page first. Ask the project's name as Vercel shows it. When the project
+   add this one on GitHub's app settings page first. During the import Vercel may show a two-factor sign-in page (measured
+   2026-12-04): „Remind Me in 1 Day” goes past it, and setting it up is the person's choice. Ask the project's name as Vercel shows it. When the project
    belongs to a team rather than a personal account, ask for the Team ID: Vercel shows it on the team's Settings page,
    under General (the team's name or URL slug is not the ID). Ask where most visitors are and pick the nearest Vercel region (`fra1`, Frankfurt, for
    Hungary). Say `setup.protectionNotice` and wait for a yes. The person adds a Blob store to the project on its
    Storage tab: Public access (Vercel's form offers Private first; the Studio's images are served from public URLs), in
-   the project's region (the form's default is `iad1`), with the store's environment row on, since the Studio needs
-   `BLOB_READ_WRITE_TOKEN`. Flags: `--project <name> [--team <id>] --region <id> --protection-off yes`.
+   the project's region (the form's default is `iad1`), a name of at most 32 characters, and the form's „Add a
+   read-write token env var to this connection” switch turned ON (it is OFF by default, measured 2026-12-01), since
+   the Studio needs `BLOB_READ_WRITE_TOKEN`. Flags: `--project <name> [--team <id>] --region <id> --protection-off yes`.
 6. **`site`.** Ask the name shown on the site, the legal name, the contact e-mail, the phone and the tax number
-   (either may be `none`), and the first admin's name and e-mail. For a Hungarian name, propose its article and
+   (ask the tax number only when the person said at `prereq` that the site is for a business, otherwise `none`; the phone may be `none` too), and the first admin's name and e-mail. For a Hungarian name, propose its article and
    suffixed forms (`a`/`az`, „-ról/-ről”, „-on/-en/-ön/-n”) and let the person correct them. Flags:
    `--display-name --legal-name --contact-email --phone --tax-number --admin-name --admin-email`; when needed
    `--nevelo a|az --nev-rol <form> --nev-on <form>`, `--domain <own domain>`, `--locales hu,en`,
@@ -136,7 +155,9 @@ alone.
    access to its contents, one with read and write, each for one year (or their organisation's limit). Say
    `setup.tokensHowTo` with `{repo}` = the content repository's name. They paste each
    straight into Vercel's environment form as `STUDIO_CONTENT_GITHUB_TOKEN`: the read token on Production, the write
-   token on Preview for the branch `dev`. Say `setup.sensitiveBox`, then `setup.clipboardClear`. When a token's
+   token on Preview for the branch `dev`. Vercel's form has a Type radio (Secret / Config, pick Secret; it is the old
+   Sensitive checkbox), an Environments dropdown with a Preview Branches submenu, and asks „Discard Changes?” on Escape
+   (measured 2026-12-01). Say `setup.sensitiveBox`, then `setup.clipboardClear`. When a token's
    lifetime is not one year, pass its expiry: `--token-expiry YYYY-MM-DD`.
 8. **`seed`.** No question. The first content goes into the content repository. It comes before `env`: the `dev`
    deployment `env` rebuilds runs the Studio and renders the real pages, so it needs that content.
@@ -146,7 +167,7 @@ alone.
     and sign in. You never see the link. If it expired or opened in the wrong browser, run the step again: a new link
     replaces the old one.
 11. **`connect`.** In Claude: Customize › Connectors › Add custom connector, with the Studio's address followed by
-    `/api/studio/mcp/` (the address is the one the `vercel` step's pass line names, `setup.vercelOk`), „Use your own OAuth
+    `/api/studio/mcp/` (the address is the one the `vercel` step's pass line names, `setup.vercelOk`), „Your own OAuth
     client”, client id `aiplus-studio-claude`. Connecting opens the person's default browser: first claude.ai's
     sign-in, then the Studio's. On a Team or Enterprise plan a member may not be allowed to add a custom connector:
     then the organisation's owner adds it under Organization settings › Connectors, and the member connects on their own
@@ -158,15 +179,41 @@ alone.
     on 2026-11-21), so go on. The UI labels were last checked on 2026-11-30 and may show in the person's own language.
 12. **`golive`.** In the Studio: the company details (an e-mail at least), the area, the description and the
     services, the first page, then every finding the go-live check lists, the sample text of the seed pages and the
-    menu included, and the go-live itself. Run the check when the person says it is live.
+    menu included, and the go-live itself.
+    **Say plainly that Claude cannot write a page's text fields yet:** no connector tool does (checked 2026-12-03; it is
+    on the backlog), so the person types the seed pages' sample text in the Studio's page editor themselves (the seed's `/mcp` page, the connector page for AI agents, has 25 sample fields: the person rewrites it, or hides or archives it on its page in the Studio if the site needs no such page; hidden, it answers 404 and leaves the sitemap and `llms.txt`), while Claude
+    does the company details, the menu, new pages and the rest of its tools. Run the check when the person says it is live. Each finding names the page
+    and the field; say where to edit it: `seo.title` and `seo.description` are on the page's SEO tab (Pages, the page,
+    SEO), the rest in the page editor, and the company fields on the Company details tab. The e-mail and phone given
+    at `site` are already in the company details (the `seed` step writes them); the tax number is asked only for a
+    company or business. **The menu may stay empty** on a one-page site: the header's Contact button comes from the
+    site's frame, and a menu entry to Contact would show it twice (the go-live advice `contact_twice_in_menu`); only a
+    sample entry („MINTA:”) in the menu blocks, so delete it.
 
 At the end, say `setup.vercelSignOut`, and that the article frame (`src/tenant/cikk-keret.ts`) can be edited later if
 the person wants one.
 
+## The contact form's mail (optional)
+
+Offer it after `golive`, and whenever the person asks or `resume` or `golive` says `setup.formMailMissing` (a page
+carries a form and Production lacks some of the three settings). It has no script step, and the person may skip it.
+
+1. Say `setup.formMail`: it names `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT` and `STUDIO_URLAP_FELADO`. If the
+   person skips it, say no more; the note comes back at the next `resume` once the site has a form.
+2. Otherwise say `setup.formMailHowTo`. The Resend account, the domain's DNS records, the key and Vercel's form are the
+   person's (rules 1–3): never ask for the key. The button labels were not checked in a walk.
+3. After the redeploy, run `check-step.mjs golive --check`: `setup.formMailMissing` should no longer show. No note is
+   not proof: the note reads names only, and stays silent too when the Vercel or GitHub read fails (a signed-out Vercel
+   CLI, for one). The person sends one test message through their own form and looks for it in the mailbox.
+
+On your own server the same three go into `public.env` (`deploy/vps/README.md`).
+
 ## Renewing and rotating
 
-- **A content token** (`setup.tokenExpirySoon`, or a token revoked): the person makes a new token and edits that row
-  in Vercel's form, Sensitive ticked, then `check-step.mjs renew-token --target production|preview`. The walk
+- **A content token** (`setup.tokenExpirySoon`, or a token revoked): the person makes a new token, removes that row and
+  adds it again on Vercel's Add form, Type set to Secret and
+  the Environments chosen again (read: Production; write: Preview, branch `dev`), because what is typed into the Edit
+  form shows in plain text; then `check-step.mjs renew-token --target production|preview`. The walk
   redeploys that branch and checks the token; when it passes, the person revokes the old token on GitHub.
 - **A generated secret:** `check-step.mjs rotate --secret session|oauth|webhook`. Say what it does first: `session`
   signs every editor out, `oauth` makes the Claude connector reconnect, `webhook` is changed on the site and on the

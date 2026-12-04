@@ -96,9 +96,8 @@ böngésződet. A sima csevegés sem, mert nincs parancssora.
 
 A Claude a Studióval a connectorán át dolgozik, ezt a beállítás `connect` lépése veszi fel (Customize › Connectors ›
 Add custom connector). A szerkesztéshez ez magában elég, így mértük 2026-11-21-én. A Studio szerkesztő-bővítménye
-(`aiplus-studio`) még nincs a nyilvános [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
-marketplace-en. A `connect` lépés minden futáskor megnézi, és ha már ott van, szól. Felvenni így
-lehet majd:
+(`aiplus-studio`) elérhető a nyilvános [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
+marketplace-en. A `connect` lépés minden futáskor megnézi, és megmondja, ott van-e. Így veheted fel:
 
 - Claude Desktopban: Customize › Plugins › Add › Add marketplace, ide írd: `itlinekft/aiplus-plugins`, aztán a
   bővítménynél Add;
@@ -106,13 +105,27 @@ lehet majd:
 
 A menük nevét 2026-11-30-án néztük meg. A Claude a saját nyelveden is mutathatja őket.
 
+### A kapcsolati űrlap levélküldése
+
+Az űrlap csak akkor küld levelet, ha az alábbi három beállítás megvan. Amíg bármelyik hiányzik, a kitöltő azt olvassa,
+hogy az üzenet nem ment el. Ehhez [Resend](https://resend.com)-fiók és ott hitelesített saját domain kell. A kitöltő
+üzenete a Resenden keresztül megy, ezt az adatkezelési tájékoztatódban is nevezd meg.
+
+- `STUDIO_URLAP_RESEND_KEY`: a Resend csak küldésre jogosító kulcsa (titok);
+- `STUDIO_URLAP_CIMZETT`: ahová az érdeklődések érkeznek;
+- `STUDIO_URLAP_FELADO`: a feladó címe a hitelesített domainen.
+
+A két címet magában írd be, név nélkül. Vercelen a projekt Production környezeti változói közé kerülnek, és új telepítés után élnek. Claude végigvezet rajta, ha
+megkéred: „állítsuk be az űrlap levélküldését”. A lépés kihagyható. Saját szerveren a
+[deploy/vps/README.md](deploy/vps/README.md) írja le.
+
 ### Cégnek, több szerkesztővel
 
 Team vagy Enterprise csomagon a szervezet tulajdonosa egyszer veszi fel a Studio connectorát mindenkinek
 (Organization settings › Connectors › Add › Custom › Web, ugyanazzal a címmel és OAuth-klienssel, mint a `connect`
 lépésben; a menük nevét 2026-11-30-án néztük meg). A tagok a saját Customize › Connectors oldalukon csatlakoznak, a saját Studio-belépésükkel, a további
-szerkesztőket pedig a Studióban hívod meg. Ha a bővítmény megjelenik, a Claude Code felügyelt beállításai
-(`extraKnownMarketplaces`, `enabledPlugins`) mindenkinek felveszik a marketplace-t és a bővítményt
+szerkesztőket pedig a Studióban hívod meg. A Claude Code felügyelt beállításaival
+(`extraKnownMarketplaces`, `enabledPlugins`) a marketplace és a bővítmény mindenkinek felvehető
 ([leírás](https://code.claude.com/docs/en/plugins/org)).
 
 ## Set up your own site with Claude
@@ -201,9 +214,8 @@ either: it has no shell.
 
 Claude works with the Studio through its connector, which the setup's `connect` step adds (Customize › Connectors ›
 Add custom connector). That alone is enough for editing; we measured it on 2026-11-21. The Studio's editor plugin
-(`aiplus-studio`) is not in the public [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
-marketplace yet. The `connect` step looks each time it runs, and says so once it is there. You will add it
-like this:
+(`aiplus-studio`) is in the public [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
+marketplace. The `connect` step looks each time it runs, and says whether it is there. Add it like this:
 
 - in Claude Desktop: Customize › Plugins › Add › Add marketplace, enter `itlinekft/aiplus-plugins`, then Add on the
   plugin;
@@ -211,13 +223,27 @@ like this:
 
 The menu labels were last checked on 2026-11-30; Claude may show them in your own language.
 
+### The contact form's mail
+
+The form sends mail only when these three settings are made. While any of them is missing, the visitor reads that the
+message was not sent. It needs a [Resend](https://resend.com) account and a domain of your own verified there. The
+visitor's message passes through Resend, so name it in your privacy notice.
+
+- `STUDIO_URLAP_RESEND_KEY`: a send-only Resend key (a secret);
+- `STUDIO_URLAP_CIMZETT`: where the enquiries arrive;
+- `STUDIO_URLAP_FELADO`: the sender address on the verified domain.
+
+Write both addresses bare, without a name. On Vercel they go into the project's Production environment variables and take effect with a new deployment. Claude walks
+you through it when you ask: "set up the contact form's mail". The step can be skipped. On your own server see
+[deploy/vps/README.md](deploy/vps/README.md).
+
 ### For a company with several editors
 
 On a Team or Enterprise plan the organisation's owner adds the Studio connector once for everyone (Organization
 settings › Connectors › Add › Custom › Web, with the same address and OAuth client as in the `connect` step; labels
 last checked on 2026-11-30). Members
 connect on their own Customize › Connectors page with their own Studio sign-in, and you invite more editors in the
-Studio. Once the plugin is out, Claude Code's managed settings (`extraKnownMarketplaces`, `enabledPlugins`) add the
+Studio. Claude Code's managed settings (`extraKnownMarketplaces`, `enabledPlugins`) can add the
 marketplace and the plugin for everyone ([guide](https://code.claude.com/docs/en/plugins/org)).
 
 <!-- studio-setup:tested -->
@@ -227,9 +253,9 @@ Each line rests on an entry of [docs/MEASURED.md](docs/MEASURED.md). / Minden so
 
 | Surface / Felület | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude Desktop, Code tab | the full walk measured to go-live once (2026-11-21, v0.11.0 and the four fixes this release carries); this release not walked again / a teljes beállítás egyszer mérve az élesítésig (2026-11-21, v0.11.0 és a négy javítás, amely ebben a kiadásban benne van); ezzel a kiadással még nem futott végig | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Claude Desktop, Code tab | the full walk measured to go-live twice (2026-11-21 on v0.11.0; 2026-12-01 on v0.13.30) / a teljes beállítás kétszer mérve az élesítésig (2026-11-21, v0.11.0; 2026-12-01, v0.13.30) | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Claude Code in a terminal / terminálban | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
-| Node.js, git and gh installed by Claude; the Vercel sign-in helper (`vercel-login.mjs`) / a Node.js, a git és a gh telepítése Claude-dal; a Vercel-bejelentkezés segédje | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Node.js, git and gh installed by Claude; the Vercel sign-in helper (`vercel-login.mjs`) / a Node.js, a git és a gh telepítése Claude-dal; a Vercel-bejelentkezés segédje | measured in part (2026-12-01): the offer, the yes, the commands, the restart and the sign-in helper; the installs themselves were finished as administrator outside Claude / részben mérve (2026-12-01): az ajánlat, az igen, a parancsok, az újraindítás és a bejelentkezési segéd; magát a telepítést rendszergazdaként, Claude-on kívül fejeztük be | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Cowork | measured: cannot run the walk / mérve: nem tudja futtatni | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Chat | cannot run it: no shell / nem tudja futtatni: nincs parancssora | cannot run it / nem tudja futtatni | cannot run it / nem tudja futtatni |
 <!-- /studio-setup:tested -->
@@ -250,9 +276,9 @@ Each line rests on an entry of [docs/MEASURED.md](docs/MEASURED.md). / Minden so
 Agent-vezérelt weboldal Studióval, üres projektként. Egy cég saját oldal-repója ebből a repóból indul, és a mag
 kiadásait `git merge`-dzsel kapja (`upstream` remote, `vX.Y.Z` tag). A csomag neve `studio-core`.
 
-- **Mag** (`tulajdon.json` → `mag`, `magEgyeb`): a saját oldal nem módosítja, a hibája egy új kiadásban javul.
-- **Bérlő-réteg** (`tulajdon.json` → `berlo`, a `.gitattributes`-ban `merge=ours`): `src/tenant/**`,
-  `messages/berlo/**`, `berlo.json`, `public/**`, `content/**`. Ezek az oldal tulajdonosáé, a mag-merge nem írja felül őket.
+- **Mag** (`ownership.json` → `core`, `coreOther`): a saját oldal nem módosítja, a hibája egy új kiadásban javul.
+- **Bérlő-réteg** (`ownership.json` → `tenant`, a `.gitattributes`-ban `merge=ours`): `src/tenant/**`,
+  `messages/tenant/**`, `berlo.json`, `public/**`, `content/**`. Ezek az oldal tulajdonosáé, a mag-merge nem írja felül őket.
 - A minta-oldal a kitalált „Példa Kft."; minden `MINTA:`/`SAMPLE:` szöveget élesítés előtt ki kell cserélni.
 
 Fejlesztőknek: [START.md](START.md). Változások: [CHANGELOG.md](CHANGELOG.md).
@@ -265,18 +291,61 @@ tulajdonosuké, ezekre a kiadás licence nem vonatkozik.
 
 Ha az oldalt az ITLine üzemelteti, a frissítést is az ITLine végzi.
 
-Saját telepítésnél a nyilvános repó a klónod `upstream` remote-ja: a beállítás `repos` lépése nevezte át erre
-(`git remote -v` mutatja). Ha nincs ilyen remote, vedd fel:
+Saját telepítésnél nyisd meg a klón mappáját a Claude Code-ban, és kérd meg Claude-ot: „van új verzió?” vagy „frissítsd
+a Studiót”. A `studio-update` skill végigvezet a frissítésen. Megnézi, van-e újabb kiadás, és elmondja, mi változott
+benne. Csak a kiadó kulcsával aláírt kiadást olvasztja be. Ütközésnél a mag fájljaiban a kiadás változatát veszi, a saját
+fájljaidban a tiédet. Lefuttatja az ellenőrzéseket, aztán az igened után előbb az előnézetre tölt fel, egy újabb igen után
+az élő oldalra.
+
+A mag fájljait ne módosítsd: a saját kódod a bővítési pontokba kerül (`docs/extension-points.md`), és ha egy
+mag-fájl el van térve, a frissítés megáll, a `check:mag` pedig minden futáskor figyelmeztet rá. A saját oldal-fájljaidban
+(`merge=ours`) a te változatod marad meg akkor is, ha a kiadás is javított rajtuk. Az ilyen fájlokat a frissítés
+egyenként megnevezi, azzal a paranccsal együtt, amelyik megmutatja a kiadás változását.
+
+Kézzel, vagy ha a klónod még a skill előtti kiadásról jön: a nyilvános repó a klónod `upstream` remote-ja, a beállítás
+`repos` lépése nevezte át erre (`git remote -v` mutatja). Ha nincs ilyen remote, vedd fel:
 `git remote add upstream https://github.com/itlinekft/aiplus-studio.git`. Egy kiadás tagjét csak akkor olvaszd be,
-ha a `git tag -v` elfogadta az aláírását:
+ha a `git tag -v` elfogadta az aláírását, és a beolvasztás után telepíts és ellenőrizz:
 
     git config merge.ours.driver true
     git fetch upstream --tags
     git tag -v vX.Y.Z
     git merge vX.Y.Z
+    npm install
+    npm run check
 
 A `git tag -v` az aláíró kulcsot egy `allowed_signers` fájlból veszi (`git config gpg.ssh.allowedSignersFile
 <fájl>`). A kulcs sora a [SECURITY.md](SECURITY.md) „Verifying a release” részében van (angol nyelvű).
+
+## Updating
+
+If ITLine runs the site, ITLine does the update too.
+
+On your own installation, open the clone's folder in Claude Code and ask Claude: "is there a new version?" or "update the
+Studio". The `studio-update` skill walks you through it. It checks for a newer release and tells you what changed in
+it. It merges only a release signed with the publisher's key. On a conflict it takes the release's version of core files
+and yours of your own files. It runs the checks, then, after your yes, pushes to the preview first, and after another
+yes to the live site.
+
+Do not change the core's files: your own code goes into the extension points (`docs/extension-points.md`). The update
+stops on a changed core file, and `check:mag` warns about it on every run. Your own site files (`merge=ours`) keep
+your version even when the release fixed something in them too. The update names each such file, with the command that
+shows the release's change.
+
+By hand, or when your clone comes from a release before the skill: the public repository is your clone's `upstream`
+remote, renamed so by the setup's `repos` step (`git remote -v` shows it). Without it, add it:
+`git remote add upstream https://github.com/itlinekft/aiplus-studio.git`. Merge a release tag only once `git tag -v`
+accepted its signature, then install and check:
+
+    git config merge.ours.driver true
+    git fetch upstream --tags
+    git tag -v vX.Y.Z
+    git merge vX.Y.Z
+    npm install
+    npm run check
+
+`git tag -v` reads the signing key from an `allowed_signers` file (`git config gpg.ssh.allowedSignersFile <file>`).
+The key's line is in [SECURITY.md](SECURITY.md), "Verifying a release".
 
 ## Évente egyszer: a tartalom-tokenek megújítása
 

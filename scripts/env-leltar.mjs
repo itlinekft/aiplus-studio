@@ -15,8 +15,8 @@
  *               minden ilyen `env` a `process.env` álneve (mérve 2026-10-04, 67 előfordulás, nincs
  *               kivétel). Egy naiv `process.env.` grep ezeket nem látja — ezért kell ez a leltár.
  *
- * A besorolás: egy név MAG, ha legalább egy mag-tulajdonú fájl olvassa (a `tulajdon.json` `mag` és
- * `magEgyeb` globjai — a studio-core mindkettőt viszi), különben BÉRLŐ.
+ * A besorolás: egy név MAG, ha legalább egy mag-tulajdonú fájl olvassa (az `ownership.json` `core` és
+ * `coreOther` globjai — a studio-core mindkettőt viszi), különben BÉRLŐ.
  * A `packages/` önálló csomag (pályázat-scraper), a `.claude/` a munkamenet-hookoké — egyik sem a
  * webalkalmazás része, kimaradnak. A komment-sor (`//`, ` * `) nem olvasás.
  * A `services/ops-console/` külön app, SAJÁT Vercel-projekttel (`tenant-ops-console` 1.1): az `OPS_*`
@@ -59,6 +59,9 @@ export const KIHAGY = [
   // operator env (its Vercel token file, tenant team and tenant org), never in a tenant's env; its contract is
   // `services/provisioner/env.example` and the script's header.
   /^scripts\/operator\/web-analytics\.mjs$/,
+  // The VPS container proof (`studio-vps-mode` D7) runs on the operator machine with the content org's provisioner App
+  // from the operator env; it is not core and never reaches a deployment's env.
+  /^scripts\/operator\/vps-proof\//,
   // Tervezési jegyzetek (openspec/changes/*/notes): operátori próba-szkriptek, nem az app olvasása —
   // a felállító szolgáltatás saját szerződést kap, ha megépül (hosted-tenants M6).
   /^openspec\//,
@@ -94,10 +97,10 @@ export function globRe(glob) {
   return new RegExp(`^${re}$`);
 }
 
-/** A mag-tulajdonú fájl felismerője a `tulajdon.json` `mag` + `magEgyeb` globjaiból. */
+/** A mag-tulajdonú fájl felismerője az `ownership.json` `core` + `coreOther` globjaiból. */
 export function magFelismero(root = ROOT) {
-  const t = JSON.parse(readFileSync(join(root, 'tulajdon.json'), 'utf8'));
-  const res = [...t.mag, ...(t.magEgyeb ?? [])].map(globRe);
+  const t = JSON.parse(readFileSync(join(root, 'ownership.json'), 'utf8'));
+  const res = [...t.core, ...(t.coreOther ?? [])].map(globRe);
   return (f) => res.some((r) => r.test(f));
 }
 

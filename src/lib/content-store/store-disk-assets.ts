@@ -6,7 +6,7 @@
  * képét, és a hiba csak a backend-váltáskor derülne ki.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 
 import type { AssetStore } from './contract.ts';
 import { assetName } from './store-blob.ts';
@@ -16,7 +16,7 @@ export function createDiskAssetStore(dir: string, prefix = ''): AssetStore {
   // ⚠ A prefix a KULCSBAN (`studio-images` D2) — a visszaadott név prefix nélküli.
   const pathFor = (name: string) => {
     const full = resolve(abs, `${prefix}${name}`);
-    if (!full.startsWith(abs)) {
+    if (full !== abs && !full.startsWith(abs + sep)) {
       throw new Error(`[asset-store] az útvonal kilép a tárból: ${name}`);
     }
     return full;

@@ -5,7 +5,7 @@ import { ContentStoreConflictError, type ContentStore, type ContentWrite } from 
 import { createMemoryAuditBackend } from '../studio/audit/index.ts';
 import type { EditorRole, Subject } from '../studio/types.ts';
 import { MARKA_ELO_KULCS, MARKA_PISZKOZAT_KULCS, keszletJson } from './keszlet.ts';
-import { getBrandKitValasz, setBrandKitValasz } from './mcp.ts';
+import { createBrandUploadValasz, getBrandKitValasz, setBrandKitValasz } from './mcp.ts';
 import { MUNKA_KULCS, atmenet, munkaJson, ujMunka } from './munka.ts';
 import { logoTarol, markaAllas, markaElesitesKeres, markaFeltoltes, markaJegyKiad, markaMentes, markaTervAzonosito, type MarkaIroFuggosegek } from './tar.ts';
 
@@ -312,4 +312,13 @@ test('save: no waiting design preview, no warning', async () => {
   const ki = setBrandKitValasz(await markaMentes(fugg(t.store), { bemenet: { ...TELJES, logo: { svg: logo } } }), 'https://studio.pelda.hu');
   assert.equal(ki.waitingDesignPreview, undefined);
   assert.doesNotMatch(String(ki.nextStep), /kinézet-előnézet/);
+});
+
+test('upload ticket answer: data only, no shell command', async () => {
+  const j = await markaJegyKiad('secret-secret-secret-secret', 'https://studio.pelda.hu', 'ed-1');
+  const v = createBrandUploadValasz(j);
+  assert.equal(v.ok, true);
+  assert.match(String(v.uploadUrl), /^https:\/\/studio\.pelda\.hu\/api\/studio\/marka-upload\/$/);
+  assert.equal(typeof v.ticket, 'string');
+  assert.doesNotMatch(JSON.stringify(v), /curl|-H "|-F "|\$\(/);
 });

@@ -83,10 +83,14 @@ export class GitHubAuthConflictError extends Error {
  *   arrives as HTTP 200 with an `errors` array.
  * - `graphqlType`: the first GraphQL error's `type` (`FORBIDDEN`, `NOT_FOUND`, …), when GitHub gave one.
  */
-export type GitHubTransportError = Error & { readonly status?: number; readonly graphqlType?: string };
+export type GitHubTransportError = Error & { readonly status?: number; readonly graphqlType?: string; readonly rateLimited?: boolean };
 
-function transportError(message: string, fields: { status?: number; graphqlType?: string }): GitHubTransportError {
-  const err = new Error(message) as Error & { status?: number; graphqlType?: string };
+function transportError(
+  message: string,
+  fields: { status?: number; graphqlType?: string; rateLimited?: boolean },
+): GitHubTransportError {
+  const err = new Error(message) as Error & { status?: number; graphqlType?: string; rateLimited?: boolean };
+  if (fields.rateLimited) err.rateLimited = true;
   if (fields.status !== undefined) err.status = fields.status;
   if (fields.graphqlType !== undefined) err.graphqlType = fields.graphqlType;
   return err;
@@ -246,7 +250,10 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
       // A visszavont App-token ne ragadjon a gyorsítótárban a lejáratáig.
       if (res.status === 401) appToken?.invalidate();
       if (res.status === 401 || res.status === 403) {
-        throw transportError(authErrorMessage(res.status, res.headers, text), { status: res.status });
+        throw transportError(authErrorMessage(res.status, res.headers, text), {
+          status: res.status,
+          rateLimited: res.headers.get('x-ratelimit-remaining') === '0',
+        });
       }
 
       let json: GqlResponse;
@@ -281,7 +288,10 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
 
       if (res.status === 401) appToken?.invalidate();
       if (res.status === 401 || res.status === 403) {
-        throw transportError(authErrorMessage(res.status, res.headers, text), { status: res.status });
+        throw transportError(authErrorMessage(res.status, res.headers, text), {
+          status: res.status,
+          rateLimited: res.headers.get('x-ratelimit-remaining') === '0',
+        });
       }
       if (!res.ok) {
         throw transportError(`[content-store] GitHub REST HTTP ${res.status} (${path}): ${text.slice(0, 300)}`, { status: res.status });

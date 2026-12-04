@@ -1,6 +1,7 @@
 import { deriveBlocks, type ArticleBlock } from '../cms/blocks.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 
+import { bannedPhraseCount, unapprovedNameCount, type GateField, type GateLists } from './article-gate.ts';
 import { checkVoice, type VoiceLista } from './voice.ts';
 
 /**
@@ -57,10 +58,11 @@ export type AuditFinding = {
   /** Gépi kód — ezen lehet szűrni és összehasonlítani. */
   readonly code: string;
   /**
-   * `figyelmeztetes` = érdemes javítani, `megjegyzes` = tájékoztat.
+   * `hiba` = javítandó a kiadás előtt (a site's own named-client list), `figyelmeztetes` = érdemes javítani,
+   * `megjegyzes` = tájékoztat.
    * ⚠ Egyik sem blokkol; a szigorúbb fokozat SEM.
    */
-  readonly severity: 'figyelmeztetes' | 'megjegyzes';
+  readonly severity: 'hiba' | 'figyelmeztetes' | 'megjegyzes';
   readonly message: string;
   /** Hol — blokk-azonosító, és ahol értelmes, a törzsbeli sor. */
   readonly where?: { readonly blockId?: string; readonly line?: number };
@@ -102,6 +104,14 @@ export type AuditInput = {
    * A parameter, not a setting read here, so the audit stays a pure function of its input.
    */
   readonly lang?: CopyLang;
+  /**
+   * The site's own rule lists, read like the save gate reads them (`readGateLists`), plus the article's other fields.
+   * Absent, the list checks do not run (a structural selftest). Present with `lists: null`, the audit says the lists
+   * were unreadable instead of staying silent (principle 2). A parameter, so the audit stays pure.
+   */
+  readonly gate?: GateLists;
+  /** The article's tags, judged with the lists like the save does. */
+  readonly tags?: readonly string[];
 };
 
 /**
@@ -243,7 +253,7 @@ function szekciok(blokkok: readonly ArticleBlock[]): Szekcio[] {
  * „két futás azonos eredményt ad" állítás a motor belső sorrendjén múlna.
  */
 export function auditArticle(input: AuditInput): AuditResult {
-  const { body, title = '', summary = '', hangnem = [], lang = 'hu' } = input;
+  const { body, title = '', summary = '', hangnem = [], lang = 'hu', gate, tags } = input;
   /** One finding's sentence, `mcp.articleAudit.<key>`. */
   const t = (key: string, vars: Record<string, string | number> = {}) => resolveCopy(`mcp.articleAudit.${key}`, vars, lang);
   /** A quoted piece of the article: „x" in Hungarian, "x" in English. */
@@ -430,6 +440,34 @@ export function auditArticle(input: AuditInput): AuditResult {
     );
   }
 
+  // ── 11. THE SITE'S OWN RULE LISTS ─────────────────────────────
+  //
+  // The same matchers the save gate uses (`article-gate.ts`), over the same fields, so the write-audit-fix loop sees a
+  // banned phrase or an unapproved client name BEFORE the save warns or refuses. Findings name the field and count; they
+  // never carry the matched phrase or name (the lists and the text are the person's data).
+  if (gate !== undefined) {
+    const fieldName = (field: GateField) => resolveCopy(`mcp.articleGate.field.${field}`, {}, lang);
+    if (gate.lists === null) {
+      add('rule_lists_unreadable', 'hiba', t('rulesUnreadable'), undefined);
+    } else {
+      const lists = gate.lists;
+      const fields: { field: GateField; text: string }[] = [
+        { field: 'title', text: title },
+        { field: 'summary', text: summary },
+        { field: 'body', text: body },
+        ...(tags !== undefined ? [{ field: 'tags' as const, text: tags.join('\n') }] : []),
+      ];
+      for (const { field, text } of fields) {
+        const n = unapprovedNameCount(text, lists);
+        if (n > 0) add('named_client', 'hiba', t('namedClient', { field: fieldName(field), count: n }), undefined);
+      }
+      for (const { field, text } of fields) {
+        const n = bannedPhraseCount(text, lists);
+        if (n > 0) add('banned_phrase', 'figyelmeztetes', t('bannedPhrase', { field: fieldName(field), count: n }), undefined);
+      }
+    }
+  }
+
   // ── A PONTSZÁM — TÁJÉKOZTAT, NEM BLOKKOL ─────────────────────────────────
   const sulyok: Readonly<Record<string, number>> = {
     hidden_chars: 15,
@@ -443,6 +481,9 @@ export function auditArticle(input: AuditInput): AuditResult {
     lead_repeated: 8,
     topic_drift: 2,
     word_count: 0,
+    rule_lists_unreadable: 15,
+    named_client: 15,
+    banned_phrase: 8,
   };
   /**
    * ⚠ A HANGNEM-KÓDOK SÚLYA SZABÁLYBÓL JÖN, NEM TÁBLÁZATBÓL.

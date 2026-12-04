@@ -232,7 +232,7 @@ test.describe('REQ-MCP-006: A hitelesített transport belépő nélkül nem sziv
 });
 
 test.describe('REQ-FIND-001: A sablon minta-sora nem jut gépi felületre', () => {
-  // A mag saját bérlője a `berlo:init` sablonja (`MINTA:` az app.tsx-ben, a geo.ts-ben, az org.ts-ben), és NEM demó:
+  // A mag saját bérlője a `tenant:init` sablonja (`MINTA:` az app.tsx-ben, a geo.ts-ben, az org.ts-ben), és NEM demó:
   // pontosan az az eset, amit egy új bérlő a cégadatai megadásáig mutatna.
   const MINTA = /\b(MINTA|SAMPLE)\s*:/;
 

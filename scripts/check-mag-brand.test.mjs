@@ -154,7 +154,7 @@ describe('check-mag.mjs with M16', () => {
   /** A minimal tree `check-mag.mjs` passes on: a core glob over `src/`, the scripts, a preset, a git index. */
   function gateTree(extra) {
     const root = tree({
-      'tulajdon.json': JSON.stringify({ mag: ['src/**'], magEgyeb: ['scripts/check-mag.mjs', 'scripts/check-mag-brand.mjs'], berlo: [], berloBelepok: [] }),
+      'ownership.json': JSON.stringify({ core: ['src/**'], coreOther: ['scripts/check-mag.mjs', 'scripts/check-mag-brand.mjs', 'scripts/theme-api-doc.mjs'], tenant: [], tenantEntryPoints: [] }),
       'package.json': '{}',
       '.gitattributes': 'package-lock.json merge=ours\n',
       'preset/README.md': 'preset\n',
@@ -162,7 +162,7 @@ describe('check-mag.mjs with M16', () => {
       ...extra,
     });
     mkdirSync(join(root, 'scripts'), { recursive: true });
-    for (const f of ['check-mag.mjs', 'check-mag-brand.mjs']) copyFileSync(join(HERE, f), join(root, 'scripts', f));
+    for (const f of ['check-mag.mjs', 'check-mag-brand.mjs', 'theme-api-doc.mjs']) copyFileSync(join(HERE, f), join(root, 'scripts', f));
     execFileSync('git', ['init', '-q'], { cwd: root });
     return root;
   }

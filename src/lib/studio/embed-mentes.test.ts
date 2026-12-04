@@ -6,7 +6,7 @@ import type { PageDocument } from '../blocks/block-model.ts';
 import { embedItelet } from './embed-mentes.ts';
 
 const lap = (props: Record<string, unknown>): PageDocument =>
-  ({ path: 'kapcsolat', template: 'l1-landing', blocks: [{ id: 'b1', type: 'berlo-image', props }] }) as unknown as PageDocument;
+  ({ path: 'kapcsolat', template: 'l1-landing', blocks: [{ id: 'b1', type: 'tenant-image', props }] }) as unknown as PageDocument;
 
 const SNIPPET = '<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12" width="600"></iframe>';
 

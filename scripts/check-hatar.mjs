@@ -174,6 +174,7 @@ let lap = null;
 {
   const utak = [
     HATAR.vegpont.route,
+    HATAR.vegpont.regisztraciok,
     HATAR.vegpont.fehErlista,
     ...HATAR.vegpont.belepes,
     HATAR.toolKatalogus.forras,

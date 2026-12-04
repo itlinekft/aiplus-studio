@@ -11,6 +11,7 @@ import {
 } from './authz.ts';
 import { STUDIO_TOOLS, studioTools } from './tool-katalogus.ts';
 import type { Editor, EditorRole, Subject } from './types.ts';
+import { studioMcpSources } from './mcp-register/__fixtures__/source.ts';
 
 // SELFTEST — `studio-mcp-surface` 4.1, 4.2 · `studio-editor-identity` 2.3, D5.
 //
@@ -151,10 +152,7 @@ test('⚠⚠ 5.3 — a cikk-toolok BEMENETE nem ismeri a `publishAt`-ot', () => 
    * publikálás hiányáról — egy a teljes forrásra futó tiltó vizsgálat a saját
    * magyarázatára illeszkedne, és a következő szerző a magyarázatot törölné, nem a hibát.
    */
-  const route = readFileSync(
-    new URL('../../app/api/studio/[transport]/route.ts', import.meta.url),
-    'utf8',
-  );
+  const route = studioMcpSources();
   assert.ok(!/publishAt:/.test(route), 'a Studio transport forrása ÍR publishAt mezőt');
 
   const semak = [...route.matchAll(/inputSchema:\s*z\.object\(\{([\s\S]*?)\n\s*\}\)/g)].map((m) => m[1]);

@@ -131,7 +131,7 @@ const SULY = {
   // `kereshetoseg-uzem` D3: the closed code list (`kodok.ts`) must name every check, and nothing else
 } as const satisfies Record<AiKod, number>;
 
-/** A sablon minta-sora (`berlo:init`): ugyanaz a minta, mint a `valodi-ertek.ts` `mintaErtek`-jéé. */
+/** A sablon minta-sora (`tenant:init`): ugyanaz a minta, mint a `valodi-ertek.ts` `mintaErtek`-jéé. */
 const MINTA_SOR = /^\s*(MINTA|SAMPLE)\s*:/i;
 
 const ures = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';

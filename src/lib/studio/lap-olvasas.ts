@@ -23,6 +23,7 @@ import { FEJ_SZOVEG_MEZOK } from './ajto.ts';
 import { mezoketGyujt } from './ajto-allapot.ts';
 import { kepSlotok } from './lap-kep.ts';
 import { mcpNext } from './mcp-copy.ts';
+import { parsePageDocument } from '../blocks/parse-page.ts';
 
 const dec = new TextDecoder();
 const LAP_KULCS = /^pages(?:-draft)?\/(.+)\.([a-z]{2})\.json$/;
@@ -72,7 +73,7 @@ export function lapUrl(path: string, locale: string): string {
 }
 
 function olvas(bytes: Uint8Array): PageDocument {
-  const doc = JSON.parse(dec.decode(bytes)) as PageDocument;
+  const doc = parsePageDocument(bytes);
   validatePage(doc, osszesBlokkTipus());
   return doc;
 }

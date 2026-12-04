@@ -15,6 +15,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import type { MagNyelv } from '@/lib/blocks/types';
 import { CIKK_NYELV } from '@/lib/cms/cikk-nyelv';
 import { epulAdat, oldalKapu } from '@/lib/oldal/server';
+import { readPublishedDocument } from '@/lib/blocks/read';
 
 // /llms.txt (machine-readable-surface, "llms.txt"; design D2).
 
@@ -107,6 +108,11 @@ export async function GET() {
    * → `/api/mcp/`; since `mcp-url-no-redirect` the proxy serves the slash-less form too, with no redirect, so this
    * line no longer warns about a 308.
    */
+  // The connector page is optional; its line is written only where the page is published in that language.
+  const csatlakozoEl: Record<MagNyelv, boolean> = {
+    hu: (await readPublishedDocument('mcp', 'hu')) !== null,
+    en: ANGOL && (await readPublishedDocument('mcp', 'en')) !== null,
+  };
   const mcp = (nyelv: MagNyelv) =>
     nyelv === 'hu'
       ? [
@@ -114,7 +120,7 @@ export async function GET() {
           '',
           `- Nyilvános MCP-szerver, Streamable HTTP transporton, hitelesítés nélkül, CSAK OLVASÓ: ${SITE_URL}${MCP_VEGPONT_UT}`,
           '- Ez a cím záró perjellel a hivatalos. Perjel nélkül is ugyanez a szerver felel.',
-          `- Csatlakozás, beállítás és a tool-leltár: ${SITE_URL}${urlFor(CSATLAKOZO_LAP_UT, 'hu')}`,
+          ...(csatlakozoEl.hu ? [`- Csatlakozás, beállítás és a tool-leltár: ${SITE_URL}${urlFor(CSATLAKOZO_LAP_UT, 'hu')}`] : []),
           '- Írni ezen a felületen nem lehet; árat, megbízó-nevet és címet nem ad.',
         ]
       : [
@@ -122,7 +128,7 @@ export async function GET() {
           '',
           `- Public MCP server over Streamable HTTP, no authentication, READ-ONLY: ${SITE_URL}${MCP_VEGPONT_UT}`,
           '- This address, with the trailing slash, is the canonical one. Without the slash the same server answers.',
-          `- Setup and tool inventory: ${SITE_URL}${urlFor(CSATLAKOZO_LAP_UT, 'en')}`,
+          ...(csatlakozoEl.en ? [`- Setup and tool inventory: ${SITE_URL}${urlFor(CSATLAKOZO_LAP_UT, 'en')}`] : []),
           '- It cannot be written to, and gives no prices, client names or street address.',
         ];
 

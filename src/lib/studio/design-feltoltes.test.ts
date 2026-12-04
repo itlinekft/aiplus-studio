@@ -154,10 +154,15 @@ test('DF-06 the route: ticket → stored version; the same ticket again → 409;
   assert.deepEqual(await designVerziok(store), [1, 2]);
 });
 
-test('DF-07 create_design_upload: the curl names the three fields; no secret → not_configured', async () => {
+test('DF-07 create_design_upload: data only, no shell command; next names the three fields; no secret → not_configured', async () => {
   const v = createDesignUploadValasz(await designJegyKiad(TITOK, 'https://studio.example', 'e-1'));
   assert.equal(v.ok, true);
-  assert.match(String(v.next), /-F "file=@projekt\.zip" -F "design_md=@DESIGN\.md" -F "atadas=@ATADAS\.md"/);
+  assert.equal(v.uploadUrl, 'https://studio.example/api/studio/design-upload/');
+  assert.equal(typeof v.ticket, 'string');
+  const next = String(v.next);
+  assert.doesNotMatch(next, /curl|-F |https?:\/\//, 'the answer carries no command and no URL in its text');
+  for (const mezo of ['`file`', '`design_md`', '`atadas`']) assert.ok(next.includes(mezo), mezo);
+  assert.ok(!JSON.stringify(v).includes('curl'), 'no curl anywhere in the answer');
   assert.equal(createDesignUploadValasz(null).error, 'not_configured');
 });
 

@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import type { PageDocument } from '../blocks/block-model.ts';
 import type { ContentHistory, ContentHistoryEntry, ContentStore } from '../content-store/contract.ts';
 import { createFileStore } from '../content-store/store-file.ts';
+import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
@@ -194,7 +195,12 @@ test('3.2 a version with a block type the site no longer has is refused by name,
   }
 });
 
-test('3.2 another language with an older structure is refused with szerkezet_zarolva', { skip: TEST_STORE_SKIP }, async () => {
+// The second language is the tenant's own (`src/tenant/nyelvek.ts`). On a Hungarian-only tenant `en` is
+// `ismeretlen_nyelv`, so there is no structure lock to measure (hosted-tenants 1.6, as `lifecycle.test.ts` KETNYELVU).
+const TWO_LANGUAGE_SKIP: false | string =
+  TEST_STORE_SKIP || ((locales as readonly string[]).includes('en') ? false : 'Hungarian-only tenant: no second language (hosted-tenants 1.6)');
+
+test('3.2 another language with an older structure is refused with szerkezet_zarolva', { skip: TWO_LANGUAGE_SKIP }, async () => {
   const e = env();
   try {
     const en = (await e.read(PUB('en')))!;
@@ -202,6 +208,21 @@ test('3.2 another language with an older structure is refused with szerkezet_zar
     e.addVersion('fffffff1', '2026-11-01T10:00:00Z', 'm', { [PUB('en')]: older });
     const r = await restorePageVersion(e.f, { path: UT, locale: 'en', oid: 'fffffff1', kind: 'published' });
     assert.equal(!r.ok && r.error, 'szerkezet_zarolva');
+    assert.equal(await e.read(DRAFT('en')), null);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 on a Hungarian-only tenant a restore in another language is refused with ismeretlen_nyelv, and nothing is written', {
+  skip: TEST_STORE_SKIP || ((locales as readonly string[]).includes('en') ? 'the tenant has a second language: the structure lock is measured above' : false),
+}, async () => {
+  const e = env();
+  try {
+    const hu = (await e.read(PUB('hu')))!;
+    e.addVersion('fffffff2', '2026-11-01T10:00:00Z', 'm', { [PUB('en')]: hu });
+    const r = await restorePageVersion(e.f, { path: UT, locale: 'en', oid: 'fffffff2', kind: 'published' });
+    assert.equal(!r.ok && r.error, 'ismeretlen_nyelv');
     assert.equal(await e.read(DRAFT('en')), null);
   } finally {
     e.done();

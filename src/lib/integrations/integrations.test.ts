@@ -37,7 +37,7 @@ const quiet = async <T>(f: () => Promise<T>) => {
   }
 };
 
-function env(opts: { role?: Subject['editor']['role']; legal?: boolean; file?: string; tenantGa?: string | null } = {}) {
+function env(opts: { role?: Subject['editor']['role']; legal?: boolean; file?: string; tenantGa?: string | null; siteEnv?: Record<string, string> } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'integrations-'));
   if (opts.file !== undefined) writeFileSync(join(root, 'integrations.json'), opts.file);
   const audit = createMemoryAuditBackend();
@@ -47,14 +47,15 @@ function env(opts: { role?: Subject['editor']['role']; legal?: boolean; file?: s
     audit: { backend: audit },
     privacyNoticePublished: async () => opts.legal ?? true,
     tenant: { gaMeasurementId: opts.tenantGa ?? null },
+    env: opts.siteEnv ?? {},
   };
   const file = () => (existsSync(join(root, 'integrations.json')) ? readFileSync(join(root, 'integrations.json'), 'utf8') : null);
   return { d, audit, file, root, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-test('IN-01 the registry declares no secret-like field, and v1 is ga4 only', () => {
+test('IN-01 the registry declares no secret-like field; ga4 is the tag module, newsletter the server module', () => {
   for (const m of MODULES) for (const f of m.fields) assert.doesNotMatch(f.key, /key|secret|token|password/i, `${m.id}.${f.key}`);
-  assert.deepEqual(MODULES.map((m) => m.id), ['ga4']);
+  assert.deepEqual(MODULES.map((m) => `${m.id}:${m.kind}`), ['ga4:tag', 'newsletter:server']);
   assert.ok(GA4.fields[0]!.pattern.test(ID));
   assert.ok(!GA4.fields[0]!.pattern.test('UA-1234-1'));
 });
@@ -240,11 +241,11 @@ test('IN-10 an unreadable document: the plan says it will be replaced; validateE
 
 test('IN-11 rows: source and value from content or the tenant file; Vercel Analytics read-only', () => {
   const t = { gaMeasurementId: ALT, vercelWebAnalytics: true };
-  const a = integrationRows({ state: 'absent' }, t);
+  const a = integrationRows({ state: 'absent' }, t, {});
   assert.deepEqual([a.rows[0]!.on, a.rows[0]!.source, a.rows[0]!.fields[0]!.value, a.vercelWebAnalytics, a.unreadable], [true, 'tenant', ALT, true, false]);
-  const b = integrationRows({ state: 'present', doc: { v: 1, items: { ga4: { on: false, settings: { measurementId: ID } } } } }, t);
+  const b = integrationRows({ state: 'present', doc: { v: 1, items: { ga4: { on: false, settings: { measurementId: ID } } } } }, t, {});
   assert.deepEqual([b.rows[0]!.on, b.rows[0]!.source, b.rows[0]!.fields[0]!.value], [false, 'content', ID]);
-  assert.equal(integrationRows({ state: 'unreadable', reason: 'json' }, t).unreadable, true);
+  assert.equal(integrationRows({ state: 'unreadable', reason: 'json' }, t, {}).unreadable, true);
 });
 
 test('IN-12 CSP origins deduplicated against the tenant list', () => {
@@ -503,4 +504,79 @@ test('IN-26 the yes-question names the new id', async () => {
       e.done();
     }
   });
+});
+
+// ── studio-newsletter D4: the server module ──────────────────────────────────────────────────────────────────────
+const NL = { provider: 'brevo', listId: '7', doiTemplateId: '12', confirmPath: '/hirlevel-megerositve' };
+
+test('NL-01 a server module adds no CSP origin', () => {
+  assert.deepEqual(registryCsp('script', []), ['https://www.googletagmanager.com']);
+  assert.ok(registryCsp('connect', []).every((o) => o.includes('google')));
+});
+
+test('NL-02 double opt-in on (the default) needs the template and the page; off needs neither', () => {
+  const nl = MODULES.find((m) => m.id === 'newsletter')!;
+  assert.deepEqual(validateEntry(nl, { on: true, settings: { provider: 'brevo', listId: '7' } }).map((f) => f.kind === 'missing_required' && f.field), ['doiTemplateId', 'confirmPath']);
+  assert.deepEqual(validateEntry(nl, { on: true, settings: { provider: 'brevo', listId: '7', doubleOptIn: 'off' } }), []);
+  assert.deepEqual(validateEntry(nl, { on: true, settings: NL }), []);
+  assert.equal(validateEntry(nl, { on: true, settings: { ...NL, confirmPath: 'no-slash' } })[0]!.kind, 'bad_format');
+  assert.equal(validateEntry(nl, { on: true, settings: { ...NL, listId: '0' } })[0]!.kind, 'bad_format');
+});
+
+test('NL-03 rows report each module its own state; a newsletter on without the key names it', () => {
+  const t = { gaMeasurementId: ALT, vercelWebAnalytics: false };
+  const off = integrationRows({ state: 'absent' }, t, {});
+  assert.deepEqual(off.rows.map((r) => [r.module, r.on]), [['ga4', true], ['newsletter', false]]);
+  const read = { state: 'present' as const, doc: { v: 1 as const, items: { newsletter: { on: true, settings: NL } } } };
+  const noKey = integrationRows(read, t, {}).rows.find((r) => r.module === 'newsletter')!;
+  assert.deepEqual([noKey.on, noKey.missing], [true, ['STUDIO_NEWSLETTER_API_KEY']]);
+  const ready = integrationRows(read, t, { STUDIO_NEWSLETTER_API_KEY: 'xkeysib-invented' }).rows.find((r) => r.module === 'newsletter')!;
+  assert.deepEqual([ready.on, ready.missing], [true, undefined]);
+  assert.ok(!JSON.stringify(ready).includes('xkeysib'), 'the key never reaches a row');
+});
+
+test('NL-04 the newsletter plan speaks of the newsletter and names a missing key; the GA plan is unchanged', async () => {
+  const e = env();
+  try {
+    const p = await integrationChange(e.d, { module: 'newsletter', on: true, settings: NL });
+    assert.equal(p.ok && p.fazis === 'terv', true);
+    if (p.ok && p.fazis === 'terv') {
+      assert.match(p.reminder, /listára kerülnek/);
+      assert.match(p.reminder, /STUDIO_NEWSLETTER_API_KEY/);
+      assert.doesNotMatch(p.reminder, /süti|mérés/);
+      assert.match(p.kovetkezoLepes, /hírlevél-feliratkozást erre a listára: 7/);
+    }
+    const g = await integrationChange(e.d, { module: 'ga4', on: true, settings: { measurementId: ID } });
+    if (g.ok && g.fazis === 'terv') assert.match(g.reminder, /süti-sávon/);
+  } finally {
+    e.done();
+  }
+  const withKey = env({ siteEnv: { STUDIO_NEWSLETTER_API_KEY: 'xkeysib-invented' } });
+  try {
+    const p = await integrationChange(withKey.d, { module: 'newsletter', on: true, settings: NL });
+    if (p.ok && p.fazis === 'terv') assert.doesNotMatch(p.reminder, /STUDIO_NEWSLETTER_API_KEY/);
+    assert.ok(!JSON.stringify(p).includes('xkeysib'));
+  } finally {
+    withKey.done();
+  }
+});
+
+test('NL-05 the newsletter refuses without a privacy notice, naming the newsletter; on without a template is refused', async () => {
+  const e = env({ legal: false });
+  try {
+    const p = await integrationChange(e.d, { module: 'newsletter', on: true, settings: NL });
+    assert.equal(!p.ok && p.hiba, 'privacy_notice_missing');
+    if (!p.ok) assert.match(p.uzenet, /^A hírlevél nem kapcsolható be/);
+  } finally {
+    e.done();
+  }
+  const f = env();
+  try {
+    const p = await integrationChange(f.d, { module: 'newsletter', on: true, settings: { provider: 'brevo', listId: '7' } });
+    assert.equal(!p.ok && p.hiba, 'rossz_argumentum');
+    if (!p.ok) assert.match(p.uzenet, /doiTemplateId/);
+    assert.equal(f.file(), null, 'nothing written');
+  } finally {
+    f.done();
+  }
 });

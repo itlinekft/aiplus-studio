@@ -7,9 +7,12 @@ import {
   validateArticle,
   type ArticleDocument,
 } from '../cms/article-document.ts';
-import { writeBlock, type ArticleBlock } from '../cms/blocks.ts';
+import { placeImageLine, writeBlock, type ArticleBlock } from '../cms/blocks.ts';
 import { ContentStoreConflictError } from '../content-store/contract.ts';
-import type { ContentStore, ContentVersion } from '../content-store/contract.ts';
+import type { AssetStore, ContentStore, ContentVersion } from '../content-store/contract.ts';
+import { assetNevUrlbol, assetUrl } from '../content-store/asset-nev.ts';
+import { kepMeret } from './kep-meret.ts';
+import { resolvePlacementAlt } from './kep-elhelyezes.ts';
 
 import type { StudioHiba } from './api-valasz.ts';
 import { MissingCapabilityError, requireCapability } from './authz.ts';
@@ -17,6 +20,7 @@ import { withAudit, type AuditContext } from './audit/index.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import { mcpNext } from './mcp-copy.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { checkArticleTexts, noteGate, readGateLists, type AuditNotes, type GateRefusal, type GateText, type GateWarning } from './article-gate.ts';
 import type { Subject } from './types.ts';
 
 /**
@@ -72,6 +76,13 @@ export type CikkFuggosegek = {
    * reprodukálható.
    */
   readonly most?: () => Date;
+  /**
+   * `shared-studio-plugin` D4: whether the site runs on the own line, for the plugin path's fallback (`tenant-kit.ts`).
+   * Absent, `sajatVonalon()` decides.
+   */
+  readonly selfHosted?: boolean;
+  /** The call's audit notes (`toolFutas`): the article gate's codes go there. */
+  readonly notes?: AuditNotes;
 };
 
 export type CikkValasz<T> = ({ readonly ok: true } & T) | ({ readonly ok: false } & StudioHiba);
@@ -91,6 +102,8 @@ export type IrasEredmeny = {
   /** `article-lifecycle` D3: az írás mindig a draftba megy. */
   readonly draft?: true;
   readonly uzenet?: string;
+  /** `shared-studio-plugin` D4: the article gate's warnings (a banned phrase; a named client on a per-tenant site). */
+  readonly warnings?: readonly GateWarning[];
 };
 
 const hiba = (error: StudioHiba['error'], message: string, nextStep: string): { ok: false } & StudioHiba => ({
@@ -130,6 +143,25 @@ function valaszHibabol(err: unknown, lang?: CopyLang): { ok: false } & StudioHib
   );
 }
 
+/**
+ * THE ARTICLE GATE (`shared-studio-plugin` D4), before anything is read or written for the article itself. The lists are
+ * read once here and serve every check of this call. A refusal returns before the write, so nothing is stored; its
+ * codes reach the call's audit row and make it `failed`.
+ */
+async function gate(
+  f: CikkFuggosegek,
+  texts: readonly GateText[],
+): Promise<{ readonly refusal: ({ ok: false } & StudioHiba & Omit<GateRefusal, 'error' | 'message' | 'nextStep'>) | null; readonly warnings: readonly GateWarning[] }> {
+  const lists = await readGateLists(f.store, f.selfHosted);
+  const r = checkArticleTexts(lists, texts, f.lang);
+  noteGate(f.notes, r.auditCodes, r.refusal !== null);
+  if (r.refusal === null) return { refusal: null, warnings: r.warnings };
+  const { error, message, nextStep, ...rest } = r.refusal;
+  return { refusal: { ok: false, error, message, nextStep, ...rest }, warnings: [] };
+}
+
+const withWarnings = (warnings: readonly GateWarning[]): { warnings?: readonly GateWarning[] } => (warnings.length > 0 ? { warnings } : {});
+
 const sorosit = (doc: ArticleDocument): Uint8Array =>
   new TextEncoder().encode(`${JSON.stringify(doc, null, 2)}\n`);
 
@@ -160,6 +192,17 @@ export async function letrehozCikket(
         mcpNext('article.invalidSlug'),
       );
     }
+
+    const g = await gate(f, [
+      { field: 'title', text: input.title },
+      // The slug becomes the public address and the article key (merge review 4.6). Its hyphens read as spaces, so a
+      // name of several words on the list („Acme Kft”) matches its slug form („acme-kft-esettanulmany”) too.
+      { field: 'slug', text: input.slug.replace(/-/gu, ' ') },
+      { field: 'summary', text: input.summary },
+      { field: 'body', text: input.body },
+      ...(input.tags !== undefined ? [{ field: 'tags' as const, text: input.tags.join('\n') }] : []),
+    ]);
+    if (g.refusal) return g.refusal;
 
     return await withAudit(
       f.subject,
@@ -217,6 +260,7 @@ export async function letrehozCikket(
           blocks: articleBlocks(doc),
           verzio: verzio.oid,
           doc,
+          ...withWarnings(g.warnings),
         };
       },
     );
@@ -242,6 +286,9 @@ export async function irCikkBlokkot(
   const most = f.most ?? (() => new Date());
   try {
     requireCapability(f.subject, 'content.write');
+
+    const g = await gate(f, [{ field: 'block', text: input.szoveg }]);
+    if (g.refusal) return g.refusal;
 
     return await withAudit(
       f.subject,
@@ -291,6 +338,7 @@ export async function irCikkBlokkot(
             resolveCopy('mcp.articleSave.draftSaved', {}, f.lang) +
             (eloVolt ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
             resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
+          ...withWarnings(g.warnings),
         };
       },
     );
@@ -329,6 +377,8 @@ export type ArticleTagsResult = {
   readonly message: string;
   /** The given tags dropped as a duplicate of another in the same list; said in `message` too. */
   readonly merged?: readonly string[];
+  /** `shared-studio-plugin` D4: the article gate's warnings on the tags. */
+  readonly warnings?: readonly GateWarning[];
 };
 
 /**
@@ -345,6 +395,8 @@ export async function setArticleTags(
   const now = f.most ?? (() => new Date());
   try {
     requireCapability(f.subject, 'content.write');
+    const g = await gate(f, [{ field: 'tags', text: input.tags.join('\n') }]);
+    if (g.refusal) return g.refusal;
     return await withAudit(f.subject, { action: 'article.tags', resource: draftKey }, f.audit, async () => {
       const found = (await f.store.read(draftKey)) ?? (await f.store.read(key));
       if (found === null) {
@@ -358,7 +410,7 @@ export async function setArticleTags(
       const mergedNote = r.merged.length > 0 ? resolveCopy('mcp.articleSave.tagsMerged', { tags: r.merged.join(', ') }, f.lang) : '';
       const oldTags = doc.tags ?? [];
       if (oldTags.length === r.tags.length && oldTags.every((t, i) => t === r.tags[i])) {
-        return { ok: true as const, version: null, tags: r.tags, draft: true as const, changed: false, message: resolveCopy('mcp.articleSave.tagsUnchanged', {}, f.lang) + mergedNote, ...merged };
+        return { ok: true as const, version: null, tags: r.tags, draft: true as const, changed: false, message: resolveCopy('mcp.articleSave.tagsUnchanged', {}, f.lang) + mergedNote, ...merged, ...withWarnings(g.warnings) };
       }
       const at = now();
       const wasLive = isArticlePublished(doc, at) || isArticleScheduled(doc, at);
@@ -382,6 +434,7 @@ export async function setArticleTags(
           (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
           resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
         ...merged,
+        ...withWarnings(g.warnings),
       };
     });
   } catch (err) {
@@ -389,3 +442,114 @@ export async function setArticleTags(
   }
 }
 
+
+/** What `add_article_image` answers on success. */
+export type ArticleImageResult = {
+  readonly slug: string;
+  /** The image block's id in the fresh list (positional: re-read the list after any later write). */
+  readonly block: string;
+  readonly blocks: ArticleBlock[];
+  readonly assetUrl: string;
+  readonly width: number;
+  readonly height: number;
+  readonly replaced: boolean;
+  readonly version: string;
+  readonly savedTo: 'draft';
+  readonly live: false;
+  readonly message: string;
+  readonly nextStep: string;
+  readonly warnings?: readonly GateWarning[];
+};
+
+/** Characters that would break the `<img …>` line or its attribute parse (`markdown.ts` `imgProps`): refused, not rewritten. */
+const ALT_BREAKS_LINE = /["<>\r\n]/;
+
+/**
+ * ONE OWN IMAGE INTO AN ARTICLE'S DRAFT: the article's side of `set_block_image`.
+ *
+ * The same discipline as `irCikkBlokkot`: the base is the draft, else the live article, and the write goes to the draft
+ * only. The image is an own asset that already exists (`/api/assets/<name>`, the upload ticket's answer); an outside
+ * address is not fetched (`bad_url`), as on a page. Its size is measured from its bytes, its alt comes from
+ * `resolvePlacementAlt` (the given one, else the image's own), and it lands as one `<img>` line, its own block: before
+ * the first block, after a named one, or in place of a named image block. The article page and the Studio preview
+ * render that line (`markdown.ts`), so no tenant file changes.
+ */
+export async function addArticleImage(
+  f: CikkFuggosegek & { readonly assets: AssetStore },
+  input: { readonly slug: string; readonly imageUrl: string; readonly alt?: string; readonly after?: string; readonly replace?: string },
+): Promise<CikkValasz<ArticleImageResult>> {
+  const key = articleKey(input.slug);
+  const draftKey = articleDraftKey(input.slug);
+  const now = f.most ?? (() => new Date());
+  const refuse = (error: StudioHiba['error'], message: string, nextStep: string) => hiba(error, message, nextStep);
+  try {
+    requireCapability(f.subject, 'content.write');
+    if (input.after !== undefined && input.replace !== undefined) {
+      return refuse('bad_request', resolveCopy('mcp.articleImage.afterOrReplace', {}, f.lang), mcpNext('articleImage.fixRequest'));
+    }
+    const name = assetNevUrlbol(input.imageUrl);
+    if (name === null) return refuse('bad_url', resolveCopy('mcp.imagePlace.badUrl', {}, f.lang), mcpNext('articleImage.fixRequest'));
+    const alt = await resolvePlacementAlt(f, input);
+    if (!alt.ok) return refuse(alt.error as StudioHiba['error'], alt.message, alt.nextStep ?? mcpNext('articleImage.fixRequest'));
+    if (ALT_BREAKS_LINE.test(alt.alt)) {
+      return refuse('bad_request', resolveCopy('mcp.articleImage.altCharacters', {}, f.lang), mcpNext('articleImage.fixRequest'));
+    }
+    return await withAudit(f.subject, { action: 'article.image', resource: draftKey }, f.audit, async () => {
+      const found = (await f.store.read(draftKey)) ?? (await f.store.read(key));
+      if (found === null) {
+        return refuse('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('article.unknownArticle'));
+      }
+      const doc = validateArticle(JSON.parse(new TextDecoder().decode(found.bytes)) as ArticleDocument);
+      const bytes = await f.assets.read(name);
+      if (bytes === null) return refuse('bad_url', resolveCopy('mcp.imagePlace.badUrl', {}, f.lang), mcpNext('articleImage.fixRequest'));
+      const size = kepMeret(bytes);
+      if (size === null) return refuse('meret_ismeretlen', resolveCopy('mcp.articleImage.unknownSize', {}, f.lang), mcpNext('articleImage.fixRequest'));
+      const url = assetUrl(name);
+      const line = `<img src="${url}" alt="${alt.alt}" width="${size.szelesseg}" height="${size.magassag}" loading="lazy">`;
+      const placed = placeImageLine(doc.body, line, {
+        ...(input.after === undefined ? {} : { after: input.after }),
+        ...(input.replace === undefined ? {} : { replace: input.replace }),
+      });
+      if (!placed.ok) {
+        const ids = placed.blockIds.join(', ') || '—';
+        if (placed.fault === 'unknown_block') {
+          return refuse('unknown_block', resolveCopy('mcp.articleImage.unknownBlock', { block: JSON.stringify(input.after ?? input.replace ?? '') }, f.lang), resolveCopy('mcp.articleImage.pickBlock', { ids }, f.lang));
+        }
+        if (placed.fault === 'not_an_image') {
+          return refuse('image_block', resolveCopy('mcp.articleImage.notAnImage', { block: JSON.stringify(input.replace ?? '') }, f.lang), mcpNext('articleImage.fixRequest'));
+        }
+        return refuse('iras_sikertelen', resolveCopy('mcp.articleImage.notPlaced', {}, f.lang), resolveCopy('mcp.articleImage.pickBlock', { ids }, f.lang));
+      }
+      const at = now();
+      const wasLive = isArticlePublished(doc, at) || isArticleScheduled(doc, at);
+      const nextDoc = validateArticle({ ...doc, body: placed.body, updatedAt: at.toISOString() });
+      assertContentWriteScope([draftKey]);
+      const commit = await f.store.commit([{ op: 'put', path: draftKey, bytes: sorosit(nextDoc) }], {
+        message: `studio: ${input.slug} — image ${placed.blockId} into the draft`,
+        expectedVersion: found.version,
+      });
+      console.info(`[cikk-mentes] article image placed slug=${input.slug} block=${placed.blockId} replaced=${placed.replaced} live=${wasLive}`);
+      return {
+        ok: true as const,
+        slug: input.slug,
+        block: placed.blockId,
+        blocks: placed.blocks,
+        assetUrl: url,
+        width: size.szelesseg,
+        height: size.magassag,
+        replaced: placed.replaced,
+        version: commit.oid,
+        savedTo: 'draft' as const,
+        live: false as const,
+        message:
+          resolveCopy('mcp.articleImage.saved', { block: placed.blockId }, f.lang) +
+          (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+          resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
+        nextStep: mcpNext('articleImage.saved'),
+        ...withWarnings(alt.warnings),
+      };
+    });
+  } catch (err) {
+    return valaszHibabol(err, f.lang);
+  }
+}

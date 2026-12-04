@@ -251,6 +251,10 @@ const CIMKEK: ReadonlySet<string> = new Set([
   'szerep',
   'telefon',
   'email',
+  // `studio-newsletter` D1 — the contact block's newsletter signup (`src/lib/newsletter/block.ts`)
+  'newsletter',
+  'nameField',
+  'privacy',
 ]);
 
 // Every type of `KNOWN_TYPES` has a label in the catalogue (`studio.blockType.<type>`); the test pins it.

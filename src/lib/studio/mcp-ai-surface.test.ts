@@ -26,6 +26,7 @@ import {
   TOOL_PART_KEYS,
   UI_LABEL_KEYS,
 } from './tool-katalogus.ts';
+import { studioMcpSources } from './mcp-register/__fixtures__/source.ts';
 
 const SNAPSHOT = JSON.parse(readFileSync(new URL('./tool-katalogus.hu-snapshot.json', import.meta.url), 'utf8')) as {
   descriptions: Record<string, string>;
@@ -37,7 +38,7 @@ const SNAPSHOT = JSON.parse(readFileSync(new URL('./tool-katalogus.hu-snapshot.j
  * The tools registered after the move (2026-11-20): the snapshot is the pre-move text, so they are not in it, and each
  * is named here instead. A new tool is added to this list, never to the snapshot.
  */
-const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement'];
+const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image'];
 
 test('MCP-ROUNDTRIP resolveCopy with hu equals the pre-move description byte for byte, all 48', () => {
   const nevek = Object.keys(SNAPSHOT.descriptions);
@@ -97,7 +98,7 @@ test('MCP-TITLES-BOTH Hungarian then English in parentheses, within the D6 budge
 });
 
 test('MCP-TITLES-ROUTE the Studio route writes no title literal: every registration takes cim(<its name>)', () => {
-  const route = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
+  const route = studioMcpSources();
   const regs = [...route.matchAll(/registerTool\(\s*'([a-z_]+)',\s*\{\s*title:\s*([^,\n]+),/g)];
   assert.equal(regs.length, STUDIO_TOOLS.length);
   for (const [, nev, cim] of regs) assert.equal(cim, `cim('${nev}')`, nev);
@@ -114,7 +115,7 @@ test('MCP-TITLES-PAIR the both title pair is „<hu> (<en>)”, exactly (7.3)', 
 test('MCP-TITLES-SETTING the route\'s cim() follows the AI-surface setting, not a fixed language (7.3)', () => {
   // The route itself loads Next aliases, so its `AI_NYELV` and `cim()` are cut out, transpiled and run with the
   // setting stubbed; a fixed 'hu' in either one makes the en and both cases fail.
-  const route = readFileSync(new URL('../../app/api/studio/[transport]/route.ts', import.meta.url), 'utf8');
+  const route = studioMcpSources();
   const setting = route.match(/^const AI_NYELV = [^;]+;$/m)?.[0];
   const cimFn = route.match(/^function cim\(name: string\): string \{[\s\S]*?^\}$/m)?.[0];
   assert.ok(setting && cimFn, 'the route no longer has `const AI_NYELV = …;` and `function cim(…)`');
@@ -187,6 +188,15 @@ test('MCP-SAFETY the instructions carry the two-step yes and that publishing wai
   assert.match(en, /Alfa Studio/);
   const both = studioMcpLeiras('Az Alfa', 'both', 'Alfa');
   assert.ok(both.startsWith(hu) && both.endsWith(en), 'both: Hungarian first, then English');
+});
+
+test('MCP-BROWSER a request to see a page opens it in the built-in browser first, in both languages', () => {
+  // A request to look at the home page loads no skill (measured on a test machine), so the rule sits in the
+  // always-read instructions.
+  const hu = studioMcpLeiras('Az Alfa', 'hu', 'Alfa');
+  const en = studioMcpLeiras('Az Alfa', 'en', 'Alfa');
+  assert.match(hu, /„nézzük meg a főoldalt”, „mutasd a lapot”\), előbb nyisd meg a Claude beépített böngészőjének új fülén, és csak utána mondd el, mi van rajta\./);
+  assert.match(en, /„nézzük meg a főoldalt”, „mutasd a lapot”.*first open it in a new tab of Claude's built-in browser, then say what is on it\./);
 });
 
 test('MCP-INSTRUCTIONS-HU the Hungarian instructions equal the pinned snapshot byte for byte (7.2)', () => {

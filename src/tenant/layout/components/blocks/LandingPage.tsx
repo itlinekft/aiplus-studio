@@ -31,7 +31,7 @@ export default function LandingPage({ doc, locale }: { doc: PageDocument; locale
 
   // A front page that opens with a tenant block (a theme's own hero, `tema-karcsu` D8) renders its blocks in document
   // order on one surface: `planLanding`'s surface map knows only the core's ten types and would throw on it.
-  if (doc.blocks[0]?.type.startsWith('berlo-')) {
+  if (doc.blocks[0]?.type.startsWith('tenant-')) {
     return (
       <>
         <Header />
@@ -46,7 +46,7 @@ export default function LandingPage({ doc, locale }: { doc: PageDocument; locale
   }
   // A tenant block between core blocks (a kept gallery on a published front page, measured 2026-11-19: the preview
   // build threw on it) takes the surface of the section before it, without a seam; `planLanding` plans the core ones.
-  const core = doc.blocks.filter((b) => !b.type.startsWith('berlo-'));
+  const core = doc.blocks.filter((b) => !b.type.startsWith('tenant-'));
   const planned = planLanding(core, doc.path);
   const hero = planned.hero;
   const byBlock = new Map(planned.sections.map((s) => [s.block, s]));

@@ -10,7 +10,7 @@ import type { IranymutatasTabla } from '../lib/tartalmi-iranymutatas.ts';
 
 export const tartalmiIranymutatas: IranymutatasTabla = {
   blokkok: {
-    'berlo-galeria': {
+    'tenant-galeria': {
       title: {
         maxKarakter: 20,
         forras: 'mérés: Fooldal.dc.html#0/0/4 (a szakasz címe) 8 graféma × 1.25, 5-re kerekítve, min. 20',

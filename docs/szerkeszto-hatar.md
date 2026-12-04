@@ -33,6 +33,7 @@ https://studio.pelda.hu/api/studio/mcp/
   - `src/app/api/studio/oauth/token/route.ts`
   - `src/app/api/studio/belepes/route.ts`
 - **A route:** `src/app/api/studio/[transport]/route.ts`.
+- **A tool-regisztrációk helye:** `src/lib/studio/mcp-register/` — egy függvény funkciónként, a route csak hívja őket.
 
 ⚠ **A ${…} alak TILOS a plugin `.mcp.json`-jában.** Mérve: nem expandálódik,
 literálisan megy át, és a connector elhasal. Ezért áll a fenti URL LITERÁLKÉNT — a
@@ -49,7 +50,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 
 | tool | ír? | mit ad vissza |
 |---|---|---|
-| `studio_allapot` | olvas | Megmondja, hogy a Studio MCP transport él-e, és hogy a belépő érvényes-e. |
+| `studio_allapot` | olvas | Megmondja, hogy a Studio MCP transport él-e, a belépő érvényes-e, és melyik oldalé. |
 | `cikk_audit` | olvas | Megméri egy cikk szerkezetét, és megnevezi, mi javítandó — determinisztikusan. |
 | `cikk_letrehoz` | **ír** | Új cikket hoz létre — MINDIG draftként, publikálatlanul. |
 | `cikk_blokk_ir` | **ír** | Egy bekezdést ír át egy cikk DRAFTJÁBAN, azonosítóval címezve. |
@@ -66,8 +67,15 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `studio_set_image_alt` | **ír** | Egy kép saját alt szövege, amit a későbbi elhelyezések alapból kapnak; a lapok nem változnak. |
 | `studio_list_forms` | olvas | Az oldal űrlapjai, és hogy az érdeklődések hova érkeznek, milyen kereséssel találhatók — csak olvas. |
 | `studio_set_form_fields` | **ír** | Egy kapcsolati blokk űrlapjának mezői (fajta, címke, kötelező, opciók, helyőrző, gomb) a lap DRAFTJÁBA, nyelvenként. |
+| `studio_get_newsletter_status` | olvas | A hírlevél állapota: be van-e kapcsolva, a beállítások, megvan-e a kulcs (csak a neve), a szolgáltató listája és a feliratkozók száma, a feliratkozást tartalmazó lapok, és a szolgáltatóba teendő szövegek. Csak olvas. |
+| `studio_set_newsletter_signup` | **ír** | Egy kapcsolati blokk hírlevél-feliratkozása a lap DRAFTJÁBA, nyelvenként (vagy le a blokkról). Nem publikál. |
+| `studio_remove_newsletter_subscriber` | **ír** | Egy cím levétele a hírlevél-listáról a szolgáltatónál: előbb tervet ad, csak a terv azonosítójával hat. A szolgáltató ezután nem küld rá marketinglevelet. |
 | `studio_list_editors` | olvas | Az oldal szerkesztői: név, e-mail, szerep, állapot és egy nyitott meghívó lejárata — csak olvas, titkot nem ad. |
+| `studio_get_auto_connect` | olvas | Az automatikus csatlakozás beállítása: be van-e kapcsolva, és melyik Claude-szervezeteknek bízik a Studio — csak olvas. |
+| `studio_set_auto_connect` | **ír** | Az automatikus csatlakozás kikapcsolása, és megbízott Claude-szervezet kivétele a listából — csak admin; bekapcsolni és szervezetet felvenni a Studio panelben lehet. |
+| `studio_get_guide` | olvas | A Studio útmutatója funkciónként: mit kérhet a szerkesztő, a lépések a gombokkal, mi piszkozat és mi élő — csak olvas. |
 | `studio_set_article_tags` | **ír** | Egy cikk teljes címkelistája a cikk DRAFTJÁBA; az üres lista törli a címkéket. |
+| `add_article_image` | **ír** | Egy saját kép egy cikk DRAFTJÁBA, önálló blokkként — mért mérettel, alt szöveggel; a cikk elejére, egy blokk mögé vagy egy cikk-kép helyére. |
 | `audit_links` | olvas | Törött belső linkek nyelvenként, ahogy renderelődnek (menü, lap-blokkok, cikkek), okkóddal és javítási vázlattal; kérésre a külső URL-ek is — csak olvas. |
 | `audit_ai_readiness` | olvas | Az oldal gépi felületeinek 0–100 pontszáma (sitemap, llms.txt, metaadat, JSON-LD, robots.txt), ellenőrzésenként indokolva, javítási vázlattal — determinisztikusan, csak olvas. |
 | `get_search_console_status` | olvas | A Google Search Console kapcsolat állapota: be van-e kapcsolva, kint van-e az ellenőrző kód, látja-e a Studio az adatokat, és mi a következő lépés. Csak olvas. |
@@ -78,6 +86,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `set_integration` | **ír** | A Google Analytics 4 mérés be- vagy kikapcsolása és az azonosítója, újratelepítés nélkül. Előbb tervet ad; az alkalmazás élesre hat. |
 | `szabalyok` | olvas | A bérlő szerkesztési szabályai: hangnem, nevek, tiltott fordulatok, képstílus és a mező-keretek — csak olvas. |
 | `studio_set_skill_supplement` | **ír** | Egy skill kiegészítése (írási útmutató) a tárban — KÉT FÁZISBAN: terv, a szerkesztő igene, aztán alkalmazás. |
+| `studio_add_rule_entry` | **ír** | Egy bejegyzés a szabálylistára (megnevezhető ügyfél, jóváhagyott hivatkozás, tiltott fordulat) — KÉT FÁZISBAN: terv, a szerkesztő igene, aztán alkalmazás. |
 | `create_page` | **ír** | Új lap egy forrás-lap szerkezetéből — rejtetten, minden nyelven, alapból üres szöveggel. |
 | `create_language_variant` | **ír** | Nyelvi változat meglévő lapokhoz — KÉT FÁZISBAN, rejtetten, az alapnyelv szövegével. |
 | `create_page_template` | **ír** | Kompozíció-változat egy LÉTEZŐ sablonon: blokkok elhagyása, sorrend, felvétel mintából — rejtetten. |
@@ -133,13 +142,16 @@ avulna el, nem egy helyen. A plugin ezért hívja, és nem számol.
 
 A megállapítás-kódok, amikre a plugin számíthat — `src/lib/studio/cikk-audit.ts`-ból olvasva:
 
+- `banned_phrase`
 - `empty_body`
 - `h1_in_body`
 - `heading_skip`
 - `hidden_chars`
 - `lead_repeated`
+- `named_client`
 - `no_quotable_figure`
 - `preamble_opening`
+- `rule_lists_unreadable`
 - `section_opens_with_question`
 - `section_without_answer`
 - `topic_drift`

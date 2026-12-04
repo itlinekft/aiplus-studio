@@ -2,7 +2,7 @@
  * A KATALÓGUS EGYESÍTÉSE — `studio-packaging` 3.2 (design D3).
  *
  * A katalógus két fájl: `messages/mag/<nyelv>.json` (a mag nem márkás kulcsai, mag-tulajdonú) és
- * `messages/berlo/<nyelv>.json` (a bérlő névterei és a márka-szövegek, bérlő-tulajdonú, merge=ours).
+ * `messages/tenant/<nyelv>.json` (a bérlő névterei és a márka-szövegek, bérlő-tulajdonú, merge=ours).
  * Betöltéskor egyesülnek; ütközésnél a BÉRLŐ kulcsa nyer — így egy bérlő a mag szövegét is
  * felülírhatja anélkül, hogy a mag-fájlhoz nyúlna (a mag-érintetlenség szabálya, D6).
  *

@@ -11,6 +11,16 @@ import { AuditWriteError, type AuditBackend, type AuditEntry } from './entry.ts'
 export * from './entry.ts';
 export { createMemoryAuditBackend } from './backend-memory.ts';
 
+/**
+ * `shared-studio-plugin` D4: what a check inside the call hands to its outcome entry. The check pushes codes; `refused`
+ * makes the outcome `failed` although the call returned a refusal instead of throwing. Codes only, never a value.
+ */
+export type AuditNotes = { codes: string[]; refused: boolean };
+
+export function auditNotes(): AuditNotes {
+  return { codes: [], refused: false };
+}
+
 export type AuditContext = {
   readonly backend: AuditBackend;
   readonly now?: () => Date;
@@ -30,7 +40,7 @@ export type AuditContext = {
  */
 export async function withAudit<T>(
   subject: Subject,
-  what: { action: string; resource: string; tervAzonosito?: string; scheduledFor?: string },
+  what: { action: string; resource: string; tervAzonosito?: string; scheduledFor?: string; notes?: AuditNotes },
   ctx: AuditContext,
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -60,19 +70,27 @@ export async function withAudit<T>(
 
   try {
     const result = await fn();
-    await ctx.backend.append({ ...base, at: (ctx.now?.() ?? new Date()).toISOString(), outcome: 'ok' });
+    await ctx.backend.append({
+      ...base,
+      at: (ctx.now?.() ?? new Date()).toISOString(),
+      outcome: what.notes?.refused ? 'failed' : 'ok',
+      ...noteCodes(what.notes),
+    });
     return result;
   } catch (err) {
     // ⚠ A kimenet rögzítése nem nyelheti el az EREDETI hibát: a szerkesztőnek azt kell
     // látnia, ami valójában elromlott, nem a naplózás másodlagos baját.
     try {
-      await ctx.backend.append({ ...base, at: (ctx.now?.() ?? new Date()).toISOString(), outcome: 'failed' });
+      await ctx.backend.append({ ...base, at: (ctx.now?.() ?? new Date()).toISOString(), outcome: 'failed', ...noteCodes(what.notes) });
     } catch {
       // szándékosan elnyelve — az eredeti hiba a fontosabb, és a `pending` bejegyzés áll
     }
     throw err;
   }
 }
+
+const noteCodes = (notes: AuditNotes | undefined): { codes?: readonly string[] } =>
+  notes && notes.codes.length > 0 ? { codes: [...notes.codes] } : {};
 
 /**
  * A napló OLVASÁSA — `audit.read` képességhez kötve.

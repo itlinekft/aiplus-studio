@@ -18,7 +18,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
-import { inviteColleagueAction, reissueInvitationAction, revokeColleagueAction } from '@/app/[locale]/(studio)/studio/actions';
+import { inviteColleagueAction, reissueInvitationAction, revokeColleagueAction, setAutoConnectAction } from '@/app/[locale]/(studio)/studio/actions';
+import type { AutoConnectView } from '@/lib/studio/auto-connect';
 import type { EditorSummary } from '@/lib/studio/editors/colleague-invite';
 
 /** The roles the pane hands out, the core's `PANE_ROLES` in display order; an admin is added by the Studio's provider. */
@@ -50,7 +51,7 @@ const KNOWN_ERRORS = new Set([
 /** How long the clipboard API may take before the copy counts as failed (it can hang in an embedded browser). */
 const COPY_TIMEOUT_MS = 2000;
 
-export default function EditorsPanel({ editors, selfId }: { editors: readonly EditorSummary[]; selfId: string }) {
+export default function EditorsPanel({ editors, selfId, autoConnect }: { editors: readonly EditorSummary[]; selfId: string; autoConnect?: AutoConnectView | null }) {
   const t = useTranslations('studio.editors');
   const lang = useLocale();
   const [name, setName] = useState('');
@@ -361,6 +362,80 @@ export default function EditorsPanel({ editors, selfId }: { editors: readonly Ed
         </div>
       ) : null}
       {message ? <p className="mt-2 text-xs text-neutral-300" data-editors-message>{message}</p> : null}
+      {autoConnect ? <AutoConnectRow initial={autoConnect} /> : null}
+    </div>
+  );
+}
+
+const AUTO_CONNECT_ERRORS = new Set(['not_allowed', 'invalid_issuer', 'too_many_issuers', 'no_pinned_origin', 'nothing_to_change', 'conflict', 'needs_pane']);
+
+/**
+ * THE AUTO-CONNECT ROW — `studio-auto-connect` D4. The admin turns auto-connect on or off and lists the Claude issuer
+ * URLs the Studio trusts, one per line. Only the admin sees this pane; other editors read the setting through
+ * `studio_get_auto_connect`. The answer of the action is the newer state (the page's props can lag), and a refusal is
+ * shown from the catalogue by its code, never as the server's text.
+ */
+function AutoConnectRow({ initial }: { initial: AutoConnectView }) {
+  const t = useTranslations('studio.autoConnect');
+  const [state, setState] = useState(initial);
+  const [text, setText] = useState(initial.issuers.join('\n'));
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const send = async (input: { enabled?: boolean; issuers?: string[] }) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const v = await setAutoConnectAction(input);
+      if (v.ok && 'autoConnect' in v) {
+        setState((s) => ({ ...s, ...v.autoConnect }));
+        setText(v.autoConnect.issuers.join('\n'));
+        setNote(t('saved'));
+      } else if (!v.ok && 'error' in v && AUTO_CONNECT_ERRORS.has(v.error)) setNote(t(`error.${v.error}`));
+      else setNote(t('error.failed'));
+    } catch {
+      setNote(t('error.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const lines = () => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+
+  return (
+    <div className="mt-4 border-t border-neutral-800 pt-3" data-auto-connect>
+      <p className="text-sm text-neutral-100">{t('title')}</p>
+      <p className="mt-1 text-xs text-neutral-400">{t('intro')}</p>
+      <p className="mt-2 text-xs text-neutral-200" data-auto-connect-state={state.enabled ? 'on' : 'off'}>
+        {state.enabled ? t('on') : t('off')}
+        {state.issuers.length === 0 ? ` ${t('noIssuers')}` : ''}
+      </p>
+      {state.updatedAt && state.updatedBy ? (
+        <p className="mt-1 text-[11px] text-neutral-500" data-auto-connect-updated>
+          {t('updated', { at: state.updatedAt, by: state.updatedBy })}
+        </p>
+      ) : null}
+      <label className="mt-2 block text-xs text-neutral-300">
+        {t('issuersLabel')}
+        <textarea
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+          className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 font-mono text-[11px] text-neutral-100"
+          data-auto-connect-issuers
+        />
+        <span className="mt-1 block text-[11px] text-neutral-500">{t('issuersHelp')}</span>
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => void send({ issuers: lines() })} className="border border-neutral-600 px-3 py-1 text-xs text-neutral-100 hover:border-neutral-300" data-auto-connect-save>
+          {t('save')}
+        </button>
+        <button type="button" disabled={busy} onClick={() => void send({ enabled: !state.enabled })} className="border border-neutral-700 px-3 py-1 text-xs text-neutral-200" data-auto-connect-toggle>
+          {state.enabled ? t('turnOff') : t('turnOn')}
+        </button>
+      </div>
+      {note ? <p className="mt-2 text-xs text-neutral-300" data-auto-connect-message>{note}</p> : null}
     </div>
   );
 }

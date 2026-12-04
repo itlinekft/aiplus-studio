@@ -67,11 +67,12 @@ export function createBrandUploadValasz(j: MarkaJegy | null): Record<string, unk
     expiresAt: j.expiresAt,
     maxBytes: MAX_LOGO_BAJT,
     accepts: ['image/svg+xml'],
+    // ⚠ No shell command in the answer (a directory review finding): the upload procedure is fixed in the
+    // `marka` skill, which pins the origin. The answer carries data only, as `create_image_upload` does.
     next:
-      `curl -sS -X POST "${j.uploadUrl}" -H "Authorization: Bearer <ticket>" -F "file=@logo.svg" — egy SVG, legfeljebb ` +
-      `${MAX_LOGO_BAJT / 1024} kB, viewBox attribútummal. Az XML-fejlécet, a megjegyzéseket és a metaadatot eltávolítjuk; ` +
-      'szkriptet, eseménykezelőt és külső hivatkozást tartalmazó SVG-t nem fogadunk el. A válasz `logo` nevét a set_brand_kit ' +
-      'logo.svg (vagy logo.jel) mezőjébe írd. A jegy egy feltöltésre szól, és 15 percig él. A feltöltés csak tárol, az oldalon semmi nem változik.',
+      `Egy SVG, legfeljebb ${MAX_LOGO_BAJT / 1024} kB, viewBox attribútummal. Az XML-fejlécet, a megjegyzéseket és a metaadatot eltávolítjuk; ` +
+      'szkriptet, eseménykezelőt és külső hivatkozást tartalmazó SVG-t nem fogadunk el. Az uploadUrl-re a jegyet Bearer fejlécben, a fájlt a `file` mezőben küldd (a `marka` skill rögzített lépése). ' +
+      'A feltöltés válaszának `logo` nevét a set_brand_kit logo.svg (vagy logo.jel) mezőjébe írd. A jegy egy feltöltésre szól, és 15 percig él. A feltöltés csak tárol, az oldalon semmi nem változik.',
   };
 }
 

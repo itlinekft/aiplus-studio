@@ -25,6 +25,7 @@ import {
   type SocialOlvasoFuggosegek,
 } from './social-poszt-tar.ts';
 import type { Subject } from './types.ts';
+import { studioMcpSources } from './mcp-register/__fixtures__/source.ts';
 
 // SELFTEST — `kozossegi-kezi-ut` (tasks 4.2): the manual path around the agent. The person takes an approval back
 // (Vissza piszkozatba), asks for a rework with a note that is content only (Átírást kérek), sees an approved post
@@ -484,8 +485,10 @@ test('KU-16 a banned claim in an alt: a szovegszabaly finding naming the alt tex
 
 test('KU-17 the manual-path functions are wired only to the Studio server actions: neither the MCP route nor the tool answers import them', () => {
   const gyoker = fileURLToPath(new URL('../../..', import.meta.url));
-  for (const fajl of ['src/app/api/studio/[transport]/route.ts', 'src/lib/studio/social-mcp.ts']) {
-    const szoveg = readFileSync(join(gyoker, fajl), 'utf8');
+  for (const [fajl, szoveg] of [
+    ['the Studio MCP tool sources', studioMcpSources()],
+    ['src/lib/studio/social-mcp.ts', readFileSync(join(gyoker, 'src/lib/studio/social-mcp.ts'), 'utf8')],
+  ] as const) {
     assert.ok(!szoveg.includes('visszaPiszkozatbaSocialPoszt'), `${fajl} must not import the back-to-draft store function`);
     assert.ok(!szoveg.includes('atirasKerSocialPoszt'), `${fajl} must not import the rework-note store function`);
     assert.ok(!szoveg.includes('kikuldesVisszavonSocialPoszt'), `${fajl} must not import the admin's send undo`);

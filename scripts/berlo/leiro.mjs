@@ -6,7 +6,7 @@
  *   node scripts/berlo/leiro.mjs --schema               # a berlo.schema.json újragenerálása
  *
  * A séma EGY helyen él: az itteni zod-leíró. A `berlo.schema.json` belőle generált (szerkesztőknek
- * és a bérlő-repók IDE-jének); a `check:berlo` méri, hogy a kettő nem tért el.
+ * és a bérlő-repók IDE-jének); a `check:tenant` méri, hogy a kettő nem tért el.
  *
  * A séma fölött három mérés, amit egy JSON Schema nem tud:
  * - **kontraszt** — a `brand.accent` a `#0a0a0f` sötét alapon, a `check:figures` képletével; AA
@@ -68,7 +68,7 @@ export const BerloLeiro = z
       .refine((l) => new Set(l).size === l.length, 'ismétlődő nyelv'),
     // studio-i18n-en D6: the language of the Studio's AI surface (MCP tool descriptions, server instructions,
     // nextStep sentences, parameter descriptions). `both` = Hungarian first, then English. Absent ⇒ `hu`.
-    // `berlo:init` renders it into `src/tenant/nyelvek.ts` only when it is set, so an older descriptor renders as before.
+    // `tenant:init` renders it into `src/tenant/nyelvek.ts` only when it is set, so an older descriptor renders as before.
     aiSurfaceLanguage: z.enum(['hu', 'en', 'both']).optional(),
     brand: z
       .object({

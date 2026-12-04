@@ -74,7 +74,7 @@ test('ML-05 review fix: the magic-link send does not delay the answer — outsid
     kesz = true;
   });
   const t0 = Date.now();
-  await lassu('a@b.hu', 'https://x/', 'hu');
+  await lassu('a@b.hu', 'https://x/', 'hu', 'KD7Q-3MZP');
   assert.ok(Date.now() - t0 < 50, 'the caller waited for the send');
   assert.equal(kesz, false);
   await new Promise((ok) => setTimeout(ok, 250));

@@ -38,7 +38,7 @@ export const ROOT = join(import.meta.dirname, '..');
 
 // A repó- és hoszt-nevek a bérlő-leíróból (studio-packaging 4.6): a mag generátora nem nevez meg
 // bérlőt. A web- és a plugin-repó neve a leíró `github.repos`-ából (a `tulajdonos/` előtag nélkül).
-// `BERLO_LEIRO`: a `berlo:init` hívja, amikor a leíró még nincs a gyökérben (a felállító csak utána írja ki).
+// `BERLO_LEIRO`: a `tenant:init` hívja, amikor a leíró még nincs a gyökérben (a felállító csak utána írja ki).
 const LEIRO = JSON.parse(readFileSync(process.env.BERLO_LEIRO ?? join(ROOT, 'berlo.json'), 'utf8'));
 const repoNev = (r) => String(r).split('/').pop();
 /**
@@ -79,6 +79,8 @@ export const HATAR = {
     transport: 'mcp',
     hitelesites: 'OAuth — a Studio szerkesztő-azonosságán át',
     route: 'src/app/api/studio/[transport]/route.ts',
+    // The tools are registered by one function per feature in this folder; the route only calls them (`mcp-per-feature-registration`).
+    regisztraciok: 'src/lib/studio/mcp-register/',
     fehErlista: 'src/lib/studio/mcp-transport.ts',
     belepes: [
       'src/app/api/studio/oauth/authorize/route.ts',
@@ -426,6 +428,7 @@ export function renderHatar(root = ROOT) {
   w(`- **Hitelesítés:** ${t.vegpont.hitelesites}. A belépési utak:`);
   for (const b of t.vegpont.belepes) w(`  - ${P(b)}`);
   w(`- **A route:** ${P(t.vegpont.route)}.`);
+  w(`- **A tool-regisztrációk helye:** ${P(t.vegpont.regisztraciok)} — egy függvény funkciónként, a route csak hívja őket.`);
   w();
   w(`⚠ **A \${…} alak TILOS a plugin \`.mcp.json\`-jában.** Mérve: nem expandálódik,`);
   w(`literálisan megy át, és a connector elhasal. Ezért áll a fenti URL LITERÁLKÉNT — a`);

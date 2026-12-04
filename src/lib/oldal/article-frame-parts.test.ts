@@ -38,7 +38,7 @@ test('an empty company line: no separator and no line (blank counts as empty)', 
   }
 });
 
-test('the frame berlo:init renders (empty list, empty line) shows neither part', () => {
+test('the frame tenant:init renders (empty list, empty line) shows neither part', () => {
   assert.deepEqual(articleFrameParts({ ...KERET, kapcsolodo: { cim: '', linkek: [] }, kolofon: { ...KERET.kolofon, cegLeiras: '' } }), {
     showRelated: false,
     companySuffix: null,

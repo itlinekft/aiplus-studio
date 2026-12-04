@@ -130,17 +130,53 @@ export type Throttle = {
   tryConsume(key: string, now?: Date): boolean;
 };
 
-export function createThrottle(config: ThrottleConfig): Throttle {
+/**
+ * The memory brake's key cap (`studio-auto-connect` 4.7, review sac-g4 MINOR-1), OPT-IN for a brake keyed by a network
+ * address. Without it a caller who rotates addresses adds a key per request for the life of the process. Full of live
+ * keys, a capped brake refuses a NEW key (fail closed) rather than grow; keys already held keep working.
+ *
+ * ⚠ Never for a brake whose key the caller chooses freely (the sign-in brake's `login:<email>`, review sac-g5 M1): there
+ * a flood of invented keys would fill the map and lock every other editor out of sign-in. Evicting a live key instead
+ * would reset a victim's guess counter. An uncapped brake only drops keys whose hits have all left the window (an
+ * expired key and an absent one count the same), so its memory follows the LIVE keys.
+ */
+export const THROTTLE_MAX_KEYS = 10_000;
+/** A full map is swept of expired keys at most once a second, so a flood does not pay a full sweep per request. */
+const SWEEP_INTERVAL_MS = 1000;
+
+export function createThrottle(config: ThrottleConfig, options: { readonly maxKeys?: number } = {}): Throttle {
   if (config.mode !== 'memory') {
     return { tryConsume: () => true };
   }
 
+  const cap = options.maxKeys;
+  /** When a sweep of expired keys is due: at the cap, or (uncapped) past the same size. */
+  const sweepAt = cap ?? THROTTLE_MAX_KEYS;
   const hits = new Map<string, number[]>();
+  let lastSweep = Number.NEGATIVE_INFINITY;
+
+  /** Drops every key whose hits have all left the window. */
+  function sweep(cutoff: number): void {
+    for (const [k, times] of hits) {
+      const live = times.filter((t) => t > cutoff);
+      if (live.length === 0) hits.delete(k);
+      else hits.set(k, live);
+    }
+  }
 
   return {
     tryConsume(key, now = new Date()) {
       const cutoff = now.getTime() - config.windowSeconds * 1000;
-      const kept = (hits.get(key) ?? []).filter((t) => t > cutoff);
+      const held = hits.get(key);
+      if (held === undefined && hits.size >= sweepAt) {
+        if (now.getTime() - lastSweep >= SWEEP_INTERVAL_MS) {
+          lastSweep = now.getTime();
+          sweep(cutoff);
+        }
+        // A capped brake still full of live keys: refuse the new key, and do not count it.
+        if (cap !== undefined && hits.size >= cap) return false;
+      }
+      const kept = (held ?? []).filter((t) => t > cutoff);
 
       if (kept.length >= config.limit) {
         // ⚠ A BLOKKOLT kísérletet NEM számoljuk bele. Különben egy folyamatos támadás
