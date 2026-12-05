@@ -88,3 +88,47 @@ test('MEMBERSHIP-HUONLY-SWITCH the language switch leaves a huOnly page, unless 
   const nodes = [{ ...node, path: '/only-hu', huOnly: true }, { ...node, path: '/has-en', huOnly: true }, { ...node, path: '/both' }];
   assert.deepEqual(huOnlyPaths(new Set(['/has-en']), nodes), ['/only-hu']);
 });
+
+test('MEMBERSHIP-HUONLY-DYNAMIC the language switch leaves a dynamic huOnly node\'s concrete pages', async () => {
+  const { huOnlyPaths, isSingleLanguage } = await import('./site-map.ts');
+  const node = { role: 'deep' as const, index: true };
+  const nodes = [
+    { ...node, path: '/event/[slug]', huOnly: true, dynamic: true },
+    { ...node, path: '/event/both' },
+    { ...node, path: '/docs/[...rest]', huOnly: true, dynamic: true },
+    { ...node, path: '/help/[[...rest]]', huOnly: true, dynamic: true },
+    { ...node, path: '/article/[slug]', dynamic: true },
+  ];
+  const singles = huOnlyPaths(new Set(), nodes);
+  const is = (path: string) => isSingleLanguage(path, singles, nodes);
+  assert.equal(is('/event/town-2026-06-09'), true);
+  assert.equal(is('/event'), false);
+  assert.equal(is('/event/a/b'), false);
+  assert.equal(is('/event/both'), false); // a node of its own decides
+  assert.equal(is('/docs/a/b'), true);
+  assert.equal(is('/docs'), false);
+  assert.equal(is('/help'), true);
+  assert.equal(is('/help/a'), true);
+  assert.equal(is('/article/x'), false);
+  assert.equal(is('/eventful/x'), false);
+});
+
+test('MEMBERSHIP-HUONLY-HREFLANG a concrete page of a dynamic huOnly node is Hungarian only', async () => {
+  const { pathLocales } = await import('./site-map.ts');
+  const node = { role: 'deep' as const, index: true };
+  const nodes = [
+    { ...node, path: '/event/[slug]', huOnly: true, dynamic: true },
+    { ...node, path: '/event/both' },
+    { ...node, path: '/only-hu', huOnly: true },
+  ];
+  const of = (path: string) => pathLocales(path, ['hu', 'en'], nodes);
+  assert.deepEqual(of('/event/town-2026-06-09'), ['hu']);
+  assert.deepEqual(of('/only-hu'), ['hu']);
+  assert.deepEqual(of('/event/both'), ['hu', 'en']);
+  assert.deepEqual(of('/other'), ['hu', 'en']);
+});
+
+test('MEMBERSHIP-HREFLANG-ONE-SOURCE the locale middleware sends no hreflang Link header', async () => {
+  const { routing } = await import('../i18n/routing.ts');
+  assert.equal(routing.alternateLinks, false);
+});

@@ -3,7 +3,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import type { MagNyelv } from '@/lib/blocks/types';
 import { berlo } from '@/tenant';
 import { siteUrlFeloldas } from './site-url.ts';
-import { nodeFor, nodeLocales } from './site-map.ts';
+import { pathLocales } from './site-map.ts';
 import { demoNoindex } from './demo-ceg.ts';
 import { googleTokenek } from './kereso-konzol/tokenek.ts';
 
@@ -62,7 +62,8 @@ export interface PageMetaInput {
   /** Absolute or root-relative image; defaults to the locale's site OG image. */
   image?: string;
   /**
-   * Locales this page actually exists in. Defaults to every configured locale, or Hungarian only for a `huOnly` node.
+   * Locales this page actually exists in. Defaults to every configured locale, or Hungarian only for a `huOnly` node
+   * (a `dynamic` one covers its concrete pages).
    * The kamara pages pass ['hu'] — production advertises an `en` alternate for
    * them that 404s, and repeating a broken hreflang is worse than omitting it.
    */
@@ -79,7 +80,7 @@ export function pageMetadata({
   description,
   type = 'website',
   image,
-  availableIn = nodeLocales<MagNyelv>(nodeFor(path), routing.locales),
+  availableIn = pathLocales<MagNyelv>(path, routing.locales),
   noindex = false,
   publishedTime,
 }: PageMetaInput): Metadata {

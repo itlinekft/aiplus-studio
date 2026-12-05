@@ -18,6 +18,9 @@ export const routing = defineRouting({
   localePrefix: 'as-needed',
   localeDetection: false,
   localeCookie: false,
+  // No `Link` header: the middleware knows no page, so it named an `en` alternate on Hungarian-only ones, which 404s.
+  // The pages' own `hreflang` tags (`pageMetadata`) are the single source.
+  alternateLinks: false,
 });
 
 export type Locale = (typeof routing.locales)[number];

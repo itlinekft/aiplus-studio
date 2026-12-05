@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## v0.14.16
+
+Patch release on v0.14.15.
+
+### Hungarian-only dynamic pages
+
+- **The header's language switch** now also covers the concrete pages of a dynamic `huOnly` node (for example
+  `/x/<slug>` under `/x/[slug]`): it leads to the English home page instead of an English address that answers 404.
+  A page with a site-map node of its own is decided by that node.
+- New helper in `src/lib/site-map.ts`: `isSingleLanguage(path, singles)`.
+
+### `hreflang` on Hungarian-only pages
+
+- The default alternates now cover the concrete pages of a dynamic `huOnly` node too (`pathLocales` in
+  `src/lib/site-map.ts`): they name no English address.
+- The site no longer sends the `Link` response header with `hreflang` alternates. It named an English address on every
+  page, Hungarian-only ones included. The pages' own `<link rel="alternate">` tags stay. A site's own page that has an
+  English version but builds its metadata without `pageMetadata` should set `alternates.languages` itself.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+**Self-hosters who keep their own `HeaderClient.tsx`** (a `merge=ours` file, so the update does not touch it): carry the
+change over by hand if you want it. Import `isSingleLanguage` from `@/lib/site-map`, and replace
+`egynyelvu.includes(canonical.replace(/(.)\/$/, '$1'))` with
+`isSingleLanguage(canonical.replace(/(.)\/$/, '$1'), egynyelvu)`. Your header also needs the v0.14.15 line (see that
+release's notes), or the list does not hold the `huOnly` nodes.
+
 ## v0.14.15
 
 Patch release on v0.14.14. A page that exists only in Hungarian is now Hungarian-only everywhere a visitor or a search

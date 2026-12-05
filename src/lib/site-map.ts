@@ -120,10 +120,38 @@ export function nodeLocales<L extends string>(node: SiteNode | undefined, locale
 
 /**
  * The `huOnly` pages with no published document in the other language: from them the header's language switch leads to
- * that language's home page. Matched by the node's own path (a `dynamic` node's concrete URLs are not covered).
+ * that language's home page. A `dynamic` node is listed by its pattern (`/x/[slug]`): match with `isSingleLanguage`.
  */
 export function huOnlyPaths(publishedElsewhere: ReadonlySet<string>, nodes: readonly SiteNode[] = siteMap): string[] {
   return nodes.filter((n) => n.huOnly && !publishedElsewhere.has(n.path)).map((n) => n.path);
+}
+
+/** Does a concrete path fit a route pattern: `[x]` one segment, `[...x]` one or more, `[[...x]]` any number. */
+function fitsPattern(pattern: string, path: string): boolean {
+  const want = pattern.split('/');
+  const have = path.split('/');
+  for (const [i, seg] of want.entries()) {
+    if (seg.startsWith('[[...')) return true;
+    if (seg.startsWith('[...')) return have.length > i;
+    if (seg.startsWith('[') ? !have[i] : seg !== have[i]) return false;
+  }
+  return have.length === want.length;
+}
+
+/**
+ * Is the current path in the header's single-language list (`huOnlyPaths` and the store pages)? A pattern entry covers
+ * the dynamic node's concrete pages; a path with a node of its own is decided by that node alone, as its route wins.
+ */
+export function isSingleLanguage(path: string, singles: readonly string[], nodes: readonly SiteNode[] = siteMap): boolean {
+  if (singles.includes(path)) return true;
+  if (nodes.some((n) => n.path === path)) return false;
+  return singles.some((p) => p.includes('[') && fitsPattern(p, path));
+}
+
+/** `nodeLocales` for a concrete path: a page of a `dynamic` `huOnly` node is in Hungarian only too. */
+export function pathLocales<L extends string>(path: string, locales: readonly L[], nodes: readonly SiteNode[] = siteMap): L[] {
+  const huOnly = isSingleLanguage(path, huOnlyPaths(new Set(), nodes), nodes);
+  return huOnly ? locales.filter((l) => l === 'hu') : [...locales];
 }
 
 export function nodeFor(path: string): SiteNode | undefined {

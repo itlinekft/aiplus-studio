@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { defaultLocale, locales } from '@/tenant/nyelvek';
-import { urlFor } from '@/lib/site-map';
+import { isSingleLanguage, urlFor } from '@/lib/site-map';
 import type { BarEntry } from './Header';
 import Logo from './Logo';
 import NavDropdown from './NavDropdown';
@@ -53,7 +53,7 @@ export default function HeaderClient({
   // Egynyelvű bérlőnél (hosted-tenants 1.6) nincs másik nyelv: a nyelvváltó nem renderelődik.
   const otherLang = locales.find((l) => l !== locale) as Locale | undefined;
   // Egynyelvű tár-lapon (l. `Header.tsx`) a másik nyelv főoldalára, nem egy 404-re.
-  const csakEzenANyelven = egynyelvu.includes(canonical.replace(/(.)\/$/, '$1'));
+  const csakEzenANyelven = isSingleLanguage(canonical.replace(/(.)\/$/, '$1'), egynyelvu);
   const otherLangHref = !otherLang
     ? ''
     : csakEzenANyelven
