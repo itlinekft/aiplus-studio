@@ -963,7 +963,7 @@
       "changesFailed": "A változáslista nem töltődött be: {error} — {message}. Publikálás nélküle nem indítható.",
       "noDifference": "Nincs különbség a publikált változathoz képest — a publikálás a látogatónak nem hoz változást, csak a draftot szünteti meg.",
       "unsavedWarning": "⚠ A mentetlen változásaid NEM kerülnek ki — előbb ments.",
-      "ackPrivacy": "Tudom, hogy az űrlap adatkezelési tájékoztató nélkül megy ki, és ezért én felelek.",
+      "ackPrivacy": "Tudom, hogy a lap az adatkezelési tájékoztató linkje nélkül megy ki, és ezért én felelek.",
       "ackPlaceholder": "Tudom, hogy a kitöltendő helyőrző a látogató elé kerül, és ezért én felelek.",
       "publishAnyway": "Mégis közzéteszem",
       "publishConfirm": "Publikálom",
@@ -1363,7 +1363,7 @@
       "fieldMeasurementIdHelp": "A Google Analytics 4 adatfolyam mérési azonosítója, G- kezdettel (például G-ABC123XYZ). Az Analytics felületén: Adminisztráció, Adatfolyamok.",
       "newsletterRow": "Hírlevél",
       "newsletterOff": "Ki van kapcsolva.",
-      "newsletterReady": "Be van kapcsolva, az űrlap működik.",
+      "newsletterReady": "Be van kapcsolva, a beállítások és a kulcs megvannak. Hogy a szolgáltató elfogadja-e a kulcsot, azt a Claude-od nézi meg a hírlevél állapotában.",
       "newsletterMissing": "Be van kapcsolva, de még hiányzik: {missing}.",
       "newsletterHow": "A beállítást a Claude-odtól kérheted, például így: „állítsuk be a hírlevelet”."
     },
@@ -1746,6 +1746,7 @@
     },
     "publishGate": {
       "privacyMissing": "Ezen a lapon kapcsolati űrlap van, de nincs mellette az adatkezelési tájékoztató linkje. A kapcsolat-blokk „urlap.adatkezeles” mezőjébe kell a link és a felirata, és utána a lap közzétehető.",
+      "newsletterPrivacyMissing": "Ezen a lapon hírlevél-feliratkozás van, de nincs mellette az adatkezelési tájékoztató linkje. A kapcsolat-blokk „newsletter.privacy” mezőjébe kell a link és a felirata, és utána a lap közzétehető. Ezt a Claude-odtól kérheted, például így: „tedd be az adatkezelési linket a hírlevél mellé”.",
       "placeholder": "Ezen a lapon kitöltendő helyőrző maradt („[KITÖLTENDŐ…]”), a látogató kérdést látna tény helyett. Írd be a valódi adatot a megnevezett mezőkbe, és utána a lap közzétehető.",
       "guidance": "Ezen a lapon egy szöveg hosszabb, mint amennyit a weboldal kinézete elbír, és a következő frissítésnél megakasztaná az oldalt. Rövidítsd a megnevezett mezőket a draftban, és utána a lap közzétehető.",
       "fields": "Mezők: {mezok}",
@@ -1754,8 +1755,8 @@
       "ruleMaxSor": "sor",
       "ruleSortores": "sortörés",
       "newDesignNotLive": "Ez a lap az új design blokkjait használja, és az élő oldal még a régi designnal fut. Előbb az új designt kell élesíteni, utána a lapot.",
-      "newsletterOff": "A lapon hírlevél-feliratkozás van, de a hírlevél ki van kapcsolva, így a látogató címe nem jutna el a listára. Előbb kapcsold be a set_integration eszközzel a newsletter modulon, vagy vedd le a feliratkozást a blokkról. Semmi nem íródott.",
-      "newsletterNotReady": "A lapon hírlevél-feliratkozás van, de a hírlevél még nincs készen, hiányzik: {missing}. A beállítás a set_integration eszközzel megy a newsletter modulon, a kulcs pedig az oldal környezetébe kerül STUDIO_NEWSLETTER_API_KEY néven. Semmi nem íródott."
+      "newsletterOff": "A lapon hírlevél-feliratkozás van, de a hírlevél ki van kapcsolva, így a látogató címe nem jutna el a listára. Kérd meg a Claude-odat, hogy kapcsolja be a hírlevelet (a set_integration eszközzel, a newsletter modulon), vagy hogy vegye le a feliratkozást a blokkról. Semmi nem íródott.",
+      "newsletterNotReady": "A lapon hírlevél-feliratkozás van, de a hírlevél még nincs készen, hiányzik: {missing}. Kérd meg a Claude-odat, hogy nézze meg a hírlevél állapotát, és pótolja a beállítást a set_integration eszközzel, a newsletter modulon. A kulcs nem a chatbe való: az oldal környezetébe kerül STUDIO_NEWSLETTER_API_KEY néven, saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető teszi be. Semmi nem íródott."
     },
     "menuOps": {
       "noDocument": "nincs {locale} nyelvű menü-dokumentum.",
@@ -2241,7 +2242,7 @@
     },
     "integrations": {
       "newsletter": {
-        "questionOn": "„Bekapcsoljam a hírlevél-feliratkozást erre a listára: {listId}? Írd: igen”",
+        "questionOn": "„Bekapcsoljam a hírlevél-feliratkozást a szolgáltatói fiókod {listId} azonosítójú listájára? A lista nevét a szolgáltató listái között ennél a számnál látod. Írd: igen”",
         "questionOff": "„Kikapcsoljam a hírlevél-feliratkozást? Írd: igen”",
         "reminder": "A feliratkozók a szolgáltatónál, a saját fiókodban lévő listára kerülnek, a Studio nem tárolja őket. Az adatkezelési tájékoztatóban legyen benne a hírlevél és a szolgáltató neve.",
         "keyMissing": "A szolgáltató kulcsa még nincs beállítva az oldal környezetében STUDIO_NEWSLETTER_API_KEY néven, ezért addig az űrlap nem jelenik meg, és a közzététel is erre vár.",
@@ -2371,14 +2372,14 @@
       "get_integrations": {
         "title": "Mérés és integrációk (csak olvas)",
         "returns": "A `rows` sorait (`module`, `label`, `on`, `source`: `content` vagy `tenant`, `fields` a mezők értékével és súgójával), a csak olvasható `vercelWebAnalytics`-et, és az `unreadable` jelzőt, ha a beállítás-fájl nem olvasható.",
-        "when": "AKKOR válaszd, ha a szerkesztő azt kérdezi, mér-e az oldal, vagy be akarja állítani, ki akarja kapcsolni a Google Analyticset.",
+        "when": "AKKOR válaszd, ha a szerkesztő azt kérdezi, mér-e az oldal, be van-e kapcsolva a hírlevél (newsletter modul), vagy a Google Analyticset állítaná.",
         "cannot": "Látogatói számot nem ad, és a Google Analytics fiókba nem lát bele. Nem ír.",
         "next": "A változtatás a set_integration: előbb terv, aztán a szerkesztő igene."
       },
       "set_integration": {
-        "title": "Mérés be- és kikapcsolása (előbb terv, aztán alkalmazás)",
+        "title": "Mérés és hírlevél be- és kikapcsolása (előbb terv)",
         "returns": "Terv-azonosító nélkül `fazis: \"terv\"`: a `changes` sorai (`field`, `from`, `to`), a `reminder` mondat és a `tervAzonosito`; semmi nem íródik. Azonosítóval `fazis: \"alkalmazva\"` és `irva`. Elutasításnál `hiba`, `uzenet` és `kovetkezoLepes`, a hibás érték visszaírása nélkül.",
-        "when": "AKKOR válaszd, ha a szerkesztő megadja a Google Analytics mérési azonosítóját (G- kezdettel), vagy ki akarja kapcsolni a mérést. A bekapcsoláshoz közzétett jogi oldal kell az adatkezelési tájékoztatóval.",
+        "when": "AKKOR válaszd, ha a szerkesztő megadja a Google Analytics mérési azonosítóját (G- kezdettel), ki akarja kapcsolni a mérést, vagy a hírlevelet kapcsolná a newsletter modulon. A bekapcsoláshoz közzétett jogi oldal kell az adatkezelési tájékoztatóval.",
         "cannot": "Hirdetési pixelt (Meta, Google Ads, LinkedIn) nem kapcsol. Titkos kulcsot nem tárol. A Google Analytics fiókot nem hozza létre. A mérés csak a süti-sáv „Elfogadom” gombja után indul.",
         "next": "A tervet és a `reminder` mondatot mutasd meg a szerkesztőnek változatlanul, és tedd fel a `kovetkezoLepes` kérdését, ami megnevezi az új azonosítót. Csak kifejezett igen után hívd újra a `tervAzonosito`-val."
       },
@@ -2751,13 +2752,13 @@
         "returns": "`'{' ok, page, locale, block, savedTo: \"draft\", live: false, removed, moduleReady, nextStep '}'`. Az élő oldal nem változik.",
         "when": "AKKOR válaszd, ha a szerkesztő feliratkozást akar egy kapcsolati blokkra tenni, a szövegét vagy az adatkezelési linkjét módosítaná, vagy le akarja venni.",
         "cannot": "Nem publikál, és csak kapcsolati blokkon működik. A hozzájárulás mondatait nem lehet átírni. Kikapcsolt hírlevélnél nem tesz fel feliratkozást.",
-        "next": "Előbb kérdezd le a `studio_get_newsletter_status` eszközzel az állapotot. Mentés után a szerkesztő az előnézetben nézi meg, és ő publikál; a lap csak kész hírlevéllel és adatkezelési linkkel tehető közzé."
+        "next": "Előbb kérdezd le a `studio_get_newsletter_status` eszközzel az állapotot. Mentés után a szerkesztő az előnézetben nézi meg, és ő publikál. Kész hírlevél nélkül a lap nem tehető közzé, és ezt senki nem bírálhatja felül. Adatkezelési link nélkül a Studio Publikálás gombja megállít. Felülbírálni csak a szerkesztő tudja, a Studio teljes nézetében, a második megállás után; a Claude melletti panelen, a te kérésedre és a Publikálás + élesítés gombbal a lap ilyenkor nem kerül ki. Ezért a `privacy` mezőt mindig add meg."
       },
       "studio_remove_newsletter_subscriber": {
-        "title": "Egy cím levétele a hírlevél-listáról (előbb terv)",
+        "title": "Marketinglevél letiltása egy címre (előbb terv)",
         "returns": "`planId` nélkül `phase: \"plan\"`, a `planId`, a lista és az érvényesség percben; semmi nem változik. Azonosítóval `phase: \"done\"` és `found`. Elutasításnál `error`, `message` és `nextStep`, a cím visszaírása nélkül.",
         "when": "AKKOR válaszd, ha a szerkesztő azt kéri, hogy egy cím ne kapjon több hírlevelet, például mert valaki levélben leiratkozást kért.",
-        "cannot": "Közzétételi jog kell hozzá. A címet nem naplózza, csak egy rövid lenyomatát. Kampányt nem állít le, és más listáról nem vesz le.",
+        "cannot": "Közzétételi jog kell hozzá. A címet nem naplózza, csak egy rövid lenyomatát. Kampányt nem állít le. Semmit nem töröl, a cím letiltva marad a szolgáltatónál.",
         "next": "A tervet mutasd meg a szerkesztőnek változatlanul, és tedd fel a `nextStep` kérdését. Csak kifejezett igen után hívd újra ugyanazzal a címmel és a `planId`-val."
       }
     },
@@ -3153,7 +3154,7 @@
         "hiddenCharacter": "Írd újra a szöveget ezek nélkül a karakterek nélkül, és küldd el még egyszer.",
         "emptyText": "Küldd el a törzset szöveggel együtt.",
         "h1Heading": "A szakasz címe `## `, az alpont címe `### ` jellel kezdődjön, és küldd el újra.",
-        "imageUrl": "Vedd ki a képet a szövegből. A kép a create_image_upload feltöltésén át érkezik, és a Studióban kerül a helyére.",
+        "imageUrl": "Vedd ki a képet a szövegből. Saját képet a create_image_upload-dal tölts fel, és az add_article_image tegye a cikkbe, önálló blokkba. Képcserénél a replace mezőben add meg a régi kép blokkját.",
         "altPlaceholder": "Írd le egy mondatban, mi látható a képen, és küldd el újra.",
         "storedAltPlaceholder": "Add meg az alt mezőben egy mondatban, mi látható a képen, vagy javítsd a kép saját alt szövegét a studio_set_image_alt eszközzel, és utána helyezd el újra."
       },
@@ -3178,7 +3179,7 @@
         "attributes": "A szolgáltató fiókjából hiányoznak ezek a kapcsolati mezők: {attributes}. Hozd létre őket a szolgáltató connectorával, mert nélkülük a nyelv és a mérési hozzájárulás nem kerül a listára.",
         "addSignup": "A hírlevél kész, de egy lapon sincs még feliratkozás. Tedd egy kapcsolati blokkra a `studio_set_newsletter_signup` eszközzel, aztán a szerkesztő publikálja a lapot.",
         "privacyLink": "A(z) {path} lap ({locale}) feliratkozása mellől hiányzik az adatkezelési tájékoztató linkje, ezért a lap nem tehető közzé. Add meg a `studio_set_newsletter_signup` eszköz `privacy` mezőjében.",
-        "ready": "A hírlevél működik. Publikálás után nézd meg a lapot a beépített böngészőben: a régebbi témák a feliratkozást nem rajzolják ki.",
+        "ready": "A beállítások megvannak, a szolgáltató elfogadta a kulcsot, és megtalálta a listát. Feliratkozást és megerősítő levelet ez a lekérdezés nem próbál ki. Publikálás után nézd meg a lapot a beépített böngészőben: a régebbi témák a feliratkozást nem rajzolják ki.",
         "fixRequest": "Javítsd a kérést úgy, ahogy a `message` mondja.",
         "askPublisher": "Ezt a lépést közzétételi joggal rendelkező szerkesztő teheti meg. Mondd meg a szerkesztőnek, kit kérjen meg.",
         "operator": "Ez az oldal üzemeltetőjének beállítása. Mondd meg a szerkesztőnek, hogy szóljon neki.",
@@ -3186,8 +3187,8 @@
         "signupSaved": "A feliratkozás a draftba került. Mutasd meg a szerkesztőnek az előnézetben; a publikálás az övé.",
         "signupSavedNotReady": "A feliratkozás a draftba került, de a hírlevél még nincs készen, ezért a lap addig nem tehető közzé. Kérdezd le a `studio_get_newsletter_status` eszközzel, mi hiányzik.",
         "signupRemoved": "A feliratkozás lekerült a blokkról a draftban. A látogató a publikálásig még a régit látja; a publikálás a szerkesztőé.",
-        "removePlan": "Mutasd meg a szerkesztőnek változatlanul: erre a címre ezután a cég egész szolgáltatói fiókjából semmilyen marketinglevél nem megy, nemcsak a(z) {list} listáról. Kérdezd meg, törölhető-e. Csak kifejezett igen után hívd újra ugyanezzel a címmel és planId=\"{planId}\" mezővel, {minutes} percen belül.",
-        "removed": "A szolgáltató erre a címre nem küld több marketinglevelet. Mondd meg a szerkesztőnek.",
+        "removePlan": "Mutasd meg a szerkesztőnek változatlanul: erre a címre ezután a cég egész szolgáltatói fiókjából semmilyen marketinglevél nem megy, nemcsak a(z) {list} listáról. A címet ez nem törli: ha a szolgáltató ismeri, letiltva megmarad nála. Ha valaki az adatai törlését kérte, azt a szolgáltató saját felületén, a névjegy törlésével lehet teljesíteni. Kérdezd meg, letiltható-e. Csak kifejezett igen után hívd újra ugyanezzel a címmel és planId=\"{planId}\" mezővel, {minutes} percen belül.",
+        "removed": "A szolgáltató erre a címre nem küld több marketinglevelet, a cím letiltva megmarad nála. Mondd meg a szerkesztőnek.",
         "removedUnknown": "A szolgáltató ezt a címet nem ismerte, így nem is küldött rá levelet. Mondd meg a szerkesztőnek."
       }
     },
@@ -3899,8 +3900,8 @@
       "newsletter": {
         "title": "Hírlevél-feliratkozás",
         "ask": "„Legyen hírlevél-feliratkozás a kapcsolat lapon”, „hány feliratkozónk van?”, „vegyétek le ezt a címet a hírlevélről”, „írj hírlevelet a múlt havi cikkekből”",
-        "steps": "1. A hirlevel skill vezeti végig a beállítást. A studio_get_newsletter_status megmondja, be van-e kapcsolva a hírlevél, mi hiányzik még, és mely lapokon van feliratkozás.\n2. A bekapcsolás a set_integration eszközzel megy a newsletter modulon. A szolgáltató kulcsa az oldal környezetébe kerül, sosem a chatbe: saját Vercel-fiókon a szerkesztő állítja be, üzemeltetett oldalon az üzemeltető.\n3. A feliratkozást a studio_set_newsletter_signup teszi egy kapcsolati blokkra, a piszkozatba, az adatkezelési tájékoztató linkjével.\n4. Hírlevelet is a hirlevel skill szerint írsz: az oldal cikkeiből piszkozat készül a szolgáltatónál, ha pedig nincs hozzá connector, a szöveg a chatbe kerül. A kiküldés és az időzítés a szerkesztő dolga, nélküle semmi nem megy ki.\n5. Egy címet a studio_remove_newsletter_subscriber vesz le a listáról: előbb tervet ad, és csak a szerkesztő igenje után hat.",
-        "live": "A feliratkozás piszkozatba kerül, és a lap publikálásával élesedik, de csak akkor, ha a hírlevél kész és az adatkezelési link megvan. Egy cím levétele a szolgáltatónál azonnal hat. Hírlevelet sem a Studio, sem Claude nem küld ki."
+        "steps": "1. A hirlevel skill vezeti végig a beállítást. A studio_get_newsletter_status megmondja, be van-e kapcsolva a hírlevél, mi hiányzik még, és mely lapokon van feliratkozás.\n2. A bekapcsolás a set_integration eszközzel megy a newsletter modulon. A szolgáltató kulcsa az oldal környezetébe kerül, sosem a chatbe: saját Vercel-fiókon a szerkesztő állítja be, üzemeltetett oldalon az üzemeltető.\n3. A feliratkozást a studio_set_newsletter_signup teszi egy kapcsolati blokkra, a piszkozatba, az adatkezelési tájékoztató linkjével.\n4. Hírlevelet is a hirlevel skill szerint írsz: az oldal cikkeiből piszkozat készül a szolgáltatónál, ha pedig nincs hozzá connector, a szöveg a chatbe kerül. A kiküldés és az időzítés a szerkesztő dolga, nélküle semmi nem megy ki.\n5. A studio_remove_newsletter_subscriber egy címre a szolgáltató egész fiókjában letiltja a marketinglevelet, de a címet nem törli: előbb tervet ad, és csak a szerkesztő igenje után hat.",
+        "live": "A feliratkozás piszkozatba kerül, és a lap publikálásával élesedik, de csak akkor, ha a hírlevél kész és az adatkezelési link megvan. Egy cím letiltása a szolgáltatónál azonnal hat. Hírlevelet sem a Studio, sem Claude nem küld ki."
       }
     },
     "articleGate": {
@@ -3926,7 +3927,7 @@
       "hiddenCharacter": "Nem mentettem, mert a szövegben rejtett vagy vezérlő karakter van, például nulla szélességű vagy irányváltó jel. Érintett mező: {field}.",
       "emptyText": "Nem mentettem, mert a törzs üres: csak szóköz és sortörés van benne.",
       "h1Heading": "Nem mentettem, mert a szövegben egy sor `# ` jellel kezdődik, ami H1 címsor lenne, pedig a cikk címét az oldal jeleníti meg H1-ként. Érintett mező: {field}.",
-      "imageUrl": "Nem mentettem, mert a szövegben egy kép webcímmel szerepel, a cikk képe viszont feltöltéssel kerül a helyére, nem begépelt címmel. Érintett mező: {field}.",
+      "imageUrl": "Nem mentettem, mert a szövegben kép van: egy kép webcímmel, vagy egy önálló sor, ami képként jelenne meg (`'<'img>`, `![…](…)`, HERO vagy FIGURE jelölő). A cikkbe képet csak az add_article_image tesz. Érintett mező: {field}.",
       "altPlaceholder": "Az alt szöveg csak annyit mond, hogy kép, ezért nem mentettem. Aki képernyőolvasóval olvas, ebből semmit nem tud meg a képről.",
       "storedAltPlaceholder": "Nem helyeztem el a képet, mert az alt szöveg nincs megadva, a kép tárolt alt szövege pedig csak annyit mond, hogy kép."
     },
@@ -3936,12 +3937,12 @@
       "invalidSignup": "A feliratkozás nem menthető: {problem} Semmi nem íródott.",
       "noPage": "Nincs ilyen lap ezen a nyelven: {path} ({locale}). Semmi nem íródott.",
       "noContactBlock": "A(z) „{id}” nem kapcsolati blokk ezen a lapon. A lap kapcsolati blokkjai: {blocks}. Semmi nem íródott.",
-      "removeCapability": "Cím törlése a listáról az oldalon kívül hat, ezért közzétételi jog kell hozzá (content.publish). Semmi nem változott.",
+      "removeCapability": "Egy cím letiltása a szolgáltatónál az oldalon kívül hat, ezért közzétételi jog kell hozzá (content.publish). Semmi nem változott.",
       "badEmail": "Ez nem érvényes e-mail-cím. Semmi nem változott.",
       "noSecret": "Az oldal környezetéből hiányzik a STUDIO_SESSION_SECRET, ezért terv nem készíthető. Semmi nem változott.",
       "removeNotReady": "A hírlevél nincs készen, ezért a szolgáltató listája nem érhető el. {missing} Semmi nem változott.",
       "planInvalid": "A terv azonosítója nem érvényes ehhez a címhez, vagy 15 percnél régebbi. Semmi nem változott.",
-      "providerFailed": "A szolgáltató most nem válaszolt jól, a cím törlése nem biztos. Semmi nem változott a Studióban."
+      "providerFailed": "A szolgáltató most nem válaszolt jól, a cím letiltása nem biztos. Semmi nem változott a Studióban."
     }
   },
   "embed": {

@@ -70,7 +70,7 @@ async function storeWith(opts: { draft?: PageDocument; published?: PageDocument;
 
 const OFF_HU = resolveCopy(OFF_KEY, {}, 'hu');
 const NOT_READY_HU = resolveCopy(NOT_READY_KEY, { missing: KEY_ENV }, 'hu');
-const PRIVACY_HU = resolveCopy('studio.publishGate.privacyMissing', {}, 'hu');
+const PRIVACY_HU = resolveCopy('studio.publishGate.newsletterPrivacyMissing', {}, 'hu');
 const published = async (store: ContentStore) => (await store.read(lapKulcs(PAGE, 'hu'))) !== null;
 
 test('NG-01 the gate alone: no signup reads nothing; off, incomplete (naming the key) and ready', async () => {
@@ -122,7 +122,7 @@ test('NG-03 with a ready module the signup publishes; a page without a signup ig
   }
 });
 
-test('NG-04 a signup without a usable privacy link: refused under the form sentence; the privacy override only on Publish', async () => {
+test('NG-04 a signup without a usable privacy link: refused under its own sentence; the privacy override only on Publish', async () => {
   const placeholder = withSignup({ ...SIGNUP, privacy: { href: '/', label: 'Adatkezelés' } });
   const t = await storeWith({ draft: placeholder, module: 'ready' });
   const live = await storeWith({ draft: placeholder, published: doc({}), module: 'ready' });
@@ -201,6 +201,29 @@ test('NG-08 a draft save is never refused for the newsletter: the gate runs only
     const f = { store: t.store, subject, audit: { backend: createMemoryAuditBackend() } };
     const v = await mentLapot(f, { lap: withSignup(), locale: 'hu', expectedVersion: await t.store.head() });
     assert.equal(v.ok, true, JSON.stringify(v));
+  } finally {
+    t.done();
+  }
+});
+
+test('NG-09 a page save carrying newsletter.listId is refused through mentLapot, naming the key; nothing is written', async () => {
+  // spec `newsletter`, „An unknown key" (`newsletter-cold-read-fold` 2.1): the save path, not only the block's shape check
+  const t = await storeWith({ module: 'ready' });
+  const subject: Subject = {
+    origin: 'human',
+    editor: { id: 'ember-1', kind: 'human', email: 'a@pelda.test', displayName: 'Próba', role: 'admin', status: 'active', tokenVersion: 1, secrets: [] },
+  };
+  try {
+    await t.store.commit([{ op: 'put', path: lapKulcs('adatkezeles', 'hu'), bytes: bytes({ ...doc({}), path: 'adatkezeles' }) }], { message: 'notice' });
+    const head = await t.store.head();
+    const f = { store: t.store, subject, audit: { backend: createMemoryAuditBackend() } };
+    const v = await mentLapot(f, { lap: withSignup({ ...SIGNUP, listId: '7123-invented-value' }), locale: 'hu', expectedVersion: head });
+    assert.equal(v.ok, false, JSON.stringify(v));
+    const answer = JSON.stringify(v);
+    assert.match(answer, /listId/, 'the refusal names the key');
+    assert.ok(!answer.includes('7123-invented-value'), 'the value is never echoed');
+    assert.deepEqual(await t.store.head(), head, 'nothing was committed');
+    assert.equal(await t.store.read(draftKulcs(PAGE, 'hu')), null, 'no draft was written');
   } finally {
     t.done();
   }

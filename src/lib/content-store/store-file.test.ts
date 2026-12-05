@@ -2,10 +2,21 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { ContentStoreConflictError } from './contract.ts';
 import { createFileStore } from './store-file.ts';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // SELFTEST — `content-store-interface` 1.4, 1.5.
 //
@@ -19,7 +30,7 @@ const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 
 function freshStore() {
-  const root = mkdtempSync(join(tmpdir(), 'content-store-'));
+  const root = makeTmpDir('content-store-');
   return { root, store: createFileStore(root) };
 }
 
@@ -251,7 +262,7 @@ test('a `read` visszaadott `version`-je a mai fej — ez lesz a horgony', async 
  * hogy az első fele tényleg állít valamit.
  */
 test('1.2 a fej a TARTALOM-fára korlátozódik — a node_modules nem mozdítja', async () => {
-  const repo = mkdtempSync(join(tmpdir(), 'content-store-repo-'));
+  const repo = makeTmpDir('content-store-repo-');
   mkdirSync(join(repo, 'content'), { recursive: true });
   mkdirSync(join(repo, 'node_modules', 'valami'), { recursive: true });
   writeFileSync(join(repo, 'node_modules', 'valami', 'index.js'), 'module.exports = 1;');
@@ -287,7 +298,7 @@ test('1.2 a fej a TARTALOM-fára korlátozódik — a node_modules nem mozdítja
 });
 
 test('ASSETS-TENGELY a gyökér alatti `.assets` (a lemezes bináris tár) NEM tartalom: a fejet nem mozdítja, a `list` nem adja', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-file-assets-'));
+  const dir = makeTmpDir('cs-file-assets-');
   const store = createFileStore(dir);
   await store.commit([{ op: 'put', path: 'pages/a.json', bytes: new TextEncoder().encode('{}') }], { message: 'a' });
   const elotte = await store.head();

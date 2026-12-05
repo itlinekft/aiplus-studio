@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import { erdeklodesLevel } from '../urlap/kuldes.ts';
 import { formMail, listSiteForms, MAX_FORMS } from './form-list.ts';
 import { listFormsAnswer } from './form-list-mcp.ts';
-import { ADATKEZELES_MONDAT, adatkezelesHiba } from './urlap-kapu.ts';
+import { adatkezelesHiba, NEWSLETTER_PRIVACY_KEY } from './urlap-kapu.ts';
 
 // `form-enquiries` 2.2 / 2.3 — the walk over the page documents for contact forms, on a throwaway store with invented
 // page documents.
@@ -106,7 +107,7 @@ test('studio-newsletter: a signup without its privacy link leaves the form\'s ow
     assert.equal(r.forms.length, 1);
     assert.equal(r.forms[0]!.privacyLink, true, 'the form keeps its own privacy link');
     const doc = { path: 'kapcsolat', blocks: [block] } as unknown as Parameters<typeof adatkezelesHiba>[0];
-    assert.equal(adatkezelesHiba(doc, 'kapcsolat', 'hu'), ADATKEZELES_MONDAT, 'the signup\'s missing link refuses the publish');
+    assert.equal(adatkezelesHiba(doc, 'kapcsolat', 'hu'), resolveCopy(NEWSLETTER_PRIVACY_KEY, {}, 'hu'), 'the signup\'s missing link refuses the publish under its own sentence');
     const both = { ...block, props: { ...block.props, newsletter: { heading: 'Hírlevél', privacy: { href: '/adatkezeles', label: 'Adatkezelés' } } } };
     assert.equal(adatkezelesHiba({ ...doc, blocks: [both] } as typeof doc, 'kapcsolat', 'hu'), null);
   } finally {

@@ -3,7 +3,8 @@
  *
  * Beside the live-types guard (`elo-tipusok.ts`): publishing a page whose contact block carries a form
  * (`urlap`) without `urlap.adatkezeles` is refused with a fixed sentence that names the missing link and the
- * way out (principle 2: the protected reading; principle 6: the refusal names the fix and echoes nothing).
+ * way out (principle 2: the protected reading; principle 6: the refusal names the fix and echoes nothing). A newsletter
+ * signup without its privacy link is refused the same way, under its own sentence.
  */
 import type { PageDocument } from '../blocks/block-model.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
@@ -18,11 +19,23 @@ export const ADATKEZELES_KULCS = 'studio.publishGate.privacyMissing';
 /** The Hungarian sentence, kept as a constant for the callers and tests that compare against it. */
 export const ADATKEZELES_MONDAT = resolveCopy(ADATKEZELES_KULCS, {}, 'hu');
 
-/** The fixed refusal when a contact form lacks its privacy link, otherwise `null`. */
+/** The signup's own refusal (`newsletter-cold-read-fold` task 1): it names `newsletter.privacy`, not the form's field. */
+export const NEWSLETTER_PRIVACY_KEY = 'studio.publishGate.newsletterPrivacyMissing';
+
+/**
+ * The fixed refusal when a contact form or a newsletter signup lacks its privacy link, otherwise `null`. Each kind gets
+ * its own sentence naming its own field, so the way out works; a page missing both gets both sentences.
+ */
 export function adatkezelesHiba(doc: PageDocument, page: string, locale: string, lang: CopyLang = 'hu'): string | null {
-  // `studio-newsletter` D6: a contact block's newsletter signup needs its own privacy link too, under the same sentence
-  const blokkok = doc.blocks.filter((b) => adatkezelesHianyzik(b.type, b.props) || newsletterPrivacyMissing(b.type, b.props)).map((b) => b.id);
-  if (blokkok.length === 0) return null;
-  console.warn(`${LABEL} publish refused: ${page} (${locale}) has ${blokkok.length} form(s) without a privacy link: ${blokkok.join(', ')}`);
-  return resolveCopy(ADATKEZELES_KULCS, {}, lang);
+  const formBlocks = doc.blocks.filter((b) => adatkezelesHianyzik(b.type, b.props)).map((b) => b.id);
+  // `studio-newsletter` D6: a contact block's newsletter signup needs its own privacy link too
+  const signupBlocks = doc.blocks.filter((b) => newsletterPrivacyMissing(b.type, b.props)).map((b) => b.id);
+  if (formBlocks.length === 0 && signupBlocks.length === 0) return null;
+  console.warn(
+    `${LABEL} publish refused: ${page} (${locale}) has ${formBlocks.length} form(s) and ${signupBlocks.length} signup(s) without a privacy link: ${[...formBlocks, ...signupBlocks].join(', ')}`,
+  );
+  const sentences: string[] = [];
+  if (formBlocks.length > 0) sentences.push(resolveCopy(ADATKEZELES_KULCS, {}, lang));
+  if (signupBlocks.length > 0) sentences.push(resolveCopy(NEWSLETTER_PRIVACY_KEY, {}, lang));
+  return sentences.join(' ');
 }

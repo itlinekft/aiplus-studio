@@ -276,6 +276,52 @@ test('GATE-09 the hook\'s body checks on a new article: an H1 line, an image URL
   }
 });
 
+/** The image lines a text writer refuses: an outside `<img>`, an own markdown image, a HERO marker, and an outside `<img>` with a caption line under it (a paragraph to the block list, an image on the page). */
+const IMAGE_LINES = [
+  '<img src="https://example.com/a.png" alt="x">',
+  '![x](/api/assets/a.png)',
+  '<!-- HERO -->',
+  '<!-- FIGURE: 1 -->',
+  '<img src="https://example.com/a.png" alt="x">\nFelirat a kép alatt.',
+];
+
+test('GATE-09b article creation and the block writer refuse the same image lines, store nothing, and point at add_article_image', async () => {
+  const k = await env({ path: 'per-tenant' });
+  try {
+    const head = (await k.store.head()).oid;
+    for (const line of IMAGE_LINES) {
+      const made = await letrehozCikket(k.f, { slug: 'kepes', title: 'Cím', summary: 'Ö.', body: `Szöveg.\n\n${line}` });
+      assert.equal(made.ok, false, `created: ${line}`);
+      if (!made.ok) {
+        assert.equal(made.error, 'image_text', line);
+        assert.match(made.nextStep ?? '', /add_article_image/u, line);
+      }
+      const written = await irCikkBlokkot(k.f, { slug: 'proba', blokkId: k.block, szoveg: line });
+      assert.equal(written.ok, false, `written: ${line}`);
+      if (!written.ok) {
+        assert.equal(written.error, 'image_text', line);
+        assert.match(written.nextStep ?? '', /add_article_image/u, line);
+      }
+    }
+    assert.equal(await k.store.read('articles/kepes.json'), null);
+    assert.equal((await k.store.head()).oid, head);
+  } finally {
+    k.cleanup();
+  }
+});
+
+test('GATE-09c an image mentioned inside a sentence is text, and article creation stores it', async () => {
+  const k = await env({ path: 'per-tenant' });
+  try {
+    const body = 'Szöveg egy ![nem kép](x) említéssel.\n\nA <img> címke is csak szó a mondatban.';
+    const made = await letrehozCikket(k.f, { slug: 'emlites', title: 'Cím', summary: 'Ö.', body });
+    assert.ok(made.ok, JSON.stringify(made));
+    assert.deepEqual(made.ok && made.blocks.map((b) => b.type), ['paragraph', 'paragraph']);
+  } finally {
+    k.cleanup();
+  }
+});
+
 test('GATE-10 a placeholder alt is refused, given directly and as the stored alt set_block_image falls back to', async () => {
   const name = `${'c'.repeat(64)}.jpg`;
   const k = await env({ path: 'per-tenant' });

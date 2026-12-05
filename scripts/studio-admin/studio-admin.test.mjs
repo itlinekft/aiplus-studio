@@ -1,7 +1,7 @@
 // studio-self-host-mode 3.1: seed-content, first-admin and the env-file intake (design D6, D8).
 // The git path runs on an in-memory GitHub behind the real git store (`createGitStore`), injected as the
 // transport: no network. Invented data only.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -24,6 +24,17 @@ import { STORE_ENV_NAMES, takeStoreEnv, tokenShapedArg } from './store-env.mjs';
 import { DEFAULT_ROLE, inviteInList, restoreInList, revokeInList, roleOrRefuse } from './editor-access.mjs';
 import { meghivotKeres } from '../../src/lib/studio/meghivo.ts';
 import { STORE_ENV, childEnv } from '../setup/spawn.mjs';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs = [];
+const makeTmpDir = (prefix) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SEED = join(ROOT, 'seed');
@@ -119,7 +130,7 @@ test('seeding an empty repo writes the pages for the languages and oldal.json (e
 
 test('the seed has no article in a language the site lacks (#10)', async () => {
   const { seedWrites } = await import('./seed.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'seed-lang-'));
+  const dir = makeTmpDir('seed-lang-');
   mkdirSync(join(dir, 'pages'));
   mkdirSync(join(dir, 'articles'));
   writeFileSync(join(dir, 'pages', 'landing.hu.json'), '{"path":"landing"}\n');
@@ -133,7 +144,7 @@ test('the seed has no article in a language the site lacks (#10)', async () => {
 
 test('the e-mail and phone given at the site step reach ceg.json; the tax number only when given (#11, #12)', async () => {
   const { seedWrites } = await import('./seed.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'seed-ceg-'));
+  const dir = makeTmpDir('seed-ceg-');
   const berlo = join(dir, 'berlo.json');
   writeFileSync(berlo, JSON.stringify({ org: { contactEmail: 'info@pelda.example', phone: '+36 1 234 5678', taxNumber: null } }));
   const ceg = (await seedWrites(SEED, ['hu'], { berloJsonPath: berlo })).find((w) => w.path === 'ceg.json');
@@ -206,7 +217,7 @@ test('an editor list written between the read and the write is a refusal, never 
 });
 
 test('the languages: --locales first, else berlo.json; none is a usage error (2)', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'locales-'));
+  const dir = makeTmpDir('locales-');
   writeFileSync(join(dir, 'berlo.json'), JSON.stringify({ locales: ['hu', 'en'] }));
   assert.deepEqual(await resolveLocales({ option: 'hu', berloJsonPath: join(dir, 'berlo.json') }), ['hu']);
   assert.deepEqual(await resolveLocales({ option: '', berloJsonPath: join(dir, 'berlo.json') }), ['hu', 'en']);
@@ -223,7 +234,7 @@ test('storeFromEnv: missing coordinates or an unknown backend is a usage error n
 
 // ── C6 rules 5–8 on the env file ─────────────────────────────────────────────────────────────
 
-const tmp = () => mkdtempSync(join(tmpdir(), 'envfile-'));
+const tmp = () => makeTmpDir('envfile-');
 
 test('rule 5: a checked read trims, re-tightens a widened file and reports the old mode', () => {
   const d = tmp();
@@ -641,7 +652,7 @@ test('SEED-RULES the seed carries the rule set and the shared-plugin marker: the
   // One source: the same four documents the Studio's own-line fallback writes (`rules-seed.ts`).
   for (const [key, text] of startingRuleDocuments()) assert.equal(byPath.get(key), text, key);
   assert.deepEqual(JSON.parse(byPath.get('studio/plugin.json')), { path: 'shared' });
-  const dir = mkdtempSync(join(tmpdir(), 'seed-rules-'));
+  const dir = makeTmpDir('seed-rules-');
   try {
     const store = createFileStore(dir);
     await store.commit(writes, { message: 'seed' });
@@ -657,7 +668,7 @@ test('SEED-RULES the seed carries the rule set and the shared-plugin marker: the
 
 test('SEED-RULES a seed folder that brings its own rules document keeps it', async () => {
   const { seedWrites } = await import('./seed.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'seed-own-rules-'));
+  const dir = makeTmpDir('seed-own-rules-');
   mkdirSync(join(dir, 'pages'));
   mkdirSync(join(dir, 'szabalyok'));
   writeFileSync(join(dir, 'pages', 'landing.hu.json'), '{"path":"landing"}\n');

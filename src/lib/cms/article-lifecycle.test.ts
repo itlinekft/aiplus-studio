@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
 import { confirm } from '../pages/lifecycle.ts';
@@ -17,6 +17,17 @@ import {
   planArticleShow,
 } from './article-lifecycle.ts';
 
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 // SELFTEST — `article-lifecycle` 2.3: a cikk hat művelete a lap terv-alakjában.
 //
 // ⚠ AMIT EZ MÉR: a `publishAt` a cikknél ELLENTÉTES irányú (hiány = érvénytelen), tehát az
@@ -30,7 +41,7 @@ const cikk = (slug: string, publishAt: string | null, extra: Record<string, unkn
   JSON.stringify({ slug, title: `Cím ${slug}`, summary: 'Egy mondat.', body: 'Szöveg.\n', publishAt, updatedAt: null, ...extra });
 
 async function tar(files: Record<string, string>) {
-  const store = createFileStore(mkdtempSync(join(tmpdir(), 'article-lc-')));
+  const store = createFileStore(makeTmpDir('article-lc-'));
   await store.commit(
     Object.entries(files).map(([path, body]) => ({ op: 'put' as const, path, bytes: enc(body) })),
     { message: 'seed' },

@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { createDiskAssetStore } from '../content-store/store-disk-assets.ts';
 import { MAX_ASSET_BYTES } from './assets.ts';
 import { feltoltes, type FeltoltesFuggosegek } from './feltoltes.ts';
 import type { Subject } from './types.ts';
 import { createUploadTicket } from './upload-ticket.ts';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // SELFTEST — `studio-images` 2.2. Valódi `Request` + multipart, eldobható lemezes tár.
 
@@ -20,7 +31,7 @@ const EMBER: Subject = {
 };
 
 function kornyezet(alany: Subject | null = null) {
-  const dir = mkdtempSync(join(tmpdir(), 'itstudio-feltolt-'));
+  const dir = makeTmpDir('itstudio-feltolt-');
   let kapuHivas = 0;
   const f: FeltoltesFuggosegek = {
     assets: createDiskAssetStore(dir),

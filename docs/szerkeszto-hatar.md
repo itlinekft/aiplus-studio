@@ -69,7 +69,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `studio_set_form_fields` | **ír** | Egy kapcsolati blokk űrlapjának mezői (fajta, címke, kötelező, opciók, helyőrző, gomb) a lap DRAFTJÁBA, nyelvenként. |
 | `studio_get_newsletter_status` | olvas | A hírlevél állapota: be van-e kapcsolva, a beállítások, megvan-e a kulcs (csak a neve), a szolgáltató listája és a feliratkozók száma, a feliratkozást tartalmazó lapok, és a szolgáltatóba teendő szövegek. Csak olvas. |
 | `studio_set_newsletter_signup` | **ír** | Egy kapcsolati blokk hírlevél-feliratkozása a lap DRAFTJÁBA, nyelvenként (vagy le a blokkról). Nem publikál. |
-| `studio_remove_newsletter_subscriber` | **ír** | Egy cím levétele a hírlevél-listáról a szolgáltatónál: előbb tervet ad, csak a terv azonosítójával hat. A szolgáltató ezután nem küld rá marketinglevelet. |
+| `studio_remove_newsletter_subscriber` | **ír** | Egy címre a szolgáltató egész fiókjában letiltja a marketinglevelet, törlés nélkül: előbb tervet ad, csak a terv azonosítójával hat. |
 | `studio_list_editors` | olvas | Az oldal szerkesztői: név, e-mail, szerep, állapot és egy nyitott meghívó lejárata — csak olvas, titkot nem ad. |
 | `studio_get_auto_connect` | olvas | Az automatikus csatlakozás beállítása: be van-e kapcsolva, és melyik Claude-szervezeteknek bízik a Studio — csak olvas. |
 | `studio_set_auto_connect` | **ír** | Az automatikus csatlakozás kikapcsolása, és megbízott Claude-szervezet kivétele a listából — csak admin; bekapcsolni és szervezetet felvenni a Studio panelben lehet. |

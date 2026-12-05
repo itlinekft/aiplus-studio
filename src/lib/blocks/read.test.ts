@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { resetContentStoreForTests } from '../content-store/server.ts';
 import { createFileStore } from '../content-store/store-file.ts';
@@ -20,6 +20,17 @@ import {
   resolvePage,
 } from './read.ts';
 import { contentStore } from '../content-store/server.ts';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // SELFTEST — `content-store-activation` 3.5.
 //
@@ -55,7 +66,7 @@ function validDoc() {
 }
 
 async function storeWith(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), 'blocks-read-'));
+  const dir = makeTmpDir('blocks-read-');
   process.env.STUDIO_CONTENT_BACKEND = 'file';
   process.env.STUDIO_CONTENT_DIR = dir;
   resetContentStoreForTests();

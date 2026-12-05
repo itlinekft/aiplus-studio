@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { createFileStore } from '../content-store/store-file.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { allowFor } from '../blocks/templates.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import { draftKulcs, kozzetetelElesitesIrasok, kozzetetelIrasok } from './lap-mentes.ts';
-import { ADATKEZELES_MONDAT, adatkezelesHiba } from './urlap-kapu.ts';
+import { ADATKEZELES_MONDAT, adatkezelesHiba, NEWSLETTER_PRIVACY_KEY } from './urlap-kapu.ts';
 
 // SELFTEST — `first-tenant-fixes` 3.1 (D4): a contact form without a privacy link is not published.
 
@@ -75,4 +76,20 @@ test('UK-04 the refusal speaks the editor’s UI language; the Hungarian constan
   assert.match(en, /^This page has a contact form, but no link to the privacy notice/);
   assert.notEqual(en, ADATKEZELES_MONDAT);
   assert.match(ADATKEZELES_MONDAT, /^Ezen a lapon kapcsolati űrlap van/);
+});
+
+test('UK-05 a signup without its privacy link gets its own sentence naming newsletter.privacy; a page missing both gets both', () => {
+  const privacy = { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' };
+  const signupOnly = adatkezelesHiba(doc({ newsletter: { heading: 'Hírlevél' } }), 'kapcsolat', 'hu')!;
+  assert.equal(signupOnly, resolveCopy(NEWSLETTER_PRIVACY_KEY, {}, 'hu'));
+  assert.match(signupOnly, /^Ezen a lapon hírlevél-feliratkozás van/);
+  assert.ok(signupOnly.includes('„newsletter.privacy”'), signupOnly);
+  assert.ok(!signupOnly.includes('urlap.adatkezeles'), 'the way out names the signup field, not the form field');
+  assert.ok(!signupOnly.includes(ADATKEZELES_MONDAT));
+  const en = adatkezelesHiba(doc({ newsletter: { heading: 'Newsletter' } }), 'kapcsolat', 'en', 'en')!;
+  assert.match(en, /^This page has a newsletter sign-up/);
+  assert.ok(en.includes('newsletter.privacy'), en);
+  const both = adatkezelesHiba(doc({ urlap: {}, newsletter: { heading: 'Hírlevél' } }), 'kapcsolat', 'hu')!;
+  assert.equal(both, `${ADATKEZELES_MONDAT} ${signupOnly}`);
+  assert.equal(adatkezelesHiba(doc({ newsletter: { heading: 'Hírlevél', privacy } }), 'kapcsolat', 'hu'), null);
 });

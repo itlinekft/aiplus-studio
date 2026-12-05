@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { verifyPassword } from '../password.ts';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // KAPU — `studio-password-login` 2.2, 2.3, 2.5.
 //
@@ -32,7 +43,7 @@ const KEZDO = `${JSON.stringify(
 )}\n`;
 
 function tar(): { dir: string; fajl: string } {
-  const dir = mkdtempSync(join(tmpdir(), 'studio-admin-'));
+  const dir = makeTmpDir('studio-admin-');
   const fajl = join(dir, 'editors.json');
   writeFileSync(fajl, KEZDO);
   return { dir, fajl };
@@ -46,7 +57,7 @@ function tar(): { dir: string; fajl: string } {
 function futtat(args: string[], input: string, env: Record<string, string | undefined>) {
   const extra: string[] = [];
   if (Object.keys(env).length > 0) {
-    const f = join(mkdtempSync(join(tmpdir(), 'studio-admin-env-')), 'store.env');
+    const f = join(makeTmpDir('studio-admin-env-'), 'store.env');
     writeFileSync(f, Object.entries(env).map(([k, v]) => `${k}=${v ?? ''}`).join('\n') + '\n', { mode: 0o600 });
     extra.push('--env-file', f);
   }
@@ -142,7 +153,7 @@ const KULCSOS = `${JSON.stringify(
 )}\n`;
 
 function kulcsTar() {
-  const dir = mkdtempSync(join(tmpdir(), 'studio-admin-kulcs-'));
+  const dir = makeTmpDir('studio-admin-kulcs-');
   const fajl = join(dir, 'editors.json');
   writeFileSync(fajl, KULCSOS);
   return { dir, fajl, gep: () => JSON.parse(readFileSync(fajl, 'utf8')).editors.find((e: { id: string }) => e.id === 'g1') };

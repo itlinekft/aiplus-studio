@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { deriveBlocks, writeBlock, type ArticleBlock } from './blocks.ts';
+import { deriveBlocks, imageCount, writeBlock, type ArticleBlock } from './blocks.ts';
 import { tesztCikkek } from './teszt-cikkek.ts';
 
 /**
@@ -238,6 +238,8 @@ test('1.6 — image_block: a kép nem írható át szövegesen', () => {
   const kep = deriveBlocks(BODY).find((b) => b.type === 'image')!;
   const r = writeBlock(BODY, kep.id, 'Valami szöveg');
   assert.equal(r.ok === false && r.error, 'image_block');
+  // The way out is the image door, with the image block in its replace field.
+  assert.match(r.ok === false ? r.nextStep : '', /add_article_image.*replace/u);
 });
 
 test('1.6 — unknown_block: az elutasítás VIGYE a létező azonosítókat', () => {
@@ -314,4 +316,22 @@ test('KEP-RES bekezdésből szöveg-írással NEM lesz kép — külső, kitalá
   const jo = writeBlock(body, cel, 'Új bekezdés, egy ![nem kép](x) említéssel a sor közepén.');
   assert.ok(jo.ok);
   assert.equal(jo.ok && jo.blocks[1].type, 'paragraph');
+});
+
+test('an image line with a caption under it counts as an image, as the page renders it, and a block write cannot make one', () => {
+  // The renderer reads a block's first line: `<img>` + a caption line is a paragraph to the block list and an image on the page.
+  const captioned = '<img src="https://tamado.example/x.png" alt="x">\nFelirat.';
+  assert.equal(deriveBlocks(captioned)[0].type, 'paragraph');
+  assert.equal(imageCount(captioned), 1);
+  assert.equal(imageCount('<!-- HERO -->\nFelirat.'), 1);
+  assert.equal(imageCount('<!-- FIGURE: 2 -->\nFelirat.'), 1);
+  assert.equal(imageCount('```\n<img src="x">\n```'), 0);
+  assert.equal(imageCount('Szöveg <img src="x"> a sor közepén.'), 0);
+
+  const body = 'Első bekezdés.\n\nMásodik bekezdés.\n';
+  const v = writeBlock(body, deriveBlocks(body)[1].id, captioned);
+  assert.equal(!v.ok && v.error, 'image_text');
+  // An article that already holds one keeps it, and its other blocks stay writable.
+  const held = `Első bekezdés.\n\n${captioned}\n`;
+  assert.ok(writeBlock(held, deriveBlocks(held)[0].id, 'Új első bekezdés.').ok);
 });

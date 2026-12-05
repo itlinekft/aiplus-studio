@@ -16,6 +16,7 @@ import { validateNavDocument, type NavDocument } from '../nav/nav-document.ts';
 import { assertContentWriteScope } from '../studio/content-scope.ts';
 import { newsletterPrivacyMissing } from '../newsletter/block.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
+import { NEWSLETTER_PRIVACY_KEY } from '../studio/urlap-kapu.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
 import {
@@ -220,7 +221,7 @@ async function planPublishState(
       if (hiany !== null) throw new PageOpError(`[page] ${seoHianyUzenet(hiany, page, locale)}`);
       // `studio-newsletter` D6: a signup going live needs its privacy link and a ready newsletter; no override here
       if (updated.blocks.some((b) => newsletterPrivacyMissing(b.type, b.props))) {
-        throw new PageOpError(`[page] ${resolveCopy('studio.publishGate.privacyMissing')}`);
+        throw new PageOpError(`[page] ${resolveCopy(NEWSLETTER_PRIVACY_KEY)}`);
       }
       const newsletterError = await newsletterReadinessRefusal(store, updated, page, locale, process.env);
       if (newsletterError !== null) throw new PageOpError(`[page] ${newsletterError}`);

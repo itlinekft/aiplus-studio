@@ -1,10 +1,10 @@
 /**
  * `design-upload` 1.1–1.4 és 2.1: a design-jegy, a zip-ellenőrzés és a verzió tárolása, valódi fájl-tárral. `DF-xx`.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,10 +29,21 @@ import {
 import { DESIGN_SZOVEG_KERET, designOlvas } from './design-olvasas.ts';
 import { createUploadTicket } from './upload-ticket.ts';
 
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 const TITOK = 's'.repeat(48);
 const szoveg = (s: string) => new TextEncoder().encode(s);
 const dc = (ut = 'project/Main.dc.html') => ({ ut, adat: szoveg('<!doctype html><x-dc></x-dc>'), deflate: true });
-const tar = () => createFileStore(mkdtempSync(join(tmpdir(), 'design-tar-')));
+const tar = () => createFileStore(makeTmpDir('design-tar-'));
 const jegy = (jti = 'jti-1') => ({ jti, exp: Date.now() + 60_000, szerkeszto: 'e-1' });
 
 test('DF-01 the sample Claude Design export passes, with its paths and bytes intact', () => {

@@ -1,9 +1,9 @@
 // studio-self-host-setup 12.1: the step checks (design D2, D3, D7, D8, D9). Every transport is injected: a fake `gh`,
 // `git`, Vercel CLI runner, `studio:admin`, core scripts and HTTP. Each test builds its own fixture tree in a temp dir;
 // no test reads the real root `berlo.json`, `src/tenant/`, `.env*` or `docs/`. Owner, repos and hosts are invented.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +17,17 @@ import { mergeDenyRules } from './deny-merge.mjs';
 import { readState, withLock, writeState } from './state.mjs';
 import { FORM_BLOCK_TYPES } from './github.mjs';
 import { BERLO_CHECKS, BREW_INSTALL, CREDENTIAL_HELPER, FORM_MAIL_ENV, RUNTIMES, SOURCE_MARKER, StepError, chromiumResult, githubOwner, installCommand, main, parseArgs, pluginListUrl, pluginNote, resultLine, tenantPathspecs } from './check-step.mjs';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs = [];
+const makeTmpDir = (prefix) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 const OWNER = 'pelda-owner';
@@ -146,7 +157,7 @@ function gitWorld(answers = {}) {
 
 /** A fixture tree and its transports. */
 function world({ files = {}, state = null, gh = ghWorld(), git = gitWorld(), vercel = vercelStore(), overrides = {}, deps = {} } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'setup-step-'));
+  const root = makeTmpDir('setup-step-');
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), text);

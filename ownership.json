@@ -51,6 +51,7 @@
     "scripts/katalogus.mjs","scripts/studio-admin/**", "scripts/setup/**",
     "seed/**",
     "scripts/check-horgony.mjs",
+    "scripts/test-tmpdir.mjs",
     ".gitattributes",
     "ownership.json",
     "docs/theme-api.md",

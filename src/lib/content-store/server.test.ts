@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { contentStore, contentStoreSource, invalidateContentHead, resetContentStoreForTests } from './server.ts';
+
+// Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
+const madeTmpDirs: string[] = [];
+const makeTmpDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeTmpDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of madeTmpDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // SELFTEST — `content-store-activation` 2.4.
 //
@@ -44,7 +55,7 @@ const GIT_ENV = {
 };
 
 test('2.4 a `file` ág összeáll, és a tár a konvencionális gyökérre mutat', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_BACKEND: undefined, STUDIO_CONTENT_DIR: dir }, () => {
     assert.equal(contentStore().kind, 'file');
   });
@@ -59,7 +70,7 @@ test('2.4 a `git` ág összeáll, ha MINDEN koordináta és MINDKÉT titok megva
 });
 
 test('2.4 hiányzó GITHUB-TOKEN mellett DOB — és NEM esik vissza lemezre', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_GITHUB_TOKEN: undefined, STUDIO_CONTENT_DIR: dir }, () => {
     // ⚠ A `STUDIO_CONTENT_DIR` SZÁNDÉKOSAN ÉRVÉNYES itt. Enélkül a teszt akkor is
     // zöld volna, ha a kód CSENDBEN a `file`-ágra esne — hiszen az is dobna, csak
@@ -85,7 +96,7 @@ test('6.3b a `git` ág App-hitelesítéssel is összeáll (PAT nélkül)', () =>
 });
 
 test('6.3b PAT ÉS App egyszerre: DOB a transport megépítése előtt — és NEM esik vissza lemezre', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv(
     { ...GIT_ENV, STUDIO_CONTENT_GITHUB_APP_ID: '424242', STUDIO_CONTENT_GITHUB_APP_KEY: 'pem-teszt', STUDIO_CONTENT_DIR: dir },
     () => {
@@ -95,14 +106,14 @@ test('6.3b PAT ÉS App egyszerre: DOB a transport megépítése előtt — és N
 });
 
 test('2.4 hiányzó BLOB-TOKEN mellett DOB — a bináris tengely ugyanahhoz a kapcsolóhoz kötött', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, BLOB_READ_WRITE_TOKEN: undefined, STUDIO_CONTENT_DIR: dir }, () => {
     assert.throws(() => contentStore(), /token kell|BLOB_READ_WRITE_TOKEN/);
   });
 });
 
 test('2.4 FÉL git-koordináta mellett DOB — a fél konfiguráció nem „majdnem jó"', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_BRANCH: undefined, STUDIO_CONTENT_DIR: dir }, () => {
     assert.throws(() => contentStore(), /STUDIO_CONTENT_BRANCH|koordináta/);
   });
@@ -111,7 +122,7 @@ test('2.4 FÉL git-koordináta mellett DOB — a fél konfiguráció nem „majd
 test('2.4 a tár MEMOIZÁLT — két hívás UGYANAZT a példányt adja', () => {
   // Két példány két külön fej-képet vinne, és a kettő elcsúszása némán régi
   // tartalmat szolgálna ki.
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_BACKEND: undefined, STUDIO_CONTENT_DIR: dir }, () => {
     assert.equal(contentStore(), contentStore());
   });
@@ -135,7 +146,7 @@ test('public-read-cache D1: a STUDIO deployon (`STUDIO_ENABLED=true`) NINCS cach
 });
 
 test('public-read-cache D1: a `file`-ágon nincs cache (lokális fejlesztés)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cs-server-'));
+  const dir = makeTmpDir('cs-server-');
   withEnv({ ...GIT_ENV, STUDIO_CONTENT_BACKEND: undefined, STUDIO_CONTENT_DIR: dir, STUDIO_ENABLED: undefined }, () => {
     assert.equal(contentStore().store, contentStoreSource().store);
   });

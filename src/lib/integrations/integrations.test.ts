@@ -514,6 +514,21 @@ test('NL-01 a server module adds no CSP origin', () => {
   assert.ok(registryCsp('connect', []).every((o) => o.includes('google')));
 });
 
+test('NL-01b newsletter on, GA off: no tag is rendered and the consent bar stays off (spec „Newsletter on, GA off")', () => {
+  // `newsletter-cold-read-fold` 2.2: a newsletter-only integrations document must not switch measurement on
+  const only = { state: 'present' as const, doc: { v: 1 as const, items: { newsletter: { on: true, settings: NL } } } };
+  const noTenantGa = { gaMeasurementId: null };
+  const ga = resolveRenderedGa(only, noTenantGa);
+  assert.deepEqual(ga, { id: null, source: 'tenant' });
+  assert.equal(measurementIdFor(ga, true), null, 'no tag on the production deploy');
+  assert.equal(barShown(ga), false, 'no consent bar');
+  const gaOff = { state: 'present' as const, doc: { v: 1 as const, items: { ga4: { on: false, settings: { measurementId: ID } }, newsletter: { on: true, settings: NL } } } };
+  const off = resolveRenderedGa(gaOff, { gaMeasurementId: ALT });
+  assert.equal(off.id, null, 'the content switch-off wins over the tenant id with the newsletter on');
+  assert.equal(barShown(off), false);
+  // the CSP half of the scenario: NL-01 (a server module adds no origin to the static lists)
+});
+
 test('NL-02 double opt-in on (the default) needs the template and the page; off needs neither', () => {
   const nl = MODULES.find((m) => m.id === 'newsletter')!;
   assert.deepEqual(validateEntry(nl, { on: true, settings: { provider: 'brevo', listId: '7' } }).map((f) => f.kind === 'missing_required' && f.field), ['doiTemplateId', 'confirmPath']);
@@ -544,7 +559,7 @@ test('NL-04 the newsletter plan speaks of the newsletter and names a missing key
       assert.match(p.reminder, /listára kerülnek/);
       assert.match(p.reminder, /STUDIO_NEWSLETTER_API_KEY/);
       assert.doesNotMatch(p.reminder, /süti|mérés/);
-      assert.match(p.kovetkezoLepes, /hírlevél-feliratkozást erre a listára: 7/);
+      assert.match(p.kovetkezoLepes, /hírlevél-feliratkozást a szolgáltatói fiókod 7 azonosítójú listájára\? A lista nevét/);
     }
     const g = await integrationChange(e.d, { module: 'ga4', on: true, settings: { measurementId: ID } });
     if (g.ok && g.fazis === 'terv') assert.match(g.reminder, /süti-sávon/);

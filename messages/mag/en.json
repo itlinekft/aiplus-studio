@@ -963,7 +963,7 @@
       "changesFailed": "The list of changes did not load: {error} — {message}. Publishing cannot start without it.",
       "noDifference": "There is no difference from the published version — publishing changes nothing for visitors, it only removes the draft.",
       "unsavedWarning": "⚠ Your unsaved changes will NOT go out — save first.",
-      "ackPrivacy": "I know the form goes out without a privacy notice, and I take responsibility for that.",
+      "ackPrivacy": "I know the page goes out without the link to the privacy notice, and I take responsibility for that.",
       "ackPlaceholder": "I know the placeholder that should be filled in will be shown to visitors, and I take responsibility for that.",
       "publishAnyway": "Publish anyway",
       "publishConfirm": "Publish",
@@ -1363,7 +1363,7 @@
       "fieldMeasurementIdHelp": "The measurement ID of the Google Analytics 4 data stream, starting with G- (for example G-ABC123XYZ). In Analytics: Admin, Data streams.",
       "newsletterRow": "Newsletter",
       "newsletterOff": "Switched off.",
-      "newsletterReady": "Switched on; the form works.",
+      "newsletterReady": "Switched on; the settings and the key are in place. Whether the provider accepts the key, your Claude checks in the newsletter status.",
       "newsletterMissing": "Switched on, but still missing: {missing}.",
       "newsletterHow": "Ask your Claude to set it up, for example: “let's set up the newsletter”."
     },
@@ -1746,6 +1746,7 @@
     },
     "publishGate": {
       "privacyMissing": "This page has a contact form, but no link to the privacy notice beside it. The contact block’s „urlap.adatkezeles” field needs the link and its label; after that the page can be published.",
+      "newsletterPrivacyMissing": "This page has a newsletter sign-up, but no link to the privacy notice beside it. The contact block’s „newsletter.privacy” field needs the link and its label; after that the page can be published. Ask your Claude for it, for example: “add the privacy link to the newsletter sign-up”.",
       "placeholder": "A fill-in placeholder („[KITÖLTENDŐ…]”) is left on this page, so a visitor would see a question instead of a fact. Type the real details into the named fields; after that the page can be published.",
       "guidance": "A text on this page is longer than the site’s layout can hold, and it would stop the site at the next update. Shorten the named fields in the draft; after that the page can be published.",
       "fields": "Fields: {mezok}",
@@ -1754,8 +1755,8 @@
       "ruleMaxSor": "lines",
       "ruleSortores": "line breaks",
       "newDesignNotLive": "This page uses the new design’s blocks, and the live site still runs the old design. Put the new design live first, then the page.",
-      "newsletterOff": "The page carries a newsletter sign-up, but the newsletter is switched off, so a visitor's address would not reach the list. Switch it on first with set_integration on the newsletter module, or take the sign-up off the block. Nothing was written.",
-      "newsletterNotReady": "The page carries a newsletter sign-up, but the newsletter is not ready yet; missing: {missing}. Settings go through set_integration on the newsletter module, and the key goes into the site's environment as STUDIO_NEWSLETTER_API_KEY. Nothing was written."
+      "newsletterOff": "The page carries a newsletter sign-up, but the newsletter is switched off, so a visitor's address would not reach the list. Ask your Claude to switch the newsletter on (with set_integration, on the newsletter module) or to take the sign-up off the block. Nothing was written.",
+      "newsletterNotReady": "The page carries a newsletter sign-up, but the newsletter is not ready yet; missing: {missing}. Ask your Claude to check the newsletter status and complete the settings with set_integration, on the newsletter module. The key does not belong in the chat: it goes into the site's environment as STUDIO_NEWSLETTER_API_KEY, set by the editor on their own Vercel account, by the operator on a hosted site. Nothing was written."
     },
     "menuOps": {
       "noDocument": "There is no {locale} menu document.",
@@ -2241,7 +2242,7 @@
     },
     "integrations": {
       "newsletter": {
-        "questionOn": "„Shall I switch on newsletter sign-up to list {listId}? Write: yes”",
+        "questionOn": "„Shall I switch on newsletter sign-up to the list with id {listId} in your provider account? The list name shows by that number among the provider lists. Write: yes”",
         "questionOff": "„Shall I switch off newsletter sign-up? Write: yes”",
         "reminder": "Subscribers go to the list in your own account at the provider; the Studio does not store them. The privacy notice should mention the newsletter and the provider's name.",
         "keyMissing": "The provider's key is not yet set in the site's environment as STUDIO_NEWSLETTER_API_KEY, so until then the form does not show and publishing waits for it.",
@@ -2371,14 +2372,14 @@
       "get_integrations": {
         "title": "Analytics and integrations (read only)",
         "returns": "The `rows` rows (`module`, `label`, `on`, `source`: `content` or `tenant`, `fields` with the field values and help text), the read-only `vercelWebAnalytics`, and the `unreadable` flag if the settings file cannot be read.",
-        "when": "Choose it WHEN the editor asks whether the site measures, or wants to set up or switch off Google Analytics.",
+        "when": "Choose it WHEN the editor asks whether the site measures, whether the newsletter (newsletter module) is on, or wants to set Google Analytics.",
         "cannot": "It gives no visitor count, and it cannot see into the Google Analytics account. It does not write.",
         "next": "A change goes through set_integration: first a plan, then the editor''s yes."
       },
       "set_integration": {
-        "title": "Turn analytics on or off (plan first, then apply)",
+        "title": "Turn analytics or the newsletter on or off (plan first)",
         "returns": "Without a plan ID, `fazis: \"terv\"`: the `changes` rows (`field`, `from`, `to`), the `reminder` sentence and the `tervAzonosito`; nothing is written. With the ID, `fazis: \"alkalmazva\"` and `irva`. On rejection, `hiba`, `uzenet` and `kovetkezoLepes`, without writing the bad value back.",
-        "when": "Choose it WHEN the editor gives the Google Analytics measurement ID (starting with G-), or wants to switch measurement off. Switching on requires a published legal page with the privacy notice.",
+        "when": "Choose it WHEN the editor gives the Google Analytics measurement ID (starting with G-), wants to switch measurement off, or wants the newsletter (newsletter module) on or off. Switching on requires a published legal page with the privacy notice.",
         "cannot": "It does not switch on advertising pixels (Meta, Google Ads, LinkedIn). It stores no secret key. It does not create the Google Analytics account. Measurement only starts after the cookie bar''s “Elfogadom” (Accept) button.",
         "next": "Show the plan and the `reminder` sentence to the editor unchanged, and ask the question in `kovetkezoLepes`, which names the new ID. Only after an explicit yes call again with the `tervAzonosito`."
       },
@@ -2751,13 +2752,13 @@
         "returns": "`'{' ok, page, locale, block, savedTo: \"draft\", live: false, removed, moduleReady, nextStep '}'`. The live site does not change.",
         "when": "Choose it WHEN the editor wants a signup on a contact block, wants to change its text or its privacy link, or wants it off.",
         "cannot": "It does not publish, and works on contact blocks only. The consent sentences cannot be rewritten. While the newsletter is off it puts no signup on a page.",
-        "next": "Read the status with `studio_get_newsletter_status` first. After saving, the editor checks the preview and publishes; the page can be published only with a ready newsletter and a privacy link."
+        "next": "Read the status with `studio_get_newsletter_status` first. After saving, the editor checks the preview and publishes. Without a ready newsletter the page cannot be published, and nobody can override that. Without a privacy link the Studio's Publish button stops. Only the editor can override it, in the Studio's full view, after the second stop; in the pane beside Claude, on your request, and with Publish + go-live, the page does not go out then. So always give the `privacy` field."
       },
       "studio_remove_newsletter_subscriber": {
-        "title": "Remove an address from the newsletter list (plan first)",
+        "title": "Block marketing mail to an address (plan first)",
         "returns": "Without `planId`, `phase: \"plan\"` with the `planId`, the list and the validity in minutes; nothing changes. With the id, `phase: \"done\"` and `found`. On a refusal `error`, `message` and `nextStep`, without echoing the address.",
         "when": "Choose it WHEN the editor asks that an address get no more newsletters, for example because someone asked to unsubscribe by mail.",
-        "cannot": "It needs the publishing right. It never logs the address, only a short hash of it. It stops no campaign and removes from no other list.",
+        "cannot": "It needs the publishing right. It never logs the address, only a short hash of it. It stops no campaign. It deletes nothing; the address stays at the provider, blocked.",
         "next": "Show the plan to the editor unchanged and ask the `nextStep` question. Only after an explicit yes call again with the same address and the `planId`."
       }
     },
@@ -3153,7 +3154,7 @@
         "hiddenCharacter": "Write the text again without these characters, and send it once more.",
         "emptyText": "Send the body with its text.",
         "h1Heading": "Start a section title with `## ` and a subsection title with `### `, and send it again.",
-        "imageUrl": "Take the image out of the text. An image arrives by upload (create_image_upload) and is placed in the Studio.",
+        "imageUrl": "Take the image out of the text. Upload an own image with create_image_upload, and add_article_image puts it into the article as a block of its own. To swap an image, name the old image block in the replace field.",
         "altPlaceholder": "Say in one sentence what the image shows, and send it again.",
         "storedAltPlaceholder": "Give an alt text that says in one sentence what the image shows, or fix the image's own alt text with studio_set_image_alt, then place it again."
       },
@@ -3178,7 +3179,7 @@
         "attributes": "The provider account lacks these contact attributes: {attributes}. Create them with the provider's connector; without them the language and the tracking consent do not reach the list.",
         "addSignup": "The newsletter is ready, but no page has a signup yet. Put one on a contact block with the `studio_set_newsletter_signup` tool; then the editor publishes the page.",
         "privacyLink": "The signup on page {path} ({locale}) has no link to the privacy notice, so the page cannot be published. Give it in the `privacy` field of the `studio_set_newsletter_signup` tool.",
-        "ready": "The newsletter works. After publishing, check the page in the built-in browser: older themes do not draw the signup.",
+        "ready": "The settings are in place, the provider accepted the key and found the list. This check does not try a subscription or the confirmation mail. After publishing, check the page in the built-in browser: older themes do not draw the signup.",
         "fixRequest": "Fix the request as the `message` says.",
         "askPublisher": "An editor with the publishing right can take this step. Tell the editor whom to ask.",
         "operator": "This is a setting for the site's operator. Tell the editor to let them know.",
@@ -3186,8 +3187,8 @@
         "signupSaved": "The signup is in the draft. Show it to the editor in the preview; publishing is theirs.",
         "signupSavedNotReady": "The signup is in the draft, but the newsletter is not ready yet, so the page cannot be published until it is. Ask `studio_get_newsletter_status` what is missing.",
         "signupRemoved": "The signup is off the block in the draft. The visitor sees the old one until publishing; publishing is the editor's.",
-        "removePlan": "Show this to the editor unchanged: from now on this address gets no marketing mail at all from the company's whole provider account, not only from the {list} list. Ask whether it may be removed. Only after an explicit yes call again with the same address and planId=\"{planId}\", within {minutes} minutes.",
-        "removed": "The provider sends no more marketing mail to this address. Tell the editor.",
+        "removePlan": "Show this to the editor unchanged: from now on this address gets no marketing mail at all from the company's whole provider account, not only from the {list} list. This does not delete the address: if the provider knows it, it stays there, blocked. If someone asked for their data to be deleted, that is done in the provider's own screens by deleting the contact. Ask whether it may be blocked. Only after an explicit yes call again with the same address and planId=\"{planId}\", within {minutes} minutes.",
+        "removed": "The provider sends no more marketing mail to this address; the address stays there, blocked. Tell the editor.",
         "removedUnknown": "The provider did not know this address, so it never sent mail to it. Tell the editor."
       }
     },
@@ -3899,8 +3900,8 @@
       "newsletter": {
         "title": "Newsletter signup",
         "ask": "“Put a newsletter signup on the contact page”, “how many subscribers do we have?”, “take this address off the newsletter”, “write a newsletter from last month’s articles”",
-        "steps": "1. The hirlevel skill leads the setup. studio_get_newsletter_status says whether the newsletter is on, what is still missing, and which pages carry a signup.\n2. It is turned on with set_integration on the newsletter module. The provider's key goes into the site's environment, never into the chat: the editor sets it on their own Vercel account, the operator on a hosted site.\n3. studio_set_newsletter_signup puts the signup on a contact block, into the draft, with the link to the privacy notice.\n4. A newsletter is also written with the hirlevel skill: the site’s articles become a draft at the provider, or text in the chat when there is no connector for it. Sending or scheduling is the editor’s act; nothing goes out without them.\n5. studio_remove_newsletter_subscriber takes an address off the list: it plans first and acts only after the editor's yes.",
-        "live": "The signup goes into the draft and goes live when the page is published, but only while the newsletter is ready and the privacy link is there. Removing an address acts at the provider at once. Neither the Studio nor Claude sends a newsletter."
+        "steps": "1. The hirlevel skill leads the setup. studio_get_newsletter_status says whether the newsletter is on, what is still missing, and which pages carry a signup.\n2. It is turned on with set_integration on the newsletter module. The provider's key goes into the site's environment, never into the chat: the editor sets it on their own Vercel account, the operator on a hosted site.\n3. studio_set_newsletter_signup puts the signup on a contact block, into the draft, with the link to the privacy notice.\n4. A newsletter is also written with the hirlevel skill: the site’s articles become a draft at the provider, or text in the chat when there is no connector for it. Sending or scheduling is the editor’s act; nothing goes out without them.\n5. studio_remove_newsletter_subscriber blocks marketing mail to an address across the whole provider account, without deleting it: it plans first and acts only after the editor's yes.",
+        "live": "The signup goes into the draft and goes live when the page is published, but only while the newsletter is ready and the privacy link is there. Blocking an address acts at the provider at once. Neither the Studio nor Claude sends a newsletter."
       }
     },
     "articleGate": {
@@ -3926,7 +3927,7 @@
       "hiddenCharacter": "Not saved: this field ({field}) contains a hidden or control character (zero-width, bidi or a C0/C1 control).",
       "emptyText": "Not saved: the body is empty, it holds only spaces and line breaks.",
       "h1Heading": "Not saved: a line in this field ({field}) starts with `# `, which would be an H1 heading. The page renders the article title as the H1.",
-      "imageUrl": "Not saved: this field ({field}) contains an image with a web address. An article image arrives by upload, not as a typed address.",
+      "imageUrl": "Not saved: this field ({field}) contains an image: one with a web address, or a line of its own that would show as an image (`'<'img>`, `![…](…)`, a HERO or FIGURE marker). Only add_article_image puts an image into an article.",
       "altPlaceholder": "Not saved: the alt text only says that it is an image. Someone using a screen reader learns nothing about the image from it.",
       "storedAltPlaceholder": "The image was not placed: no alt text was given, and the image's stored alt text only says that it is an image."
     },
@@ -3936,12 +3937,12 @@
       "invalidSignup": "The signup cannot be saved: {problem} Nothing was written.",
       "noPage": "There is no such page in this language: {path} ({locale}). Nothing was written.",
       "noContactBlock": "“{id}” is not a contact block on this page. The page's contact blocks: {blocks}. Nothing was written.",
-      "removeCapability": "Removing an address from the list acts outside the site, so it needs the publishing right (content.publish). Nothing changed.",
+      "removeCapability": "Blocking an address at the provider acts outside the site, so it needs the publishing right (content.publish). Nothing changed.",
       "badEmail": "This is not a valid email address. Nothing changed.",
       "noSecret": "The site's environment lacks STUDIO_SESSION_SECRET, so no plan can be made. Nothing changed.",
       "removeNotReady": "The newsletter is not ready, so the provider's list cannot be reached. {missing} Nothing changed.",
       "planInvalid": "The plan id is not valid for this address, or it is older than 15 minutes. Nothing changed.",
-      "providerFailed": "The provider did not answer properly just now, so the removal is not certain. Nothing changed in the Studio."
+      "providerFailed": "The provider did not answer properly just now, so it is not certain that the address was blocked. Nothing changed in the Studio."
     }
   },
   "embed": {

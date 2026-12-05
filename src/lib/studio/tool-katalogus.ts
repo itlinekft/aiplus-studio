@@ -468,8 +468,8 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
   ),
   spec(
     'studio_remove_newsletter_subscriber',
-    'Egy cím levétele a hírlevél-listáról a szolgáltatónál: előbb tervet ad, csak a terv azonosítójával hat. A szolgáltató ezután nem küld rá marketinglevelet.',
-    'Removes an address from the newsletter list at the provider: plans first, acts only with the plan id. The provider then sends it no marketing mail.',
+    'Egy címre a szolgáltató egész fiókjában letiltja a marketinglevelet, törlés nélkül: előbb tervet ad, csak a terv azonosítójával hat.',
+    'Blocks marketing mail to an address across the whole provider account, without deleting it: plans first, acts only with the plan id.',
     // acts outside the site, at the provider; a repeat is harmless (the blocklist write is idempotent)
     iro({ destructive: true, idempotent: true, openWorld: true }),
   ),

@@ -20,6 +20,7 @@
  *
  * ⚠ Imports are RELATIVE with extensions; nothing here reads `src/tenant/*` or `services/`.
  */
+import { imageCount } from '../cms/blocks.ts';
 import type { ContentStore } from '../content-store/contract.ts';
 import type { AuditNotes } from './audit/index.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
@@ -228,15 +229,26 @@ const IMAGE_URL = /!\[[^\]]*\]\(\s*https?:\/\//iu;
 const H1_LINE = /^[ \t]*#[ \t]/mu;
 
 /**
+ * An image line: a markdown image, a raw `<img>` or a HERO / FIGURE marker that the article shows as an image
+ * (`cms/blocks.ts` `imageCount`). Only `add_article_image` puts an image into an article (2026-12-05): a typed
+ * line would carry an unchecked address, an outside one included, which the visitor's browser would then request on
+ * every page view (principle 2, the protected reading).
+ */
+export function hasImageLine(text: string): boolean {
+  return imageCount(text) > 0;
+}
+
+/**
  * The hook's body checks (`hardBodyFaults`) on an article body or a block: a whitespace-only body, an H1 line, a
- * markdown image with a URL. A block's empty text and blank line stay `writeBlock`'s (`cms/blocks.ts`).
+ * markdown image with a URL, and an image line. Article creation and the block writer refuse the same lines here; a
+ * block's empty text and blank line, and the result check of a block write, stay `writeBlock`'s (`cms/blocks.ts`).
  */
 export function bodyFaultRefusal(texts: readonly GateText[], lang?: CopyLang): GateRefusal | null {
   for (const { field, text } of texts) {
     if (field !== 'body' && field !== 'block') continue;
     if (field === 'body' && text.trim() === '') return refusal('empty_text', field, lang);
     if (H1_LINE.test(text)) return refusal('h1_heading', field, lang);
-    if (IMAGE_URL.test(text)) return refusal('image_text', field, lang);
+    if (IMAGE_URL.test(text) || hasImageLine(text)) return refusal('image_text', field, lang);
   }
   return null;
 }

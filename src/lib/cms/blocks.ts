@@ -102,6 +102,11 @@ const IDEZET = /^ {0,3}>/;
  */
 const KEP = /^(?:!\[[^\]]*\]\([^)]*\)|<img\b[^>]*>|<!--\s*HERO\s*-->|<!--\s*FIGURE:\s*\d+\s*-->)$/i;
 
+/** An image line: a markdown image, a raw `<img>` or a HERO / FIGURE marker, alone on its line. */
+export function isImageLine(line: string): boolean {
+  return KEP.test(line.trim());
+}
+
 /**
  * Kerítés-nyitás? ⚠ A CommonMark szerint a nyitó jel után az info-stringben nem állhat
  * backtick — enélkül egy sorközi `` `kód` `` nyitó kerítésnek látszana.
@@ -240,6 +245,15 @@ export function deriveBlocks(body: string): ArticleBlock[] {
   return out;
 }
 
+/**
+ * How many images the body shows: an image block, or a paragraph whose FIRST line is an image line. The renderer
+ * (`markdown.ts` `blokkok`) reads a block's first line, so `<img src="…">` with a caption line under it is a
+ * `paragraph` here and still an image on the page (measured 2026-12-05). The text writers count with this.
+ */
+export function imageCount(body: string): number {
+  return deriveBlocks(body).filter((b) => b.type === 'image' || (b.type === 'paragraph' && isImageLine(body.slice(b.start, b.end).split('\n')[0]))).length;
+}
+
 /** Az írás eredménye. ⚠ Siker esetén a FRISSEN származtatott teljes lista utazik (1.4). */
 export type BlockWriteResult =
   | { readonly ok: true; readonly body: string; readonly blocks: ArticleBlock[] }
@@ -313,8 +327,7 @@ export function writeBlock(body: string, id: string, text: string): BlockWriteRe
    * onnantól a javítását is az `image_block` tiltotta. Az ellenőrzés az EREDMÉNYEN áll, nem a
    * szöveg alakján: bármilyen megfogalmazás, ami a kép-blokkok számát növelné, elutasítva.
    */
-  const kepekSzama = (bs: readonly ArticleBlock[]) => bs.filter((b) => b.type === 'image').length;
-  const kepetHozna = (uj: string) => kepekSzama(deriveBlocks(uj)) > kepekSzama(blokkok);
+  const kepetHozna = (uj: string) => imageCount(uj) > imageCount(body);
   const kepHiba = () =>
     hiba(
       'image_text',

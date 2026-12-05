@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## v0.14.11
+
+Patch release on v0.14.10, the first public release after the opening. Article creation refuses an image line the same
+way the block writer does; the newsletter's texts say what was measured and what the person may override; a newsletter
+subscriber's removal is blocked, not deleted, everywhere; the unit tests clean up their temporary folders; the shared
+Studio plugin pin is 1.0.13.
+
+### Change
+
+- **Article creation refuses image lines** (like the block writer). `cikk_letrehoz` no longer takes a Markdown image line
+  into an article's text: it refuses with the same `image_text` message the block writer gives and names
+  `add_article_image`, the one door that puts an image into an article.
+- **The newsletter says what was measured.** The integrations panel's "ready" line now says the settings and the key are
+  in place, and that the person's Claude checks in the newsletter status whether the provider accepts the key; it no
+  longer claims the form works. A newsletter signup on a page has its own privacy-link refusal at publish, and the
+  publish dialog's acknowledgement speaks of the missing link to the privacy notice. The signup tool's text says which
+  publish gate the person may override and where. The integration tools and their refusals name the newsletter and what
+  to ask Claude. Both catalogues (`hu`, `en`) changed together.
+- **A subscriber's removal is blocked, not deleted**, in every text that describes it: the address is kept on the
+  provider's block list, so a later signup does not bring it back unasked.
+- **Two missing tests** of the newsletter's verify: a save with an unknown signup key is refused, and a page with only a
+  newsletter signup renders.
+- **The unit tests remove their temporary folders.** Each test run gets its own temporary root, removed at the end; a
+  killed run's root is swept at the next launch after two hours. Every `node --test` script passes the global setup.
+- **The shared Studio plugin pin is 1.0.13** (was 1.0.11 in v0.14.10; 1.0.12 was pinned on main in between). It is live
+  on the marketplace: 1.0.12 adds the restart sentence after a plugin update and the Meta helper's site host on a
+  self-installed site; 1.0.13 folds the newsletter cold read's editor-side findings into the newsletter and help skills.
+
+### Bérlő-teendő
+
+None.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.10
 
 Patch release on v0.14.9. Five findings of the self-install walk on 2026-12-04 are fixed in the documents and the setup
