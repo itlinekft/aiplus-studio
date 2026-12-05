@@ -216,91 +216,135 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
     return contended.length > 0 ? { contended, truncated: false } : null;
   };
 
-  /** A commit fája — commitonként EGY REST-hívás, a `read` és a `list` közös forrása. */
+  /**
+   * A commit fája — commitonként EGY REST-hívás, a `read` és a `list` közös forrása.
+   * `content-store-rate-limit` D3: concurrent callers of the same commit share ONE request. Measured 2026-12-05 on a
+   * production build (3 workers): 21 tree reads where 3 commits' worth would do, every page that started before the
+   * first answer asked again.
+   */
+  const faKeres = new Map<string, Promise<{ elemek: readonly FaElem[]; csonkolt: boolean; sha: Map<string, string> | null }>>();
   const faja = async (oid: string) => {
-    let fa = fak.get(oid);
-    if (fa === undefined) {
-      const res = (await transport.rest(`/repos/${owner}/${name}/git/trees/${oid}?recursive=1`)) as {
-        tree?: FaElem[];
-        truncated?: boolean;
-      };
-      const elemek = res?.tree ?? [];
-      const blobElemek = elemek.filter((e) => e.type === 'blob' && typeof e.path === 'string');
-      // SHA-mód csak TELJES fán, és ha a blobok SHA-t visznek — különben a hiány nem bizonyít semmit.
-      const shaMod = !res?.truncated && blobElemek.length > 0 && blobElemek.every((e) => typeof e.sha === 'string');
-      fa = {
-        elemek,
-        csonkolt: res?.truncated === true,
-        sha: shaMod ? new Map(blobElemek.map((e) => [e.path as string, e.sha as string])) : null,
-      };
-      tarol(fak, oid, fa);
+    const fa = fak.get(oid);
+    if (fa !== undefined) return fa;
+    let keres = faKeres.get(oid);
+    if (keres === undefined) {
+      keres = (async () => {
+        const res = (await transport.rest(`/repos/${owner}/${name}/git/trees/${oid}?recursive=1`)) as {
+          tree?: FaElem[];
+          truncated?: boolean;
+        };
+        const elemek = res?.tree ?? [];
+        const blobElemek = elemek.filter((e) => e.type === 'blob' && typeof e.path === 'string');
+        // SHA-mód csak TELJES fán, és ha a blobok SHA-t visznek — különben a hiány nem bizonyít semmit.
+        const shaMod = !res?.truncated && blobElemek.length > 0 && blobElemek.every((e) => typeof e.sha === 'string');
+        const uj = {
+          elemek,
+          csonkolt: res?.truncated === true,
+          sha: shaMod ? new Map(blobElemek.map((e) => [e.path as string, e.sha as string])) : null,
+        };
+        tarol(fak, oid, uj);
+        return uj;
+      })().finally(() => faKeres.delete(oid));
+      faKeres.set(oid, keres);
     }
-    return fa;
+    return keres;
+  };
+
+  /** One blob read in flight per key (`content-store-rate-limit` D3): pages rendered together share it. */
+  const blobKeres = new Map<string, Promise<ContentDoc | null>>();
+
+  const readAt = async (path: string, version: ContentVersion): Promise<ContentDoc | null> => {
+    const fa = await faja(version.oid);
+    let blobSha: string | null = null;
+    if (fa.sha !== null) {
+      const sha = fa.sha.get(toRepo(path));
+      // A teljes fában nem szereplő út NEM LÉTEZIK ebben a commitban — hívás nélkül.
+      if (sha === undefined) return null;
+      const meglevo = shaTartalom.get(sha);
+      if (meglevo !== undefined) return { bytes: new TextEncoder().encode(meglevo), version };
+      blobSha = sha;
+    }
+    const kulcs = `${version.oid}:${path}`;
+    if (blobok.has(kulcs)) return blobok.get(kulcs)!;
+    // The same blob under one sha is one request; the doc carries the caller's version, so the shared promise
+    // yields the text and each caller wraps it with its own version.
+    const keresKulcs = blobSha !== null ? `sha:${blobSha}` : `at:${kulcs}`;
+    let keres = blobKeres.get(keresKulcs);
+    if (keres === undefined) {
+      keres = olvasBlobot(path, version, blobSha, kulcs).finally(() => blobKeres.delete(keresKulcs));
+      blobKeres.set(keresKulcs, keres);
+    }
+    const doc = await keres;
+    return doc === null ? null : { bytes: doc.bytes, version };
+  };
+
+  const olvasBlobot = async (
+    path: string,
+    version: ContentVersion,
+    blobSha: string | null,
+    kulcs: string,
+  ): Promise<ContentDoc | null> => {
+    const data = (await transport.graphql(
+      `query($owner:String!,$name:String!,$expr:String!){
+         repository(owner:$owner,name:$name){ object(expression:$expr){
+           ... on Blob { isBinary text oid } } }
+       }`,
+      { owner, name, expr: `${version.oid}:${toRepo(path)}` },
+    )) as {
+      repository?: { object?: { isBinary?: boolean; text?: string | null } | null };
+    };
+    const object = data?.repository?.object;
+    // ⚠ A `null` object KIZÁRÓLAG a nem-létezést jelenti. Minden más baj felszáll —
+    // l. a `contract.ts` `read` jegyzetét.
+    if (object === null || object === undefined) {
+      tarol(blobok, kulcs, null);
+      return null;
+    }
+    if (object.isBinary || typeof object.text !== 'string') {
+      // A tár SZÖVEG-tár (D2 / proposal): a bináris a `store-blob`-ba megy. Ha ide
+      // került, az konfigurációs hiba, nem olvasási eset — ezért dob.
+      throw new Error(
+        `[content-store] a "${path}" bináris vagy nem szöveges blob — a bináris az asset-tárba megy`,
+      );
+    }
+    const doc = { bytes: new TextEncoder().encode(object.text), version };
+    if (blobSha !== null) tarol(shaTartalom, blobSha, object.text);
+    else tarol(blobok, kulcs, doc);
+    return doc;
+  };
+
+  const listAt = async (prefix: string, version: ContentVersion): Promise<readonly string[]> => {
+    const fa = await faja(version.oid);
+    if (fa.csonkolt) {
+      // Ugyanaz a szabály, mint a compare-nál: a csonkolt lista NEM lista.
+      throw new Error(
+        '[content-store] a fa-listázás CSONKOLT — a hiányos lista rosszabb, mint a hiba',
+      );
+    }
+    const repoPrefix = toRepo(prefix);
+    return fa.elemek
+      .filter((e) => e.type === 'blob' && typeof e.path === 'string')
+      .map((e) => e.path as string)
+      .filter((p) => p.startsWith(repoPrefix))
+      // ⚠ KULCSOT adunk vissza, nem repó-utat: a hívó a kulcs-térben él, és a
+      // `list()` eredménye `read()`-be megy tovább.
+      .map(toKey)
+      .sort();
   };
 
   return {
     async read(path: string): Promise<ContentDoc | null> {
-      const version = await head();
-      const fa = await faja(version.oid);
-      let blobSha: string | null = null;
-      if (fa.sha !== null) {
-        const sha = fa.sha.get(toRepo(path));
-        // A teljes fában nem szereplő út NEM LÉTEZIK ebben a commitban — hívás nélkül.
-        if (sha === undefined) return null;
-        const meglevo = shaTartalom.get(sha);
-        if (meglevo !== undefined) return { bytes: new TextEncoder().encode(meglevo), version };
-        blobSha = sha;
-      }
-      const kulcs = `${version.oid}:${path}`;
-      if (blobok.has(kulcs)) return blobok.get(kulcs)!;
-      const data = (await transport.graphql(
-        `query($owner:String!,$name:String!,$expr:String!){
-           repository(owner:$owner,name:$name){ object(expression:$expr){
-             ... on Blob { isBinary text oid } } }
-         }`,
-        { owner, name, expr: `${version.oid}:${toRepo(path)}` },
-      )) as {
-        repository?: { object?: { isBinary?: boolean; text?: string | null } | null };
-      };
-      const object = data?.repository?.object;
-      // ⚠ A `null` object KIZÁRÓLAG a nem-létezést jelenti. Minden más baj felszáll —
-      // l. a `contract.ts` `read` jegyzetét.
-      if (object === null || object === undefined) {
-        tarol(blobok, kulcs, null);
-        return null;
-      }
-      if (object.isBinary || typeof object.text !== 'string') {
-        // A tár SZÖVEG-tár (D2 / proposal): a bináris a `store-blob`-ba megy. Ha ide
-        // került, az konfigurációs hiba, nem olvasási eset — ezért dob.
-        throw new Error(
-          `[content-store] a "${path}" bináris vagy nem szöveges blob — a bináris az asset-tárba megy`,
-        );
-      }
-      const doc = { bytes: new TextEncoder().encode(object.text), version };
-      if (blobSha !== null) tarol(shaTartalom, blobSha, object.text);
-      else tarol(blobok, kulcs, doc);
-      return doc;
+      return readAt(path, await head());
     },
 
     async list(prefix: string): Promise<readonly string[]> {
-      const version = await head();
-      const fa = await faja(version.oid);
-      if (fa.csonkolt) {
-        // Ugyanaz a szabály, mint a compare-nál: a csonkolt lista NEM lista.
-        throw new Error(
-          '[content-store] a fa-listázás CSONKOLT — a hiányos lista rosszabb, mint a hiba',
-        );
-      }
-      const repoPrefix = toRepo(prefix);
-      return fa.elemek
-        .filter((e) => e.type === 'blob' && typeof e.path === 'string')
-        .map((e) => e.path as string)
-        .filter((p) => p.startsWith(repoPrefix))
-        // ⚠ KULCSOT adunk vissza, nem repó-utat: a hívó a kulcs-térben él, és a
-        // `list()` eredménye `read()`-be megy tovább.
-        .map(toKey)
-        .sort();
+      return listAt(prefix, await head());
     },
+
+    // `content-store-rate-limit` D2: a caller that already holds the head (the public read cache) reads at it, with
+    // no second head request. A commit's tree and blobs never change, so this is as fresh as the head it was given.
+    readAtVersion: readAt,
+    listAtVersion: listAt,
 
     head: () => head(),
 

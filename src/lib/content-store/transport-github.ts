@@ -36,6 +36,23 @@ const READ_RETRY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 const READ_RETRY_DELAYS_MS = [500, 1500] as const;
 
 /**
+ * How long a READ may wait out GitHub's rate limit, and how many times it asks again (`content-store-rate-limit` D4).
+ * A wait longer than `maxWaitMs` is not waited: the read fails at once with the rate-limit message.
+ */
+export type RateLimitPolicy = { readonly maxWaitMs: number; readonly maxRetries: number };
+/** At run time a person is waiting for the answer: a short wait, one more try. */
+export const RUNTIME_RATE_LIMIT_POLICY: RateLimitPolicy = { maxWaitMs: 5_000, maxRetries: 1 };
+/** A build has minutes, and one failed page fails the whole deployment (measured 2026-12-05: 2 of 2 builds at ~80/156). */
+export const BUILD_RATE_LIMIT_POLICY: RateLimitPolicy = { maxWaitMs: 90_000, maxRetries: 4 };
+/** GitHub's documented wait for a secondary limit that names none: at least one minute. */
+export const SECONDARY_LIMIT_DEFAULT_WAIT_MS = 60_000;
+/**
+ * At most this many GitHub requests of one transport in flight (`content-store-rate-limit` D5). GitHub's secondary
+ * limits punish concurrency; a build's static generation started every page's reads at once.
+ */
+export const MAX_CONCURRENT_GITHUB_REQUESTS = 8;
+
+/**
  * A tartalom-App hitelesítője (`hosted-tenants` D18, 6.3b). A PAT ALTERNATÍVÁJA — a kettő
  * egymást KIZÁRJA (`createGitHubTransport` dob, ha mindkettő meg van adva).
  */
@@ -61,6 +78,8 @@ export type GitHubTransportConfig = {
   readonly sleepFn?: (ms: number) => Promise<void>;
   /** Seam a teszteknek: az óra, ezredmásodpercben. Alapértelmezésben `Date.now`. */
   readonly now?: () => number;
+  /** How reads ride out a rate limit; `RUNTIME_RATE_LIMIT_POLICY` when left out (`server.ts` passes the build one). */
+  readonly rateLimit?: RateLimitPolicy;
 };
 
 /** Mindkét út be van állítva — a fail-closed hibája, NÉVVEL, hogy a hívó szétválaszthassa. */
@@ -101,35 +120,115 @@ type GqlResponse = {
   errors?: { type?: string; message?: string }[];
 };
 
-/**
- * A 401 és a 403 NEM ugyanaz, és a kettőt egy mondatba fogni MÉRHETŐ kárt okozott
- * a referencián (2026-09-10): három production build hasalt el „a token hiányzik,
- * lejárt, vagy nincs joga" üzenettel, mire kiderült, hogy a token ÉL — csak a
- * rate limit merült ki. A diagnózishoz szükséges jelek ezért itt MIND megmaradnak.
- */
-function authErrorMessage(status: number, headers: Headers, body: string): string {
+/** The rate-limit headers GitHub sent, for the message (no secret in them). */
+function limitSignals(headers: Headers): string {
   const remaining = headers.get('x-ratelimit-remaining');
   const reset = headers.get('x-ratelimit-reset');
   const retryAfter = headers.get('retry-after');
-  const jelek = [
+  return [
     remaining !== null ? `x-ratelimit-remaining: ${remaining}` : null,
     reset !== null ? `x-ratelimit-reset: ${reset}` : null,
     retryAfter !== null ? `retry-after: ${retryAfter}` : null,
   ]
     .filter(Boolean)
     .join(', ');
+}
 
+/**
+ * A 401 és a 403 NEM ugyanaz, és a kettőt egy mondatba fogni MÉRHETŐ kárt okozott
+ * a referencián (2026-09-10): három production build hasalt el „a token hiányzik,
+ * lejárt, vagy nincs joga" üzenettel, mire kiderült, hogy a token ÉL — csak a
+ * rate limit merült ki. A diagnózishoz szükséges jelek ezért itt MIND megmaradnak.
+ *
+ * A rate limit has its own message since `content-store-rate-limit` (`rateLimitMessage`); this one is reached only by a
+ * 401 or a 403 that `rateLimitKind` did not recognise as a limit.
+ */
+function authErrorMessage(status: number, headers: Headers, body: string): string {
+  const jelek = limitSignals(headers);
   const diagnozis =
     status === 401
       ? 'a token ROSSZ vagy LEJÁRT (a 401 magáról a hitelesítésről szól)'
-      : remaining === '0'
-        ? 'a RATE LIMIT merült ki — a token ÉL, csak várni kell'
-        : 'a token ÉL, de NINCS JOGA ehhez a repóhoz (fine-grained PAT hatóköre)';
+      : 'a token ÉL, de NINCS JOGA ehhez a repóhoz (fine-grained PAT hatóköre)';
 
   return (
     `[content-store] GitHub HTTP ${status}: ${diagnozis}. ` +
     (jelek ? `Fejlécek: ${jelek}. ` : '') +
     `Válasz: ${body.slice(0, 300)}`
+  );
+}
+
+/** Which of GitHub's two limits answered (`content-store-rate-limit` D1). */
+export type RateLimitKind = 'primary' | 'secondary';
+
+/**
+ * Is this answer a rate limit, and which one (`content-store-rate-limit` D1)? Measured 2026-12-05: a production build's
+ * 453 answers of HTTP 403 „You have exceeded a secondary rate limit” with `retry-after: 1` and no
+ * `x-ratelimit-remaining: 0` were read as a token without access to the repository.
+ * - primary: `x-ratelimit-remaining: 0`, GitHub's „API rate limit exceeded”, or a GraphQL error of type `RATE_LIMITED`
+ *   (GitHub answers that one with HTTP 200; a 200 counts only through its `errors`, never its `data`);
+ * - secondary: a 403 or 429 with `retry-after`, a 429, or a body that names a secondary rate limit or abuse detection.
+ * A 403 with none of these is a permission refusal, and keeps its own message.
+ */
+export function rateLimitKind(status: number, headers: Headers, body: string): RateLimitKind | null {
+  if (status === 200) {
+    // Only the `errors` of a GraphQL answer are looked at, never `data` (content may quote these words).
+    if (!/RATE_LIMITED|rate limit/i.test(body)) return null;
+    try {
+      const errors = (JSON.parse(body) as GqlResponse).errors ?? [];
+      if (errors.length === 0) return null;
+      if (errors.some((e) => /secondary rate limit|abuse detection/i.test(e.message ?? ''))) return 'secondary';
+      if (
+        errors.some((e) => e.type === 'RATE_LIMITED' || /api rate limit exceeded/i.test(e.message ?? '')) ||
+        headers.get('x-ratelimit-remaining') === '0'
+      ) {
+        return 'primary';
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  if (status !== 403 && status !== 429) return null;
+  if (headers.get('x-ratelimit-remaining') === '0' || /api rate limit exceeded/i.test(body)) return 'primary';
+  if (status === 429 || headers.get('retry-after') !== null || /secondary rate limit|abuse detection/i.test(body)) {
+    return 'secondary';
+  }
+  return null;
+}
+
+/**
+ * How long to wait before asking again (`content-store-rate-limit` D4), as GitHub documents it: `retry-after` seconds
+ * when given (doubled for each further attempt of the same request); else, with no requests left, until
+ * `x-ratelimit-reset`; else at least one minute, doubled for each further attempt.
+ */
+export function rateLimitWaitMs(headers: Headers, attempt: number, nowMs: number): number {
+  const retryAfter = headers.get('retry-after');
+  const seconds = retryAfter === null ? NaN : Number(retryAfter);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.max(seconds * 1000, 1000) * 2 ** attempt;
+  const reset = Number(headers.get('x-ratelimit-reset'));
+  if (headers.get('x-ratelimit-remaining') === '0' && Number.isFinite(reset)) return Math.max(0, reset * 1000 - nowMs);
+  return SECONDARY_LIMIT_DEFAULT_WAIT_MS * 2 ** attempt;
+}
+
+/** The first GraphQL error's `type`, when the body is a GraphQL answer that has one. */
+function firstErrorType(body: string): string | undefined {
+  try {
+    const t = (JSON.parse(body) as GqlResponse).errors?.[0]?.type;
+    return typeof t === 'string' ? t : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The rate limit's own fixed message: what happened, that the token is fine, and the way out. */
+function rateLimitMessage(kind: RateLimitKind, status: number, headers: Headers, body: string): string {
+  const jelek = limitSignals(headers);
+  return (
+    `[content-store] GitHub HTTP ${status}: ${kind} rate limit — the token is valid and has access; GitHub asks to wait. ` +
+    'Way out: deploy again after the wait the headers name. If every build hits it, too many reads share one token or ' +
+    'App installation: give this site its own GitHub App or token. ' +
+    (jelek ? `Headers: ${jelek}. ` : '') +
+    `Response: ${body.slice(0, 300)}`
   );
 }
 
@@ -183,20 +282,74 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
   // ⚠⚠ EGYETLEN SZŰK KERESZTMETSZET: a `graphql()` és a `rest()` is ezen megy át, tehát
   // a számláló nem maradhat le egy ágról. Ha valaha közvetlen `fetch` kerül a modulba,
   // a `check:content-store` ágának kell buktatnia — a számláló magától nem veszi észre.
+  const now = config.now ?? Date.now;
+  const policy = config.rateLimit ?? RUNTIME_RATE_LIMIT_POLICY;
+  const sleep = config.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
+  // content-store-rate-limit D5: at most MAX_CONCURRENT_GITHUB_REQUESTS in flight; a freed slot passes to the next waiter.
+  let inFlight = 0;
+  const waiting: (() => void)[] = [];
+  const acquire = async (): Promise<void> => {
+    if (inFlight < MAX_CONCURRENT_GITHUB_REQUESTS) {
+      inFlight += 1;
+      return;
+    }
+    await new Promise<void>((r) => waiting.push(r));
+  };
+  const release = (): void => {
+    const next = waiting.shift();
+    if (next) next();
+    else inFlight -= 1;
+  };
+  // content-store-rate-limit D4: once GitHub asked to wait, every request of this transport holds back until then
+  // (bounded by the policy): sending more during the penalty only extends it.
+  let pausedUntil = 0;
+
+  // ⚠ The slot is held from the pause check to the moment the answer is read and classified (review of f64ab06c,
+  // measured with a probe: with the check before the slot and the slot freed at the headers, all 32 queued requests
+  // started inside a 1 s penalty). So a request that gets a slot first sees the pause any earlier answer has set.
   const doFetch: typeof nyersFetch = async (input, init) => {
+    await acquire();
+    let held = true;
+    const free = () => {
+      if (held) release();
+      held = false;
+    };
+    try {
+      // re-checked after each sleep: a longer pause set meanwhile holds this request too (review round 2)
+      let seen = 0;
+      while (pausedUntil > seen && pausedUntil > now()) {
+        seen = pausedUntil;
+        await sleep(Math.min(seen - now(), policy.maxWaitMs));
+      }
+    } catch (err) {
+      free();
+      throw err;
+    }
     hivasSzamlalo += 1;
     const sajat = hivasSzamlalo;
     const kezdet = Date.now();
     const cel = typeof input === 'string' ? input : String(input);
     const fajta = cel.includes('/graphql') ? 'graphql' : 'rest';
     try {
-      const res = await nyersFetch(input, init);
+      const raw = await nyersFetch(input, init);
+      const text = await raw.text();
+      const limit = rateLimitKind(raw.status, raw.headers, text);
+      if (limit !== null) {
+        const wait = rateLimitWaitMs(raw.headers, 0, now());
+        // A wait past the policy is not waited by anyone: those requests fail fast instead of sleeping into the limit.
+        if (wait <= policy.maxWaitMs) pausedUntil = Math.max(pausedUntil, now() + wait);
+      }
+      free();
       console.info(
         `[content-store/github] hivas#${sajat} peldany=${PELDANY} fajta=${fajta} ` +
-          `status=${res.status} ms=${Date.now() - kezdet}`,
+          `status=${raw.status} ms=${Date.now() - kezdet}`,
       );
-      return res;
+      // the body is already read: the caller gets a fresh Response over the same text, status and headers
+      const nullBody = raw.status === 204 || raw.status === 205 || raw.status === 304;
+      return new Response(nullBody ? null : text, { status: raw.status, statusText: raw.statusText, headers: raw.headers });
     } catch (err) {
+      free();
       // ⚠ A hiba TOVÁBBMEGY változatlanul; csak láthatóvá tesszük. Egy elnyelt hálózati
       // hiba itt pont azt rejtené el, amit a számláló mérni hivatott.
       console.warn(
@@ -213,21 +366,43 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
    * (GitHub's own error page, githubstatus „All Systems Operational”), every rebuild a coin toss. A write (a GraphQL
    * `mutation`) is never repeated here: it may have landed, and its stale-anchor answer must reach the store unchanged.
    * Every attempt goes through `doFetch`, so the call counter sees each one.
+   *
+   * A READ answered with a rate limit (`content-store-rate-limit` D4) waits as GitHub asks and is asked again, at most
+   * `policy.maxRetries` times, and only while the wait fits `policy.maxWaitMs`; otherwise its answer goes back to the
+   * caller, which throws the rate-limit message. A write is never repeated, but its limit still pauses the others.
    */
-  const sleep = config.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const fetchRead = async (input: string, init: RequestInit, read: boolean): Promise<Response> => {
-    for (let attempt = 0; ; attempt += 1) {
-      const res = await doFetch(input, init);
-      if (!read || attempt >= READ_RETRY_DELAYS_MS.length || !READ_RETRY_STATUSES.has(res.status)) return res;
-      await res.text().catch(() => '');
-      await sleep(READ_RETRY_DELAYS_MS[attempt] as number);
+  type Answer = { status: number; headers: Headers; text: string; limit: RateLimitKind | null };
+  // `init` is built per attempt, so a token that ran near its expiry during the waits is refreshed (review round 2).
+  const fetchRead = async (input: string, init: () => Promise<RequestInit>, read: boolean): Promise<Answer> => {
+    let transient = 0;
+    let limited = 0;
+    for (;;) {
+      const res = await doFetch(input, await init());
+      const text = await res.text();
+      if (read && transient < READ_RETRY_DELAYS_MS.length && READ_RETRY_STATUSES.has(res.status)) {
+        await sleep(READ_RETRY_DELAYS_MS[transient] as number);
+        transient += 1;
+        continue;
+      }
+      const limit = rateLimitKind(res.status, res.headers, text);
+      if (limit !== null) {
+        const wait = rateLimitWaitMs(res.headers, limited, now());
+        if (wait <= policy.maxWaitMs) pausedUntil = Math.max(pausedUntil, now() + wait);
+        if (read && limited < policy.maxRetries && wait <= policy.maxWaitMs) {
+          console.warn(`[content-store/github] ${limit} rate limit peldany=${PELDANY}; waiting ${wait} ms, retry ${limited + 1}/${policy.maxRetries}`);
+          await sleep(wait);
+          limited += 1;
+          continue;
+        }
+      }
+      return { status: res.status, headers: res.headers, text, limit };
     }
   };
 
   // A PAT állandó; az App-token a kulcsból vert, gyorsítótárazott, lejárat előtt frissített.
   // ⚠ A token-szolgáltatás hívása NEM GitHub-hívás: a nyers fetch-en megy, a számláló kívül marad.
   const appToken = app
-    ? createAppTokenSource(app, doFetch, config.now ?? Date.now)
+    ? createAppTokenSource(app, doFetch, now)
     : szolgaltatas
       ? createTokenSzolgaltatasForras(szolgaltatas, nyersFetch, config.now ?? Date.now)
       : null;
@@ -241,19 +416,24 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
     async graphql(query, variables) {
       const res = await fetchRead(
         GRAPHQL_ENDPOINT,
-        { method: 'POST', headers: await headers(), body: JSON.stringify({ query, variables }) },
+        async () => ({ method: 'POST', headers: await headers(), body: JSON.stringify({ query, variables }) }),
         // fail closed: the word anywhere (after a comment, a fragment, a named query) makes it a write
         !/\bmutation\b/.test(query),
       );
-      const text = await res.text();
+      const text = res.text;
+      const ok = res.status >= 200 && res.status < 300;
 
       // A visszavont App-token ne ragadjon a gyorsítótárban a lejáratáig.
       if (res.status === 401) appToken?.invalidate();
-      if (res.status === 401 || res.status === 403) {
-        throw transportError(authErrorMessage(res.status, res.headers, text), {
-          status: res.status,
-          rateLimited: res.headers.get('x-ratelimit-remaining') === '0',
+      if (res.limit !== null) {
+        throw transportError(rateLimitMessage(res.limit, res.status, res.headers, text), {
+          status: res.status === 200 ? undefined : res.status,
+          graphqlType: res.status === 200 ? firstErrorType(text) : undefined,
+          rateLimited: true,
         });
+      }
+      if (res.status === 401 || res.status === 403) {
+        throw transportError(authErrorMessage(res.status, res.headers, text), { status: res.status });
       }
 
       let json: GqlResponse;
@@ -262,7 +442,7 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
       } catch {
         throw transportError(
           `[content-store] a GitHub GraphQL válasza nem JSON (HTTP ${res.status}): ${text.slice(0, 300)}`,
-          { status: res.ok ? undefined : res.status },
+          { status: ok ? undefined : res.status },
         );
       }
 
@@ -271,11 +451,11 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
         // felismerése ezen a szövegen áll.
         const graphqlType = typeof json.errors[0]?.type === 'string' ? json.errors[0].type : undefined;
         throw transportError(json.errors.map((e) => e.message ?? e.type ?? 'ismeretlen hiba').join(' · '), {
-          status: res.ok ? undefined : res.status,
+          status: ok ? undefined : res.status,
           graphqlType,
         });
       }
-      if (!res.ok) {
+      if (!ok) {
         throw transportError(`[content-store] GitHub GraphQL HTTP ${res.status}: ${text.slice(0, 300)}`, { status: res.status });
       }
       // ⚠ A `data` KICSOMAGOLVA — a `store-git.ts` közvetlenül a mezőkre indexel.
@@ -283,17 +463,17 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
     },
 
     async rest(path) {
-      const res = await fetchRead(`${REST_ENDPOINT}${path}`, { method: 'GET', headers: await headers() }, true);
-      const text = await res.text();
+      const res = await fetchRead(`${REST_ENDPOINT}${path}`, async () => ({ method: 'GET', headers: await headers() }), true);
+      const text = res.text;
 
       if (res.status === 401) appToken?.invalidate();
-      if (res.status === 401 || res.status === 403) {
-        throw transportError(authErrorMessage(res.status, res.headers, text), {
-          status: res.status,
-          rateLimited: res.headers.get('x-ratelimit-remaining') === '0',
-        });
+      if (res.limit !== null) {
+        throw transportError(rateLimitMessage(res.limit, res.status, res.headers, text), { status: res.status, rateLimited: true });
       }
-      if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        throw transportError(authErrorMessage(res.status, res.headers, text), { status: res.status });
+      }
+      if (res.status < 200 || res.status >= 300) {
         throw transportError(`[content-store] GitHub REST HTTP ${res.status} (${path}): ${text.slice(0, 300)}`, { status: res.status });
       }
       try {
@@ -378,6 +558,13 @@ function createAppTokenSource(app: GitHubAppConfig, doFetch: typeof fetch, now: 
       },
     });
     const text = await res.text();
+    const limit = rateLimitKind(res.status, res.headers, text);
+    if (limit !== null) {
+      throw transportError(`[content-store] GitHub App: ${mit}: ${rateLimitMessage(limit, res.status, res.headers, text)}`, {
+        status: res.status,
+        rateLimited: true,
+      });
+    }
     if (!res.ok) {
       throw new Error(`[content-store] GitHub App: ${mit} HTTP ${res.status} (${tulajdonos}/${repoNev}): ${text.slice(0, 300)}`);
     }

@@ -203,6 +203,13 @@ export type ContentStore = {
   /** A tár mai feje, horgonyként. */
   head(): Promise<ContentVersion>;
   /**
+   * Optional (`content-store-rate-limit` D2): `read` at a head the caller already holds, without asking for the head
+   * again. Same `null` rule as `read`. A store that lacks it is read with `read`, and the caller checks the version.
+   */
+  readAtVersion?(path: string, version: ContentVersion): Promise<ContentDoc | null>;
+  /** Optional (`content-store-rate-limit` D2): `list` at a head the caller already holds. */
+  listAtVersion?(prefix: string, version: ContentVersion): Promise<readonly string[]>;
+  /**
    * ATOMI, több-fájlos írás (D2). Egy logikai művelet EGY commit — akkor is, ha
    * dokumentumot, history-pillanatképet és nyelvi párt is ír.
    *

@@ -29,7 +29,7 @@ import {
 } from './backend-resolve.ts';
 import { CACHE_PREFIX, createCachedStore, resolveL2 } from './l2-cache.ts';
 import { nextL2 } from './l2-next.ts';
-import { createGitHubTransport } from './transport-github.ts';
+import { BUILD_RATE_LIMIT_POLICY, RUNTIME_RATE_LIMIT_POLICY, createGitHubTransport } from './transport-github.ts';
 import { createVercelBlobTransport } from './transport-blob.ts';
 
 let source: ResolvedBackend | null = null;
@@ -96,15 +96,19 @@ export function contentStoreSource(): ResolvedBackend {
     // ⚠ A koordináták és a hitelesítés ELLENŐRZÉSE a transport ELŐTT: a hiány és a „PAT és App
     // egyszerre" konfliktus ugyanazzal a szöveggel álljon meg, mint a `resolveBackend`-ben.
     const { repo, auth } = gitCoordinates(env);
+    // content-store-rate-limit D4: a build waits out GitHub's rate limit (minutes are cheap there, a failed page fails
+    // the deployment); at run time a person is waiting, so the wait stays short.
+    const rateLimit = env.NEXT_PHASE === 'phase-production-build' ? BUILD_RATE_LIMIT_POLICY : RUNTIME_RATE_LIMIT_POLICY;
     options = {
-      gitTransport: createGitHubTransport(
-        auth.kind === 'pat'
+      gitTransport: createGitHubTransport({
+        rateLimit,
+        ...(auth.kind === 'pat'
           ? { token: auth.token }
           : auth.kind === 'app'
             ? { app: { appId: auth.appId, privateKey: auth.privateKey, repo } }
             : // content-token-service D2: a Studio ír, a nyilvános oldal olvas — ugyanaz a kapcsoló, mint a cache-é
-              { tokenService: { url: auth.url, secret: auth.secret, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } },
-      ),
+              { tokenService: { url: auth.url, secret: auth.secret, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } }),
+      }),
       // studio-vps-mode D1: with STUDIO_ASSET_DIR the images stay on disk, so no Blob transport is built (it throws on a
       // missing token). The resolver judges the pair, conflicts included; this only skips what the pair does not use.
       ...(env.STUDIO_ASSET_DIR?.trim() ? {} : { blobTransport: createVercelBlobTransport({ token: env.BLOB_READ_WRITE_TOKEN ?? '' }) }),

@@ -5,10 +5,16 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 
 import {
   APP_TOKEN_REFRESH_MARGIN_MS,
+  BUILD_RATE_LIMIT_POLICY,
   GitHubAuthConflictError,
+  MAX_CONCURRENT_GITHUB_REQUESTS,
+  RUNTIME_RATE_LIMIT_POLICY,
+  SECONDARY_LIMIT_DEFAULT_WAIT_MS,
   createAppJwt,
   createGitHubTransport,
   githubHivasSzam,
+  rateLimitKind,
+  rateLimitWaitMs,
 } from './transport-github.ts';
 import { isStaleAnchorError } from './store-git.ts';
 
@@ -348,4 +354,303 @@ test('GH-READ-RETRY: a mutation answered 504 is never sent twice (it may have la
     await assert.rejects(t.graphql(q, {}));
     assert.equal(n, 1, q);
   }
+});
+
+/* ── content-store-rate-limit: a rate limit is not a scope refusal; reads wait it out ─────────────────────────────── */
+
+const SECONDARY_BODY = {
+  documentation_url: 'https://docs.github.com/rest/overview/rate-limits-for-the-rest-api#about-secondary-rate-limits',
+  message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.',
+};
+function limited(status: number, headers: Record<string, string>, body: unknown = SECONDARY_BODY): Response {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+const READ_QUERY = 'query { viewer { login } }';
+
+test('RL-01 a secondary-limit 403 on a read is waited out (retry-after honoured) and recovers', async () => {
+  const waits: number[] = [];
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    sleepFn: async (ms) => void waits.push(ms),
+    now: () => 0,
+    fetchFn: async () => (++n === 1 ? limited(403, { 'retry-after': '2' }) : valasz({ data: { ok: true } })),
+  });
+  assert.deepEqual(await t.graphql(READ_QUERY, {}), { ok: true });
+  assert.equal(n, 2);
+  assert.ok(waits.includes(2000), `waited ${JSON.stringify(waits)}`);
+});
+
+test('RL-02 a secondary limit that persists fails with the rate-limit message, never the scope sentence', async () => {
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    sleepFn: async () => {},
+    fetchFn: async () => {
+      n += 1;
+      return limited(403, { 'retry-after': '1' });
+    },
+  });
+  await assert.rejects(t.graphql(READ_QUERY, {}), (err: Error & { status?: number; rateLimited?: boolean }) => {
+    assert.match(err.message, /secondary rate limit — the token is valid/);
+    assert.match(err.message, /Way out:/);
+    assert.doesNotMatch(err.message, /NINCS JOGA/);
+    assert.equal(err.status, 403);
+    assert.equal(err.rateLimited, true);
+    return true;
+  });
+  assert.equal(n, 1 + RUNTIME_RATE_LIMIT_POLICY.maxRetries);
+});
+
+test('RL-03 a 403 with no rate-limit signal is still the scope refusal, asked once', async () => {
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    sleepFn: async () => {},
+    fetchFn: async () => {
+      n += 1;
+      return limited(403, { 'x-ratelimit-remaining': '4321' }, { message: 'Resource not accessible by personal access token' });
+    },
+  });
+  await assert.rejects(t.rest('/repos/o/r'), (err: Error & { status?: number; rateLimited?: boolean }) => {
+    assert.match(err.message, /NINCS JOGA/);
+    assert.equal(err.status, 403);
+    assert.equal(err.rateLimited, undefined);
+    return true;
+  });
+  assert.equal(n, 1);
+});
+
+test('RL-04 a primary limit whose reset is past the wait budget fails at once as a primary rate limit', async () => {
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 1_000_000,
+    sleepFn: async () => {},
+    rateLimit: BUILD_RATE_LIMIT_POLICY,
+    fetchFn: async () => {
+      n += 1;
+      return limited(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(1_000 + 3600) }, { message: 'API rate limit exceeded for installation.' });
+    },
+  });
+  await assert.rejects(t.rest('/repos/o/r'), (err: Error & { rateLimited?: boolean }) => {
+    assert.match(err.message, /primary rate limit/);
+    assert.equal(err.rateLimited, true);
+    return true;
+  });
+  assert.equal(n, 1);
+});
+
+test('RL-05 a GraphQL RATE_LIMITED error (HTTP 200) is a rate limit, flagged, with its type', async () => {
+  const t = createGitHubTransport({
+    token: 'x',
+    sleepFn: async () => {},
+    fetchFn: async () => valasz({ errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }] }),
+  });
+  await assert.rejects(t.graphql(READ_QUERY, {}), (err: Error & { rateLimited?: boolean; graphqlType?: string; status?: number }) => {
+    assert.match(err.message, /primary rate limit/);
+    assert.equal(err.rateLimited, true);
+    assert.equal(err.graphqlType, 'RATE_LIMITED');
+    assert.equal(err.status, undefined);
+    return true;
+  });
+});
+
+test('RL-06 a mutation answered with a rate limit is never sent twice, and still names the limit', async () => {
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    sleepFn: async () => {},
+    fetchFn: async () => {
+      n += 1;
+      return limited(403, { 'retry-after': '1' });
+    },
+  });
+  await assert.rejects(t.graphql('mutation { createCommitOnBranch { clientMutationId } }', {}), /secondary rate limit — the token is valid/);
+  assert.equal(n, 1);
+});
+
+test('RL-07 a 429, and a secondary limit with no retry-after past the runtime budget, are not waited at run time', async () => {
+  let n = 0;
+  const waits: number[] = [];
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 0,
+    sleepFn: async (ms) => void waits.push(ms),
+    fetchFn: async () => {
+      n += 1;
+      return limited(429, {});
+    },
+  });
+  await assert.rejects(t.rest('/repos/o/r'), /secondary rate limit — the token is valid/);
+  // the documented one-minute minimum exceeds RUNTIME_RATE_LIMIT_POLICY.maxWaitMs: no retry
+  assert.equal(n, 1);
+  assert.equal(waits.filter((w) => w >= SECONDARY_LIMIT_DEFAULT_WAIT_MS).length, 0);
+});
+
+test('RL-08 the build policy waits the documented minute for a secondary limit with no retry-after', async () => {
+  const waits: number[] = [];
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 0,
+    rateLimit: BUILD_RATE_LIMIT_POLICY,
+    sleepFn: async (ms) => void waits.push(ms),
+    fetchFn: async () => (++n === 1 ? limited(403, {}) : valasz({ data: { ok: true } })),
+  });
+  assert.deepEqual(await t.graphql(READ_QUERY, {}), { ok: true });
+  assert.ok(waits.includes(SECONDARY_LIMIT_DEFAULT_WAIT_MS), `waited ${JSON.stringify(waits)}`);
+});
+
+test('RL-09 rateLimitWaitMs: retry-after doubles per attempt; a spent primary waits for the reset', () => {
+  assert.equal(rateLimitWaitMs(new Headers({ 'retry-after': '1' }), 0, 0), 1000);
+  assert.equal(rateLimitWaitMs(new Headers({ 'retry-after': '1' }), 2, 0), 4000);
+  assert.equal(rateLimitWaitMs(new Headers({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '100' }), 0, 40_000), 60_000);
+  assert.equal(rateLimitWaitMs(new Headers({}), 1, 0), 2 * SECONDARY_LIMIT_DEFAULT_WAIT_MS);
+  assert.equal(rateLimitKind(403, new Headers({}), '{"message":"Must have admin rights to Repository."}'), null);
+  assert.equal(rateLimitKind(200, new Headers({}), '{"data":{"ok":true}}'), null);
+});
+
+test('RL-10 after a limit the other requests of the transport hold back until the wait is over', async () => {
+  const waits: number[] = [];
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 0,
+    sleepFn: async (ms) => void waits.push(ms),
+    fetchFn: async () => (++n === 1 ? limited(403, { 'retry-after': '3' }) : valasz({ data: { ok: true } })),
+  });
+  // a write: never retried, but its limit pauses the next request
+  await assert.rejects(t.graphql('mutation { x }', {}), /rate limit/);
+  await t.graphql(READ_QUERY, {});
+  assert.deepEqual(waits, [3000]);
+});
+
+test(`RL-11 at most ${MAX_CONCURRENT_GITHUB_REQUESTS} GitHub requests of one transport are in flight`, async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    fetchFn: async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 2));
+      inFlight -= 1;
+      return valasz({ data: { ok: true } });
+    },
+  });
+  const results = await Promise.all(Array.from({ length: 40 }, () => t.graphql(READ_QUERY, {})));
+  assert.equal(results.length, 40);
+  assert.equal(peak, MAX_CONCURRENT_GITHUB_REQUESTS);
+});
+
+/* ── review of f64ab06c: the pause holds queued requests; a 200 secondary limit; the App mint ─────────────────────── */
+
+test('RL-12 under a burst, no request starts inside the penalty a limited answer set (queued ones included)', async () => {
+  let clock = 0;
+  const starts: number[] = [];
+  let first = true;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => clock,
+    // the fake sleep advances the clock, so "inside the penalty" is measurable without real time
+    sleepFn: async (ms) => {
+      clock += ms;
+    },
+    fetchFn: async () => {
+      starts.push(clock);
+      await new Promise((r) => setTimeout(r, 1));
+      if (first) {
+        first = false;
+        return limited(403, { 'retry-after': '1' });
+      }
+      return valasz({ data: { ok: true } });
+    },
+  });
+  const results = await Promise.all(Array.from({ length: 40 }, () => t.graphql(READ_QUERY, {})));
+  assert.equal(results.length, 40);
+  // the first MAX_CONCURRENT_GITHUB_REQUESTS started at 0 together with the limited one; every later start waited
+  const early = starts.filter((s) => s < 1000).length;
+  assert.ok(early <= MAX_CONCURRENT_GITHUB_REQUESTS, `${early} requests started inside the 1 s penalty`);
+});
+
+test('RL-13 an HTTP 200 whose GraphQL error names a secondary limit is a rate limit, waited out', async () => {
+  const waits: number[] = [];
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 0,
+    rateLimit: BUILD_RATE_LIMIT_POLICY,
+    sleepFn: async (ms) => void waits.push(ms),
+    fetchFn: async () =>
+      ++n === 1
+        ? valasz({ errors: [{ message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' }] })
+        : valasz({ data: { ok: true } }),
+  });
+  assert.deepEqual(await t.graphql(READ_QUERY, {}), { ok: true });
+  assert.equal(n, 2);
+  assert.ok(waits.includes(SECONDARY_LIMIT_DEFAULT_WAIT_MS));
+  // `data` that quotes the words is content, not a limit
+  assert.equal(rateLimitKind(200, new Headers({}), '{"data":{"text":"secondary rate limit"}}'), null);
+});
+
+test('RL-14 a wait past the policy sets no pause: later requests go at once and fail fast', async () => {
+  const waits: number[] = [];
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => 1_000_000,
+    sleepFn: async (ms) => void waits.push(ms),
+    fetchFn: async () =>
+      ++n === 1
+        ? limited(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(1_000 + 3600) }, { message: 'API rate limit exceeded' })
+        : valasz({ data: { ok: true } }),
+  });
+  await assert.rejects(t.graphql(READ_QUERY, {}), /primary rate limit/);
+  await t.graphql(READ_QUERY, {});
+  assert.deepEqual(waits, []);
+});
+
+test('RL-15 a rate-limited App token mint says rate limit, flagged, not a generic App error', async () => {
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) return valasz({ id: 777 });
+    if (url.endsWith('/access_tokens')) return limited(403, { 'retry-after': '30' });
+    return valasz({ data: { ok: true } });
+  }) as typeof fetch;
+  const t = createGitHubTransport({ app: APP, fetchFn, now: () => T0, sleepFn: async () => {} });
+  await assert.rejects(t.graphql(READ_QUERY, {}), (err: Error & { rateLimited?: boolean }) => {
+    assert.match(err.message, /GitHub App: .*secondary rate limit — the token is valid/);
+    assert.equal(err.rateLimited, true);
+    return true;
+  });
+});
+
+test('RL-16 a longer pause set while a request sleeps on a shorter one holds that request too', async () => {
+  let clock = 0;
+  let n = 0;
+  const t = createGitHubTransport({
+    token: 'x',
+    now: () => clock,
+    rateLimit: BUILD_RATE_LIMIT_POLICY,
+    sleepFn: async (ms) => {
+      clock += ms;
+      // during the read's first (1 s) sleep, an older request comes back with a 3 s penalty
+      if (n === 1) {
+        n += 1;
+        await assert.rejects(t.graphql('mutation { y }', {}), /rate limit/);
+      }
+    },
+    fetchFn: async () => {
+      n += 1;
+      if (n === 1) return limited(403, { 'retry-after': '1' });
+      if (n === 3) return limited(403, { 'retry-after': '3' });
+      return valasz({ data: { ok: true } });
+    },
+  });
+  await assert.rejects(t.graphql('mutation { x }', {}), /rate limit/);
+  await t.graphql(READ_QUERY, {});
+  // the read went only after the 3 s penalty set at 1 s was over
+  assert.equal(clock, 4000);
+  assert.equal(n, 4);
 });

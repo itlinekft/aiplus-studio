@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.14.13
+
+Patch release on v0.14.12. The content store rides out GitHub's rate limits instead of reading them as a missing
+permission, and a build reads far less from GitHub, so a large site (156 pages measured) builds again.
+
+### Fix
+
+- **A GitHub rate limit is not a scope refusal.** A 403 or 429 that carries `x-ratelimit-remaining: 0`, `retry-after`,
+  or GitHub's secondary-limit text, and a GraphQL `RATE_LIMITED` error, now get their own message (primary or secondary
+  limit, the token is valid, the way out). Before, a secondary limit was reported as a fine-grained token without access
+  to the repository. A real refusal keeps the scope message.
+- **Reads wait the limit out.** A read answered with a rate limit waits as GitHub says (`retry-after`, doubled per further
+  attempt; until `x-ratelimit-reset` for a spent primary limit) and asks again: during `next build` up to 90 s per wait
+  and 4 retries, at run time 5 s and 1 retry. A write is never repeated.
+- **The transport holds back.** After a limit every request of that transport waits until GitHub's time is over, and at
+  most 8 requests are in flight at once.
+- **Fewer reads per build.** The public read cache reads the store at the head it already resolved, and the git store
+  shares one tree read per commit and one read per document. Measured on a 52-page fixture: 285 requests before, 60 after.
+
+### Configuration
+
+- `NEXT_PHASE` is listed in `.env.example` as a platform row: Next sets it during `next build`, and the content store
+  uses it to choose the longer build policy. Nothing to set by hand.
+
+### Upgrade
+
+No new setting, secret or stored data. Roll out as usual.
+
 ## v0.14.12
 
 Patch release on v0.14.11. The newsletter's texts say only what was measured, in two more cold-read folds; the twelve

@@ -221,7 +221,8 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
           doc = docDekodol(
             await l2.wrap(key, false, async () => {
               stats.docLoads += 1;
-              const d = await inner.read(path);
+              // content-store-rate-limit D2: at the head just resolved, so the source is not asked for it again
+              const d = inner.readAtVersion ? await inner.readAtVersion(path, version) : await inner.read(path);
               if (d !== null && d.version.oid !== version.oid) throw new ElcsuszottFej(d);
               return docKodol(d);
             }),
@@ -241,6 +242,8 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
         try {
           const lista = await l2.wrap(key, false, async () => {
             stats.docLoads += 1;
+            // content-store-rate-limit D2: a list at the head just resolved needs no second head read
+            if (inner.listAtVersion) return inner.listAtVersion(listPrefix, version);
             const lista = await inner.list(listPrefix);
             // a lista nem visz verziót: a forrás feje a listázás UTÁN (a `store-git` ugyanazt a cache-elt fejet adja)
             if ((await inner.head()).oid !== version.oid) throw new ElcsuszottFej(lista);
@@ -250,7 +253,7 @@ export function createCachedStore(inner: ContentStore, config: CacheConfig = {})
           if (Array.isArray(lista) && lista.every((x) => typeof x === 'string')) return lista;
           l2.invalidate?.(key);
           stats.docLoads += 1;
-          return await inner.list(listPrefix);
+          return inner.listAtVersion ? await inner.listAtVersion(listPrefix, version) : await inner.list(listPrefix);
         } catch (e) {
           if (e instanceof ElcsuszottFej) return e.ertek as readonly string[];
           throw e;
