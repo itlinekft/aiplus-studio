@@ -2287,24 +2287,24 @@
       },
       "cikk_audit": {
         "title": "Cikk-audit",
-        "returns": "A cikk szerkezeti mérését adja vissza: megállapítások listája (kód, súlyosság, üzenet, hely), egy 0–100 pontszám és az alapadatok (szószám, szekciók, címsorok). Az oldal saját szabálylistáit is méri, a mentés kapujával azonos módon: `banned_phrase` (tiltott fordulat, figyelmeztetés) és `named_client` (nem jóváhagyott ügyfélnév, hiba) — a mező nevével és darabszámmal, a megtalált szöveget nem idézi.",
-        "when": "AKKOR válaszd, ha egy cikket írtál vagy javítottál, és tudni akarod, mi maradt benne. ⚠ A hurok ERRE épül: írás → audit → javítás → audit. Determinisztikus, tehát ugyanarra a szövegre ugyanazt mondja — a javításod hatása MÉRHETŐ.",
-        "cannot": "⚠ NEM mond ítéletet a szöveg MINŐSÉGÉRŐL: a szerkezetet méri, nem a gondolatot. A „válasz-első nyitás\" és a „téma-sodródás\" PROXY — jelzés, nem ítélet. Nyelvi modellt nem hív, tehát a stílust nem értékeli, és a tényeket nem ellenőrzi. Nem ír semmit, és a pontszám NEM blokkolja a mentést.",
-        "next": "A megállapítások `where` mezője blokk-azonosítót ad — azzal címezve javíts, majd auditálj újra. ⚠ Írás után a blokk-azonosítók MOZDULHATNAK: olvasd újra őket."
+        "returns": "A cikk szerkezeti mérése: megállapítások (kód, súlyosság, üzenet, hely), 0–100 pontszám és alapadatok (szószám, szekciók, címsorok). Az oldal szabálylistáit a mentés kapujával azonosan méri: `banned_phrase` (figyelmeztetés), `named_client` (hiba), mezőnévvel és darabszámmal, a szöveget nem idézi.",
+        "when": "AKKOR válaszd, ha egy cikket írtál vagy javítottál, és tudni akarod, mi maradt benne. A hurok: írás → audit → javítás → audit. Determinisztikus, így a javítás hatása mérhető.",
+        "cannot": "⚠ A szöveg MINŐSÉGÉRŐL nem ítél: a szerkezetet méri, a „válasz-első nyitás” és a „téma-sodródás” csak jelzés. Nyelvi modellt nem hív, a stílust és a tényeket nem ellenőrzi. Nem ír semmit, és a pontszám nem blokkolja a mentést.",
+        "next": "A `where` mező blokk-azonosítójával címezve javíts, majd auditálj újra. Írás után olvasd újra az azonosítókat, mert mozdulhatnak."
       },
       "cikk_letrehoz": {
         "title": "Cikk létrehozása (draft)",
-        "returns": "Létrehozza a cikk-dokumentumot a tárban, és visszaadja a friss blokk-listát meg a tár-verziót. ⚠ A cikk DRAFT: `publishAt: null`, tehát a nyilvános lapon NEM jelenik meg.",
-        "when": "AKKOR válaszd, ha a cikk MÉG NEM LÉTEZIK. Ez a művelet az egész törzset egyszerre viszi be — utána már a `cikk_blokk_ir` a helyes eszköz.",
-        "cannot": "⚠ NEM tud publikálni, és nem is fog: a `publishAt` nem paraméter. A publikálás a szerkesztő IGENJÉHEZ kötött: a Studio cikk-nézetén (`/studio?cikk='<'szlug>&mod=agent`) a {publishButton} és az {goLiveButton} gomb, vagy az ajtó kétfázisú műveletei. Létező szlugra nem ír (`article_exists`) — a felülírás néma adatvesztés volna. Képet nem tölt fel, és a szlugot nem találja ki helyetted.",
+        "returns": "Létrehozza a cikket a tárban, és visszaadja a friss blokk-listát és a tár-verziót. ⚠ A cikk DRAFT (`publishAt: null`), a nyilvános lapon NEM jelenik meg.",
+        "when": "AKKOR válaszd, ha a cikk MÉG NEM LÉTEZIK: az egész törzset egyszerre viszi be, utána a `cikk_blokk_ir` a helyes eszköz.",
+        "cannot": "⚠ NEM tud publikálni (a `publishAt` nem paraméter): a publikálás a szerkesztő igene, a Studio cikk-nézetének {publishButton} és {goLiveButton} gombja vagy az ajtó kétfázisú műveletei. Létező szlugra nem ír (`article_exists`), képet nem tölt fel, és a szlugot nem találja ki.",
         "next": "Auditáld a `cikk_audit`-tal, és a megállapítások `where` mezőjével címezve javíts a `cikk_blokk_ir`-rel. Amikor kész, SZÓLJ a szerkesztőnek: a Studio cikk-nézetén (`/studio?cikk='<'szlug>&mod=agent`) az {goLiveButton} teszi láthatóvá."
       },
       "cikk_blokk_ir": {
         "title": "Cikk-blokk átírása",
-        "returns": "Kicseréli EGY blokk szövegét, és visszaadja a FRISSEN származtatott TELJES blokk-listát meg a tár-verziót. Minden más blokk bájtazonos marad.",
+        "returns": "Kicseréli EGY blokk szövegét, és visszaadja a friss teljes blokk-listát és a tár-verziót; a többi blokk bájtazonos marad.",
         "when": "AKKOR válaszd, ha egy meglévő cikk EGY részét javítod — tipikusan a `cikk_audit` egy megállapítása nyomán, annak `where.blockId` mezőjével címezve.",
-        "cannot": "⚠ Az ÉLŐ cikket NEM írja: minden írás a cikk DRAFTJÁBA megy (`articles-draft/`), a látogató az élő szöveget látja, amíg a szerkesztő a Studio cikk-nézetén (`/studio?cikk='<'szlug>&mod=agent`) a {publishButton}-t meg nem nyomja. Publikálni NEM tud. Nem töröl blokkot (az üres szöveg elutasítás), kép-blokkot nem ír át, és bekezdésből sem csinál képet (`image_text`: `'<'img>`, `![…](…)`, HERO/FIGURE jelölő önálló sorban), és hívásonként EGY blokkot ír — az üres sort tartalmazó szöveg elutasítva, mert kettévágná a blokkot.",
-        "next": "⚠⚠ ÍRÁS UTÁN A BLOKK-AZONOSÍTÓK MOZDULHATNAK: a címsor azonosítója a SAJÁT szövegéből jön, a pozicionális azonosítók pedig elcsúsznak egy beszúrástól. Ezért a válasz a friss listát hordozza — a KÖVETKEZŐ írást ABBÓL címezd, ne a korábbiból."
+        "cannot": "⚠ Az ÉLŐ cikket NEM írja: minden írás a cikk DRAFTJÁBA megy (`articles-draft/`), élesre a szerkesztő viszi a Studio cikk-nézetének {publishButton} gombjával. NEM tud publikálni. Blokkot nem töröl (az üres szöveg elutasítás), kép-blokkot nem ír át, bekezdésből nem csinál képet (`image_text`), és hívásonként EGY blokkot ír: az üres sort tartalmazó szöveget elutasítja.",
+        "next": "⚠ Írás után a blokk-azonosítók MOZDULHATNAK (a címsoré a saját szövegéből jön, a többi elcsúszhat): a KÖVETKEZŐ írást a válasz friss listájából címezd."
       },
       "plugin_verzio": {
         "title": "A plugin legújabb verziója (csak olvas)",
@@ -2323,29 +2323,29 @@
       "edit_menu": {
         "title": "A menü írása (előbb terv, aztán alkalmazás)",
         "returns": "`tervAzonosito` NÉLKÜL a TERVET (nyelvenkénti sorok és a `figyelmeztetes`) és egy azonosítót — SEMMI nem íródik. UGYANAZZAL a listával és az azonosítóval hívva ALKALMAZZA: a menü azonnal élő.",
-        "when": "AKKOR válaszd, ha a szerkesztő menüpontot akar felvenni, átnevezni, mozgatni vagy törölni. A cél és a szülő href (`/megoldasok`), teljes felirat-út (`Megoldások > Gyártószoftver`) vagy `'{' hu, en '}'` felirat-út-térkép; `szulo: null` a fejléc-sáv. A felirat egy string (a bérlő minden nyelvére) vagy `'{' hu, en '}'`, csak a bérlő nyelveivel. Ha a szerkesztő keresőt kér az oldalra, ez a lépés: a kereső oldal már megvan (`/kereses`), csak egy menüpont kell rá; fejlesztés nem kell hozzá.",
+        "when": "AKKOR válaszd, ha a szerkesztő menüpontot akar felvenni, átnevezni, mozgatni vagy törölni. A cél és a szülő href (`/megoldasok`), felirat-út (`Megoldások > Gyártószoftver`) vagy `'{' hu, en '}'` térkép; `szulo: null` a fejléc-sáv. A felirat string (minden nyelvre) vagy `'{' hu, en '}'`. Oldalkereséshez is ez a lépés: a `/kereses` lap megvan, csak menüpont kell rá.",
         "cannot": "⚠ A menünek NINCS draft-rétege: az alkalmazás után a látogató AZONNAL az új menüt látja. LAPOT nem hoz létre és nem töröl — a menüpont törlése a lapot érintetlenül hagyja. Gyerekes pont csak a gyerekei után törölhető. Nem publikál. Az `'{' id '}'` címzés a referencia-Studióé, itt nincs id.",
         "next": "Mutasd meg a `terv.figyelmeztetes`-t a szerkesztőnek VÁLTOZATLANUL, és EGY megnevező kérdéssel kérj igent („Felvegyem a Téli faültetés menüpontot a fejlécbe? Írd: igen”). Csak kifejezett igen után hívd újra ugyanazzal a listával és a `tervAzonosito`-val. Ha a szerkesztő maga akarja menteni, a `kovetkezoLepes` linkje kitöltve nyitja meg neki a Studióban."
       },
       "get_page_layout": {
         "title": "Egy lap szerkezete (csak olvas, nem navigál)",
-        "returns": "`path` NÉLKÜL a tár lapjainak listáját (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjait, a fejléc szöveg-mezőit (`fej`) és a szerkeszthető mezőket (`editableFields`: `blockId`, `field`, `baseValue`) — draft-first, és a `source` megmondja, a draftot vagy a publikáltat látod. A `guideline` a lap blokkjainak mező-kereteit adja (blokk-típus → mező-minta → `maxKarakter`, `sortores`, `maxSor`, `stilus`).",
+        "returns": "`path` NÉLKÜL a tár lapjainak listája (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjai, a fejléc szöveg-mezői (`fej`) és a szerkeszthető mezők (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; a `source` mondja meg, draftot vagy publikáltat látsz. A `guideline` a blokkok mező-keretei (`maxKarakter`, `sortores`, `maxSor`, `stilus`).",
         "when": "AKKOR válaszd, ha egy MÁSIK lap szerkezetét kell látnod (minta-lap új laphoz, egy mező pontos útja), és a szerkesztő nézetét nem viheted el. A `field` pontosan az, amit az ajtó `mezoIr`-ja elfogad; a `path` a `create_page` `fields` kulcsa.",
-        "cannot": "Nem ír és nem navigál. Alapból csak a blokkok FELSŐ szintű mezőit adja — a tömb-elemekét (`items/0/q`) az `include: \"elements\"`; a kihagyottak számát az `omittedElementFields` mondja. Kép-helyeket még nem sorol.",
+        "cannot": "Nem ír és nem navigál. Alapból a blokkok felső szintű mezőit adja, a tömb-elemekét (`items/0/q`) az `include: \"elements\"`; a kihagyottakat az `omittedElementFields` számolja. Kép-helyeket nem sorol.",
         "next": "Új lapot a `create_page` ad (a `fields`-be ezekből a `path`-okból tölts elő); a megnyitott lap mezőit az ajtó írja."
       },
       "audit_links": {
         "title": "Linkek auditja (csak olvas)",
-        "returns": "A linkeket, amiken a látogató NEM ér célba, forrásonként és nyelvenként (≤ 200, `total` az összes, `byCode` kódonként): hely (`blockId` + `mezo`, menü-felirat, vagy cikk-blokk), tárolt érték, okkód és `javitas` (a javító művelet és, ha levezethető, az új érték). Kódok: `nincs-ilyen-lap`, `nincs-ilyen-nyelven`, `rejtett-lap`, `archivalt-lap`, `nincs-ilyen-cikk`, `nincs-ilyen-fajl`, `nem-ellenorizheto` (a tár nem válaszolt — NEM hiány), `rossz-alak`, `dupla-nyelvi-elotag` (menüben `/en/…`), `atiranyitott-ut` (308-cal működik, a célra mutass), `sajat-domain-abszolut`.",
-        "when": "AKKOR válaszd, ha a szerkesztő a linkek épségét kérdezi, vagy egy lap szerkesztése UTÁN, a kész-jelentés előtt: `path` + `draft: true` a saját, még nem élesített szövegedet nézi (a célokat a látható oldalhoz méri). Hatókör nélkül a teljes látható oldal; `path` egy lap, `slug` egy cikk, `frame: true` a menü. `kulso: true` (csak hatókörrel) a külső URL-eket is kérdezi: HEAD, majd 1 bájtos GET, 8 s, kézzel követett átirányítás (≤ 5), belső hoszt tiltva, ≤ 20 URL, 24 órás gyorsítótár.",
-        "cannot": "⚠ SEMMIT NEM JAVÍT és nem publikál — a `javitas` szöveg. A horgonyt (`#…`), a `public/` fájlokat és a rendszer-utakat nem ellenőrzi (a `notJudged` megszámolja őket). A nyelvi előtagos LAP-BLOKK linket úgy ítéli, ahogy írva van: hogy egy blokk maga is elé teszi-e a nyelvet, a bérlő renderelőjén múlik. A kódban élő lapok linkjeit nem nézi. A külső válasznak van hamis pozitívja (bot-fal, letiltott HEAD): a státuszt jelentsd, ne ítélj.",
+        "returns": "A linkek, amiken a látogató NEM ér célba, forrásonként és nyelvenként (≤ 200; `total`, `byCode`): hely, tárolt érték, okkód és `javitas`. Kódok: `nincs-ilyen-lap`, `nincs-ilyen-nyelven`, `rejtett-lap`, `archivalt-lap`, `nincs-ilyen-cikk`, `nincs-ilyen-fajl`, `nem-ellenorizheto` (a tár nem válaszolt, NEM hiány), `rossz-alak`, `dupla-nyelvi-elotag`, `atiranyitott-ut` (a célra mutass), `sajat-domain-abszolut`.",
+        "when": "AKKOR válaszd, ha a szerkesztő a linkek épségét kérdezi, vagy egy lap szerkesztése után, a kész-jelentés előtt (`path` + `draft: true`: a még nem élesített szöveged, a célokat a látható oldalhoz méri). Hatókör nélkül a teljes látható oldal; `path` egy lap, `slug` egy cikk, `frame: true` a menü. `kulso: true` (csak hatókörrel) a külső URL-eket is kérdezi (≤ 20, 24 órás gyorsítótár).",
+        "cannot": "⚠ SEMMIT NEM JAVÍT és nem publikál, a `javitas` szöveg. A horgonyt, a `public/` fájlokat és a rendszer-utakat nem nézi (ezeket a `notJudged` számolja), ahogy a kódban élő lapok linkjeit sem. A nyelvi előtagos lap-blokk linket úgy ítéli, ahogy írva van. A külső válasz lehet hamis pozitív (bot-fal): a státuszt jelentsd, ne ítélj.",
         "next": "Mutasd meg a szerkesztőnek a leleteket a `javitas`-sal. Lap-mezőt az ajtó `mezoIr`/`fejIr`-ja ír a megnyitott lap draftjába, menüt az `edit_menu` (terv), cikket a `cikk_blokk_ir`; az élesítés a szerkesztőé. Utána futtasd újra ugyanazzal a hatókörrel."
       },
       "audit_ai_readiness": {
         "title": "AI-készültség: a gépi felületek pontszáma (csak olvas)",
-        "returns": "A `score`-t (0–100, súlyozott; a nem alkalmazható ellenőrzés a nevezőből is kiesik), a `checks`-et (kód, súly, `applicable`, `passed`, `miert`, `mert` darabszámok) és a `findings`-et (hely, üzenet, `javitas`): `seo-meta`, `sitemap`, `llms-txt`, `nyelvi-par`, `jsonld-szervezet`, `jsonld-sameas`, `jsonld-cikk`, `tiszta-szoveg` (rejtett/vezérlő karakter), `robots`, `minta-gepi-felulet` (a sablon minta-sora maradt egy cégadatban vagy a kezdőlap címében).",
-        "when": "AKKOR válaszd, ha a szerkesztő azt kérdezi, mennyire olvassa jól a gép (kereső, AI-asszisztens) az oldalt, vagy lapok élesítése előtt/után. Determinisztikus: ugyanarra a tárra ugyanazt adja, tehát a javítás hatása mérhető. EGY cikk szerkezetére a `cikk_audit` való, a linkekre az `audit_links`.",
-        "cannot": "⚠ Nem ír és nem javít — a `javitas` vázlat (a SEO-vázlat a lap saját fejlécéből és első bekezdéséből). Hossz- vagy kulcsszó-szabályt nem pontoz: a cím és a leírás hossza a kereshetőség skill javaslata. A szöveg minőségét és igazságát nem ítéli, a bérlő saját blokkjainak JSON-LD-jét nem látja. A cégadatot a `set_company_details` írja, a jogi nevet és a logót csak az üzemeltető.",
+        "returns": "`score` (0–100, súlyozott; a nem alkalmazható ellenőrzés kiesik), `checks` (kód, súly, `applicable`, `passed`, `miert`, `mert`) és `findings` (hely, üzenet, `javitas`). Ellenőrzések: `seo-meta`, `sitemap`, `llms-txt`, `nyelvi-par`, `jsonld-szervezet`, `jsonld-sameas`, `jsonld-cikk`, `tiszta-szoveg`, `robots`, `minta-gepi-felulet` (a sablon minta-sora maradt bent).",
+        "when": "AKKOR válaszd, ha a szerkesztő azt kérdezi, mennyire olvassa jól a gép (kereső, AI-asszisztens) az oldalt, vagy élesítés előtt és után. Determinisztikus. Egy cikkre a `cikk_audit`, a linkekre az `audit_links` való.",
+        "cannot": "⚠ Nem ír és nem javít: a `javitas` vázlat. Hossz- és kulcsszó-szabályt nem pontoz, a szöveg minőségét és igazságát nem ítéli, a bérlő saját blokkjainak JSON-LD-jét nem látja. A cégadatot a `set_company_details` írja, a jogi nevet és a logót csak az üzemeltető.",
         "next": "Mutasd meg a szerkesztőnek a bukott ellenőrzéseket a `javitas`-sal: SEO-t az ajtó `seoIr`-ja ír a megnyitott lap draftjába, cégadatot a `set_company_details`, nyelvi változatot a `create_language_variant` tervez; az élesítés a szerkesztőé. Javítás után futtasd újra."
       },
       "get_search_console_status": {
@@ -2392,10 +2392,10 @@
       },
       "create_page": {
         "title": "Új lap forrásból (rejtetten)",
-        "returns": "Létrehozza a lapot a forrás MINDEN nyelvén egy írásban, `publishAt: null`-lal (rejtett, 404). A válasz: `page` (út, url, nyelvek), `content` (`written` / `rejected` mezők okkal), `seoMissing`, és ha menüpontot kértél, a `menu`: a menü-írás TERVE a `tervAzonosito`-val — a menü NEM íródott. A `guideline` az új lap mező-keretei, a `guidelineWarnings` a keretet sértő mezők nyelvenként (figyelmeztetés, nem elutasítás).",
+        "returns": "Létrehozza a lapot a forrás minden nyelvén, rejtetten (`publishAt: null`, 404). Válasz: `page`, `content` (`written` / `rejected` okkal), `seoMissing`, kért menüpontnál `menu`: a menü-írás TERVE `tervAzonosito`-val (a menü NEM íródott), és `guideline` meg `guidelineWarnings` (figyelmeztetés, nem elutasítás).",
         "when": "AKKOR válaszd, ha a szerkesztő egy meglévő lap mintájára új lapot kér. A forrást a get_site_structure `templates.suggestedSource`-a javasolja. A `fields` kulcsa a get_page_layout `path`-ja; az érték string (minden nyelvre) vagy `'{' hu, en '}'`.",
         "cannot": "⚠ NEM publikál és nem tesz láthatóvá: az az ajtó kétfázisú művelete, a szerkesztő igenével. A menüpontot nem írja — a tervét adja. Foglalt útra nem ír. A SEO-t nem tölti (a láthatóvá tétel kéri). Publikálói jog kell (content.publish); szerkesztő szereppel elutasít.",
-        "next": "Töltsd ki a szövegeket minden nyelven. Ha a válaszban `menu.fazis: \"terv\"` áll: mutasd meg a `menu.terv.figyelmeztetes`-t VÁLTOZATLANUL; a menüpontot a szerkesztő teszi fel a Studio {menuTab} fülén. Ha a lapnak egy megadott időpontban kell megjelennie (kampány, akció), ezt is el lehet intézni: az ajtó `lathatova` művelete időponttal, vagy a Studio panel „Időzítve…” gombja."
+        "next": "Töltsd ki a szövegeket minden nyelven. Ha `menu.fazis: \"terv\"`: mutasd meg a `menu.terv.figyelmeztetes`-t VÁLTOZATLANUL; a menüpontot a szerkesztő teszi fel a Studio {menuTab} fülén. Időzített megjelenéshez az ajtó `lathatova` művelete időponttal, vagy a panel „Időzítve…” gombja való."
       },
       "create_language_variant": {
         "title": "Nyelvi változat (előbb terv, aztán alkalmazás)",
@@ -2427,9 +2427,9 @@
       },
       "create_design_upload": {
         "title": "Feltöltő-jegy a Claude Design zipjéhez",
-        "returns": "`uploadUrl`, `ticket` (15 percig él, egy design-verzióra), `expiresAt`, `maxBytes` és a `next` mondat, amely a három mezőt nevezi meg: `file` (a zip), `design_md` és `atadas`. Shell-parancsot nem ad, a feltöltés a `design-valtoztatas` skill rögzített lépése. A feltöltés válasza a tárolt verzió száma. Titok nélküli telepítésen `not_configured`.",
+        "returns": "`uploadUrl`, `ticket` (15 percig él, egy design-verzióra), `expiresAt`, `maxBytes` és a `next` mondat a három mezővel (`file`, `design_md`, `atadas`). Shell-parancsot nem ad: a feltöltés a `design-valtoztatas` skill rögzített lépése, a válasza a tárolt verzió száma. Titok nélküli telepítésen `not_configured`.",
         "when": "AKKOR válaszd, ha a szerkesztő a Claude Designban megrajzolt kezdő designját a Studióba adja: a Project archive exportot, vagy a Claude-ban artifactként készült design csomagját, mellé a végleges DESIGN.md-t és a Hiányzó elem listát.",
-        "cannot": "A feltöltés csak tárol: lapot, draftot és élő oldalt nem ír. Csak Claude Design zipet fogad el (`*.dc.html` lappal), vagy Design artifact csomagot: `project/canvas.json`, a táblák, `project/ds/`, a képek a `project/blobs/` alatt és a `project/blobs.json`. Legfeljebb 4 MB. A nagyobból előbb a lapok által nem használt képeket kell kivenni, ahogy a `next` mondja. Figma- és PDF-exportot nem fogad.",
+        "cannot": "A feltöltés csak tárol: lapot, draftot és élő oldalt nem ír. Csak Claude Design zipet (`*.dc.html` lappal) vagy Design artifact csomagot fogad (`project/canvas.json`, `project/ds/`, `project/blobs/`, `project/blobs.json`), legfeljebb 4 MB-ot; nagyobbnál előbb a nem használt képeket kell kivenni. Figma- és PDF-exportot nem fogad.",
         "next": "Töltsd fel a zipet a `design-valtoztatas` skill rögzített lépésével, az `uploadUrl`-re és a `ticket`-tel. Utána a get_design adja vissza a tárolt verziót, egy új beszélgetésben is."
       },
       "get_design": {
@@ -2483,7 +2483,7 @@
       },
       "set_brand_kit": {
         "title": "A márkakészlet mentése piszkozatként",
-        "returns": "Az összefésült, mentett készletet (`keszlet`), az azonosítóját (`hash`) és az állapotot (`varakozik`): a Studio csapatának munkása néhány perc alatt az előnézetre teszi. `ellenorzes: true` mellett csak ellenőriz. Elutasításkor nevesített kódot: `ervenytelen_keszlet` a `hibak` listával (mező, kód, mondat a kiútról), `lekepezes_ketseges` a Design System kétes szerepeivel és jelöltjeivel, `marka_munka_fut`, `konfliktus`. Ilyenkor semmi nem íródik.",
+        "returns": "A mentett készletet (`keszlet`), a `hash`-t és az állapotot (`varakozik`): az előnézetre a Studio munkása teszi néhány perc alatt. `ellenorzes: true` mellett csak ellenőriz. Elutasítás kóddal, írás nélkül: `ervenytelen_keszlet` (`hibak`: mező, kód, kiút), `lekepezes_ketseges` (a Design System kétes szerepei a jelöltekkel), `marka_munka_fut`, `konfliktus`.",
         "when": "AKKOR válaszd, ha a szerkesztővel megterveztétek a márkát, vagy egy Claude Design System-ből kell átvenni: a `tokens` mezőbe a `project/tokens.json` megy változatlanul, a hangnem a README hangnem-részéből. A kihagyott mezők a mostani értéküket tartják.",
         "cannot": "Nem élesít: az élesítést a szerkesztő kéri a Studio {launchTab} fülén. A szövegpárok kontrasztja legalább 4,5:1 kell legyen, és csak a támogatott, ő és ű betűt hordozó betűcsaládok közül választhatsz. Kétes Design System szerepnél nem dönt helyetted.",
         "next": "Az előnézet állapotát a get_brand_kit adja. A hangnem azonnal érvényes, a szabalyok `hang` mezőjében látszik."
@@ -2547,8 +2547,8 @@
       "create_social_post": {
         "title": "Új közösségi poszt piszkozata",
         "returns": "A mentett piszkozatot (`poszt`, `allapot: \"draft\"`), az `elonezet`-et (a kész szöveg linkkel és hashtagekkel, és ahol a hírfolyam levágja), a `findings` és `blokkolo` listát és a Studio `studioUrl`-jét. Hibánál `error`, `message`, `nextStep`, írás nélkül.",
-        "when": "AKKOR válaszd, ha a szerkesztő posztot kér egy oldalról, cikkről vagy eseményről. Platformonként egy hívás: a Facebook, az Instagram és a LinkedIn szövege más. A `cel` az oldal útja, a link UTM-címkéit a Studio teszi rá. Ha a szerkesztő megmondja, mikor tenné ki, add meg `tervezettIdo`-ként (2026-11-10T09:00, budapesti idő). Ha a cég kitalált bemutató cég, a szövegbe írd bele, hogy bemutató poszt, különben nem hagyható jóvá. YouTube-videóhoz a `szoveg` a leírás, a `youtube` mezőben pedig kötelező a cím, mellette a címkék, a fajta (video vagy short), a láthatóság (alapból private), a kategória és hogy melyik videóról van szó.",
-        "cannot": "Nem tesz ki semmit egyik platformra sem, és nem hagy jóvá. Videót nem tárol és nem tölt fel: azt a szerkesztő teszi fel a YouTube Studióban. A `tervezettIdo` csak emlékeztető: a Studio nem ütemez. A szövegszabály-találat és a túl hosszú szöveg nem akadályozza a mentést, csak a jóváhagyást. Képet nem tölt fel: arra a create_image_upload és a set_social_post_image való.",
+        "when": "AKKOR válaszd, ha a szerkesztő posztot kér egy oldalról, cikkről vagy eseményről; platformonként egy hívás. A `cel` az oldal útja (az UTM-et a Studio teszi rá). Kért időpont: `tervezettIdo` (2026-11-10T09:00, budapesti idő). Kitalált bemutató cégnél a szöveg mondja ki, hogy bemutató poszt, különben nem hagyható jóvá. YouTube-nál a `szoveg` a leírás; a `youtube` mezőben a cím kötelező, mellette a címkék, a fajta (video vagy short), a láthatóság (alapból private), a kategória és a videó.",
+        "cannot": "Nem tesz ki semmit, és nem hagy jóvá. Videót nem tölt fel: azt a szerkesztő teszi fel a YouTube Studióban. A `tervezettIdo` csak emlékeztető, a Studio nem ütemez. A szövegszabály-találat és a túl hosszú szöveg csak a jóváhagyást akasztja meg. Képhez a create_image_upload és a set_social_post_image való.",
         "next": "Ha a `blokkolo` nem üres, javítsd az update_social_post hívással. Utána mutasd meg a szerkesztőnek a szöveget, és add meg a `studioUrl`-t: ott hagyja jóvá."
       },
       "update_social_post": {
@@ -2675,7 +2675,7 @@
         "returns": "`'{' ok, editors: ['{' id, displayName, email, role, status, invitationExpiresAt, invitationExpired '}'], nextStep '}'`. A szerep `admin`, `publikalo`, `szerkeszto` vagy `olvaso`; az állapot `active`, `invited` vagy `revoked`. Jelszót, kulcsot, meghívó-hash-t és linket nem ad.",
         "when": "AKKOR válaszd, ha az oldal adminja azt kérdezi, ki fér hozzá az oldalhoz, vagy egy kollégát akar meghívni, és előbb látni kell, ki van már a listán.",
         "cannot": "Csak admin láthatja a listát: más szerepnél elutasítja. Nem hív meg senkit, és meghívó linket sem ad: a link belépést ad, ezért csak a Studio paneljében készülhet, a belépett admin gombjával. Szerepet sem változtat.",
-        "next": "Meghíváskor mondd el egy-egy mondatban a három meghívható szerepet, a szerkesztőt, a publikálót és az olvasót, és javasolj egyet. Admint a panelről nem lehet meghívni, azt a Studio szolgáltatója adja. Utána mondd meg a szerkesztőnek, hogy a Studio panel Szerkesztők részén a „Meghívó link készítése” gombbal készítse el a linket, és ő küldje el a kollégának. A linket ne kérd el, és ha beilleszti, ne ismételd meg. Visszavont címre a panel nem ad új meghívót: ha a kolléga újra dolgozna az oldalon, a hozzáférését a Studio szolgáltatója állítja vissza. Ha azóta a panelen meghívott vagy visszavont valakit, válasz előtt hívd újra ezt az eszközt."
+        "next": "Meghíváskor mondd el egy-egy mondatban a három meghívható szerepet (szerkesztő, publikáló, olvasó), és javasolj egyet; admint a Studio szolgáltatója ad. Mondd meg a szerkesztőnek, hogy a linket ő készítse el a Studio panel Szerkesztők részén a „Meghívó link készítése” gombbal, és ő küldje el. A linket ne kérd el, és ha beilleszti, ne ismételd meg. Visszavont címre a panel nem ad új meghívót, a hozzáférést a Studio szolgáltatója állítja vissza. Ha a panelen azóta meghívott vagy visszavont valakit, válasz előtt hívd újra ezt az eszközt."
       },
       "studio_get_visitor_numbers": {
         "title": "Az oldal látogatószámai (csak olvas)",
@@ -2745,20 +2745,20 @@
         "returns": "`'{' state, missing, settings, key: '{' name, present '}', provider, signups: ['{' path, locale, block, copy, privacyLink '}'], privacyNoticePublished, providerTexts: '{' hu, en '}', nextStep '}'`. A kulcsnak csak a nevét adja, az értékét soha.",
         "when": "AKKOR válaszd, ha a szerkesztő hírlevelet akar az oldalra, megkérdezi, hány feliratkozója van, vagy egy lap a hírlevél miatt nem tehető közzé.",
         "cannot": "Nem ír semmit, és a feliratkozók címét nem adja ki. Hírlevelet nem ír és nem küld: azt a szerkesztő Claude-ja a szolgáltató connectorával piszkozatként készíti.",
-        "next": "Kövesd a `nextStep` mondatát. A `providerTexts` szövegeit a szolgáltató connectorával tedd a megerősítő levélbe és a leiratkozási lapra."
+        "next": "Kövesd a `nextStep` mondatát. A `providerTexts` szövegeit a szolgáltató connectorával tedd a megerősítő levélbe és a leiratkozási lapra. Megnyitást mérő kampány alapból csak az `OPEN_TRACKING_CONSENT` = true feliratkozóknak megy, `trackingConsent: off` mellett pedig új feliratkozó nem járul hozzá. A többiek csak mérés nélküli kampányt kapnak, és ha a mérés nem kapcsolható ki, alapból nekik nem megy kampány. Ha a szerkesztő mégis mindenkinek küldené, mondd meg egyenesen, hogy akkor minden címzettnél mérik a megnyitást. A Studio a választást csak rögzíti, betartani a küldő cégnek kell."
       },
       "studio_set_newsletter_signup": {
         "title": "Hírlevél-feliratkozás egy kapcsolati blokkra (draftba)",
         "returns": "`'{' ok, page, locale, block, savedTo: \"draft\", live: false, removed, moduleReady, nextStep '}'`. Az élő oldal nem változik.",
         "when": "AKKOR válaszd, ha a szerkesztő feliratkozást akar egy kapcsolati blokkra tenni, a szövegét vagy az adatkezelési linkjét módosítaná, vagy le akarja venni.",
         "cannot": "Nem publikál, és csak kapcsolati blokkon működik. A hozzájárulás mondatait nem lehet átírni. Kikapcsolt hírlevélnél nem tesz fel feliratkozást.",
-        "next": "Előbb kérdezd le a `studio_get_newsletter_status` eszközzel az állapotot. Mentés után a szerkesztő az előnézetben nézi meg, és ő publikál. Kész hírlevél nélkül a lap nem tehető közzé, és ezt senki nem bírálhatja felül. Adatkezelési link nélkül a Studio Publikálás gombja megállít. Felülbírálni csak a szerkesztő tudja, a Studio teljes nézetében, a második megállás után; a Claude melletti panelen, a te kérésedre és a Publikálás + élesítés gombbal a lap ilyenkor nem kerül ki. Ezért a `privacy` mezőt mindig add meg."
+        "next": "Előbb kérdezd le a `studio_get_newsletter_status` eszközzel az állapotot. Mentés után a szerkesztő az előnézetben nézi meg, és ő publikál. Kész hírlevél nélkül a lap nem tehető közzé, és ezt senki nem bírálhatja felül. A „kész” itt csak annyit jelent, hogy a beállítások megvannak és a kulcs el van mentve. Hogy a szolgáltató elfogadja-e a kulcsot és megtalálja-e a listát, azt a `studio_get_newsletter_status` `provider` mezője mutatja, és ha ott hibakód áll, az ellenőrzés nem sikerült, így a feliratkozás működése nincs igazolva: kövesd a `nextStep`-et. A megerősítő levél sablonját semmi nem próbálja ki. Adatkezelési link nélkül a Studio Publikálás gombja megállít. Felülbírálni csak a szerkesztő tudja, a Studio teljes nézetében, a második megállás után; a Claude melletti panelen, a te kérésedre és a Publikálás + élesítés gombbal a lap ilyenkor nem kerül ki. Ezért a `privacy` mezőt mindig add meg."
       },
       "studio_remove_newsletter_subscriber": {
         "title": "Marketinglevél letiltása egy címre (előbb terv)",
         "returns": "`planId` nélkül `phase: \"plan\"`, a `planId`, a lista és az érvényesség percben; semmi nem változik. Azonosítóval `phase: \"done\"` és `found`. Elutasításnál `error`, `message` és `nextStep`, a cím visszaírása nélkül.",
         "when": "AKKOR válaszd, ha a szerkesztő azt kéri, hogy egy cím ne kapjon több hírlevelet, például mert valaki levélben leiratkozást kért.",
-        "cannot": "Közzétételi jog kell hozzá. A címet nem naplózza, csak egy rövid lenyomatát. Kampányt nem állít le. Semmit nem töröl, a cím letiltva marad a szolgáltatónál.",
+        "cannot": "Közzétételi jog kell hozzá. A címet nem naplózza, csak egy rövid lenyomatát. Kampányt nem állít le. Semmit nem töröl: a szolgáltatótól letiltást kér, törlést nem.",
         "next": "A tervet mutasd meg a szerkesztőnek változatlanul, és tedd fel a `nextStep` kérdését. Csak kifejezett igen után hívd újra ugyanazzal a címmel és a `planId`-val."
       }
     },
@@ -3171,12 +3171,12 @@
         "needs_pane": "Ez az eszköz csak szűkít: kikapcsolja az automatikus csatlakozást, vagy kivesz egy szervezetet. Bekapcsolni és szervezetet felvenni az admin jóváhagyása a Studio Szerkesztők részének Automatikus csatlakozás sorában. Küldd oda. Újrapróbálás nem segít."
       },
       "newsletter": {
-        "turnOn": "A hírlevél ki van kapcsolva. Kapcsold be a `set_integration` eszközzel a `newsletter` modulon (lista, dupla megerősítés sablonja, megerősítő lap), a kulcsot pedig a szerkesztő tegye az oldal környezetébe STUDIO_NEWSLETTER_API_KEY néven, ne a chatbe. A `providerTexts` szövegeit a szolgáltató connectorával tedd a megerősítő levélbe és a leiratkozási lapra.",
+        "turnOn": "A hírlevél ki van kapcsolva. Kapcsold be a `set_integration` eszközzel a `newsletter` modulon (lista, dupla megerősítés sablonja, megerősítő lap), a kulcs pedig az oldal környezetébe kerül STUDIO_NEWSLETTER_API_KEY néven, ne a chatbe: saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető teszi be. A `providerTexts` szövegeit a szolgáltató connectorával tedd a megerősítő levélbe és a leiratkozási lapra.",
         "privacyFirst": "A hírlevél ki van kapcsolva, és az oldalon még nincs közzétett adatkezelési tájékoztató. Előbb azt kell megírni és közzétenni, utána kapcsolható be a `set_integration` eszközzel.",
-        "complete": "A hírlevél be van kapcsolva, de hiányzik: {missing}. A beállításokat a `set_integration` eszköz írja, a kulcsot a szerkesztő teszi az oldal környezetébe, ne a chatbe.",
-        "providerAuth": "A szolgáltató nem fogadta el a kulcsot. A szerkesztő cserélje le az oldal környezetében a STUDIO_NEWSLETTER_API_KEY értékét egy érvényes kulcsra.",
+        "complete": "A hírlevél be van kapcsolva, de hiányzik: {missing}. A beállításokat a `set_integration` eszköz írja, a kulcs az oldal környezetébe kerül, ne a chatbe: saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető teszi be.",
+        "providerAuth": "A szolgáltató nem fogadta el a kulcsot. Az oldal környezetében a STUDIO_NEWSLETTER_API_KEY értékét érvényes kulcsra kell cserélni: saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető cseréli.",
         "providerFailed": "A szolgáltató most nem válaszolt, vagy a lista nem található. Nézd meg a listát a szolgáltató connectorával, és pár perc múlva kérdezd le újra az állapotot.",
-        "attributes": "A szolgáltató fiókjából hiányoznak ezek a kapcsolati mezők: {attributes}. Hozd létre őket a szolgáltató connectorával, mert nélkülük a nyelv és a mérési hozzájárulás nem kerül a listára.",
+        "attributes": "A szolgáltató fiókjából hiányoznak ezek a kapcsolati mezők: {attributes}. Új feliratkozáskor a Studio ezekbe írja a nyelvet, a mérési hozzájárulást (igen/nem), a feliratkozás helyét és a nevet, ha megadták. Megpróbálhatod létrehozni őket a szolgáltató connectorával, de ezt még egy futás sem igazolta, és lehet, hogy a connector csak olvasni tud. Ha nem sikerül, kérd meg a szerkesztőt, hogy a szolgáltató saját felületén, a kapcsolatok beállításai között hozza létre őket, pontosan ezekkel a nevekkel.",
         "addSignup": "A hírlevél kész, de egy lapon sincs még feliratkozás. Tedd egy kapcsolati blokkra a `studio_set_newsletter_signup` eszközzel, aztán a szerkesztő publikálja a lapot.",
         "privacyLink": "A(z) {path} lap ({locale}) feliratkozása mellől hiányzik az adatkezelési tájékoztató linkje, ezért a lap nem tehető közzé. Add meg a `studio_set_newsletter_signup` eszköz `privacy` mezőjében.",
         "ready": "A beállítások megvannak, a szolgáltató elfogadta a kulcsot, és megtalálta a listát. Feliratkozást és megerősítő levelet ez a lekérdezés nem próbál ki. Publikálás után nézd meg a lapot a beépített böngészőben: a régebbi témák a feliratkozást nem rajzolják ki.",
@@ -3187,9 +3187,9 @@
         "signupSaved": "A feliratkozás a draftba került. Mutasd meg a szerkesztőnek az előnézetben; a publikálás az övé.",
         "signupSavedNotReady": "A feliratkozás a draftba került, de a hírlevél még nincs készen, ezért a lap addig nem tehető közzé. Kérdezd le a `studio_get_newsletter_status` eszközzel, mi hiányzik.",
         "signupRemoved": "A feliratkozás lekerült a blokkról a draftban. A látogató a publikálásig még a régit látja; a publikálás a szerkesztőé.",
-        "removePlan": "Mutasd meg a szerkesztőnek változatlanul: erre a címre ezután a cég egész szolgáltatói fiókjából semmilyen marketinglevél nem megy, nemcsak a(z) {list} listáról. A címet ez nem törli: ha a szolgáltató ismeri, letiltva megmarad nála. Ha valaki az adatai törlését kérte, azt a szolgáltató saját felületén, a névjegy törlésével lehet teljesíteni. Kérdezd meg, letiltható-e. Csak kifejezett igen után hívd újra ugyanezzel a címmel és planId=\"{planId}\" mezővel, {minutes} percen belül.",
-        "removed": "A szolgáltató erre a címre nem küld több marketinglevelet, a cím letiltva megmarad nála. Mondd meg a szerkesztőnek.",
-        "removedUnknown": "A szolgáltató ezt a címet nem ismerte, így nem is küldött rá levelet. Mondd meg a szerkesztőnek."
+        "removePlan": "Mutasd meg a szerkesztőnek változatlanul: a Studio azt kéri a szolgáltatótól, hogy erre a címre a cég egész szolgáltatói fiókjából ne menjen több marketinglevél, nemcsak a(z) {list} listáról. Törlést a Studio nem kér, a címet ez nem törli. Ha valaki az adatai törlését kérte, azt a szolgáltató saját felületén, a névjegy törlésével lehet teljesíteni. Kérdezd meg, letiltható-e. Csak kifejezett igen után hívd újra ugyanezzel a címmel és planId=\"{planId}\" mezővel, {minutes} percen belül.",
+        "removed": "A szolgáltató elfogadta a kérést: a Studio azt kérte tőle, hogy erre a címre ne küldjön több marketinglevelet. Törlést nem kért. Mondd meg a szerkesztőnek.",
+        "removedUnknown": "A szolgáltató ezt a címet nem ismerte, így nem volt mit letiltani. Mondd meg a szerkesztőnek."
       }
     },
     "params": {
@@ -3900,8 +3900,8 @@
       "newsletter": {
         "title": "Hírlevél-feliratkozás",
         "ask": "„Legyen hírlevél-feliratkozás a kapcsolat lapon”, „hány feliratkozónk van?”, „vegyétek le ezt a címet a hírlevélről”, „írj hírlevelet a múlt havi cikkekből”",
-        "steps": "1. A hirlevel skill vezeti végig a beállítást. A studio_get_newsletter_status megmondja, be van-e kapcsolva a hírlevél, mi hiányzik még, és mely lapokon van feliratkozás.\n2. A bekapcsolás a set_integration eszközzel megy a newsletter modulon. A szolgáltató kulcsa az oldal környezetébe kerül, sosem a chatbe: saját Vercel-fiókon a szerkesztő állítja be, üzemeltetett oldalon az üzemeltető.\n3. A feliratkozást a studio_set_newsletter_signup teszi egy kapcsolati blokkra, a piszkozatba, az adatkezelési tájékoztató linkjével.\n4. Hírlevelet is a hirlevel skill szerint írsz: az oldal cikkeiből piszkozat készül a szolgáltatónál, ha pedig nincs hozzá connector, a szöveg a chatbe kerül. A kiküldés és az időzítés a szerkesztő dolga, nélküle semmi nem megy ki.\n5. A studio_remove_newsletter_subscriber egy címre a szolgáltató egész fiókjában letiltja a marketinglevelet, de a címet nem törli: előbb tervet ad, és csak a szerkesztő igenje után hat.",
-        "live": "A feliratkozás piszkozatba kerül, és a lap publikálásával élesedik, de csak akkor, ha a hírlevél kész és az adatkezelési link megvan. Egy cím letiltása a szolgáltatónál azonnal hat. Hírlevelet sem a Studio, sem Claude nem küld ki."
+        "steps": "1. A hirlevel skill vezeti végig a beállítást. A studio_get_newsletter_status megmondja, be van-e kapcsolva a hírlevél, mi hiányzik még, és mely lapokon van feliratkozás.\n2. A bekapcsolás a set_integration eszközzel megy a newsletter modulon. A szolgáltató kulcsa az oldal környezetébe kerül, sosem a chatbe: saját Vercel-fiókon a szerkesztő állítja be, üzemeltetett oldalon az üzemeltető.\n3. A feliratkozást a studio_set_newsletter_signup teszi egy kapcsolati blokkra, a piszkozatba, az adatkezelési tájékoztató linkjével.\n4. Hírlevelet is a hirlevel skill szerint írsz: az oldal cikkeiből piszkozat készül a szolgáltatónál, ha pedig nincs hozzá connector, a szöveg a chatbe kerül. A kiküldés és az időzítés a szerkesztő dolga, nélküle semmi nem megy ki.\n5. A studio_remove_newsletter_subscriber egy címre a szolgáltató egész fiókjára kéri a marketinglevél letiltását, törlést nem kér: előbb tervet ad, és csak a szerkesztő igenje után hat.",
+        "live": "A feliratkozás piszkozatba kerül, és a lap publikálásával élesedik, de csak akkor, ha a hírlevél kész és az adatkezelési link megvan. Egy cím letiltását a Studio azonnal kéri a szolgáltatótól. Hírlevelet sem a Studio, sem Claude nem küld ki."
       }
     },
     "articleGate": {
@@ -3972,12 +3972,12 @@
       "trackingConsent": "Hozzájárulok ahhoz is, hogy mérjék, megnyitom-e a hírleveleket.",
       "button": "Feliratkozom",
       "sending": "Küldés…",
-      "successPending": "Köszönjük! Elküldtük a megerősítő levelet, a benne lévő gombbal lesz érvényes a feliratkozás.",
+      "successPending": "Köszönjük, a kérést megkaptuk. Ha megerősítő levél érkezik, a benne lévő gombbal lesz érvényes a feliratkozás. Már ismert címre nem mindig megy levél.",
       "successSubscribed": "Köszönjük, a feliratkozás megtörtént.",
       "badEmail": "Az e-mail-cím üres vagy nem jó formátumú.",
       "badName": "A név túl hosszú.",
       "consentMissing": "A feliratkozáshoz be kell jelölni a hozzájárulást.",
-      "tooMany": "Rövid idő alatt túl sok feliratkozás jött erről a címről. Néhány perc múlva újra lehet próbálni.",
+      "tooMany": "Rövid idő alatt túl sok feliratkozás érkezett. Néhány perc múlva újra lehet próbálni. Ha ezt az e-mail-címet az elmúlt egy napban már többször megadták, akár egy napot is várni kell.",
       "unknownSignup": "A feliratkozás ebben a formában nem küldhető el. Az oldal frissítése után újra lehet próbálni.",
       "unavailable": "A feliratkozás most nem sikerült. Kis idő múlva újra lehet próbálni."
     },

@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## v0.14.12
+
+Patch release on v0.14.11. The newsletter's texts say only what was measured, in two more cold-read folds; the twelve
+longest AI-surface tool descriptions are shorter, so wording fixes fit the `both` budget again; the shared Studio plugin
+pin is 1.0.15.
+
+### Change
+
+- **Shorter tool descriptions.** The returns, when, cannot and next parts of the twelve longest tool descriptions
+  (`cikk_blokk_ir`, `cikk_audit`, `cikk_letrehoz`, `audit_links`, `audit_ai_readiness`, `create_page`,
+  `create_social_post`, `create_design_upload`, `studio_list_editors`, `edit_menu`, `set_brand_kit`, `get_page_layout`)
+  say the same in fewer words, `hu` and `en` alike. No refusal rule and no two-phase instruction was dropped. The `both`
+  AI-surface total went from 136,414 to 133,311 of 137,000 in the core after the newsletter folds below.
+- **The newsletter says only what was measured** (cold reads 2 and 3):
+  - "ready" means the settings are there and the key is saved; the provider's answer shows in the status tool's
+    `provider` field, and a failed provider check is not a failed signup;
+  - the contact-field next step offers the connector as an unconfirmed attempt and names the provider's own contact
+    settings as the manual way;
+  - a subscriber's removal claims only the block request the Studio sends, not what the provider does;
+  - the key is held by the editor on a self-hosted site and by the operator on a hosted one;
+  - the status tool sends open-measuring campaigns only to subscribers who consented to open tracking;
+  - the signup's pending message promises no mail and names no list; the "too many" message covers the per-address
+    daily limit as well as the per-IP minutes.
+  Both catalogues (`hu`, `en`) changed together; tests NC-05 to NC-11 cover the new lines.
+- **The shared Studio plugin pin is 1.0.15** (was 1.0.13 in v0.14.11; 1.0.14 was pinned on main in between). Both are
+  live on the marketplace: 1.0.14 folds the second newsletter cold read's editor-side findings into the newsletter and
+  regular-update skills; 1.0.15 adds the consent warning beside the newsletter's recipient choice.
+
+### Bérlő-teendő
+
+None.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.11
 
 Patch release on v0.14.10, the first public release after the opening. Article creation refuses an image line the same
