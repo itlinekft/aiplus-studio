@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -216,4 +217,54 @@ test('webhook head drop: the drop handle lives on globalThis, so a second module
     const holder = globalThis as unknown as Record<symbol, unknown>;
     assert.equal(typeof holder[Symbol.for('content-store.head-drop')], 'function');
   });
+});
+
+// selfhost-github-app-setup D7 (merge review C1): on the App branch the public deployment asks GitHub for a READ token
+// and the Studio for a write token. Measured at the mint call's body, through the real entry point.
+test('App branch: the public deployment mints contents read, the Studio contents write', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const g = globalThis as unknown as { fetch: typeof fetch };
+  const savedFetch = g.fetch;
+  const mints: unknown[] = [];
+  g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 777 }), { status: 200 });
+    if (url.endsWith('/access_tokens')) {
+      mints.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ token: 'ghs_teszt', expires_at: new Date(Date.now() + 3_600_000).toISOString() }), { status: 201 });
+    }
+    return new Response(JSON.stringify({ data: { repository: { ref: { target: { oid: 'a'.repeat(40), tree: { oid: 'b'.repeat(40) } } } } } }), { status: 200 });
+  }) as typeof fetch;
+  const APP_ENV = {
+    ...GIT_ENV,
+    STUDIO_CONTENT_GITHUB_TOKEN: undefined,
+    STUDIO_CONTENT_GITHUB_APP_ID: '9001',
+    STUDIO_CONTENT_GITHUB_APP_KEY: pem,
+    STUDIO_TAR_L2: 'off',
+  };
+  try {
+    for (const [studio, contents] of [[undefined, 'read'], ['true', 'write']] as const) {
+      mints.length = 0;
+      const saved = new Map<string, string | undefined>();
+      for (const [k, v] of Object.entries({ ...APP_ENV, STUDIO_ENABLED: studio })) {
+        saved.set(k, process.env[k]);
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      resetContentStoreForTests();
+      try {
+        await contentStore().store.head();
+        assert.deepEqual(mints, [{ repositories: ['minta-tartalom'], permissions: { contents, metadata: 'read' } }], `STUDIO_ENABLED=${studio}`);
+      } finally {
+        for (const [k, v] of saved) {
+          if (v === undefined) delete process.env[k];
+          else process.env[k] = v;
+        }
+        resetContentStoreForTests();
+      }
+    }
+  } finally {
+    g.fetch = savedFetch;
+  }
 });

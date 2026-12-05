@@ -44,6 +44,8 @@ export function normalizeExtensions(m: TenantExtensions, themeTypes: readonly Te
     helpers: m.helpers ?? [],
     integrations: m.integrations,
     hosts: m.hosts,
+    redirects: m.redirects ?? [],
+    rewrites: m.rewrites ?? [],
   };
 }
 

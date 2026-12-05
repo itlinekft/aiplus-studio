@@ -23,6 +23,8 @@ src/app/api/tenant/** merge=ours
 scripts/tenant-gates/** merge=ours
 plugin-tenant/skills/** merge=ours
 docs/extension-points.md merge=ours
+# The tenant's own npm workspace (tenant-extension-gaps D5): the core's package.json declares it, the tenant fills it.
+tenant-deps/** merge=ours
 # FILES REBUILT PER REPO — the update rebuilds them after the merge (npm install, the core's scripts).
 src/data/lastmod.generated.json merge=ours
 src/data/content-sync.generated.json merge=ours

@@ -135,6 +135,15 @@ export function gitAuthKind(env: ResolveEnv): GitAuth['kind'] | null {
 }
 
 /**
+ * Whether the deployment is on the own line (studio-self-host-mode D8, selfhost-github-app-setup D7): the PAT branch,
+ * or the App branch marked with `STUDIO_OWN_LINE=true`. The token-service branch never is. Never throws.
+ */
+export function isOwnLine(env: ResolveEnv): boolean {
+  const kind = gitAuthKind(env);
+  return kind === 'pat' || (kind === 'app' && env.STUDIO_OWN_LINE?.trim() === 'true');
+}
+
+/**
  * A deklarált `git` koordinátái — MIND megvan, vagy DOB. A `server.ts` ezt hívja a transport
  * megépítése ELŐTT, hogy a hiány/konfliktus ugyanazzal a szöveggel álljon meg, mint itt.
  */

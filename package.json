@@ -1,13 +1,16 @@
 {
   "name": "studio-core",
   "type": "module",
-  "version": "0.14.13",
+  "version": "0.14.14",
   "private": true,
   "license": "Apache-2.0",
   "author": "ITLine Kft.",
   "engines": {
     "node": ">=24"
   },
+  "workspaces": [
+    "tenant-deps"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/check-no-sourcemaps.mjs",

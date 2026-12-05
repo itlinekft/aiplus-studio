@@ -36,7 +36,8 @@ import { join } from 'node:path';
 import { routing } from '../src/i18n/routing.ts';
 import { KNOWN_TYPES } from '../src/lib/blocks/registry.ts';
 import { KEY_FIELD } from '../src/lib/blocks/item-key.ts';
-import { vanCimke, vanTipusCimke } from '../src/lib/studio/mezo-cimkek.ts';
+import { missingLabelLocales, vanTipusCimke } from '../src/lib/studio/mezo-cimkek.ts';
+import { katalogus, NYELVEK } from './katalogus.mjs';
 import { isPublished, seoHianyLathatohoz } from '../src/lib/blocks/block-model.ts';
 import { szerkezetiElteresek } from '../src/lib/studio/nyelvi-igazitas.ts';
 import { tombKulcsMeres } from '../src/lib/studio/tomb-kulcsok.ts';
@@ -70,6 +71,10 @@ if (dokSzam === 0) {
 let tombSzam = 0;
 let kulcsSzam = 0;
 const cimkeNelkul = new Map();
+// `tenant-extension-gaps` D7: a key is labelled by the core's list OR by the merged catalogue (core + tenant) in every
+// Studio language, so a tenant labels its own blocks' fields in `messages/tenant/<lang>.json` without a core edit.
+const ROOT_DIR = join(import.meta.dirname, '..');
+const cimkeKatalogusok = Object.fromEntries(NYELVEK.map((l) => [l, katalogus(l, ROOT_DIR)]));
 
 // H4's walk: every props key needs a field label. H2 is the shared measurer below (`tomb-kulcsok.ts`), the same
 // one publishing runs, so a draft that publishes cannot fail this gate.
@@ -80,7 +85,10 @@ function bejar(v, ut, fajl) {
   }
   if (objektum(v)) {
     for (const [k, x] of Object.entries(v)) {
-      if (!vanCimke(k)) cimkeNelkul.set(k, cimkeNelkul.get(k) ?? `${fajl}: ${ut}.${k}`);
+      if (!cimkeNelkul.has(k)) {
+        const hiany = missingLabelLocales(k, cimkeKatalogusok);
+        if (hiany.length) cimkeNelkul.set(k, { hol: `${fajl}: ${ut}.${k}`, hiany });
+      }
       // An image value is one field (`url`, size, `alt`, `forras` inside are not fields): the Studio's field tree
       // shows it whole and the image tools write it whole (mezo-fa.ts, studio-images D1).
       if (k === 'kep' && objektum(x)) continue;
@@ -122,8 +130,8 @@ for (const [lap, nyelvek] of lapok) {
   }
 }
 
-for (const [k, hol] of cimkeNelkul) {
-  hiba(4, `a(z) "${k}" kulcsnak nincs mező-felirata (első előfordulás: ${hol}). Vedd fel a src/lib/studio/mezo-cimkek.ts CIMKEK listájába, a feliratát a messages/mag/{hu,en}.json studio.fieldLabel ágába.`);
+for (const [k, { hol, hiany }] of cimkeNelkul) {
+  hiba(4, `the props key "${k}" has no field label in ${hiany.join(', ')} (first seen: ${hol}). A tenant block's field: add studio.fieldLabel.${k} to messages/tenant/{${NYELVEK.join(',')}}.json. A core block's field: add it to the CIMKEK list of src/lib/studio/mezo-cimkek.ts and to messages/mag/{${NYELVEK.join(',')}}.json.`);
 }
 // The label text is the catalogue's (`studio-i18n-en` 5.3): a type needs `studio.blockType.<type>` in both languages.
 const katalogusok = ['hu', 'en'].map((l) => [l, JSON.parse(readFileSync(join(import.meta.dirname, '..', 'messages', 'mag', `${l}.json`), 'utf8'))]);

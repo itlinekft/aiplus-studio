@@ -63,6 +63,13 @@ export type GitHubAppConfig = {
   readonly privateKey: string;
   /** A tár-repó `tulajdonos/repo` alakban: a telepítés ehhez keresődik, a token erre SZŰKÜL. */
   readonly repo: string;
+  /**
+   * The minted token's `contents` permission (selfhost-github-app-setup D7): `read` on a public deployment, `write` on
+   * the Studio, by `STUDIO_ENABLED` as for the token service. Required, no default: a token asked without `contents`
+   * gets every permission the installation has, so a missing or other value throws at run time (an untyped `.mjs`
+   * caller included).
+   */
+  readonly scope: 'read' | 'write';
 };
 
 export type GitHubTransportConfig = {
@@ -102,14 +109,24 @@ export class GitHubAuthConflictError extends Error {
  *   arrives as HTTP 200 with an `errors` array.
  * - `graphqlType`: the first GraphQL error's `type` (`FORBIDDEN`, `NOT_FOUND`, …), when GitHub gave one.
  */
-export type GitHubTransportError = Error & { readonly status?: number; readonly graphqlType?: string; readonly rateLimited?: boolean };
+export type GitHubTransportError = Error & {
+  readonly status?: number;
+  readonly graphqlType?: string;
+  readonly rateLimited?: boolean;
+  /**
+   * selfhost-github-app-setup D7: GitHub refused the App source's own call (the installation lookup or the token mint)
+   * with 401, 403 or 404: the App is removed, uninstalled or its key revoked. Counted as a token rejection.
+   */
+  readonly appRejected?: boolean;
+};
 
 function transportError(
   message: string,
-  fields: { status?: number; graphqlType?: string; rateLimited?: boolean },
+  fields: { status?: number; graphqlType?: string; rateLimited?: boolean; appRejected?: boolean },
 ): GitHubTransportError {
-  const err = new Error(message) as Error & { status?: number; graphqlType?: string; rateLimited?: boolean };
+  const err = new Error(message) as Error & { status?: number; graphqlType?: string; rateLimited?: boolean; appRejected?: boolean };
   if (fields.rateLimited) err.rateLimited = true;
+  if (fields.appRejected) err.appRejected = true;
   if (fields.status !== undefined) err.status = fields.status;
   if (fields.graphqlType !== undefined) err.graphqlType = fields.graphqlType;
   return err;
@@ -491,7 +508,8 @@ export function createGitHubTransport(config: GitHubTransportConfig): GitTranspo
  * Menet: RS256-tal aláírt App-JWT → a tár-repó telepítése
  * (`GET /repos/{tulajdonos}/{repo}/installation`) → telepítési token
  * (`POST /app/installations/{id}/access_tokens`), a `repositories` paraméterrel a SAJÁT
- * tár-repóra SZŰKÍTVE, `contents: write` + `metadata: read` joggal.
+ * tár-repóra SZŰKÍTVE, `contents: <scope>` + `metadata: read` joggal (selfhost-github-app-setup D7: `read` a nyilvános
+ * oldalon, `write` a Studióban).
  *
  * ⚠⚠ A SZŰKÍTÉS A LÉNYEG. A telepítés a tartalom-szervezet MINDEN tár-repójára szól („All
  * repositories"); szűkítés nélkül a token az összes bérlő tárát írná. A kulcs kiszivárgását ez
@@ -543,6 +561,14 @@ function createAppTokenSource(app: GitHubAppConfig, doFetch: typeof fetch, now: 
       `[content-store] az App-út a tár-repóra szűkít, ehhez \`tulajdonos/repo\` kell (STUDIO_CONTENT_REPO), ez: ${JSON.stringify(app.repo)}.`,
     );
   }
+  // D7: after the conflict and the repo-shape checks, so their own messages still come first
+  const scope: unknown = (app as { scope?: unknown }).scope;
+  if (scope !== 'read' && scope !== 'write') {
+    throw new Error(
+      `[content-store] the App path needs its token scope, "read" (public site) or "write" (Studio, STUDIO_ENABLED=true); got ${JSON.stringify(scope)}. ` +
+        'No default: a token asked without a contents permission would get every permission the installation has.',
+    );
+  }
 
   let gyorsitott: { token: string; lejar: number } | null = null;
   let folyamatban: Promise<string> | null = null;
@@ -566,7 +592,13 @@ function createAppTokenSource(app: GitHubAppConfig, doFetch: typeof fetch, now: 
       });
     }
     if (!res.ok) {
-      throw new Error(`[content-store] GitHub App: ${mit} HTTP ${res.status} (${tulajdonos}/${repoNev}): ${text.slice(0, 300)}`);
+      const rejected = res.status === 401 || res.status === 403 || res.status === 404;
+      // D7: a 404 means the installation is gone or moved: drop the cached id, so a reinstalled App is found again
+      if (res.status === 404) telepites = null;
+      throw transportError(`[content-store] GitHub App: ${mit} HTTP ${res.status} (${tulajdonos}/${repoNev}): ${text.slice(0, 300)}`, {
+        status: res.status,
+        appRejected: rejected,
+      });
     }
     return JSON.parse(text) as unknown;
   };
@@ -586,7 +618,7 @@ function createAppTokenSource(app: GitHubAppConfig, doFetch: typeof fetch, now: 
         body: JSON.stringify({
           // ⚠⚠ A SZŰKÍTÉS: CSAK a saját tár-repó — l. a szakasz fejlécét.
           repositories: [repoNev],
-          permissions: { contents: 'write', metadata: 'read' },
+          permissions: { contents: scope, metadata: 'read' },
         }),
       },
       'a token kérése',

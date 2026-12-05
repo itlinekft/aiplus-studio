@@ -8,7 +8,7 @@
 import { isPublished, type PageDocument } from '../blocks/block-model.ts';
 import { PAGES_DRAFT_PREFIX, PAGES_PREFIX } from '../blocks/document-key.ts';
 import type { ContentStore } from '../content-store/contract.ts';
-import type { LinkForras, LinkLelet, LinkOk } from '../link-audit/audit.ts';
+import type { KodLap, LinkForras, LinkLelet, LinkOk } from '../link-audit/audit.ts';
 import { linkAuditFuttat } from '../link-audit/futtat.ts';
 
 import type { CegAdat } from './ceg.ts';
@@ -28,7 +28,13 @@ export type Renderelt = ElesitesBemenet['renderelt'] | ((ceg: CegAdat | null) =>
  * one (an older tenant layout, the preset, a theme) hard-codes `/kapcsolat`, so that path is checked (fail closed,
  * principle 2; measured on a test tenant 2026-11-14: the resolver said `/#kapcsolat` while the page linked `/kapcsolat`).
  */
-export type LinkKor = { readonly sajatHostok: readonly string[]; readonly cikkNyelv?: string; readonly headerResolvesContact?: boolean };
+export type LinkKor = {
+  readonly sajatHostok: readonly string[];
+  readonly cikkNyelv?: string;
+  readonly headerResolvesContact?: boolean;
+  /** Test seam: the code pages in place of the site map's, so a core test does not depend on the tenant's site map. */
+  readonly kodLapok?: ReadonlyMap<string, KodLap>;
+};
 
 /**
  * The audit reasons that are a 404 for the visitor, so they block go-live (golive-dead-links D1). Not here:
@@ -140,7 +146,7 @@ export async function elesitesBemenet(
     const audit = await linkAuditFuttat(
       { store, assets: null },
       { kodForrasok, ...(o.most ? { most: o.most } : {}) },
-      { nyelvek: o.nyelvek, alapNyelv: o.alapNyelv, sajatHostok: o.link.sajatHostok, ...(o.link.cikkNyelv ? { cikkNyelv: o.link.cikkNyelv } : {}) },
+      { nyelvek: o.nyelvek, alapNyelv: o.alapNyelv, sajatHostok: o.link.sajatHostok, ...(o.link.cikkNyelv ? { cikkNyelv: o.link.cikkNyelv } : {}), ...(o.link.kodLapok ? { kodLapok: o.link.kodLapok } : {}) },
     );
     for (const l of audit.leletek) if (l.reteg === 'publikalt' && BLOKKOLO_LINK_OKOK.has(l.kod)) halott.push(halottHely(l, l.kod));
   } catch (err) {

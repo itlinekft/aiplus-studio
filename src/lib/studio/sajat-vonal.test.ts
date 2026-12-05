@@ -7,7 +7,7 @@ import { gitAuthKind } from '../content-store/backend-resolve.ts';
 import { ELEMZES_UZENETEK } from './design-elemzes.ts';
 import { DESIGN_UZENETEK } from './design-feltoltes.ts';
 import { pluginVerzioValasz } from './plugin-verzio.ts';
-import { sajatVonalon, vonalSzoveg } from './sajat-vonal.ts';
+import { contentTokenCardKey, sajatVonalon, vonalSzoveg } from './sajat-vonal.ts';
 
 // SELFTEST — studio-self-host-mode D8: the own line is recognised by the resolved auth kind `pat`, never throws, and
 // every operator-pointing answer it changes reads from the catalogue on the own line and is unchanged on the operator line.
@@ -29,6 +29,18 @@ test('REQ own line: the auth-kind probe names the branch and never throws', () =
   assert.equal(sajatVonalon(PAT), true);
   assert.equal(sajatVonalon(SZOLG), false);
   assert.equal(sajatVonalon(APP), false);
+});
+
+test('REQ own line (selfhost-github-app-setup D7): the App branch is the own line only with STUDIO_OWN_LINE=true', () => {
+  assert.equal(sajatVonalon({ ...APP, STUDIO_OWN_LINE: 'true' }), true, 'the person\'s own App, marked');
+  assert.equal(sajatVonalon({ ...APP, STUDIO_OWN_LINE: ' true\n' }), true, 'the value is trimmed');
+  for (const v of ['', 'false', 'TRUE', '1', 'yes']) assert.equal(sajatVonalon({ ...APP, STUDIO_OWN_LINE: v }), false, `marker ${JSON.stringify(v)}`);
+  assert.equal(sajatVonalon(APP), false, 'an unmarked App is the hosted line');
+  assert.equal(sajatVonalon({ ...SZOLG, STUDIO_OWN_LINE: 'true' }), false, 'the token service is never the own line');
+  assert.equal(sajatVonalon({ ...PAT, STUDIO_OWN_LINE: 'true' }), true, 'the marker changes nothing on the PAT branch');
+  assert.equal(sajatVonalon({ ...PAT, ...APP, STUDIO_OWN_LINE: 'true' }), false, 'two branches resolve to none');
+  assert.equal(vonalSzoveg('ÜZEMELTETŐI', 'settingOwn', { ...APP, STUDIO_OWN_LINE: 'true' }), hu.sajatVonal.settingOwn);
+  assert.equal(vonalSzoveg('ÜZEMELTETŐI', 'settingOwn', APP), 'ÜZEMELTETŐI');
 });
 
 test('REQ own line: the catalogue holds every own-line sentence in both languages, no inviter or team', () => {
@@ -62,4 +74,12 @@ test('REQ own line: the table answers read the line at call time', () => {
     for (const k of Object.keys(process.env)) if (!(k in regi)) delete process.env[k];
     Object.assign(process.env, regi);
   }
+});
+
+test('the Studio card for a refused content credential: replace the App only on an own-line App site', () => {
+  assert.equal(contentTokenCardKey({ ...APP, STUDIO_OWN_LINE: 'true' }), 'tartalomToken.appRejected');
+  assert.equal(contentTokenCardKey(APP), 'tartalomToken.lejart', 'an unmarked App is the hosted line');
+  assert.equal(contentTokenCardKey(PAT), 'tartalomToken.lejart');
+  assert.equal(contentTokenCardKey({ ...SZOLG, STUDIO_OWN_LINE: 'true' }), 'tartalomToken.lejart');
+  for (const k of ['appRejected', 'lejart']) assert.ok(hu.tartalomToken[k as keyof typeof hu.tartalomToken] && en.tartalomToken[k as keyof typeof en.tartalomToken], k);
 });

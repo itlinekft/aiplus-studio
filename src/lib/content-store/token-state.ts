@@ -28,9 +28,11 @@ export class ContentTokenRejectedError extends Error {
 /** True for a transport error whose HTTP status is an authentication refusal (`GitHubTransportError.status`). */
 export function isTokenRejection(err: unknown): boolean {
   if (err instanceof ContentTokenRejectedError) return true;
-  const e = err as { status?: unknown; rateLimited?: unknown } | null;
+  const e = err as { status?: unknown; rateLimited?: unknown; appRejected?: unknown } | null;
   // A 403 with the rate limit spent says the token is alive: wait, do not report it as lapsed.
   if (e?.rateLimited === true) return false;
+  // selfhost-github-app-setup D7: GitHub refused the App itself (removed, uninstalled), a 404 included
+  if (e?.appRejected === true) return true;
   return e?.status === 401 || e?.status === 403;
 }
 

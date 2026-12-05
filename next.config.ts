@@ -3,10 +3,13 @@ import createNextIntlPlugin from 'next-intl/plugin';
 import { hosztFejlecSzabalyok, hosztMinta } from './src/lib/hoszt-csatolas';
 import { noindexFejlecSzabalyok, noindexHosztok } from './src/lib/noindex-hosztok';
 import { siteUrlFeloldas } from './src/lib/site-url';
-import { redirectedNodes } from './src/lib/site-map';
+import { siteMap } from './src/lib/site-map';
+import { assertTenantRouting, coreRedirectSources, livePageSources, movedRouteRows, tenantRedirectRows, tenantRewriteRows } from './src/lib/tenant-routing';
+import { extensions } from './src/tenant/extensions';
+import { locales } from './src/tenant/nyelvek';
 import { composeCsp } from './src/lib/integrations/registry';
 import { MAP_EMBED_ORIGINS } from './src/lib/embed/map-embed';
-import { hosztok } from './src/tenant/hosztok';
+import { foHosztNyersElotagok, hosztok } from './src/tenant/hosztok';
 import { berlo } from './src/tenant/index';
 import type { BerloAdat } from './src/lib/tenant-szerzodes';
 
@@ -80,14 +83,16 @@ const securityHeaders = [
 const csakFoHoszt = hosztok
   .flatMap((c) => c.hosztok)
   .map((h) => ({ type: 'host' as const, value: hosztMinta(h) }));
-const movedRoutes = redirectedNodes.flatMap((node) =>
-  ['', '/en'].map((prefix) => ({
-    source: `${prefix}${node.path}/`,
-    // a redirect to the home page (`redirectTo: '/'`) must not become `//`, which Next rejects and fails the build on
-    destination: `${prefix}${node.redirectTo === '/' ? '' : node.redirectTo}/`,
-    permanent: true,
-  })),
-);
+// The site-map rows (`redirectHuOnly` sends the `/en` form to the Hungarian target) — built in `src/lib/tenant-routing.ts`.
+const movedRoutes = movedRouteRows(siteMap);
+
+// `tenant-extension-gaps` D1–D2: the tenant's own redirects and rewrites from its manifest, AFTER the
+// core's rows (Next takes the first match, so a tenant row never takes over a core one), main host only. An invalid list
+// stops the build here with the reason; `check:extensions` BV10 names every problem before that.
+assertTenantRouting(extensions, locales, coreRedirectSources(siteMap), livePageSources(siteMap, extensions.pages ?? []), foHosztNyersElotagok);
+const tenantRedirects = tenantRedirectRows(extensions);
+const tenantRewrites = tenantRewriteRows(extensions);
+const foHosztra = <R extends object>(r: R) => (csakFoHoszt.length ? { ...r, missing: csakFoHoszt } : r);
 
 const nextConfig: NextConfig = {
   // Astro served directory-format URLs and the sitemap advertises only slashed
@@ -136,7 +141,8 @@ const nextConfig: NextConfig = {
       { source: '/sitemap-index.xml', destination: '/sitemap.xml', permanent: true },
       { source: '/sitemap-0.xml', destination: '/sitemap.xml', permanent: true },
       ...movedRoutes,
-    ].map((r) => (csakFoHoszt.length ? { ...r, missing: csakFoHoszt } : r));
+      ...tenantRedirects,
+    ].map(foHosztra);
   },
   // `kereshetoseg-mag` D4: the IndexNow key file `/<32 hex>.txt` is a route (the key is derived per tenant, never a
   // file in `public/`); an App Router segment cannot be `[kulcs].txt`, so the name is rewritten. Main host only.
@@ -147,7 +153,13 @@ const nextConfig: NextConfig = {
     // main-host condition (`missing`): an endpoint host is not the main host, and the proxy (`src/proxy.ts`) passes
     // `/api/*` through untouched. Removed in v0.15 together with the other compatibility paths.
     const regiTenantApi = { source: '/api/berlo/:path*', destination: '/api/tenant/:path*' };
-    return [regiTenantApi, csakFoHoszt.length ? { ...kulcsFajl, missing: csakFoHoszt } : kulcsFajl];
+    // The object form (`tenant-extension-gaps` D1): the core's rows stay in `afterFiles`, which is what the array form
+    // meant; the tenant's rows follow them in their own phase.
+    return {
+      beforeFiles: tenantRewrites.beforeFiles.map(foHosztra),
+      afterFiles: [regiTenantApi, csakFoHoszt.length ? { ...kulcsFajl, missing: csakFoHoszt } : kulcsFajl, ...tenantRewrites.afterFiles.map(foHosztra)],
+      fallback: tenantRewrites.fallback.map(foHosztra),
+    };
   },
 };
 

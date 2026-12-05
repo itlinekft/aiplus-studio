@@ -43,7 +43,8 @@ proxy that blocks them leaves the ordinary sign-in working and only turns off th
 6. You: fill `/etc/aiplus-studio/deploy.env` (`CODE_REMOTE=git@github.com:<owner>/<repo>.git`) and, in `public.env`
    and `studio.env`, `STUDIO_CONTENT_REPO` and `STUDIO_CONTENT_GITHUB_TOKEN`. The **person** makes the two
    fine-grained tokens on the content repo only: read-only for `public.env`, read-write for `studio.env`. Never print a
-   token back; edit the files with `sudo -u aiplus-studio`.
+   token back; edit the files with `sudo -u aiplus-studio`. (The Vercel walk now makes the person's own two GitHub Apps
+   instead of tokens; the same App route for a server comes in a later release.)
 7. **Person:** `sudo certbot --nginx -d example.com -d studio.example.com --redirect`.
 8. You: `sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh main`, then `… deploy.sh status`: both roles must say
    health `200`, and `https://example.com/api/health/` must answer `{"ok":true}` (the site uses trailing slashes: without the slash it is a 308).

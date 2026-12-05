@@ -19,6 +19,8 @@ import { isPublished, type PageDocument } from '../blocks/block-model.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 import codeRouteList from '../pages/statikus-utak.generated.json' with { type: 'json' };
 import { redirectedNodes } from '../site-map.ts';
+import { readTenantExtensions } from '../tenant-extensions.ts';
+import { tenantRedirectPaths } from '../tenant-routing.ts';
 import { redirectSurfaceFaults, redirectsShadowed, type RedirectSurfaceFault } from './redirect-surface.ts';
 
 export { keretOlvas };
@@ -92,8 +94,9 @@ async function redirectSurfaceRefusal(f: KeretFuggosegek, locale: string, frame:
   if (!list?.length) return null;
   const faults = redirectSurfaceFaults(list, {
     publishedPaths: await publishedPagePaths(f.store, locale),
-    // a code-level redirect (`next.config.ts` movedRoutes) runs before the catch-all, so its path is a code route too
-    codeRoutes: [...codeRouteList.statikus, ...redirectedNodes.map((n) => n.path)],
+    // a code-level redirect (`next.config.ts` movedRoutes and the tenant's own rows) runs before the catch-all, so its
+    // path is a code route too
+    codeRoutes: [...codeRouteList.statikus, ...redirectedNodes.map((n) => n.path), ...tenantRedirectPaths(readTenantExtensions(), locales)],
     dynamicPrefixes: codeRouteList.dinamikusElotagok,
     localeCodes: locales,
   });

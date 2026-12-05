@@ -89,7 +89,7 @@ test('CTS-07 start-up: a plain http URL, a short secret, and two modes at once a
   assert.throws(() => createTokenSzolgaltatasForras({ ...CFG, url: 'http://token.example.com' }, fetch, Date.now), /csak https/);
   assert.throws(() => createTokenSzolgaltatasForras({ ...CFG, secret: 'rovid' }, fetch, Date.now), /túl rövid/);
   assert.throws(() => createGitHubTransport({ token: 'ghp_x', tokenService: CFG }), GitHubAuthConflictError);
-  assert.throws(() => createGitHubTransport({ app: { appId: '1', privateKey: 'k', repo: CFG.repo }, tokenService: CFG }), /STUDIO_CONTENT_TOKEN_SERVICE_URL/);
+  assert.throws(() => createGitHubTransport({ app: { appId: '1', privateKey: 'k', repo: CFG.repo, scope: 'write' }, tokenService: CFG }), /STUDIO_CONTENT_TOKEN_SERVICE_URL/);
 });
 
 test('CTS-08 the transport sends the service\'s token to GitHub, and the service call is not counted as a GitHub call', async () => {

@@ -28,6 +28,10 @@ const NOT_REFUSALS = new Set([
   // selfhost-update-path: the update's help, status lines, passes and the notes a merge or resolve gives
   'updateHelp', 'updateUpToDate', 'updateAvailable', 'updateCoreEdits', 'updateDriverMissing', 'updateDriverSet', 'updateMerged',
   'updateDroppedFile', 'updateDroppedFilePreview', 'updateKindEdited', 'updateKindAdded', 'updateKindDeleted', 'updateCoreTookUpstream', 'updateTenantKept', 'updateResolved', 'updateAborted', 'updateChecksOk', 'updatePushed',
+  // selfhost-github-app-setup: the `app` step's page lines, passes, notices and the local pages' text
+  'appCreateRead', 'appCreateWrite', 'appInstall', 'appInstallTooWide', 'appToDelete', 'appOrphaned', 'appReplaced', 'appReplacedUnknown', 'appTokenNotRevoked', 'appOk',
+  'appOkTokens', 'appRevokeTokens', 'renewNotNeeded', 'formMailPage', 'envRowsRemoved', 'appPageStart', 'appPageContinue', 'appPageCreated',
+  'appPageDone', 'appPageNotFound', 'appPageUsed', 'appPageFailed', 'appPageRefused',
 ]);
 
 /** The `studio:admin` keys that report a pass or prompt for input: no fault, so no entry. */
@@ -146,5 +150,19 @@ test('E-1 gives the same Linux install lines as the README and the setup, in bot
     assert.ok(at >= 0, 'E-1 is in each half');
     const entry = half.slice(at, half.indexOf('### E-2 ·', at));
     for (const tool of ['git', 'gh', 'node']) assert.ok(entry.includes(LINUX_LINES[tool]), `E-1 quotes the ${tool} line`);
+  }
+});
+
+test('every entry id of the setup and studio:admin part is unique, in both halves of the guide', () => {
+  // the part `scripts/troubleshooting/entries.mjs` writes; the error-code parts after it number their own entries
+  for (const [half, end] of [[HU, '\n## Ami hibának látszik'], [EN, '\n## What looks like a fault']]) {
+    assert.ok(half.includes(end), end);
+    const ids = [...half.slice(0, half.indexOf(end)).matchAll(/^### ([A-Z]+-\d+) · /gm)].map((m) => m[1]);
+    assert.ok(ids.length > 0);
+    const seen = new Set();
+    for (const id of ids) {
+      assert.ok(!seen.has(id), `duplicate entry id ${id}`);
+      seen.add(id);
+    }
   }
 });

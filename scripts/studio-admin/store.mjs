@@ -17,7 +17,7 @@ import { msg } from './messages.mjs';
 /** The transport for the resolved auth branch, the same switch the site uses (`server.ts`). */
 function githubTransport(auth, repo) {
   if (auth.kind === 'pat') return createGitHubTransport({ token: auth.token });
-  if (auth.kind === 'app') return createGitHubTransport({ app: { appId: auth.appId, privateKey: auth.privateKey, repo } });
+  if (auth.kind === 'app') return createGitHubTransport({ app: { appId: auth.appId, privateKey: auth.privateKey, repo, scope: 'write' } });
   return createGitHubTransport({ tokenService: { url: auth.url, secret: auth.secret, repo, scope: 'write' } });
 }
 

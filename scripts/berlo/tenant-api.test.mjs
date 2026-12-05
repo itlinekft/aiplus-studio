@@ -66,14 +66,14 @@ function exportNames(file) {
   return exportNevek(readFileSync(join(ROOT, 'src/lib/tenant-api', file), 'utf8'));
 }
 
-test('TAT-04 surface.json matches the exports of src/lib/tenant-api, and the version is 2.1.0 (the v2 major, + NewsletterSignup)', () => {
+test('TAT-04 surface.json matches the exports of src/lib/tenant-api, and the version is 2.2.0 (the v2 major, + NewsletterSignup, + the section planner and routing types)', () => {
   assert.deepEqual(feluletMost(ROOT), surface);
   // `studio-newsletter` D7: an added name is a MINOR step on the table's v2 major
   assert.equal(surface.version.split('.')[0], table.api.version.new.split('.')[0]);
-  assert.equal(surface.version, '2.1.0');
+  assert.equal(surface.version, '2.2.0');
   assert.deepEqual(Object.keys(surface), ['version', 'entries']);
   assert.deepEqual(Object.keys(surface.entries), ['index.ts', 'shared.ts', 'gate.ts', ...readdirSync(join(ROOT, 'src/lib/tenant-api/components')).filter((f) => f.endsWith('.ts')).sort().map((f) => `components/${f}`)]);
-  assert.match(readFileSync(join(ROOT, 'src/lib/tenant-api/index.ts'), 'utf8'), /TENANT_API_VERSION = '2\.1\.0'/);
+  assert.match(readFileSync(join(ROOT, 'src/lib/tenant-api/index.ts'), 'utf8'), /TENANT_API_VERSION = '2\.2\.0'/);
 });
 
 test('TAT-05 the v1 → v2 step is a major bump: BV8 accepts it from the v1 list, and refuses a removal on the same major', () => {
@@ -82,7 +82,7 @@ test('TAT-05 the v1 → v2 step is a major bump: BV8 accepts it from the v1 list
   assert.deepEqual(v.hibak, []);
   assert.ok(v.eltunt.length > 0 && v.uj.length > 0);
   assert.match(feluletValtozas(recorded, { ...surface, version: '1.1.0' }).hibak[0], /^ERROR BV8 a breaking change to the tenant API/);
-  assert.equal(feluletRogzitett(ROOT).surface.version, '2.1.0');
+  assert.equal(feluletRogzitett(ROOT).surface.version, '2.2.0');
 });
 
 test('TAT-06 the compatibility files are what the table generates, export exactly the v1 list and carry the removal header', () => {

@@ -679,3 +679,30 @@ test('SEED-RULES a seed folder that brings its own rules document keeps it', asy
   assert.equal(same.length, 1, 'one write per path');
   assert.equal(new TextDecoder().decode(same[0].bytes), own);
 });
+
+// selfhost-github-app-setup merge review C1: on the App branch `studio:admin` writes, so it asks GitHub for a write token
+test('storeFromEnv on the App branch mints a contents write token for the content repo only', async () => {
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const saved = globalThis.fetch;
+  const mints = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 777 }), { status: 200 });
+    if (url.endsWith('/access_tokens')) {
+      mints.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ token: 'ghs_teszt', expires_at: new Date(Date.now() + 3_600_000).toISOString() }), { status: 201 });
+    }
+    return new Response(JSON.stringify({ data: { repository: { ref: { target: { oid: 'a'.repeat(40), tree: { oid: 'b'.repeat(40) } } } } } }), { status: 200 });
+  };
+  try {
+    const env = { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: 'minta-ceg/minta-tartalom', STUDIO_CONTENT_BRANCH: 'main', STUDIO_CONTENT_GITHUB_APP_ID: '9001', STUDIO_CONTENT_GITHUB_APP_KEY: pem };
+    const s = storeFromEnv(env);
+    assert.equal(s.authKind, 'app');
+    await s.store.head();
+    assert.deepEqual(mints, [{ repositories: ['minta-tartalom'], permissions: { contents: 'write', metadata: 'read' } }]);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});

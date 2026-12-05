@@ -106,8 +106,17 @@ test('GÉP-KAPU a gép-alany terv-azonosító NÉLKÜL nem ír menüt — `nem_t
 test('NM-EN nav-save messages speak EN when lang is "en" (studio-i18n-en 5.1)', async () => {
   const k = kornyezet(alany('human'));
   try {
-    // The nav has entries pointing to non-existent pages → missingPage error, in EN.
-    const v = await mentNavot({ ...k.f, lang: 'en' as const }, { docs: NAV(), expectedVersion: await k.store.head() });
+    // The nav points at pages that exist on no site → missingPage error, in EN. The paths are reserved for this test:
+    // a real tenant's site map may hold any ordinary path (`/megoldasok`, `/oktatas` exist on one), and this core test
+    // runs in tenant trees too (memory core-tests-run-in-tenant-trees).
+    const sehol = (label: string) => ({
+      entries: [
+        { href: '/nm-en-no-such-page-1', label, order: 1 },
+        { href: '/nm-en-no-such-page-2', label: `${label} 2`, order: 2 },
+      ],
+    });
+    const docs: NavDocs = { hu: sehol('Nincs'), en: sehol('Missing') };
+    const v = await mentNavot({ ...k.f, lang: 'en' as const }, { docs, expectedVersion: await k.store.head() });
     assert.equal(v.ok === false && v.hiba, 'rossz_argumentum');
     assert.doesNotMatch(!v.ok ? v.uzenet : '', /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, 'missingPage message not EN');
   } finally {

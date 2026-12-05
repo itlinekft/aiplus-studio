@@ -11,6 +11,7 @@ import { ownLineSet, szerzodes } from '../check-env.mjs';
 import { EXIT } from '../studio-admin/exit.mjs';
 import { msg } from '../studio-admin/messages.mjs';
 import {
+  APP_ROWS,
   CLAUDE_AI_OAUTH_CLIENT,
   NEVER_WRITTEN,
   PROTECTION_NOTICE_KEY,
@@ -21,12 +22,16 @@ import {
   cliRunner,
   createClient,
   deployDevAndReadHosts,
+  envPageUrl,
   parseCliJson,
   planGeneratedSecrets,
   pruneDevDeployments,
   readHosts,
   redeployAndPrune,
+  readRowIds,
   reduceError,
+  removeRows,
+  secretForms,
   setRegion,
   turnProtectionOff,
   upsertRows,
@@ -97,9 +102,9 @@ const INPUTS = { contentRepo: 'pelda-owner/pelda-tartalom', contentBranch: 'main
  * A fake of the pinned CLI's `api` command over an in-memory project. Writes answer with a banner and text that is
  * not JSON (5.2), and echo their stdin body on stdout and stderr, the worst case for a leak.
  */
-function fakeVercel({ loggedIn = true, protectionSticks = false, protectionRefused = false, devFinal = 'READY', deployments = [], aliasTo } = {}) {
+function fakeVercel({ loggedIn = true, protectionSticks = false, protectionRefused = false, devFinal = 'READY', deployments = [], aliasTo, account = { team: 'team_invented01', slug: 'pelda-csapat', user: 'pelda-user' }, keepDeleted = false } = {}) {
   const st = {
-    project: { id: PROJECT, name: NAME, ssoProtection: { deploymentType: 'preview' }, serverlessFunctionRegion: 'iad1' },
+    project: { id: PROJECT, name: NAME, accountId: account.team ?? 'user_invented01', ssoProtection: { deploymentType: 'preview' }, serverlessFunctionRegion: 'iad1' },
     deployments: deployments.map((d) => ({ ...d })),
     alias: aliasTo ?? null,
     envs: [],
@@ -164,6 +169,14 @@ function fakeVercel({ loggedIn = true, protectionSticks = false, protectionRefus
       if (m[1] !== DEV_ALIAS || !st.alias || st.alias === 'gone') return fail(404, 'not_found');
       return ok({ alias: DEV_ALIAS, deploymentId: st.alias });
     }
+    if ((m = /^\/v9\/projects\/[^/]+\/env\/([^/]+)$/.exec(p)) && method === 'DELETE') {
+      const e = st.envs.find((x) => x.id === m[1]);
+      if (!e) return fail(404, 'not_found');
+      if (!keepDeleted) st.envs = st.envs.filter((x) => x !== e);
+      return written();
+    }
+    if ((m = /^\/v2\/teams\/([^/]+)$/.exec(p))) return account.team && m[1] === account.team ? ok({ id: account.team, slug: account.slug }) : fail(404, 'not_found');
+    if (p === '/v2/user') return ok({ user: { username: account.user } });
     if (p === `/v10/projects/${PROJECT}/env` && method === 'GET')
       return ok({ envs: st.envs.map((e) => ({ id: e.id, key: e.key, target: e.target, gitBranch: e.gitBranch, type: e.type, ...(e.type === 'sensitive' ? {} : { value: 'eyJ2IjoiZW5jcnlwdGVkIn0' }) })) });
     if (p === `/v10/projects/${PROJECT}/env` && method === 'POST') {
@@ -387,6 +400,102 @@ test('a content token or Blob row is never written', async () => {
     assert.equal(r.key, 'setup.envRowNeverWritten');
     assert.equal(fake.st.calls.length, 0);
   }
+});
+
+// ── selfhost-github-app-setup: the App rows ─────────────────────────────────────────────────────────────────────
+
+const APP_CONTRACT = `${CONTRACT}
+# @kotelezo @hatokor=mind
+# @kizaro=github-auth/app
+# @line=all @own=optional
+STUDIO_CONTENT_GITHUB_APP_ID=
+# @kotelezo @hatokor=mind
+# @kizaro=github-auth/app
+# @line=all @own=optional @secret
+STUDIO_CONTENT_GITHUB_APP_KEY=
+# @valaszthato @hatokor=mind
+# @line=all
+STUDIO_OWN_LINE=
+`;
+// the key label is built at run time: a literal one in a tracked file is refused by the leak gate
+const KEY_LABEL = ['RSA', 'PRIVATE', 'KEY'].join(' ');
+const PEM = `-----BEGIN ${KEY_LABEL}-----\n${'A'.repeat(64)}\n${'B'.repeat(64)}\n-----END ${KEY_LABEL}-----\n`;
+const appRows = (target) => [
+  { name: 'STUDIO_CONTENT_GITHUB_APP_ID', target, gitBranch: target === 'preview' ? 'dev' : null, sensitive: false, value: '9001' },
+  { name: 'STUDIO_CONTENT_GITHUB_APP_KEY', target, gitBranch: target === 'preview' ? 'dev' : null, sensitive: true, value: PEM },
+  { name: 'STUDIO_OWN_LINE', target, gitBranch: target === 'preview' ? 'dev' : null, sensitive: false, value: 'true' },
+];
+
+test('buildRows never builds the App rows, also when the contract lists them', () => {
+  const set = ownLineSet({ mag: szerzodes(APP_CONTRACT, '.env.example'), berlo: [] });
+  const rows = buildRows(set, { inputs: INPUTS });
+  for (const n of APP_ROWS) assert.ok(!rows.some((r) => r.name === n), n);
+  assert.deepEqual([...APP_ROWS].sort(), ['STUDIO_CONTENT_GITHUB_APP_ID', 'STUDIO_CONTENT_GITHUB_APP_KEY', 'STUDIO_OWN_LINE']);
+  for (const n of APP_ROWS) assert.ok(NEVER_WRITTEN.includes(n), n);
+});
+
+test('the App rows are written only with {allow: APP_ROWS}; allow never opens the PAT or the Blob row', async () => {
+  const refused = fakeVercel();
+  const r = await upsertRows(client(refused), appRows('production'));
+  assert.equal(r.key, 'setup.envRowNeverWritten');
+  assert.equal(refused.st.calls.length, 0);
+  for (const name of ['STUDIO_CONTENT_GITHUB_TOKEN', 'BLOB_READ_WRITE_TOKEN']) {
+    const fake = fakeVercel();
+    const x = await upsertRows(client(fake), [{ name, target: 'production', gitBranch: null, sensitive: true, value: CANARY }], { allow: [...APP_ROWS, name] });
+    assert.equal(x.key, 'setup.envRowNeverWritten', name);
+    assert.equal(fake.st.calls.length, 0);
+  }
+  const fake = fakeVercel();
+  const ok = await upsertRows(client(fake), [...appRows('production'), ...appRows('preview')], { allow: APP_ROWS });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.deepEqual(fake.st.envs.map((e) => `${e.key}:${e.target}:${e.gitBranch ?? '-'}:${e.type}`).sort(), [
+    'STUDIO_CONTENT_GITHUB_APP_ID:preview:dev:encrypted',
+    'STUDIO_CONTENT_GITHUB_APP_ID:production:-:encrypted',
+    'STUDIO_CONTENT_GITHUB_APP_KEY:preview:dev:sensitive',
+    'STUDIO_CONTENT_GITHUB_APP_KEY:production:-:sensitive',
+    'STUDIO_OWN_LINE:preview:dev:encrypted',
+    'STUDIO_OWN_LINE:production:-:encrypted',
+  ]);
+  // C6 argv: the key, its JSON-escaped form and its lines never reach an argument
+  assertNoSecretInArgs(fake.st.calls, secretForms(PEM));
+  assert.ok(!JSON.stringify(ok).includes('AAAAAAAA'));
+});
+
+test('secretForms: the value, its JSON-escaped form, and each long line of a key', () => {
+  const forms = secretForms(PEM);
+  assert.ok(forms.includes(PEM));
+  assert.ok(forms.includes(JSON.stringify(PEM).slice(1, -1)));
+  assert.ok(forms.includes('A'.repeat(64)) && forms.includes('B'.repeat(64)));
+  assert.ok(forms.includes(`-----BEGIN ${KEY_LABEL}-----`));
+  assert.ok(!forms.includes(''), 'no empty form, which every argument would hold');
+  assert.deepEqual(secretForms('short'), ['short']);
+});
+
+test('removeRows deletes every row of the names by id and reads back none left; a row that stays fails', async () => {
+  const fake = fakeVercel();
+  await upsertRows(client(fake), [...appRows('production')], { allow: APP_ROWS });
+  fake.st.envs.push(
+    { id: 'env_pat1', key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['production'], gitBranch: null, type: 'sensitive', value: CANARY },
+    { id: 'env_pat2', key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['preview'], gitBranch: 'dev', type: 'sensitive', value: CANARY },
+  );
+  assert.deepEqual((await readRowIds(client(fake))).filter((r) => r.key === 'STUDIO_CONTENT_GITHUB_TOKEN').map((r) => r.id), ['env_pat1', 'env_pat2']);
+  const r = await removeRows(client(fake), ['STUDIO_CONTENT_GITHUB_TOKEN']);
+  assert.deepEqual([r.ok, r.key, r.removed], [true, 'setup.envRowsRemoved', 2]);
+  assert.ok(!fake.st.envs.some((e) => e.key === 'STUDIO_CONTENT_GITHUB_TOKEN'));
+  assert.equal(fake.st.envs.length, 3, 'the App rows stay');
+  const stuck = fakeVercel({ keepDeleted: true });
+  stuck.st.envs.push({ id: 'env_pat1', key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['production'], gitBranch: null, type: 'sensitive', value: CANARY });
+  const s = await removeRows(client(stuck), ['STUDIO_CONTENT_GITHUB_TOKEN']);
+  assert.deepEqual([s.ok, s.key], [false, 'setup.envRowNotRemoved']);
+  assert.ok(!JSON.stringify(s).includes(CANARY));
+});
+
+test('envPageUrl: the team slug from the project\'s account, the user name without a team, null on an unsafe name', async () => {
+  assert.equal(await envPageUrl(client(fakeVercel()), NAME), `https://vercel.com/pelda-csapat/${NAME}/settings/environment-variables`);
+  const personal = fakeVercel({ account: { team: null, user: 'pelda-user' } });
+  assert.equal(await envPageUrl(client(personal), NAME), `https://vercel.com/pelda-user/${NAME}/settings/environment-variables`);
+  assert.equal(await envPageUrl(client(fakeVercel({ account: { team: null, user: 'bad/../name' } })), NAME), null);
+  assert.equal(await envPageUrl(client(fakeVercel()), 'x/../y'), null);
 });
 
 test('every row is an upsert with its body on stdin, read back; a re-run is idempotent', async () => {

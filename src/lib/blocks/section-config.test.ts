@@ -207,3 +207,28 @@ for (const row of REAL_PAGES) {
     assert.equal(seamCount(plans), 0, `${row.page}: ág-lapon nem lehet seam`);
   });
 }
+
+// `tenant-extension-gaps` D4: a template puts more types on the human surface.
+test('humanTypes: a listed type stands on the human surface, with a seam before and after', () => {
+  const blocks = [b('solution-situation'), b('solution-faq'), b('solution-build')];
+  const plans = planSections(blocks, { humanTypes: ['solution-faq'] });
+  assert.deepEqual(
+    plans.map((p) => p.surface),
+    ['machine', 'human', 'machine'],
+  );
+  assert.deepEqual(
+    plans.map((p) => p.seamBefore),
+    [false, true, true],
+  );
+});
+
+test('humanTypes: an older call without the option plans exactly as before', () => {
+  const blocks = [b('solution-situation'), b('solution-faq'), b('solution-branch-cards'), b('solution-build')];
+  const regi = planSections(blocks, { surfaceStart: 'plain', figureContinues: false });
+  const ures = planSections(blocks, { surfaceStart: 'plain', figureContinues: false, humanTypes: [] });
+  assert.deepEqual(ures, regi);
+  assert.deepEqual(
+    regi.map((p) => p.surface),
+    ['machine', 'machine', 'human', 'machine'],
+  );
+});

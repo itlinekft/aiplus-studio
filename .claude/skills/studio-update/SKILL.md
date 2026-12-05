@@ -77,8 +77,9 @@ on 2026-11-21): if you run in Cowork, say so and stop.
    names and read it with the person: it is the release's fix that did not reach their copy. If they want it, carry it
    into their file, and commit with a message saying so. If not, nothing to do.
 5. **`after`.** It installs the packages, regenerates the generated files and the extension-point document and commits
-   only those and the lock, then runs `npm run check` and the type check on that commit. On `setup.updateChecksFailed` read the quoted output: fix
-   the person's own code (never a core file, rule 1), commit, and run `after` again. On `setup.updateLeftChanges` look
+   only those and the lock, then runs every gate of `npm run check` one by one and the type check on that commit. On
+   `setup.updateChecksFailed` the sentence names every red gate, and the quoted output has a `── <gate>` heading per
+   red gate with its failing lines: fix the person's own code (never a core file, rule 1), commit, and run `after` again. On `setup.updateLeftChanges` look
    at the files it names with the person. On `setup.updateChecksOk` go on.
 6. **`push --target preview`**, after their yes. Vercel builds the preview (the `dev` branch). The person opens the
    preview address and the Studio on it, and looks at a few pages. Wait for their word.

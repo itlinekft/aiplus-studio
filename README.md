@@ -81,8 +81,9 @@ Vercel-fiókodon, és minden lépés után ellenőrzi, hogy rendben van-e. Ha k�
 abbamaradt. Ha egy lépés megáll, a [TROUBLESHOOTING.md](TROUBLESHOOTING.md) segít: keresd benne az eredménysor
 `key` mezőjét.
 
-- Minden bejelentkezést és jóváhagyást te végzel: a GitHubot, a Vercelt, a tokeneket és a Studio első belépését.
-  Claude soha nem kér jelszót vagy tokent. Ha mégis beillesztesz egy tokent a beszélgetésbe, azt nem használja: vond
+- Minden bejelentkezést és jóváhagyást te végzel: a GitHubot, a Vercelt, a két saját GitHub App létrehozását és
+  telepítését (négy kattintás a GitHub oldalán, Claude nyitja meg őket), és a Studio első belépését. Tokent nem kell
+  kézzel csinálnod. Claude soha nem kér jelszót vagy tokent. Ha mégis beillesztesz egy tokent a beszélgetésbe, azt nem használja: vond
   vissza, és csinálj helyette újat.
 - A beállítás nem ír titkot a lemezre. Két bejelentkezés marad a gépeden, ahogy az eszközök maguk tárolják: a GitHub
   CLI-é (`gh`, a rendszer kulcstartójában) és a Vercel CLI-é (a saját bejelentkezési fájljában). A
@@ -200,8 +201,9 @@ the skill did not load: start a new session in the same folder. To see where the
 time, and checks each step before the next. If you stop, it goes on where it left off. If a step stops,
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md) helps: look up the `key` of the result line there.
 
-- You sign in and approve everything yourself: GitHub, Vercel, the tokens and the Studio's first sign-in. Claude never
-  asks for a password or a token. If you paste a token into the chat, it is not used: revoke it and make a new one.
+- You sign in and approve everything yourself: GitHub, Vercel, creating and installing your own two GitHub Apps (four
+  clicks on GitHub's pages, which Claude opens for you), and the Studio's first sign-in. You make no token by hand.
+  Claude never asks for a password or a token. If you paste a token into the chat, it is not used: revoke it and make a new one.
 - The walk writes no secret to disk. Two sign-ins stay on your machine, kept by the tools themselves: the GitHub CLI's
   (`gh`, in the system keyring) and the Vercel CLI's (in its own login file). `gh auth logout` and
   `node scripts/setup/vercel-login.mjs --logout`, run in the clone's folder, end them.
@@ -349,7 +351,11 @@ The key's line is in [SECURITY.md](SECURITY.md), "Verifying a release".
 
 ## Évente egyszer: a tartalom-tokenek megújítása
 
-A beállítás `tokens` lépésében készült két GitHub-token egy évig érvényes. A lejárat napját a beállítás feljegyzi
+Ez csak a korábban, tokenekkel beállított oldalakra vonatkozik. A mostani beállítás `app` lépése két saját GitHub
+Appot hoz létre, és egy App kulcsa nem jár le, így nincs mit megújítani. A tokenekkel beállított oldal át is állhat
+Appokra: kérd meg Claude-ot, hogy futtassa a beállítás `app` lépését.
+
+A tokenekkel beállított oldal két GitHub-tokenje egy évig érvényes. A lejárat napját a beállítás feljegyzi
 (`.studio-setup/state.json`, `tokenExpiry`), és ha 14 napon belül újra futtatod a `check-step.mjs`-t, figyelmeztet.
 Ha lejártak, az oldal nem olvassa a tartalmat, és a Studio nem ment. Tegyél egy emlékeztetőt a naptáradba a lejárat elé,
 és akkor kérd meg Claude-ot: „újítsd meg a tartalom-tokeneket”. Claude végigvezet az új tokeneken és a
@@ -357,7 +363,11 @@ Ha lejártak, az oldal nem olvassa a tartalmat, és a Studio nem ment. Tegyél e
 
 ## Once a year: renew the content tokens
 
-The two GitHub tokens made in the setup's `tokens` step are valid for one year. The setup records the expiry date
+This applies only to sites set up earlier with tokens. Today's setup makes your own two GitHub Apps in its `app`
+step, and an App's key does not expire, so there is nothing to renew. A site set up with tokens can move to Apps: ask
+Claude to run the setup's `app` step.
+
+The two GitHub tokens of a site set up with tokens are valid for one year. The setup records the expiry date
 (`.studio-setup/state.json`, `tokenExpiry`) and warns when you run `check-step.mjs` again within 14 days of it.
 Once they expire, the site no longer reads its content and the Studio does not save. Put a reminder in your calendar
 before the date, and then ask Claude: "renew the content tokens". Claude walks you through the new tokens and the
@@ -371,7 +381,9 @@ Minden lépést te végzel, Claude végigvezet rajtuk, ha megkéred, hogy szünt
 
 1. A Vercelen az oldal projektjét (a projekt beállításai között: Delete Project) és a hozzá kötött Blob store-t (a
    Storage fülön).
-2. A GitHubon a két tartalom-tokent (Settings › Developer settings › Personal access tokens › Fine-grained tokens), és
+2. A GitHubon a két tartalom-Appot (Settings › Developer settings › GitHub Apps, szervezeti repónál a szervezet
+   beállításai között; az App Advanced részén Delete GitHub App), tokenekkel beállított oldalnál a két tartalom-tokent
+   (Settings › Developer settings › Personal access tokens › Fine-grained tokens), és
    a Vercel GitHub-alkalmazásának hozzáférését (Settings › Applications › Installed GitHub Apps › Vercel: vedd ki a két
    repót, vagy távolítsd el az alkalmazást, ha másra nem használod a Vercelt).
 3. A két privát repót, az oldalét és a tartalomét, ha a tartalomra sincs már szükséged. Előtte tölts le róluk egy
@@ -400,7 +412,9 @@ You do each step yourself; Claude can walk you through them (ask it to take the 
 
 1. On Vercel: the site's project (Delete Project, in the project's settings) and the Blob store bound to it (the
    Storage tab).
-2. On GitHub: the two content tokens (Settings › Developer settings › Personal access tokens › Fine-grained tokens),
+2. On GitHub: the two content Apps (Settings › Developer settings › GitHub Apps, for an organization's repository in the
+   organization's settings; Delete GitHub App in each App's Advanced section), on a site set up with tokens the two
+   content tokens (Settings › Developer settings › Personal access tokens › Fine-grained tokens),
    and the Vercel GitHub app's access (Settings › Applications › Installed GitHub Apps › Vercel: remove the two
    repositories, or uninstall the app if you use Vercel for nothing else).
 3. The two private repositories, the site's and the content's, if you no longer need the content. Download a copy
@@ -429,7 +443,9 @@ futnak, a lépések közötti ellenőrzés és a folytatás nem. Előbb a klón 
 el sem indul.
 
 A mag üzemeltető nélkül is fut egy oldalként: a kód és a tartalom két külön, saját GitHub-repóban van, a Vercel-projekt
-a sajátod. A tartalom-tárat egy finomhangolt személyes hozzáférési token (PAT) éri el. A Studio-ágra író PAT kell
+a sajátod. A tartalom-tárat a beállítás két saját GitHub Appja éri el, mindkettő csak a tartalom-repóra telepítve: a
+Productionben az olvasó (Contents: Read-only), a Studio-ágon az író (Contents: Read and write), mellettük a
+`STUDIO_OWN_LINE=true` jel. Egy finomhangolt személyes hozzáférési token (PAT) is megfelel: a Studio-ágra író PAT kell
 (Contents írás), a Productionre elég egy csak olvasó.
 
 **Milyen env-sorok kellenek.** A pontos listát a mag adja, környezetenként (a kimenete angol fejlesztői szöveg):

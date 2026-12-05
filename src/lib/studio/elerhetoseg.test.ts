@@ -151,19 +151,21 @@ test('ELÉR-CIKK-LINK: a cikkre hivatkozó élő lap forrás, és a gyűjtőlap 
 });
 
 test('RN-KL a page linked from the published site frame\'s footer is placed; a draft frame only while the site is being built; another page\'s link never', async () => {
-  const keret = (href: string) => ({ v: 1, lablec: { linkek: [{ key: 'jogi', cimke: 'Jogi tudnivalók', href }] } });
-  const alap = { 'nav.hu.json': nav(), 'pages/jogi.hu.json': lap('jogi', []) };
-  for (const href of ['/jogi', '/jogi#adatkezeles']) {
-    const h = await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret(href) }), 'jogi');
+  // The page is a slug reserved for this test: a real tenant may have its own code page at any ordinary path (`/jogi` is
+  // one on a real site), and this core test runs in tenant trees too.
+  const keret = (href: string) => ({ v: 1, lablec: { linkek: [{ key: 'rn-kl-page', cimke: 'Jogi tudnivalók', href }] } });
+  const alap = { 'nav.hu.json': nav(), 'pages/rn-kl-page.hu.json': lap('rn-kl-page', []) };
+  for (const href of ['/rn-kl-page', '/rn-kl-page#adatkezeles']) {
+    const h = await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret(href) }), 'rn-kl-page');
     assert.equal(h.keretLablec, true, href);
-    assert.equal(elhelyezett('jogi', h), true, href);
+    assert.equal(elhelyezett('rn-kl-page', h), true, href);
   }
   // On a live site only the published frame counts: a draft link is not on the live pages yet.
-  assert.equal(elhelyezett('jogi', await menuHelye(tar({ ...alap, 'oldal-keret-draft.hu.json': keret('/jogi') }), 'jogi')), false);
-  assert.equal(elhelyezett('jogi', await menuHelye(tar({ ...alap, 'oldal.json': { v: 1, allapot: 'elo' }, 'oldal-keret-draft.hu.json': keret('/jogi') }), 'jogi')), false);
+  assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal-keret-draft.hu.json': keret('/rn-kl-page') }), 'rn-kl-page')), false);
+  assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal.json': { v: 1, allapot: 'elo' }, 'oldal-keret-draft.hu.json': keret('/rn-kl-page') }), 'rn-kl-page')), false);
   // While the site is being built nothing is visible yet: the draft frame's footer link places the page too.
-  assert.equal(elhelyezett('jogi', await menuHelye(tar({ ...alap, 'oldal.json': { v: 1, allapot: 'epul' }, 'oldal-keret-draft.hu.json': keret('/jogi') }), 'jogi')), true);
+  assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal.json': { v: 1, allapot: 'epul' }, 'oldal-keret-draft.hu.json': keret('/rn-kl-page') }), 'rn-kl-page')), true);
   // An external link, or a link to another page, does not place this one.
-  assert.equal(elhelyezett('jogi', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('/masik') }), 'jogi')), false);
-  assert.equal(elhelyezett('jogi', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('https://pelda.hu/jogi') }), 'jogi')), false);
+  assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('/masik') }), 'rn-kl-page')), false);
+  assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('https://pelda.hu/rn-kl-page') }), 'rn-kl-page')), false);
 });

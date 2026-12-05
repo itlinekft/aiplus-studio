@@ -26,6 +26,9 @@
  *                              without a MAJOR bump of `TENANT_API_VERSION` or a migration note in CHANGELOG.md
  * - `ERROR BV9 <file>`         a locale-independent tenant page whose first segment is not in
  *                              `hosztok.ts` `foHosztNyersElotagok` (the proxy would rewrite it under the default locale)
+ * - `ERROR BV10 <row> …`       a tenant redirect or rewrite is invalid (`src/lib/tenant-routing.ts`, tenant-extension-gaps D2)
+ * - `ERROR BV11 tenant-deps/…` the tenant's npm workspace is not private, misnamed, carries scripts, or repeats a core
+ *                              dependency (tenant-extension-gaps D5)
  *
  * The extension homes where EVERY file must be declared: `src/app/[locale]/(tenant)/`, `src/app/(tenant)/`,
  * `src/app/api/tenant/`, `scripts/tenant-gates/`, `plugin-tenant/skills/`. A non-page file inside a declared page's
@@ -237,6 +240,64 @@ export function vizsgal({ m, fa, nyersElotagok = [] }) {
   return hibak;
 }
 
+/**
+ * A version spec with userinfo in an http(s) address (`git+https://user:token@…`, `https://<token>@…`) carries a
+ * credential. `git+ssh://git@host/…` names an SSH user, not a secret, and is allowed.
+ */
+export const CREDENTIAL_IN_URL = /(?:^|\+)https?:\/\/[^/@\s]+@/i;
+
+// ── BV10: the tenant's redirects and rewrites (tenant-extension-gaps D2) ────────────────────────────────
+/**
+ * Every routing problem of the manifest as a BV10 line. `b` carries the validator and the site's facts (locales, the
+ * core's and the site map's redirect sources, the live pages); the gate loads them from the tree.
+ */
+export function routingErrors(b, m) {
+  return b.tenantRoutingProblems(m, b.locales, b.coreSources, b.livePages(m.pages ?? []), b.foHosztNyersElotagok ?? []).map((p) => `ERROR BV10 ${p}`);
+}
+
+// ── BV11: the tenant's npm workspace (tenant-extension-gaps D5) ─────────────────────────────────────────
+export const TENANT_DEPS = 'tenant-deps/package.json';
+
+/**
+ * Pure: every problem of `tenant-deps/package.json` against the core's `package.json`. `tenantPkg` is null when the
+ * tenant has no workspace (nothing to check). A dependency the core already declares would be installed twice, the
+ * second copy nested where the site's code does not resolve it.
+ */
+export function tenantDepsProblems(tenantPkg, corePkg) {
+  if (tenantPkg === null) return [];
+  const out = [];
+  const hiba = (m) => out.push(`ERROR BV11 ${TENANT_DEPS}: ${m}`);
+  if (typeof tenantPkg !== 'object' || Array.isArray(tenantPkg)) return [`ERROR BV11 ${TENANT_DEPS}: not a JSON object`];
+  if (tenantPkg.name !== 'tenant-deps') hiba(`\`name\` is "tenant-deps" (the core's package.json names this workspace)`);
+  if (tenantPkg.private !== true) hiba('`private` is true: the workspace is never published');
+  if (tenantPkg.scripts !== undefined) hiba('no `scripts`: a workspace script runs on every npm install, the update\'s too — a build step of your own is a tenant gate');
+  const core = new Set([...Object.keys(corePkg.dependencies ?? {}), ...Object.keys(corePkg.devDependencies ?? {})]);
+  for (const kind of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    for (const [name, spec] of Object.entries(tenantPkg[kind] ?? {})) {
+      if (core.has(name)) hiba(`${name} is already a core dependency — import the core's copy and remove it here`);
+      // principle 3: the file is committed, so a version spec never carries a credential (`git+https://user:token@…`)
+      if (typeof spec === 'string' && CREDENTIAL_IN_URL.test(spec)) hiba(`${name}: the version spec carries a credential — use a registry or a token in the npm config, never in this file`);
+    }
+  }
+  return out;
+}
+
+/** The tenant's own npm dependencies, for the page (name → range), empty without a workspace. */
+/**
+ * The tenant's dependencies of every kind for the generated page. A spec that carries a credential is never copied:
+ * `--doc` writes the page before BV11 runs, and the update commits it (principle 3).
+ */
+export function tenantDeps(tenantPkg) {
+  if (!tenantPkg || typeof tenantPkg !== 'object' || Array.isArray(tenantPkg)) return {};
+  const out = {};
+  for (const kind of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    for (const [name, spec] of Object.entries(tenantPkg[kind] ?? {})) {
+      out[name] = typeof spec === 'string' && CREDENTIAL_IN_URL.test(spec) ? '(hidden: the spec carries a credential)' : spec;
+    }
+  }
+  return out;
+}
+
 // ── BV7: a client file must not import the server surface ─────────────────────────────────────
 // Both spellings while the v0.14 compatibility files exist: `berlo-api` goes with the v0.15 removal (v0.15).
 const SZERVER_API = /\bfrom\s*['"](?:@\/lib\/(?:tenant|berlo)-api|(?:\.\.?\/)+(?:[\w-]+\/)*lib\/(?:tenant|berlo)-api)(?:\/index(?:\.ts)?)?['"]/;
@@ -343,7 +404,9 @@ function tabla(fejlec, sorok, ures) {
 }
 
 /** The page `docs/extension-points.md`, from the manifest and the tenant API. Deterministic (no dates). */
-export function doksi({ m, felulet, azonossag, magTipusDb = 'built-in' }) {
+export function doksi({ m, felulet, azonossag, magTipusDb = 'built-in', deps = {} }) {
+  const redirects = m.redirects ?? [];
+  const rewrites = m.rewrites ?? [];
   const nev = azonossag?.displayName ?? 'this tenant';
   const db = (l) => l.length;
   const apiNevek = Object.fromEntries(Object.entries(felulet.entries).map(([b, n]) => [b, n.length]));
@@ -369,6 +432,10 @@ core, to see every custom connection of this site.
 | Support file | any of the homes above | \`helpers\` | ${db(m.helpers)} |
 | Outside services | \`src/tenant/integraciok.ts\` | \`integrations\` (a reference) | ${m.integrations.gaMeasurementId ? 'GA on' : 'no GA'}${m.integrations.vercelWebAnalytics ? ', Vercel Web Analytics on' : ''} |
 | Extra hosts | \`src/tenant/hosztok.ts\` | \`hosts\` (a reference) | ${db(m.hosts)} |
+| Redirect | the manifest itself | \`redirects\` | ${db(redirects)} |
+| Rewrite | the manifest itself | \`rewrites\` | ${db(rewrites)} |
+| npm dependency | \`tenant-deps/package.json\` (an npm workspace) | not in the manifest | ${Object.keys(deps).length} |
+| Field label of a tenant block | \`messages/tenant/<lang>.json\` \`studio.fieldLabel.<key>\` | not in the manifest | — |
 
 Everything else in \`src/tenant/**\` (the layout, the identity, the site map, the copy rules) is the tenant
 contract (\`src/lib/tenant-szerzodes.ts\`) that every tenant fills in; it is not an extension and is not listed here.
@@ -505,6 +572,77 @@ A file in one of the homes that is not itself a page, endpoint or gate — a com
 pages, a helper shared by two gates. A glob is allowed: \`{ file: 'src/app/[locale]/(tenant)/_kozos/**', description: '…' }\`.
 
 ${tabla(['File', 'What'], m.helpers.map((s) => [kod(s.file), s.description]), 'No support file declared.')}
+## Redirects — \`redirects\`
+
+**For:** an old address that must keep working: a moved file (\`/old/guide.zip\`), a retired campaign path. For a moved
+**page** use the site map's \`redirectTo\` instead (\`src/tenant/site-map.ts\`): it also redirects the \`/en/\` form,
+and \`redirectHuOnly: true\` sends that form to the Hungarian page when the target has no English version.
+
+**Declare:**
+
+\`\`\`ts
+redirects: [
+  { source: '/old/guide.zip', destination: '/new/guide.zip', permanent: true, why: 'the guide moved with its page' },
+],
+\`\`\`
+
+\`source\` takes Next's syntax (\`:param\`, \`:path*\`); \`destination\` is a path or an \`https://\` address. The core
+adds the rows after its own, on the main host only. **Rules the gate enforces (BV10, and the build stops on the
+same):** the source starts with \`/\` and not under a path the core serves (\`/studio\`, \`/mcp\`, \`/api\` other than
+\`/api/tenant\`, \`/_next\`, \`/kereses\`, \`/articles\`, \`/.well-known\`, the home page, \`sitemap.xml\`, \`robots.txt\`,
+\`llms.txt\`, also after a locale prefix), not starting with a pattern, not declared twice, not a live code page, not already redirected by the site
+map; no loop and no chain; a page address with its trailing slash; \`permanent\` is true or
+false; \`why\` is not empty.
+
+${tabla(['Source', 'Destination', 'Permanent', 'Why'], redirects.map((r) => [kod(r.source), kod(r.destination), r.permanent ? 'yes' : 'no', r.why]), 'No tenant redirect yet.')}
+## Rewrites — \`rewrites\`
+
+**For:** an address answered by another path of this site without a redirect (an archive's old \`.html\` addresses served
+by today's pages).
+
+**Declare:**
+
+\`\`\`ts
+rewrites: [
+  { source: '/newsletter/:issue.html', destination: '/hu/archivum/:issue', phase: 'beforeFiles', why: 'the old archive addresses' },
+],
+\`\`\`
+
+\`phase\` is Next's: \`beforeFiles\` answers before a static file of \`public/\` with the same address, \`afterFiles\` (the
+default) after the files and pages, \`fallback\` only where nothing else answered. **A rewrite destination is always a
+path on this site**: a rewrite never fetches another host (BV10). The source rules are the redirects'.
+
+**A rewrite works beside the site's proxy, not through it.** The proxy gives a page address its locale (\`/x/\` →
+\`/hu/x/\`) before any rewrite runs, so (BV10):
+- the source is an address the proxy leaves alone: a file (\`/old/a.html\`), \`/api/tenant/…\`, a path under
+  \`/newsletter\`, \`/articles\` and the proxy's other skipped trees, or a locale-independent tree listed in
+  \`src/tenant/hosztok.ts\` \`foHosztNyersElotagok\`. A page address as a source never fires: use a redirect;
+- the destination carries its locale (\`/hu/archivum/:issue\`), unless it is such an address itself (a file,
+  \`/api/tenant/…\`, a locale-independent tree). A locale-independent tree lives outside the locale routes, so its
+  address is written without a locale (\`/hirlevel/:issue\` when \`/hirlevel\` is listed in \`foHosztNyersElotagok\`).
+
+${tabla(['Source', 'Destination', 'Phase', 'Why'], rewrites.map((r) => [kod(r.source), kod(r.destination), r.phase ?? 'afterFiles', r.why]), 'No tenant rewrite yet.')}
+## npm dependencies — \`tenant-deps/package.json\`
+
+**For:** an npm package the tenant's own code needs (an icon set, a chart library). The core's \`package.json\` is
+the core's: a dependency added there conflicts with the next release that touches it. The core declares one npm
+workspace, \`tenant-deps\`, which is yours (\`merge=ours\`):
+
+\`\`\`json
+{ "name": "tenant-deps", "private": true, "version": "0.0.0", "dependencies": { "lucide-react": "^0.468.0" } }
+\`\`\`
+
+Write it, run \`npm install\` (npm installs the package into the root \`node_modules\`, so your code imports it by
+name), and commit the file with \`package-lock.json\`. **Rules the gate enforces (BV11):** \`name\` is
+\`tenant-deps\`, \`private\` is true, no \`scripts\`, and no package the core already declares (import the core's copy).
+
+${tabla(['Package', 'Version range'], Object.entries(deps).map(([n, v]) => [kod(n), kod(v)]), 'No tenant npm dependency.')}
+## Field labels of tenant blocks
+
+A tenant block's props keys get their Studio labels from the tenant catalogue: \`studio.fieldLabel.<key>\` in
+\`messages/tenant/hu.json\` and \`messages/tenant/en.json\` (the Studio speaks both). \`check:lap-szerkezet\` H4 names
+every props key of the content that has no label in either language.
+
 ## Importing the core — the tenant API
 
 Tenant code imports the core **only** through \`src/lib/tenant-api\` (version **${felulet.version}**):
@@ -558,7 +696,8 @@ cookie. Nothing you do locally reaches the real store: push a branch, and review
 - \`npm run check:extensions\` — BV1 declared but missing, BV2 present but undeclared, BV3 malformed
   declaration, BV4 a core route shadowed, BV5 block types or templates rejected by the core, BV6 this page
   stale, BV7 a client file on the server surface, BV8 the tenant API changed without a version, BV9 a
-  locale-independent page the proxy would not let through.
+  locale-independent page the proxy would not let through, BV10 an invalid redirect or rewrite, BV11 an invalid
+  \`tenant-deps/package.json\`.
 - \`npm run check:mag\` — M15 core imports outside the tenant API; M6 the homes are \`merge=ours\`.
 - \`npm run check:tenant\` — runs every tenant gate and its test.
 `;
@@ -579,7 +718,10 @@ async function betolt(root) {
   const { foHosztNyersElotagok } = await be('src/tenant/hosztok.ts');
   const { azonossag } = await be('src/tenant/identity.ts');
   const { KNOWN_TYPES } = await be('src/lib/blocks/registry.ts');
-  return { readTenantExtensions, berloBlokkTipusok, berloSablonok, foHosztNyersElotagok, azonossag, magTipusDb: KNOWN_TYPES.length };
+  const { tenantRoutingProblems, coreRedirectSources, livePageSources } = await be('src/lib/tenant-routing.ts');
+  const { siteMap } = await be('src/lib/site-map.ts');
+  const { locales } = await be('src/tenant/nyelvek.ts');
+  return { readTenantExtensions, berloBlokkTipusok, berloSablonok, foHosztNyersElotagok, azonossag, magTipusDb: KNOWN_TYPES.length, tenantRoutingProblems, locales, coreSources: coreRedirectSources(siteMap), livePages: (pages) => livePageSources(siteMap, pages) };
 }
 
 /** EX0's one fixed sentence (it never echoes file content). */
@@ -622,7 +764,14 @@ async function main() {
     return;
   }
 
-  const lap = doksi({ m, felulet, azonossag: b.azonossag, magTipusDb: b.magTipusDb });
+  const jsonOf = (f) => (existsSync(join(ROOT, f)) ? JSON.parse(readFileSync(join(ROOT, f), 'utf8')) : null);
+  let tenantPkg = null;
+  try {
+    tenantPkg = jsonOf(TENANT_DEPS);
+  } catch {
+    hibak.push(`ERROR BV11 ${TENANT_DEPS}: not valid JSON`);
+  }
+  const lap = doksi({ m, felulet, azonossag: b.azonossag, magTipusDb: b.magTipusDb, deps: tenantDeps(tenantPkg) });
   if (process.argv.includes('--doc')) {
     writeFileSync(join(ROOT, DOKSI), lap);
     console.log(`${TAG} INFO ${DOKSI} written from the manifest (${lap.split('\n').length} lines)`);
@@ -632,6 +781,8 @@ async function main() {
   const fa = fajlok(ROOT);
   hibak.push(...vizsgal({ m, fa, nyersElotagok: b.foHosztNyersElotagok }));
   hibak.push(...kliensSzerverImport(fa, (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), 'utf8') : null)));
+  hibak.push(...routingErrors(b, m));
+  hibak.push(...tenantDepsProblems(tenantPkg, jsonOf('package.json') ?? {}));
   const dp = join(ROOT, DOKSI);
   if (!existsSync(dp) || readFileSync(dp, 'utf8') !== lap) hibak.push(`ERROR BV6 ${DOKSI}: ${existsSync(dp) ? 'stale' : 'missing'} — regenerate: ${DOKSI_PARANCS}`);
   const { surface: rogzitett, fromV1 } = feluletRogzitett(ROOT);

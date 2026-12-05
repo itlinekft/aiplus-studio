@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { EXIT } from '../studio-admin/exit.mjs';
-import { cleanState, defaultDeps, main, parseArgs, signerLine, STATE_VERSION, UPDATE_FILE } from './update.mjs';
+import { checkGates, cleanState, defaultDeps, failureReport, main, parseArgs, signerLine, STATE_VERSION, UPDATE_FILE } from './update.mjs';
 
 const ID = ['-c', 'user.name=Pelda Kiado', '-c', 'user.email=kiado@pelda.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'init.defaultBranch=main'];
 const git = (cwd, ...args) => execFileSync('git', [...ID, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -618,4 +618,53 @@ test('mutation: the same merge without the strategy options goes through silentl
   // git's default strategy detects the rename and merges with no conflict: the walk never stops for the person
   assert.equal(m.key, 'setup.updateMerged', m.text);
   assert.equal(existsSync(join(f.person, 'src/tenant/Landing.tsx')), false);
+});
+
+// `tenant-extension-gaps` U2, U3: every gate of the check chain runs, and each red gate is named with its own lines.
+test('checkGates splits a chain of plain npm run steps; anything else runs the whole check', () => {
+  assert.deepEqual(checkGates('{"scripts":{"check":"npm run check:a && npm run check:b"}}'), ['check:a', 'check:b']);
+  assert.equal(checkGates('{"scripts":{"check":"npm run check:a && node x.mjs"}}'), null);
+  assert.equal(checkGates('{"scripts":{}}'), null);
+  assert.equal(checkGates('{"name":"x"}'), null);
+  assert.equal(checkGates('not json'), null);
+});
+
+test('failureReport: one heading per red gate with its failure lines; a lone gate without them shows its tail', () => {
+  const r = failureReport([
+    { command: 'npm run check:authz', code: 1, lines: ['ok 1 - a', 'not ok 2 - NM-EN', 'ok 3 - b', '[check:authz] ERROR a selftest failed'] },
+    { command: 'npm run check:lap-szerkezet', code: 1, lines: ['[check:lap-szerkezet] ERROR H4 — the props key "x"', 'done'] },
+  ]);
+  assert.equal(r[0], '── npm run check:authz (exit 1)');
+  assert.ok(r.includes('not ok 2 - NM-EN') && r.includes('[check:authz] ERROR a selftest failed'));
+  assert.ok(r.includes('── npm run check:lap-szerkezet (exit 1)'));
+  assert.ok(r.includes('[check:lap-szerkezet] ERROR H4 — the props key "x"'));
+  const many = Array.from({ length: 40 }, (_, i) => `not ok ${i}`);
+  const capped = failureReport([{ command: 'a', code: 1, lines: many }, { command: 'b', code: 2, lines: [] }]);
+  assert.ok(capped.includes('… 15 more failure line(s)'));
+  const lone = Array.from({ length: 80 }, (_, i) => `out ${i + 1}`);
+  assert.deepEqual(failureReport([{ command: 'npm run check', code: 1, lines: lone }]), lone.slice(-60));
+});
+
+test('after: a red gate does not hide the gates after it, and every red gate is named', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  personCommit(f.person, { 'package.json': '{"name":"pelda","version":"1.0.0","scripts":{"check":"npm run check:a && npm run check:b && npm run check:c"}}\n' }, 'own check chain');
+  const deps = depsFor(f.person, {
+    npm: {
+      'run -s check:a': { code: 1, stdout: 'not ok 1 - NM-EN\n', stderr: '' },
+      'run -s check:c': { code: 1, stdout: '[check:c] ERROR H4 — the props key "tierNote"\n', stderr: '' },
+    },
+  });
+  const r = await run(deps, 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updateChecksFailed']);
+  assert.ok(['run -s check:a', 'run -s check:b', 'run -s check:c', 'exec -- tsc --noEmit -p .'].every((c) => deps.npmCalls.includes(c)), deps.npmCalls.join(' | '));
+  assert.ok(!deps.npmCalls.includes('run -s check'), 'the chain is not run as one command');
+  assert.match(r.text, /A check failed: npm run check:a, npm run check:c/);
+  assert.match(r.text, /── npm run check:a \(exit 1\)/);
+  assert.match(r.text, /not ok 1 - NM-EN/);
+  assert.match(r.text, /ERROR H4 — the props key "tierNote"/);
+  assert.equal(stateOf(f.person).checkedHead, undefined);
+  const green = await run(depsFor(f.person), 'after');
+  assert.equal(green.key, 'setup.updateChecksOk');
 });

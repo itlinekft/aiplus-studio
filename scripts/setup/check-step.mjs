@@ -4,12 +4,14 @@
  *
  *     node scripts/setup/check-step.mjs <step> [--check] [--lang hu|en] [answers as flags]
  *     node scripts/setup/check-step.mjs resume
+ *     node scripts/setup/check-step.mjs app [--open claude|system] [--replace read|write|both]
  *     node scripts/setup/check-step.mjs renew-token --target production|preview
  *     node scripts/setup/check-step.mjs rotate --secret session|oauth|webhook
  *     node scripts/setup/check-step.mjs --help
  *
  * A step runs its scripted part, then its check; `--check` runs the check only. The check of a step the person does
- * (`signin`, `tokens`, `connect`, `golive`) is the whole step. `resume` runs the check of every passed step again and
+ * (`signin`, `connect`, `golive`) is the whole step; `app` makes the person's own content Apps and waits for their two
+ * confirmations on GitHub (selfhost-github-app-setup), printing each line at once so the skill can open each page. `resume` runs the check of every passed step again and
  * names the step to go on with (design D2: the state is a hint, not proof).
  *
  * - The scripts never prompt: the skill asks the person in the conversation and passes each answer as a flag
@@ -37,10 +39,11 @@ import { tokenShapedArg } from '../studio-admin/store-env.mjs';
 import { ownLineSet, szerzodes } from '../check-env.mjs';
 import { check as selfhostCheck } from '../selfhost-check.mjs';
 import * as vercelModule from './vercel.mjs';
-import { childEnv, coreScript, npmCommand, readVercelPin, run, runWithStdin, stageVercelLock, toolCommand, vercelCommand, vercelInstallCommand } from './spawn.mjs';
+import { childEnv, coreScript, npmCommand, openUrl, readVercelPin, run, runWithStdin, stageVercelLock, toolCommand, vercelCommand, vercelInstallCommand } from './spawn.mjs';
 import { STEPS, STATE_DIR, STATE_FILE, markPassed, readState, resume, stripUserinfo, withLock, writeState } from './state.mjs';
 import { denyRules, mergeDenyRules } from './deny-merge.mjs';
 import { GithubError, authStatus, defaultBranch, findHook, ghCall, ghJson, ghToken, hookUrl, pingProbe, readStoreFile, storeHasForm, upsertHook } from './github.mjs';
+import { AppStepError, ROLES, TOKEN_PAGE, appSettingsUrl, appsListUrl, makeApp } from './github-app.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 
@@ -159,6 +162,7 @@ const VALUE_FLAGS = Object.freeze([
   '--business', '--paid', '--plan', '--downloads', '--region', '--protection-off', '--project', '--team', '--site-repo', '--content-repo',
   '--display-name', '--legal-name', '--contact-email', '--phone', '--tax-number', '--admin-email', '--admin-name', '--domain', '--site-host',
   '--ai-language', '--locales', '--site-id', '--nevelo', '--nev-rol', '--nev-on', '--project-name', '--token-expiry', '--target', '--secret', '--lang',
+  '--open', '--replace',
 ]);
 const CLOSED = Object.freeze({
   '--business': ['yes', 'no'],
@@ -171,6 +175,10 @@ const CLOSED = Object.freeze({
   '--target': ['production', 'preview'],
   '--secret': Object.keys(ROTATABLE),
   '--lang': ['hu', 'en'],
+  // selfhost-github-app-setup D2: one opener, never both (the start page answers once)
+  '--open': ['claude', 'system'],
+  // merge review: a role whose rows exist is made again only when named (a deleted, uninstalled or swapped App)
+  '--replace': ['read', 'write', 'both'],
 });
 /** The person's answers, each with its own key when missing. */
 const ANSWER_KEYS = Object.freeze({
@@ -310,6 +318,11 @@ export function defaultDeps(root = ROOT) {
     writeState: (s) => writeState(root, s),
     withLock: (fn) => withLock(root, fn),
     pollMs: 5000,
+    /** selfhost-github-app-setup: GitHub's API with the standard fetch (the App module reads `status` and `text()`). */
+    githubFetch: (url, init) => fetch(url, { redirect: 'error', ...init }),
+    /** Opens a page in the person's browser (`--open system`). */
+    open: (url) => openUrl(url),
+    makeApp,
   };
 }
 
@@ -399,9 +412,17 @@ async function hostOf(ctx, target) {
   return target === 'production' ? productionHost : devAlias;
 }
 
-/** The probe's finding for a target (design D3): the swapped rows named, an unusable token named. */
-export function probeFinding(target, answer) {
+/**
+ * The probe's finding for a target (design D3): the swapped rows named, an unusable token named. `kind` is the site's
+ * credential (`credentialFindings`): on an App site an unusable credential is the App's, and its way out is
+ * `app --replace <role>`, never a new token.
+ */
+export function probeFinding(target, answer, kind = 'pat') {
   if (answer.probe === 'pass') return null;
+  const role = target === 'production' ? 'read' : 'write';
+  // selfhost-github-app-setup D7: the App on this target is the other role's
+  if (answer.code === 'app_permission') return { key: 'setup.appWrongPermission', vars: { target, role } };
+  if (kind === 'apps' && (answer.code === 'token_invalid' || answer.code === 'no_read')) return { key: 'setup.appUnusable', vars: { target, code: answer.code, role } };
   if (target === 'production' && answer.code === 'stale_head') return { key: 'setup.writeTokenOnProduction', vars: { target } };
   if (target === 'preview' && answer.code === 'permission') return { key: 'setup.readTokenOnPreview', vars: { target } };
   if (answer.code === 'token_invalid' || answer.code === 'no_read') return { key: 'setup.tokenUnusable', vars: { target, code: answer.code } };
@@ -414,7 +435,9 @@ async function probeTarget(ctx, target) {
   const hook = await findHook(ctx.deps.gh, contentRepo, hookUrl(await hostOf(ctx, target)));
   if (!hook) return { key: 'setup.hookMissing', vars: { target } };
   const answer = await pingProbe(ctx.deps.gh, contentRepo, hook.id, { sleep: ctx.deps.sleep, pollMs: ctx.deps.pollMs ?? 2000 });
-  return probeFinding(target, answer);
+  if (answer.probe === 'pass') return null;
+  ctx.credentialKind ??= credentialFindings(await ctx.deps.vercel.readRows(client(ctx)), ctx.deps.vercel).kind;
+  return probeFinding(target, answer, ctx.credentialKind);
 }
 
 /** The webhook secret, row → redeploy → hooks (design D2): no delivery is signed with a secret the site lacks. */
@@ -795,19 +818,219 @@ const site = {
   },
 };
 
-const tokens = {
-  async check(ctx) {
-    const r = await ctx.deps.vercel.checkSecretRows(client(ctx), { set: ownSet(ctx), only: ['STUDIO_CONTENT_GITHUB_TOKEN'] });
-    if (!r.ok && !r.findings) return fail([{ key: r.key }]);
-    if (!r.ok) return fail(r.findings.map((x) => ({ key: x.key, vars: { name: x.name, target: x.target } })));
-    const given = ctx.flags['--token-expiry'];
-    if (given !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(given)) throw new StepError('setup.flagInvalid', EXIT.USAGE, { flag: '--token-expiry', values: 'YYYY-MM-DD' });
-    // the expiry is recorded once (or given again); a re-run of the check never moves it
-    if (given !== undefined || !ctx.state.tokenExpiry) {
-      const expiry = given ?? new Date(ctx.deps.now().getTime() + TOKEN_LIFETIME_DAYS * 86_400_000).toISOString().slice(0, 10);
-      ctx.state = { ...ctx.state, tokenExpiry: expiry };
+// ── the `app` step (selfhost-github-app-setup) ──────────────────────────────────────────────────────────────────
+
+const ROLE_ORDER = Object.freeze(['read', 'write']);
+const branchOf = (target) => (target === 'preview' ? 'dev' : null);
+
+/** The credential rows on one target, by name (no value): the App pair, the marker, the PAT. */
+function credentialRows(rows, target, V) {
+  const on = (name) => rows.filter((r) => r.key === name && r.targets.length === 1 && r.targets[0] === target && r.gitBranch === branchOf(target));
+  return { id: on(V.APP_ID), key: on(V.APP_KEY), marker: on(V.OWN_LINE), pat: on(V.PAT) };
+}
+
+/**
+ * D6's explicit presence. A site is one kind: the App pair with its key Sensitive and the marker on both targets, and
+ * no PAT (`apps`); or an older site's PAT on both targets, Sensitive, with no App row (`pat`). A PAT and an App row at
+ * once is a move half done (`mixed`): the deployment would fail to resolve. Findings name the row and the target.
+ */
+export function credentialFindings(rows, V) {
+  const f = [];
+  const by = Object.fromEntries(['production', 'preview'].map((t) => [t, credentialRows(rows, t, V)]));
+  for (const [target, c] of Object.entries(by)) {
+    for (const [name, list] of [[V.APP_ID, c.id], [V.APP_KEY, c.key], [V.OWN_LINE, c.marker], [V.PAT, c.pat]]) {
+      if (list.length > 1) f.push({ key: 'setup.envRowDuplicated', vars: { name, target } });
     }
-    return pass('setup.tokensOk');
+  }
+  // merge review: a PAT row on any branch counts (one row on both targets, or on every Preview branch, is still a second
+  // credential branch the deployment would refuse); round 2: only rows a Production or Preview deployment reads
+  const patRows = rows.filter((r) => r.key === V.PAT && r.targets.some((t) => t === 'production' || t === 'preview'));
+  const anyPat = patRows.length > 0;
+  const anyApp = Object.values(by).some((c) => c.id.length > 0 || c.key.length > 0);
+  if (anyPat && anyApp) {
+    const targets = new Set(patRows.flatMap((r) => r.targets.filter((t) => t === 'production' || t === 'preview')));
+    for (const target of targets.size > 0 ? targets : ['production']) f.push({ key: 'setup.appMoveUnfinished', vars: { target } });
+    return { findings: f, kind: 'mixed' };
+  }
+  if (anyPat) {
+    for (const [target, c] of Object.entries(by)) {
+      if (c.pat.length === 0) f.push({ key: 'setup.secretRowMissing', vars: { name: V.PAT, target } });
+      else if (c.pat[0].type !== 'sensitive') f.push({ key: 'setup.secretNotSensitive', vars: { name: V.PAT, target } });
+    }
+    return { findings: f, kind: 'pat' };
+  }
+  for (const [target, c] of Object.entries(by)) {
+    if (c.id.length === 0) f.push({ key: 'setup.appRowsMissing', vars: { name: V.APP_ID, target } });
+    if (c.key.length === 0) f.push({ key: 'setup.appRowsMissing', vars: { name: V.APP_KEY, target } });
+    else if (c.key[0].type !== 'sensitive') f.push({ key: 'setup.secretNotSensitive', vars: { name: V.APP_KEY, target } });
+    if (c.marker.length === 0) f.push({ key: 'setup.appRowsMissing', vars: { name: V.OWN_LINE, target } });
+  }
+  return { findings: f, kind: 'apps' };
+}
+
+/** The content repo's owner, from GitHub (D1): `{login, id, type}`, recorded in the state. */
+async function appOwner(ctx, contentRepo) {
+  const r = await ghJson(ctx.deps.gh, `repos/${contentRepo}`);
+  const o = r?.owner;
+  // `ghJson` keeps every `id` as its source digits (a string), so the owner id is read back from them
+  const id = typeof o?.id === 'string' && /^\d{1,15}$/.test(o.id) ? Number(o.id) : o?.id;
+  if (!o || typeof o.login !== 'string' || !Number.isSafeInteger(id) || id <= 0 || (o.type !== 'User' && o.type !== 'Organization')) throw new StepError('setup.ghOutputUnreadable');
+  return { login: o.login, id, type: o.type };
+}
+
+/** Records `githubApp` in the state and writes it at once (D6: each App recorded right after its conversion). */
+function recordApp(ctx, change) {
+  const prev = ctx.state.ids?.githubApp ?? {};
+  ctx.state = { ...ctx.state, ids: { ...ctx.state.ids, githubApp: change(prev) } };
+  ctx.deps.writeState(ctx.state);
+}
+
+/** The proven Apps' rows (D4): id plain, key Sensitive, the marker plain; on stdin, through `{allow: APP_ROWS}`. */
+async function writeAppRows(ctx, proven) {
+  const V = ctx.deps.vercel;
+  const rows = proven.flatMap(({ target, made }) => {
+    const at = { target, gitBranch: branchOf(target) };
+    return [
+      { name: V.APP_ID, ...at, sensitive: false, value: String(made.id) },
+      { name: V.APP_KEY, ...at, sensitive: true, value: made.pem },
+      { name: V.OWN_LINE, ...at, sensitive: false, value: 'true' },
+    ];
+  });
+  unwrapFailure(await V.upsertRows(client(ctx), rows, { allow: V.APP_ROWS }));
+  for (const p of proven) p.made.pem = null;
+}
+
+const app = {
+  validate(ctx) {
+    ids(ctx, 'contentRepo', 'siteId', 'vercelProject', 'productionHost', 'devAlias');
+  },
+  /**
+   * D4's order per App: convert → record → install → scope → probe → rows. On an older site (PAT rows) no row is
+   * written until both Apps are proven; then the App rows, the PAT rows removed, both branches redeployed, and the
+   * token page printed for the revoke.
+   */
+  async action(ctx) {
+    const d = ctx.deps;
+    const V = d.vercel;
+    const c = client(ctx);
+    await verifyHosts(ctx);
+    const { contentRepo, siteId, productionHost } = ids(ctx, 'contentRepo', 'siteId', 'productionHost');
+    const branch = await contentBranch(ctx);
+    const owner = await appOwner(ctx, contentRepo);
+    recordApp(ctx, (g) => ({ ...g, owner: owner.login, ownerType: owner.type, ownerId: owner.id }));
+    const opener = ctx.flags['--open'] === 'system'
+      ? async (url) => {
+          const r = await d.open(url);
+          if (!r?.ok) ctx.say(r?.key ?? 'setup.openerFailed');
+        }
+      : null;
+    const before = await V.readRows(c);
+    const older = before.some((r) => r.key === V.PAT);
+    const replace = ctx.flags['--replace'];
+    const asked = replace === 'both' ? ROLE_ORDER : replace ? [replace] : [];
+    // round 2: a replace is recorded before anything is made, and stays until both branches are rebuilt. A run that
+    // stops on the way (a failed App, a failed row write, a failed rebuild) leaves it, and the next run finishes it
+    const setReplace = (change) => {
+      const prev = ctx.state.appReplace ?? { roles: [], orphans: [] };
+      ctx.state = { ...ctx.state, appReplace: change(prev) };
+      d.writeState(ctx.state);
+    };
+    if (asked.length > 0) setReplace((p) => ({ ...p, roles: ROLE_ORDER.filter((r) => p.roles.includes(r) || asked.includes(r)) }));
+    const replacing = new Set(ctx.state.appReplace?.roles ?? []);
+    const pending = [];
+    for (const role of ROLE_ORDER) {
+      const target = ROLES[role].target;
+      const on = credentialRows(before, target, V);
+      const present = on.id.length > 0 && on.key.length > 0 && on.marker.length > 0;
+      if (present && !replacing.has(role)) continue;
+      const recorded = ctx.state.ids.githubApp?.[role];
+      const oldUrl = recorded ? appSettingsUrl({ ownerType: owner.type, ownerLogin: owner.login, slug: recorded.slug }) : null;
+      // an App being replaced is still the site's until the new one is live: it is named for deletion after the rebuild
+      if (!replacing.has(role) && oldUrl) ctx.say('setup.appOrphaned', { url: oldUrl });
+      const made = await d.makeApp({
+        role,
+        siteId,
+        homeUrl: `https://${productionHost}`,
+        owner,
+        repo: contentRepo,
+        branch,
+        fetchFn: d.githubFetch,
+        say: ctx.say,
+        open: opener,
+        text: (key) => ctx.text(key),
+        lang: ctx.lang,
+        now: () => d.now().getTime(),
+        sleep: d.sleep,
+        pollMs: d.pollMs,
+        listen: d.listen,
+        onCreated: ({ id, slug }) => {
+          // round 2: the App this one replaces (the site's, or an earlier run's that never went live) is kept by name
+          // before the record is overwritten; with no record, the owner's Apps page is named instead
+          if (replacing.has(role)) {
+            const prev = ctx.state.ids.githubApp?.[role]?.slug ?? null;
+            setReplace((p) => (prev === null ? { ...p, unnamed: true } : p.orphans.includes(prev) ? p : { ...p, orphans: [...p.orphans, prev] }));
+          }
+          recordApp(ctx, (g) => ({ ...g, [role]: { id, slug } }));
+        },
+        onInstalled: (installation) => recordApp(ctx, (g) => ({ ...g, [role]: { ...g[role], installation } })),
+      });
+      const proven = { role, target, made };
+      if (older) pending.push(proven);
+      else {
+        await writeAppRows(ctx, [proven]);
+        if (replacing.has(role)) setReplace((p) => ({ ...p, roles: p.roles.filter((r) => r !== role) }));
+      }
+    }
+    if (pending.length > 0) {
+      await writeAppRows(ctx, pending);
+      if (ctx.state.appReplace) setReplace((p) => ({ ...p, roles: p.roles.filter((r) => !pending.some((x) => x.role === r)) }));
+    }
+    if (older) {
+      // both Apps' rows are now present (written here, or by an earlier run that stopped before the PAT rows went)
+      const now = await V.readRows(c);
+      if (ROLE_ORDER.every((role) => {
+        const on = credentialRows(now, ROLES[role].target, V);
+        return on.id.length > 0 && on.key.length > 0 && on.marker.length > 0;
+      })) {
+        // merge review: recorded before the rows go, so a re-run after a failed redeploy still finishes the move
+        ctx.state = { ...ctx.state, appMove: 'pending' };
+        d.writeState(ctx.state);
+        unwrapFailure(await V.removeRows(c, [V.PAT]));
+        const { tokenExpiry, ...rest } = ctx.state;
+        ctx.state = rest;
+        d.writeState(ctx.state);
+      }
+    }
+    const moving = ctx.state.appMove === 'pending';
+    const replacement = ctx.state.appReplace ?? null;
+    if (moving || replacement) {
+      // a deployment keeps the rows it was built with: both branches are rebuilt on the new ones
+      const { siteRepo, devAlias } = ids(ctx, 'siteRepo', 'devAlias');
+      unwrapFailure(await V.redeployAndPrune(c, { repo: siteRepo, devAlias }));
+    }
+    if (replacement) {
+      for (const slug of replacement.orphans) ctx.say('setup.appReplaced', { url: appSettingsUrl({ ownerType: owner.type, ownerLogin: owner.login, slug }) });
+      if (replacement.unnamed) ctx.say('setup.appReplacedUnknown', { url: appsListUrl({ ownerType: owner.type, ownerLogin: owner.login }) });
+      const { appReplace, ...rest } = ctx.state;
+      ctx.state = rest;
+      d.writeState(ctx.state);
+    }
+    if (moving) {
+      // principle 3: a removed row does not end a live token
+      ctx.say('setup.appRevokeTokens', { url: TOKEN_PAGE });
+      // round 2: the expiry warning belongs to the tokens; it goes with the move even when an earlier run removed the rows
+      const { appMove, tokenExpiry, ...rest } = ctx.state;
+      ctx.state = rest;
+      d.writeState(ctx.state);
+    }
+  },
+  async check(ctx) {
+    const V = ctx.deps.vercel;
+    const r = credentialFindings(await V.readRows(client(ctx)), V);
+    if (r.findings.length > 0) return fail(r.findings);
+    if (ctx.state.appMove === 'pending') return fail([{ key: 'setup.appMoveNotRedeployed' }]);
+    if (ctx.state.appReplace) return fail([{ key: 'setup.appReplaceUnfinished' }]);
+    return pass(r.kind === 'pat' ? 'setup.appOkTokens' : 'setup.appOk');
   },
 };
 
@@ -946,13 +1169,15 @@ export const FORM_MAIL_ENV = Object.freeze(['STUDIO_URLAP_RESEND_KEY', 'STUDIO_U
 async function formMailNote(ctx) {
   const rows = await ctx.deps.vercel.readRows(client(ctx));
   const names = FORM_MAIL_ENV.filter((n) => !rows.some((r) => r.key === n && r.targets.includes('production')));
-  if (names.length === 0) return null;
-  if (!(await storeHasForm(ctx.deps.gh, ids(ctx, 'contentRepo').contentRepo, { branch: await contentBranch(ctx) }))) return null;
-  return { key: 'setup.formMailMissing', vars: { names: names.join(', ') } };
+  if (names.length === 0) return [];
+  if (!(await storeHasForm(ctx.deps.gh, ids(ctx, 'contentRepo').contentRepo, { branch: await contentBranch(ctx) }))) return [];
+  // selfhost-github-app-setup D9: the exact page the person adds the rows on
+  const url = await ctx.deps.vercel.envPageUrl(client(ctx), ids(ctx, 'vercelProject').vercelProject);
+  return [{ key: 'setup.formMailMissing', vars: { names: names.join(', ') } }, ...(url ? [{ key: 'setup.formMailPage', vars: { url } }] : [])];
 }
 
 const golive = {
-  notes: async (ctx) => [await formMailNote(ctx)].filter(Boolean),
+  notes: async (ctx) => formMailNote(ctx),
   async check(ctx) {
     const doc = await readStoreFile(ctx.deps.gh, ids(ctx, 'contentRepo').contentRepo, 'site', { branch: await contentBranch(ctx) });
     if (doc?.allapot !== 'elo') return fail([{ key: 'setup.notLive' }]);
@@ -966,7 +1191,7 @@ const golive = {
 };
 
 /** The walk's steps, in design D2's order. */
-export const STEP_TABLE = Object.freeze({ prereq, signin, repos, author, vercel, site, tokens, seed, env, admin, connect, golive });
+export const STEP_TABLE = Object.freeze({ prereq, signin, repos, author, vercel, site, app, seed, env, admin, connect, golive });
 
 // ── the renew and rotate paths (design D2) ──────────────────────────────────────────────────────────────────────
 
@@ -976,6 +1201,9 @@ async function renewToken(ctx) {
   const V = ctx.deps.vercel;
   const c = client(ctx);
   await verifyHosts(ctx);
+  // selfhost-github-app-setup D6: an App site has no token to renew (an App key does not expire)
+  const rows = await V.readRows(c);
+  if (!rows.some((r) => r.key === V.PAT) && rows.some((r) => r.key === V.APP_ID)) return pass('setup.renewNotNeeded');
   const { siteRepo, devAlias } = ids(ctx, 'siteRepo', 'devAlias');
   const dep = unwrapFailure(await V.deployBranch(c, { repo: siteRepo, ref: target === 'production' ? 'main' : 'dev' }));
   if (target === 'preview') unwrapFailure(await V.pruneDevDeployments(c, { keep: dep.uid, devAlias }));
@@ -1047,6 +1275,7 @@ export function expiryWarning(state, now) {
 const toFinding = (e) => {
   if (e instanceof StepError) return { key: e.key, exit: e.exit, vars: e.vars };
   if (e instanceof GithubError) return { key: e.key, exit: e.exit, vars: e.code ? { code: e.code } : {} };
+  if (e instanceof AppStepError) return { key: e.key, exit: e.exit, vars: e.vars ?? {} };
   if (e?.key && typeof e.key === 'string' && e.key.startsWith('setup.')) return { key: e.key, exit: Number.isInteger(e.exit) ? e.exit : EXIT.FAILED, vars: {} };
   return { key: 'setup.stepFailed', exit: EXIT.FAILED, vars: {} };
 };
@@ -1055,23 +1284,27 @@ const ALLOWED_EXITS = new Set(Object.values(EXIT));
 
 /**
  * Runs one command. Returns `{code, lines}`: the person-facing lines (catalogue text) and, last, the result line.
- * `deps` are the transports (`defaultDeps(root)` in use).
+ * `deps` are the transports (`defaultDeps(root)` in use). `onLine` gets each line as it is made (selfhost-github-app-setup
+ * D2a: the `app` step prints a page address while it waits); the result line stays last.
  */
-export async function main(argv, deps = defaultDeps()) {
+export async function main(argv, deps = defaultDeps(), { onLine } = {}) {
   const lines = [];
   let lang = 'hu';
-  const say = (key, vars = {}) => {
-    let text;
-    try {
-      text = msg(key.replace(/^setup\./, ''), vars, lang, 'setup');
-    } catch {
-      text = key;
-    }
+  const emit = (text) => {
     lines.push(text);
+    onLine?.(text);
   };
+  const text = (key, vars = {}) => {
+    try {
+      return msg(key.replace(/^setup\./, ''), vars, lang, 'setup');
+    } catch {
+      return key;
+    }
+  };
+  const say = (key, vars = {}) => emit(text(key, vars));
   const finish = (step, exit, key) => {
     const code = ALLOWED_EXITS.has(exit) ? exit : EXIT.FAILED;
-    lines.push(resultLine(step, code, key));
+    emit(resultLine(step, code, key));
     return { code, lines };
   };
   // selfhost-install-path D4: the language is read before the parse, so the usage and every parse refusal follow it
@@ -1099,7 +1332,7 @@ export async function main(argv, deps = defaultDeps()) {
     say(f.key, f.vars);
     return finish(command, f.exit, f.key);
   }
-  const ctx = { deps, flags: parsed.flags, say, state: null };
+  const ctx = { deps, flags: parsed.flags, say, text: (key) => text(key), lang, state: null };
   const work = async () => {
     ctx.state = deps.readState();
     const warn = expiryWarning(ctx.state, deps.now());
@@ -1163,11 +1396,15 @@ export async function main(argv, deps = defaultDeps()) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const step = COMMANDS.includes(process.argv[2]) ? process.argv[2] : 'setup';
-  process.on('SIGINT', () => {
-    console.log(resultLine(step, EXIT.INTERRUPTED, 'setup.interrupted'));
-    process.exit(EXIT.INTERRUPTED);
-  });
-  const r = await main(process.argv.slice(2));
-  for (const l of r.lines) console.log(l);
+  // SIGTERM too: stopping a background run sends it (selfhost-github-app-setup, round 5); the state was written at
+  // each conversion and installation, so a stop between them still names the App
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.on(sig, () => {
+      console.log(resultLine(step, EXIT.INTERRUPTED, 'setup.interrupted'));
+      process.exit(EXIT.INTERRUPTED);
+    });
+  }
+  // every line printed as it is made (D2a), so a step that waits shows its page address at once
+  const r = await main(process.argv.slice(2), defaultDeps(), { onLine: (l) => console.log(l) });
   process.exit(r.code);
 }

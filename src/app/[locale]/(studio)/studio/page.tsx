@@ -6,6 +6,7 @@ import { currentSubject } from '@/lib/studio/server';
 import { aiSurfaceLanguage } from '@/lib/studio/ai-surface-language';
 import { capabilitiesOf } from '@/lib/studio/authz';
 import { contentStore } from '@/lib/content-store/server';
+import { contentTokenCardKey } from '@/lib/studio/sajat-vonal';
 import { kartyaLista } from '@/lib/studio/sarokkartya-beallitas';
 import { documentKey, readArchivedPagePaths, readDocument, resolvePage } from '@/lib/blocks/read';
 import { LANDING_PATH, archiveDocumentKey, publicPathOf } from '@/lib/blocks/document-key';
@@ -544,7 +545,10 @@ export default async function StudioHome({
             if (adat === null) {
               return (
                 <section className="studio-kartya" role="alert" data-studio-tartalom-token-lejart="">
-                  <p className="text-sm text-neutral-50">{resolveCopy('tartalomToken.lejart', {}, uiLang)}</p>
+                  <p className="text-sm text-neutral-50">
+                    {/* selfhost-github-app-setup D7: an own-line App site runs the `app` step again, a PAT site renews */}
+                    {resolveCopy(contentTokenCardKey(), {}, uiLang)}
+                  </p>
                 </section>
               );
             }

@@ -105,7 +105,8 @@ export function contentStoreSource(): ResolvedBackend {
         ...(auth.kind === 'pat'
           ? { token: auth.token }
           : auth.kind === 'app'
-            ? { app: { appId: auth.appId, privateKey: auth.privateKey, repo } }
+            ? // selfhost-github-app-setup D7: the same switch as the token service's — the public site asks a read token
+              { app: { appId: auth.appId, privateKey: auth.privateKey, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } }
             : // content-token-service D2: a Studio ír, a nyilvános oldal olvas — ugyanaz a kapcsoló, mint a cache-é
               { tokenService: { url: auth.url, secret: auth.secret, repo, scope: env.STUDIO_ENABLED?.trim() === 'true' ? 'write' : 'read' } }),
       }),

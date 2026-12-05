@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
 import { test } from 'node:test';
 
-import { PROBE_CODES, FIXED_HEAD_OID, tokenProbePing } from './token-probe.ts';
+import { PROBE_CODES, FIXED_HEAD_OID, tokenProbePing, type AppContentsReader } from './token-probe.ts';
 import { createGitHubTransport } from './transport-github.ts';
 
 // SELFTEST — studio-self-host-setup 3.3 (design D3): the token probe on a verified ping, with an injected transport.
@@ -60,7 +61,7 @@ const ownEnv = (studio: boolean): Record<string, string> => ({
 });
 
 /** Runs the ping branch with the logs captured; returns the response, its body and every log line. */
-async function ping(o: { answers: Answer[]; studio: boolean; verified?: boolean; event?: string | null; env?: Record<string, string> }) {
+async function ping(o: { answers: Answer[]; studio: boolean; verified?: boolean; event?: string | null; env?: Record<string, string>; appContents?: AppContentsReader }) {
   const { t, calls } = transport(o.answers);
   const logs: string[] = [];
   const saved = { info: console.info, warn: console.warn, error: console.error, log: console.log };
@@ -71,6 +72,7 @@ async function ping(o: { answers: Answer[]; studio: boolean; verified?: boolean;
       event: o.event === undefined ? 'ping' : o.event,
       env: o.env ?? ownEnv(o.studio),
       transport: t,
+      ...(o.appContents ? { appContents: o.appContents } : {}),
     });
     const text = res ? await res.text() : null;
     return { res, text, body: text ? (JSON.parse(text) as Record<string, unknown>) : null, calls, logs };
@@ -179,5 +181,111 @@ test('line B (the hosted line, App or token service) keeps its ping answer: no p
     const r = await ping({ answers: CASES.write, studio: true, env });
     assert.equal(r.res, null);
     assert.equal(r.calls.length, 0);
+  }
+});
+
+// selfhost-github-app-setup D7: the person's own Apps, marked with STUDIO_OWN_LINE. The App's own permission is read
+// first (`GET /app`, injected here), then the same two-step probe runs on the deployment's scoped token.
+
+const APP_KEY_VALUE = 'app-key-never-shown';
+const appEnv = (studio: boolean, marker = 'true'): Record<string, string> => ({
+  STUDIO_CONTENT_BACKEND: 'git',
+  STUDIO_CONTENT_REPO: REPO,
+  STUDIO_CONTENT_BRANCH: 'main',
+  STUDIO_CONTENT_GITHUB_APP_ID: '9001',
+  STUDIO_CONTENT_GITHUB_APP_KEY: APP_KEY_VALUE,
+  STUDIO_OWN_LINE: marker,
+  ...(studio ? { STUDIO_ENABLED: 'true' } : {}),
+});
+const reads = (answer: Awaited<ReturnType<AppContentsReader>> | Error) => {
+  let n = 0;
+  const reader: AppContentsReader = async () => {
+    n += 1;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { reader, count: () => n };
+};
+
+test('a marked App passes with its role on its deployment: write on the Studio, read on the public site', async () => {
+  const w = await ping({ answers: CASES.write, studio: true, env: appEnv(true), appContents: reads('write').reader });
+  assertClosed(w);
+  assert.deepEqual(w.body, { probe: 'pass', code: 'stale_head' });
+  const r = await ping({ answers: CASES.read, studio: false, env: appEnv(false), appContents: reads('read').reader });
+  assertClosed(r);
+  assert.deepEqual(r.body, { probe: 'pass', code: 'permission' });
+  assert.ok(!w.logs.concat(r.logs).some((l) => l.includes(APP_KEY_VALUE)));
+});
+
+test('each App on the other deployment fails with app_permission before any GitHub call', async () => {
+  for (const [studio, own] of [[false, 'write'], [true, 'read']] as const) {
+    const r = await ping({ answers: studio ? CASES.read : CASES.write, studio, env: appEnv(studio), appContents: reads(own).reader });
+    assertClosed(r);
+    assert.deepEqual(r.body, { probe: 'fail', code: 'app_permission' }, `${own} App, studio=${studio}`);
+    assert.equal(r.calls.length, 0, 'the scoped token is never asked for');
+  }
+});
+
+test('a refused App JWT is token_invalid; an unreadable or failed permission read is unexpected, never a pass', async () => {
+  const rejected = await ping({ answers: CASES.write, studio: true, env: appEnv(true), appContents: reads('rejected').reader });
+  assert.deepEqual(rejected.body, { probe: 'fail', code: 'token_invalid' });
+  for (const answer of [null, new Error(`boom ${APP_KEY_VALUE}`)]) {
+    const r = await ping({ answers: CASES.write, studio: true, env: appEnv(true), appContents: reads(answer).reader });
+    assertClosed(r);
+    assert.deepEqual(r.body, { probe: 'fail', code: 'unexpected' });
+    assert.equal(r.calls.length, 0);
+    assert.ok(!r.logs.some((l) => l.includes(APP_KEY_VALUE)));
+  }
+});
+
+test('an App without the marker, or with another value, is the hosted line: no probe, no permission read', async () => {
+  for (const marker of ['', 'false', 'yes']) {
+    const own = reads('write');
+    const r = await ping({ answers: CASES.write, studio: true, env: appEnv(true, marker), appContents: own.reader });
+    assert.equal(r.res, null, marker);
+    assert.equal(own.count(), 0);
+    assert.equal(r.calls.length, 0);
+  }
+});
+
+// merge review C1, M4: with no injected transport or reader, the probe's own App transport asks the deployment's scope,
+// and the default `GET /app` reader reads the App's own contents permission.
+async function withFetch<T>(handler: (url: string, init?: RequestInit) => Response, fn: () => Promise<T>): Promise<T> {
+  const g = globalThis as unknown as { fetch: typeof fetch };
+  const saved = g.fetch;
+  g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init)) as typeof fetch;
+  try {
+    return await fn();
+  } finally {
+    g.fetch = saved;
+  }
+}
+
+test('the probe\'s own App transport mints the deployment\'s scope; the default reader reads GET /app', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  for (const [studio, contents, expected] of [[false, 'read', 'permission'], [true, 'write', 'stale_head']] as const) {
+    const mints: unknown[] = [];
+    const answers = studio ? CASES.write : CASES.read;
+    let gql = 0;
+    const env = { ...appEnv(studio), STUDIO_CONTENT_GITHUB_APP_KEY: pem };
+    const res = await withFetch((url, init) => {
+      if (url.endsWith('/app')) return new Response(JSON.stringify({ permissions: { contents, metadata: 'read' } }), { status: 200 });
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 777 }), { status: 200 });
+      if (url.endsWith('/access_tokens')) {
+        mints.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ token: 'ghs_probe', expires_at: new Date(Date.now() + 3_600_000).toISOString() }), { status: 201 });
+      }
+      const a = answers[gql++];
+      return new Response(JSON.stringify(a.body), { status: a.status });
+    }, () => tokenProbePing({ verified: true, event: 'ping', env }));
+    assert.deepEqual(await res!.json(), { probe: 'pass', code: expected }, `studio=${studio}`);
+    assert.deepEqual(mints, [{ repositories: ['kavezo-tartalom'], permissions: { contents, metadata: 'read' } }]);
+  }
+  // the default reader: a refused JWT, a server error and an unreadable body
+  for (const [status, body, code] of [[401, '{}', 'token_invalid'], [404, '{}', 'token_invalid'], [500, '{}', 'unexpected'], [200, 'not json', 'unexpected'], [200, '{"permissions":{"contents":"admin"}}', 'unexpected']] as const) {
+    const env = { ...appEnv(true), STUDIO_CONTENT_GITHUB_APP_KEY: pem };
+    const res = await withFetch((url) => (url.endsWith('/app') ? new Response(body, { status }) : new Response('{}', { status: 599 })), () => tokenProbePing({ verified: true, event: 'ping', env }));
+    assert.deepEqual(await res!.json(), { probe: 'fail', code }, `${status} ${body}`);
   }
 });

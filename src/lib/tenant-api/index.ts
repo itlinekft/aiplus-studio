@@ -24,7 +24,7 @@
  */
 
 /** The surface's version (semver). MAJOR: a breaking change; MINOR: a new name; PATCH: a behaviour fix. */
-export const TENANT_API_VERSION = '2.1.0';
+export const TENANT_API_VERSION = '2.2.0';
 
 // ── the tenant contract (what the entry points `satisfies`) ─────────────────────────────────────────────
 export type {
@@ -47,6 +47,8 @@ export type {
   TenantGate,
   TenantHelper,
   TenantPage,
+  TenantRedirect,
+  TenantRewrite,
   TenantSkill,
   TenantTemplate,
 } from '../tenant-szerzodes.ts';

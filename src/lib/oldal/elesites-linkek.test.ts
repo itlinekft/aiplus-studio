@@ -49,12 +49,12 @@ const csendben = async <T>(f: () => Promise<T>) => {
   }
 };
 
-async function ellenoriz(fajlok: Record<string, string>, nyelvek: string[] = ['hu'], headerResolvesContact: boolean | null = true) {
+async function ellenoriz(fajlok: Record<string, string>, nyelvek: string[] = ['hu'], headerResolvesContact: boolean | null = true, kodLapok?: ReadonlyMap<string, object>) {
   const t = tar(fajlok);
   try {
     return await csendben(async () =>
       elesitesEllenorzes(
-        await elesitesBemenet(t.store, { renderelt: [], nyelvek, alapNyelv: 'hu', link: { sajatHostok: ['pelda.test'], ...(headerResolvesContact === null ? {} : { headerResolvesContact }) }, renderedFrame: [], ownLine: false, most: MOST }),
+        await elesitesBemenet(t.store, { renderelt: [], nyelvek, alapNyelv: 'hu', link: { sajatHostok: ['pelda.test'], ...(headerResolvesContact === null ? {} : { headerResolvesContact }), ...(kodLapok ? { kodLapok } : {}) }, renderedFrame: [], ownLine: false, most: MOST }),
       ),
     );
   } finally {
@@ -145,13 +145,17 @@ test('a published contact page is the header target and passes the check', async
 
 test('a tenant header that does not resolve its contact button is judged by its fixed /kapcsolat link (measured 2026-11-14)', async () => {
   const landing = { 'pages/landing.hu.json': lap('landing', [KAPCSOLAT]) };
+  // No code pages from the site map: a tenant site may have its own code page /kapcsolat, which this test must not see.
+  const nincsKodLap = new Map<string, object>();
   // The resolver alone would say /#kapcsolat and pass; the legacy header links /kapcsolat, a 404.
-  assert.deepEqual(halott(await ellenoriz(landing, ['hu'], true)), []);
-  assert.deepEqual(halott(await ellenoriz(landing, ['hu'], false)), ['fejléc gomb (hu) → /kapcsolat [nincs-ilyen-lap]']);
+  assert.deepEqual(halott(await ellenoriz(landing, ['hu'], true, nincsKodLap)), []);
+  assert.deepEqual(halott(await ellenoriz(landing, ['hu'], false, nincsKodLap)), ['fejléc gomb (hu) → /kapcsolat [nincs-ilyen-lap]']);
   // No marker at all counts as a legacy header (fail closed).
-  assert.equal(halott(await ellenoriz(landing, ['hu'], null)).some((h) => h.includes('/kapcsolat [nincs-ilyen-lap]')), true);
+  assert.equal(halott(await ellenoriz(landing, ['hu'], null, nincsKodLap)).some((h) => h.includes('/kapcsolat [nincs-ilyen-lap]')), true);
   // Once the contact page is published, the legacy header passes too.
-  assert.deepEqual(halott(await ellenoriz({ ...landing, 'pages/kapcsolat.hu.json': lap('kapcsolat', [KAPCSOLAT]) }, ['hu'], false)), []);
+  assert.deepEqual(halott(await ellenoriz({ ...landing, 'pages/kapcsolat.hu.json': lap('kapcsolat', [KAPCSOLAT]) }, ['hu'], false, nincsKodLap)), []);
+  // A code page /kapcsolat (a site map node) is a real target, so the legacy header passes on such a site.
+  assert.deepEqual(halott(await ellenoriz(landing, ['hu'], false, new Map([['/kapcsolat', {}]]))), []);
 });
 
 test('the header resolver: the contact page, else the landing section, else no button', () => {

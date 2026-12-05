@@ -283,6 +283,38 @@ test('REQ own line: a brand-kit save stores the draft, queues no go-live job, an
   });
 });
 
+// selfhost-github-app-setup 2.7: the person's own App, marked with STUDIO_OWN_LINE, is the own line too; the same App
+// without the marker is the hosted line's and keeps the operator path.
+const APP_ENV = {
+  STUDIO_CONTENT_BACKEND: 'git',
+  STUDIO_CONTENT_REPO: 'minta-ceg/minta-tartalom',
+  STUDIO_CONTENT_BRANCH: 'main',
+  STUDIO_CONTENT_GITHUB_APP_ID: '1',
+  STUDIO_CONTENT_GITHUB_APP_KEY: 'k',
+} as const;
+
+test('REQ own line: with a marked App a brand-kit save queues no go-live job; an unmarked App still queues it', async () => {
+  {
+    const { t, logo } = await logoval();
+    await envvel({ ...APP_ENV, STUDIO_OWN_LINE: 'true' }, async () => {
+      const v = await markaMentes(fugg(t.store), { bemenet: { ...TELJES, logo: { svg: logo } } });
+      assert.ok(v.ok && !v.ellenorzes);
+      assert.equal(t.json(MUNKA_KULCS), null, 'no go-live job on the own line');
+      const go = await markaElesitesKeres(fugg(t.store, alany('machine', 'admin')), {}, 'https://studio.pelda.hu');
+      assert.equal(go.ok, false);
+      assert.match(String(go.ok ? '' : go.nextStep), /nincs beállítva/);
+    });
+  }
+  {
+    const { t, logo } = await logoval();
+    await envvel({ ...APP_ENV, STUDIO_OWN_LINE: '' }, async () => {
+      const v = await markaMentes(fugg(t.store), { bemenet: { ...TELJES, logo: { svg: logo } } });
+      assert.ok(v.ok);
+      assert.equal(t.json(MUNKA_KULCS).allapot, 'varakozik', 'the hosted line queues the job');
+    });
+  }
+});
+
 test('REQ own line: the explicit flag wins over the env, and the operator line still queues the job', async () => {
   const { t, logo } = await logoval();
   await envvel(SAJAT_ENV, async () => {

@@ -17,7 +17,7 @@ each step before the next:
 | `author` | one empty commit by the person, so the first deployment is theirs |
 | `vercel` | the person signs in to Vercel and imports the code repository |
 | `site` | the company's name, contact and tax number render the tenant layer (`npm run tenant:init`, `npm run tenant:brand`) |
-| `tokens` | two fine-grained tokens on the content repository only: read for the site, read-write for the Studio |
+| `app` | the person's own two GitHub Apps, made from manifests and installed on the content repository only: a read App for the site, a write App for the Studio; the person clicks Create and Install on GitHub's pages, which Claude opens; no token is made by hand |
 | `seed` | the first content goes into the content repository |
 | `env` | the remaining settings, a redeploy of both branches, a health check |
 | `admin` | the person's own Studio account, set in their browser |
@@ -30,9 +30,11 @@ API and no browser to open.
 
 ## What stays the person's
 
-Every sign-in, token and approval. The walk writes no secret to disk and never prints one; a token pasted into the chat
-is not used, it is revoked and made again. The two content tokens are valid for a year: `check-step.mjs` warns 14 days
-before, and `check-step.mjs renew-token` replaces them.
+Every sign-in and approval, the GitHub Apps' four confirmations included. The walk writes no secret to disk and never
+prints one: each App's private key goes from GitHub's answer straight to Vercel as a Sensitive row. A token pasted into
+the chat is not used, it is revoked and made again. An App's key does not expire. A site set up earlier with two
+content tokens keeps them: they are valid for a year, `check-step.mjs` warns 14 days before, `check-step.mjs
+renew-token` replaces them, and the `app` step moves the site to Apps.
 
 ## Without the walk (developers)
 

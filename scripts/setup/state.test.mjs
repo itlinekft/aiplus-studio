@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { msg } from '../studio-admin/messages.mjs';
-import { STEPS, StateError, acquireLock, emptyState, markPassed, readState, resume, stripUserinfo, validateState, withLock, writeState } from './state.mjs';
+import { STEPS, StateError, acquireLock, emptyState, markPassed, migrateState, readState, resume, stripUserinfo, validateState, withLock, writeState } from './state.mjs';
 
 const STATE = fileURLToPath(new URL('./state.mjs', import.meta.url));
 const tmp = () => mkdtempSync(join(tmpdir(), 'setup-state-'));
@@ -28,6 +28,17 @@ test('a state of the closed shape round-trips, owner-only', () => {
   assert.deepEqual(readState(root), s);
   if (process.platform !== 'win32') assert.equal(statSync(join(root, '.studio-setup', 'state.json')).mode & 0o777, 0o600);
   assert.deepEqual(readState(tmp()), emptyState(), 'absent is empty');
+});
+
+test('appReplace (selfhost-github-app-setup round 2): roles, App names and the unnamed flag only', () => {
+  const ok = { ...emptyState(), appReplace: { roles: ['write'], orphans: ['pelda-site-read-6001'], unnamed: true } };
+  assert.deepEqual(validateState(ok), ok);
+  assert.deepEqual(validateState({ ...emptyState(), appReplace: { roles: [], orphans: [] } }).appReplace, { roles: [], orphans: [] });
+  assert.throws(() => validateState({ ...emptyState(), appReplace: { roles: ['admin'], orphans: [] } }), refused('setup.stateInvalid', 'state.appReplace.roles'));
+  assert.throws(() => validateState({ ...emptyState(), appReplace: { roles: ['read', 'read'], orphans: [] } }), refused('setup.stateInvalid', 'state.appReplace.roles'));
+  assert.throws(() => validateState({ ...emptyState(), appReplace: { roles: [], orphans: ['Not A Slug'] } }), refused('setup.stateInvalid', 'state.appReplace.orphans.0'));
+  assert.throws(() => validateState({ ...emptyState(), appReplace: { roles: [], orphans: [], unnamed: false } }), refused('setup.stateInvalid', 'state.appReplace.unnamed'));
+  assert.throws(() => validateState({ ...emptyState(), appReplace: { roles: [], orphans: [], key: 'x' } }), refused('setup.stateUnknownField', 'state.appReplace.key'));
 });
 
 test('an unknown field is refused, at every level, naming the field only', () => {
@@ -200,4 +211,37 @@ test('seed comes before env: the dev deployment env rebuilds renders the real pa
   // measured in the 9.6 person walk: with env first, the dev build failed on the `mcp` page of an empty store
   assert.ok(STEPS.indexOf('seed') < STEPS.indexOf('env'));
   assert.ok(STEPS.indexOf('repos') < STEPS.indexOf('seed'), 'seed writes into the content repository repos made');
+});
+
+// ── selfhost-github-app-setup D6: the App ids in the state, and the step rename ──────────────────────────────────
+
+test('ids.githubApp holds numbers and names only; any other field, a key or a bad value is refused naming the field', () => {
+  const g = { owner: 'pelda-owner', ownerType: 'User', ownerId: 4242, read: { id: 9001, slug: 'pelda-site-read-0a0a', installation: 55 }, write: { id: 9002, slug: 'pelda-studio-write-0a0a' } };
+  const base = { ...emptyState(), ids: { contentRepo: 'pelda-owner/pelda-tartalom', githubApp: g } };
+  assert.deepEqual(validateState(base).ids.githubApp, g);
+  const bad = [
+    [{ ...g, pem: '-----BEGIN' }, 'state.ids.githubApp'],
+    [{ ...g, read: { ...g.read, pem: 'x' } }, 'state.ids.githubApp.read'],
+    [{ ...g, ownerType: 'Bot' }, 'state.ids.githubApp.ownerType'],
+    [{ ...g, ownerId: '4242' }, 'state.ids.githubApp.ownerId'],
+    [{ ...g, read: { ...g.read, id: 0 } }, 'state.ids.githubApp.read.id'],
+    [{ ...g, read: { ...g.read, slug: 'Bad Slug' } }, 'state.ids.githubApp.read.slug'],
+    [{ ...g, read: { ...g.read, installation: -1 } }, 'state.ids.githubApp.read.installation'],
+    [{ ...g, owner: 'a/b' }, 'state.ids.githubApp.owner'],
+  ];
+  for (const [value, field] of bad) {
+    assert.throws(() => validateState({ ...base, ids: { ...base.ids, githubApp: value } }), (e) => e instanceof StateError && e.field.startsWith(field), field);
+  }
+});
+
+test('the step list has app where tokens was; a state naming tokens is read as app, an app mark kept', () => {
+  assert.ok(STEPS.includes('app') && !STEPS.includes('tokens'));
+  assert.equal(STEPS.indexOf('app'), STEPS.indexOf('site') + 1);
+  const passed = { passedAt: '2026-11-20T10:00:00.000Z', check: 'x' };
+  const later = { passedAt: '2026-12-01T10:00:00.000Z', check: 'y' };
+  assert.deepEqual(migrateState({ ...emptyState(), steps: { tokens: passed } }).steps, { app: passed });
+  assert.deepEqual(migrateState({ ...emptyState(), steps: { tokens: passed, app: later } }).steps, { app: later });
+  const untouched = { ...emptyState(), steps: { app: later } };
+  assert.equal(migrateState(untouched), untouched);
+  assert.equal(migrateState(null), null);
 });

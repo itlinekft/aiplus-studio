@@ -21,10 +21,17 @@ export const STATE_DIR = '.studio-setup';
 export const STATE_FILE = 'state.json';
 export const LOCK_FILE = 'lock';
 
-/** The steps in the walk's order (design D2's table). */
-export const STEPS = Object.freeze(['prereq', 'signin', 'repos', 'author', 'vercel', 'site', 'tokens', 'seed', 'env', 'admin', 'connect', 'golive']);
+/**
+ * The steps in the walk's order (design D2's table). `app` replaced `tokens` (selfhost-github-app-setup D6): a state
+ * file that still names `tokens` is read as `app` (`migrateState`).
+ */
+export const STEPS = Object.freeze(['prereq', 'signin', 'repos', 'author', 'vercel', 'site', 'app', 'seed', 'env', 'admin', 'connect', 'golive']);
 
-const IDS = ['siteId', 'siteRepo', 'contentRepo', 'vercelTeam', 'vercelProject', 'devAlias', 'productionHost'];
+const IDS = ['siteId', 'siteRepo', 'contentRepo', 'vercelTeam', 'vercelProject', 'devAlias', 'productionHost', 'githubApp'];
+const APP_ROLES = ['read', 'write'];
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const positiveInt = (v) => Number.isSafeInteger(v) && v > 0;
 
 /** A refusal of the state layer; `key` is a `setup` message key, `field` the offending path (never a value). */
 export class StateError extends Error {
@@ -77,14 +84,54 @@ function plainString(v, at, { max = 300, pattern } = {}) {
 }
 
 /**
+ * `ids.githubApp` (selfhost-github-app-setup D6): numbers and names only, never a key.
+ * `{owner, ownerType: 'User'|'Organization', ownerId, read?: {id, slug, installation?}, write?: {…}}`.
+ */
+function validateGithubApp(g) {
+  const at = 'state.ids.githubApp';
+  onlyKeys(g, ['owner', 'ownerType', 'ownerId', ...APP_ROLES], at);
+  plainString(g.owner, `${at}.owner`, { max: 39, pattern: LOGIN });
+  if (g.ownerType !== 'User' && g.ownerType !== 'Organization') throw new StateError('setup.stateInvalid', `${at}.ownerType`);
+  if (!positiveInt(g.ownerId)) throw new StateError('setup.stateInvalid', `${at}.ownerId`);
+  for (const role of APP_ROLES) {
+    if (!(role in g)) continue;
+    onlyKeys(g[role], ['id', 'slug', 'installation'], `${at}.${role}`);
+    if (!positiveInt(g[role].id)) throw new StateError('setup.stateInvalid', `${at}.${role}.id`);
+    plainString(g[role].slug, `${at}.${role}.slug`, { max: 64, pattern: SLUG });
+    if ('installation' in g[role] && !positiveInt(g[role].installation)) throw new StateError('setup.stateInvalid', `${at}.${role}.installation`);
+  }
+}
+
+/**
+ * `appReplace` (selfhost-github-app-setup, merge review round 2): an `app --replace` under way.
+ * `{roles: ('read'|'write')[], orphans: slug[], unnamed?: true}`: the roles still to make, the Apps to name for deletion
+ * once both branches are rebuilt, and whether a replaced App had no record (the owner's Apps page is named then).
+ */
+function validateAppReplace(r) {
+  const at = 'state.appReplace';
+  onlyKeys(r, ['roles', 'orphans', 'unnamed'], at);
+  if (!Array.isArray(r.roles) || r.roles.some((x) => !APP_ROLES.includes(x)) || new Set(r.roles).size !== r.roles.length) throw new StateError('setup.stateInvalid', `${at}.roles`);
+  if (!Array.isArray(r.orphans) || r.orphans.length > 16 || new Set(r.orphans).size !== r.orphans.length) throw new StateError('setup.stateInvalid', `${at}.orphans`);
+  r.orphans.forEach((x, i) => plainString(x, `${at}.orphans.${i}`, { max: 64, pattern: SLUG }));
+  if ('unnamed' in r && r.unnamed !== true) throw new StateError('setup.stateInvalid', `${at}.unnamed`);
+}
+
+/** A state written before the `app` step (selfhost-github-app-setup D6): its `tokens` mark is read as `app`. */
+export function migrateState(s) {
+  if (!isObject(s) || !isObject(s.steps) || !('tokens' in s.steps)) return s;
+  const { tokens, ...rest } = s.steps;
+  return { ...s, steps: { ...rest, ...(rest.app ? {} : { app: tokens }) } };
+}
+
+/**
  * Validates and returns a state object of the closed shape:
- * `{v: 1, steps: {<step>: {passedAt, check}}, answers: {business?, paid?, plan?}, tokenExpiry?, originUrl?,
- *   ids: {siteId?, siteRepo?, contentRepo?, vercelTeam?, vercelProject?, devAlias?, productionHost?},
+ * `{v: 1, steps: {<step>: {passedAt, check}}, answers: {business?, paid?, plan?}, tokenExpiry?, originUrl?, appMove?: 'pending', appReplace?,
+ *   ids: {siteId?, siteRepo?, contentRepo?, vercelTeam?, vercelProject?, devAlias?, productionHost?, githubApp?},
  *   denyAdded?: {settingsPath, rules: string[]}}`.
  * Throws StateError naming the field, never its value.
  */
 export function validateState(s) {
-  onlyKeys(s, ['v', 'steps', 'answers', 'tokenExpiry', 'originUrl', 'ids', 'denyAdded'], 'state');
+  onlyKeys(s, ['v', 'steps', 'answers', 'tokenExpiry', 'originUrl', 'ids', 'denyAdded', 'appMove', 'appReplace'], 'state');
   if (s.v !== 1) throw new StateError('setup.stateInvalid', 'state.v');
   onlyKeys(s.steps, STEPS, 'state.steps');
   for (const [id, step] of Object.entries(s.steps)) {
@@ -96,12 +143,18 @@ export function validateState(s) {
   for (const k of ['business', 'paid']) if (k in s.answers && typeof s.answers[k] !== 'boolean') throw new StateError('setup.stateInvalid', `state.answers.${k}`);
   if ('plan' in s.answers && s.answers.plan !== 'hobby' && s.answers.plan !== 'pro') throw new StateError('setup.stateInvalid', 'state.answers.plan');
   if ('tokenExpiry' in s) plainString(s.tokenExpiry, 'state.tokenExpiry', { pattern: DATE });
+  // selfhost-github-app-setup merge review: an older site's move whose PAT rows went before its redeploy finished
+  if ('appMove' in s && s.appMove !== 'pending') throw new StateError('setup.stateInvalid', 'state.appMove');
+  if ('appReplace' in s) validateAppReplace(s.appReplace);
   if ('originUrl' in s) {
     plainString(s.originUrl, 'state.originUrl', { max: 500 });
     if (stripUserinfo(s.originUrl) !== s.originUrl) throw new StateError('setup.stateSecretRefused', 'state.originUrl');
   }
   onlyKeys(s.ids, IDS, 'state.ids');
-  for (const [k, v] of Object.entries(s.ids)) plainString(v, `state.ids.${k}`, { max: 200, pattern: /^[A-Za-z0-9._/:-]+$/ });
+  for (const [k, v] of Object.entries(s.ids)) {
+    if (k === 'githubApp') validateGithubApp(v);
+    else plainString(v, `state.ids.${k}`, { max: 200, pattern: /^[A-Za-z0-9._/:-]+$/ });
+  }
   if ('denyAdded' in s) {
     onlyKeys(s.denyAdded, ['settingsPath', 'rules'], 'state.denyAdded');
     plainString(s.denyAdded.settingsPath, 'state.denyAdded.settingsPath', { max: 1000 });
@@ -128,7 +181,7 @@ export function readState(root) {
   } catch {
     throw new StateError('setup.stateInvalid', 'state');
   }
-  return validateState(data);
+  return validateState(migrateState(data));
 }
 
 /** Writes `text` to `file` atomically (a temp file in the same folder, then a rename), owner-only. */

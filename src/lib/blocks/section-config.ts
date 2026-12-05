@@ -83,13 +83,16 @@ const FIXED_ALT: Record<string, boolean> = {
  * @param blocks a dokumentum blokkjai, SORRENDBEN
  * @param opts   `surfaceStart` — az első léptető szakasz háttere (mért lap-tulajdonság)
  *               `figureContinues` — az ábra ismétli-e az előző hátteret (mért)
+ *               `humanTypes` — block types a template puts on the human surface in addition to the core's own
+ *               (`tenant-extension-gaps` D4: a tenant's family pages put FAQ, "not included" and CTA there)
  */
 export function planSections(
   blocks: readonly BlockInstance[],
-  opts: { surfaceStart?: 'alt' | 'plain'; figureContinues?: boolean } = {},
+  opts: { surfaceStart?: 'alt' | 'plain'; figureContinues?: boolean; humanTypes?: readonly string[] } = {},
 ): SectionPlan[] {
   const startAlt = (opts.surfaceStart ?? 'alt') === 'alt';
   const figureContinues = opts.figureContinues ?? true;
+  const extraHuman: ReadonlySet<string> = new Set(opts.humanTypes ?? []);
 
   const plans: SectionPlan[] = [];
   // ⚠ ÁLLAPOT, nem index-paritás: az inline és a saját-szakaszos blokkok nem
@@ -106,7 +109,7 @@ export function planSections(
   for (const block of blocks) {
     const ownsSection = OWNS_SECTION_TYPES.has(block.type);
     const inline = block.layout?.inline ?? false;
-    const surface: Surface = HUMAN_TYPES.has(block.type) ? 'human' : 'machine';
+    const surface: Surface = HUMAN_TYPES.has(block.type) || extraHuman.has(block.type) ? 'human' : 'machine';
     const defaults = DEFAULTS[block.type] ?? {};
 
     // A SEAM a FELÜLET váltásából jön. Az első szakasz elé soha nem kerül.

@@ -17,7 +17,7 @@ export const STORE_PATHS = Object.freeze({ site: 'content/oldal.json', editors: 
 /** The content webhook's route on both deployments. */
 export const HOOK_PATH = '/api/cms/revalidate/';
 /** The probe's closed codes (design D3). */
-export const PROBE_CODES = Object.freeze(['token_invalid', 'no_read', 'permission', 'stale_head', 'unexpected', 'unreachable']);
+export const PROBE_CODES = Object.freeze(['token_invalid', 'no_read', 'permission', 'stale_head', 'unexpected', 'unreachable', 'app_permission']);
 
 const REPO_SHAPE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ID_SHAPE = /^\d{1,30}$/;

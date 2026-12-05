@@ -43,13 +43,18 @@ export const CLAUDE_AI_OAUTH_CLIENT = 'aiplus-studio-claude=https://claude.ai/ap
  * - `plain`: a fixed value or one from an earlier step (`input` names it), written by the walk;
  * - `generated`: a secret the walk generates in memory, written Sensitive;
  * - `person`: the content token the person pastes into Vercel's own form; never written here;
- * - `binding`: the Blob store binding's row; never written here.
+ * - `binding`: the Blob store binding's row; never written here;
+ * - `app`: the person's own content App rows and the own-line marker (selfhost-github-app-setup D4): written only by
+ *   the `app` step, after the App is proven, with `{allow: APP_ROWS}`; `buildRows` never builds them.
  */
 export const ROW_MAP = Object.freeze({
   STUDIO_CONTENT_BACKEND: { source: 'plain', value: 'git', scope: 'mind' },
   STUDIO_CONTENT_REPO: { source: 'plain', input: 'contentRepo', scope: 'mind' },
   STUDIO_CONTENT_BRANCH: { source: 'plain', input: 'contentBranch', scope: 'mind' },
   STUDIO_CONTENT_GITHUB_TOKEN: { source: 'person', scope: 'mind' },
+  STUDIO_CONTENT_GITHUB_APP_ID: { source: 'app', scope: 'mind' },
+  STUDIO_CONTENT_GITHUB_APP_KEY: { source: 'app', scope: 'mind' },
+  STUDIO_OWN_LINE: { source: 'app', scope: 'mind' },
   STUDIO_TAR_WEBHOOK_SECRET: { source: 'generated', scope: 'mind' },
   BLOB_READ_WRITE_TOKEN: { source: 'binding', scope: 'mind' },
   STUDIO_SITE_URL: { source: 'plain', input: 'siteUrl', optionalInput: true, scope: 'production' },
@@ -61,8 +66,15 @@ export const ROW_MAP = Object.freeze({
   STUDIO_PUBLIC_ORIGIN: { source: 'plain', input: 'studioOrigin', optionalInput: true, scope: 'preview:dev' },
 });
 
-/** Rows the walk never writes: the content tokens (the person's) and the Blob binding's. */
-export const NEVER_WRITTEN = Object.freeze(Object.keys(ROW_MAP).filter((k) => ['person', 'binding'].includes(ROW_MAP[k].source)));
+/** Rows `upsertRows` refuses unless the caller allows them: the content tokens (the person's), the Blob binding's, the App rows. */
+export const NEVER_WRITTEN = Object.freeze(Object.keys(ROW_MAP).filter((k) => ['person', 'binding', 'app'].includes(ROW_MAP[k].source)));
+/** The `app` step's rows (selfhost-github-app-setup D4); only that step passes them as `allow`. */
+export const APP_ROWS = Object.freeze(Object.keys(ROW_MAP).filter((k) => ROW_MAP[k].source === 'app'));
+/** The App rows' names. */
+export const APP_ID = 'STUDIO_CONTENT_GITHUB_APP_ID';
+export const APP_KEY = 'STUDIO_CONTENT_GITHUB_APP_KEY';
+export const OWN_LINE = 'STUDIO_OWN_LINE';
+export const PAT = 'STUDIO_CONTENT_GITHUB_TOKEN';
 /** The generated secrets. The webhook secret is set again on every `env` run (design D2, `env` on resume). */
 export const GENERATED = Object.freeze(Object.keys(ROW_MAP).filter((k) => ROW_MAP[k].source === 'generated'));
 export const WEBHOOK_SECRET = 'STUDIO_TAR_WEBHOOK_SECRET';
@@ -478,7 +490,7 @@ export function buildRows(set, { inputs = {}, generated = {} } = {}) {
   const rows = [];
   for (const [name, spec] of Object.entries(ROW_MAP)) {
     const e = where.get(name);
-    if (!e || spec.source === 'person' || spec.source === 'binding') continue;
+    if (!e || spec.source === 'person' || spec.source === 'binding' || spec.source === 'app') continue;
     let value;
     if (spec.source === 'generated') {
       if (!(name in generated)) continue;
@@ -509,14 +521,26 @@ export async function readRows(client) {
 const matches = (r, row) => r.key === row.name && r.targets.length === 1 && r.targets[0] === row.target && r.gitBranch === row.gitBranch;
 
 /**
+ * The forms of a secret no argument may hold (C6 `argv`): the value, its JSON-escaped form (the body carries it so),
+ * and each of its lines long enough to be a part of a key (a PEM's base64 lines).
+ */
+export function secretForms(value) {
+  const v = String(value);
+  const escaped = JSON.stringify(v).slice(1, -1);
+  const lines = v.split('\n').map((l) => l.trim()).filter((l) => l.length >= 16);
+  return [...new Set([v, escaped, ...lines])];
+}
+
+/**
  * Upserts each row (`?upsert=true`, the body on stdin), then reads the list back: each row present once, with its
  * `target`, `gitBranch` and type. Returns `{ok, key, exit, written: [{name, target}]}`: names and targets only.
+ * `allow` names rows of `NEVER_WRITTEN` this caller may write (the `app` step's `APP_ROWS`, nothing else).
  */
-export async function upsertRows(client, rows) {
+export async function upsertRows(client, rows, { allow = [] } = {}) {
   try {
-    const secrets = rows.filter((r) => r.sensitive).map((r) => r.value);
+    const secrets = rows.filter((r) => r.sensitive).flatMap((r) => secretForms(r.value));
     for (const row of rows) {
-      if (NEVER_WRITTEN.includes(row.name)) throw new VercelError('setup.envRowNeverWritten', { exit: EXIT.USAGE, name: row.name });
+      if (NEVER_WRITTEN.includes(row.name) && !(allow.includes(row.name) && APP_ROWS.includes(row.name))) throw new VercelError('setup.envRowNeverWritten', { exit: EXIT.USAGE, name: row.name });
       const body = { key: row.name, value: row.value, type: row.sensitive ? 'sensitive' : 'encrypted', target: [row.target], ...(row.gitBranch ? { gitBranch: row.gitBranch } : {}) };
       await client.write('POST', `/v10/projects/${client.project}/env`, body, { params: { upsert: 'true' }, secrets });
     }
@@ -531,6 +555,70 @@ export async function upsertRows(client, rows) {
   } catch (e) {
     return failure(e);
   }
+}
+
+/**
+ * The project's rows with their ids (`removeRows` needs them): `[{id, key, targets, gitBranch}]`. No value is kept.
+ */
+export async function readRowIds(client) {
+  const json = await client.get(`/v10/projects/${client.project}/env`);
+  const list = Array.isArray(json) ? json : Array.isArray(json?.envs) ? json.envs : null;
+  if (!list) throw new VercelError('setup.vercelOutputUnreadable');
+  return list
+    .map((o) => ({
+      id: typeof o?.id === 'string' && ID_SHAPE.test(o.id) ? o.id : null,
+      key: typeof o?.key === 'string' ? o.key : null,
+      targets: typeof o?.target === 'string' ? [o.target] : Array.isArray(o?.target) ? o.target.filter((x) => typeof x === 'string') : [],
+      gitBranch: typeof o?.gitBranch === 'string' && o.gitBranch !== '' ? o.gitBranch : null,
+    }))
+    .filter((r) => r.id && r.key);
+}
+
+/**
+ * Removes every row named in `names` (an older site's PAT rows, selfhost-github-app-setup D4), then reads the list back:
+ * none may be left. Returns `{ok, key, exit, removed}` (a count).
+ */
+export async function removeRows(client, names) {
+  try {
+    const rows = (await readRowIds(client)).filter((r) => names.includes(r.key));
+    for (const r of rows) await client.write('DELETE', `/v9/projects/${client.project}/env/${r.id}`);
+    const left = (await readRows(client)).filter((r) => names.includes(r.key));
+    if (left.length > 0) throw new VercelError('setup.envRowNotRemoved', { name: left[0].key });
+    return { ok: true, key: 'setup.envRowsRemoved', exit: EXIT.OK, removed: rows.length };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/**
+ * The Vercel project's env page (selfhost-github-app-setup D9): `https://vercel.com/<team slug or user name>/<project
+ * name>/settings/environment-variables`. The slug is read from the project's `accountId` (`/v2/teams/<id>`); an account
+ * that answers no team falls back to `/v2/user`'s `username`. Null when neither answers a safe name.
+ */
+export async function envPageUrl(client, projectName) {
+  const NAME = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/i;
+  if (!NAME.test(String(projectName))) return null;
+  let slug = null;
+  try {
+    const p = await client.get(`/v9/projects/${client.project}`);
+    const accountId = typeof p?.accountId === 'string' && ID_SHAPE.test(p.accountId) ? p.accountId : null;
+    if (accountId) {
+      try {
+        const t = await client.get(`/v2/teams/${accountId}`);
+        if (typeof t?.slug === 'string' && NAME.test(t.slug)) slug = t.slug;
+      } catch {
+        slug = null;
+      }
+    }
+    if (!slug) {
+      const u = await client.get('/v2/user');
+      const name = u?.user?.username ?? u?.username;
+      if (typeof name === 'string' && NAME.test(name)) slug = name;
+    }
+  } catch {
+    return null;
+  }
+  return slug ? `https://vercel.com/${slug}/${projectName}/settings/environment-variables` : null;
 }
 
 /**

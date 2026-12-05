@@ -84,7 +84,8 @@
     "src/app/api/tenant/**",
     "scripts/tenant-gates/**",
     "plugin-tenant/skills/**",
-    "docs/extension-points.md"
+    "docs/extension-points.md",
+    "tenant-deps/**"
   ],
   "coreExceptions": [
     {

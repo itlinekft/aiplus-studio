@@ -95,6 +95,11 @@ export type SiteNode = {
    */
   redirectTo?: string;
   /**
+   * The redirect target exists in Hungarian only (`tenant-extension-gaps` D3): the `/en/` source then goes
+   * to the Hungarian target instead of an `/en/` address that 404s. Only with `redirectTo`; the build stops otherwise.
+   */
+  redirectHuOnly?: true;
+  /**
    * A KNOWN, DATED violation of a site-architecture rule, with the task that
    * resolves it. The gate reports these as warnings rather than failures — but
    * it does report them, every run, by name. A waiver with no `task` is not a

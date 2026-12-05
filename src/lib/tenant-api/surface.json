@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "entries": {
     "index.ts": [
       "CONSENT_COOKIE",
@@ -76,6 +76,8 @@
       "type:TenantHelper",
       "type:TenantLlms",
       "type:TenantPage",
+      "type:TenantRedirect",
+      "type:TenantRewrite",
       "type:TenantSitemap",
       "type:TenantSkill",
       "type:TenantTemplate",
@@ -89,11 +91,15 @@
       "cn",
       "durationLabel",
       "getPathname",
+      "planSections",
       "redirect",
+      "seamCount",
       "type:CoreText",
       "type:FaqEntry",
       "type:Locale",
       "type:Localized",
+      "type:SectionPlan",
+      "type:Surface",
       "urlFor",
       "usePathname",
       "useRouter",

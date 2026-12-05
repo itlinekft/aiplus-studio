@@ -16,7 +16,8 @@ import * as vercelModule from './vercel.mjs';
 import { mergeDenyRules } from './deny-merge.mjs';
 import { readState, withLock, writeState } from './state.mjs';
 import { FORM_BLOCK_TYPES } from './github.mjs';
-import { BERLO_CHECKS, BREW_INSTALL, CREDENTIAL_HELPER, FORM_MAIL_ENV, RUNTIMES, SOURCE_MARKER, StepError, chromiumResult, githubOwner, installCommand, main, parseArgs, pluginListUrl, pluginNote, resultLine, tenantPathspecs } from './check-step.mjs';
+import { BERLO_CHECKS, BREW_INSTALL, CREDENTIAL_HELPER, FORM_MAIL_ENV, RUNTIMES, SOURCE_MARKER, StepError, chromiumResult, githubOwner, installCommand, main, parseArgs, pluginListUrl, pluginNote, probeFinding, resultLine, tenantPathspecs } from './check-step.mjs';
+import { AppStepError } from './github-app.mjs';
 
 // Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
 const madeTmpDirs = [];
@@ -45,10 +46,13 @@ const IDS = { siteRepo: SITE, contentRepo: CONTENT, vercelProject: PROJECT, devA
 /** The fixture core's own-line contract, parsed by the real `szerzodes` (design D3's rows). */
 const CONTRACT = [
   ['mind', '', 'STUDIO_CONTENT_BACKEND'], ['mind', '', 'STUDIO_CONTENT_REPO'], ['mind', '', 'STUDIO_CONTENT_BRANCH'],
-  ['mind', ' @secret', 'STUDIO_CONTENT_GITHUB_TOKEN'], ['mind', ' @secret', 'STUDIO_TAR_WEBHOOK_SECRET'], ['mind', ' @secret', 'BLOB_READ_WRITE_TOKEN'],
+  ['mind', ' @secret', 'STUDIO_TAR_WEBHOOK_SECRET'], ['mind', ' @secret', 'BLOB_READ_WRITE_TOKEN'],
   ['preview:dev', '', 'STUDIO_ENABLED'], ['preview:dev', ' @secret', 'STUDIO_SESSION_SECRET'], ['preview:dev', ' @secret', 'STUDIO_OAUTH_SIGNING_SECRET'],
   ['preview:dev', '', 'STUDIO_OAUTH_CLIENTS'], ['preview:dev', '', 'STUDIO_PUBLIC_ORIGIN'],
-].map(([scope, secret, name]) => `# @kotelezo @hatokor=${scope}\n# @line=all${secret}\n${name}=\n`).join('');
+  // selfhost-github-app-setup: the content credential is the person's Apps or an older site's PAT, so none is required here
+  ['mind', ' @secret', 'STUDIO_CONTENT_GITHUB_TOKEN', '@valaszthato'], ['mind', '', 'STUDIO_CONTENT_GITHUB_APP_ID', '@valaszthato'],
+  ['mind', ' @secret', 'STUDIO_CONTENT_GITHUB_APP_KEY', '@valaszthato'], ['mind', '', 'STUDIO_OWN_LINE', '@valaszthato'],
+].map(([scope, secret, name, req = '@kotelezo']) => `# ${req} @hatokor=${scope}\n# @line=all${secret}\n${name}=\n`).join('');
 
 /** The rows the person and the Blob binding make (never the walk). */
 const PERSON_ROWS = [
@@ -59,7 +63,9 @@ const PERSON_ROWS = [
 
 /** A fake pinned CLI over an in-memory env store: GET and upsert of `/v10/projects/<id>/env`, and `whoami`. */
 function vercelStore(initial = PERSON_ROWS) {
-  const rows = initial.map((r) => ({ ...r }));
+  let nextId = 0;
+  const withId = (r) => ({ id: `env_${++nextId}`, ...r });
+  const rows = initial.map(withId);
   const calls = [];
   const runner = async (args, { input } = {}) => {
     calls.push({ args, input });
@@ -73,9 +79,16 @@ function vercelStore(initial = PERSON_ROWS) {
       const b = JSON.parse(input);
       const row = { key: b.key, target: b.target, gitBranch: b.gitBranch ?? null, type: b.type, value: b.value };
       const i = rows.findIndex((r) => r.key === row.key && r.target.join() === row.target.join() && r.gitBranch === row.gitBranch);
-      if (i >= 0) rows[i] = row;
-      else rows.push(row);
+      if (i >= 0) rows[i] = { id: rows[i].id, ...row };
+      else rows.push(withId(row));
       return { code: 0, stdout: 'not json', stderr: '' };
+    }
+    const del = m === 'DELETE' ? /^\/v9\/projects\/[^/?]+\/env\/([A-Za-z0-9_-]+)(?:\?|$)/.exec(p) : null;
+    if (del) {
+      const i = rows.findIndex((r) => r.id === del[1]);
+      if (i < 0) return { code: 1, stdout: '', stderr: 'not found' };
+      rows.splice(i, 1);
+      return { code: 0, stdout: '', stderr: '' };
     }
     return { code: 1, stdout: '', stderr: 'unexpected call' };
   };
@@ -102,7 +115,7 @@ function ghWorld({ probe = { [PROD]: { probe: 'pass', code: 'permission' }, [DEV
     if (line === 'auth token') return login ? ok(`${token}\n`) : { code: 1, stdout: '', stderr: 'not logged in' };
     if (line.startsWith('auth status')) return login ? ok("github.com\n  - Token scopes: 'gist', 'read:org', 'repo', 'user:email'\n") : { code: 1, stdout: '', stderr: 'You are not logged into any GitHub hosts. Run gh auth login' };
     if (line === '--version') return ok('gh version 2.80.0');
-    if (line === `api repos/${CONTENT}`) return ok({ default_branch: 'main', private: true });
+    if (line === `api repos/${CONTENT}`) return ok({ default_branch: 'main', private: true, owner: { login: 'pelda-owner', id: 4242, type: 'User' } });
     if (line === `api repos/${CONTENT}/hooks?per_page=100`) return ok(`[${hooks.map((h) => `{"id": ${h.id}, "config": {"url": "${h.url}"}}`).join(',')}]`);
     if (line === `api -X POST repos/${CONTENT}/hooks --input -`) {
       const b = JSON.parse(input);
@@ -199,6 +212,8 @@ function world({ files = {}, state = null, gh = ghWorld(), git = gitWorld(), ver
     importModule: (rel) => import(`${pathToFileURL(join(root, rel)).href}?r=${Math.random()}`),
     fetch: async () => ({ status: 200, text: '' }),
     contracts: () => ({ mag: szerzodes(CONTRACT, '.env.example'), berlo: [] }),
+    makeApp: appMaker().makeApp,
+    githubFetch: async () => assert.fail('the fake makeApp makes no GitHub call'),
     vercel: V,
     readState: () => readState(root),
     writeState: (s) => writeState(root, s),
@@ -206,6 +221,35 @@ function world({ files = {}, state = null, gh = ghWorld(), git = gitWorld(), ver
     ...deps,
   };
   return { root, deps: d, gh, git, vercel, admin, core, state: () => readState(root) };
+}
+
+/**
+ * A fake `makeApp` (the App module is tested on its own in github-app.test.mjs): records the App and its installation
+ * through the step's callbacks, as the real one does, and returns a key. `fail` maps a role to the error it throws;
+ * `seen` runs at each call (a test reads the rows there).
+ */
+// the key label is built at run time: a literal one in a tracked file is refused by the leak gate
+const KEY_LABEL = ['RSA', 'PRIVATE', 'KEY'].join(' ');
+
+function appMaker({ fail = {}, seen = () => {}, ids = { read: 7001, write: 7002 } } = {}) {
+  const calls = [];
+  const opts = [];
+  const makeApp = async (o) => {
+    calls.push(o.role);
+    opts.push(o);
+    seen(o.role);
+    // as the real one: the start page's line first, then the opener when one is given
+    const start = `http://127.0.0.1:40000/start/${o.role}`;
+    o.say(`setup.appCreate${o.role === 'read' ? 'Read' : 'Write'}`, { url: start, owner: o.owner.login });
+    await o.open?.(start);
+    if (fail[o.role]) throw fail[o.role];
+    const id = ids[o.role];
+    const slug = `pelda-${o.role === 'read' ? 'site-read' : 'studio-write'}-${id}`;
+    o.onCreated({ id, slug });
+    o.onInstalled(id + 100);
+    return { id, slug, installationId: id + 100, pem: `-----BEGIN ${KEY_LABEL}-----\nPEM${o.role}${'k'.repeat(40)}\n-----END ${KEY_LABEL}-----\n` };
+  };
+  return { makeApp, calls, opts };
 }
 
 const started = (extra = {}) => ({ v: 1, steps: {}, answers: {}, ids: { ...IDS }, ...extra });
@@ -371,23 +415,421 @@ test('signin check: a bare gh helper (Git Credential Manager would be asked firs
   assert.deepEqual([good.exit, good.key], [EXIT.OK, 'setup.signinOk']);
 });
 
-// ── tokens (D2) ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── app (selfhost-github-app-setup) ────────────────────────────────────────────────────────────────────────────
 
-test('tokens: both rows with their targets and type sensitive pass, and the expiry date is recorded', async () => {
-  const w = world({ state: started() });
-  const r = await step(w, ['tokens']);
-  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.tokensOk']);
-  assert.equal(w.state().tokenExpiry, '2027-11-20');
+const BLOB_ROW = PERSON_ROWS.find((r) => r.key === 'BLOB_READ_WRITE_TOKEN');
+const appStarted = (extra = {}) => started({ ids: { ...IDS, siteId: 'pelda' }, ...extra });
+const appRow = (key, target, type = 'encrypted', value = 'v') => ({ key, target: [target], gitBranch: target === 'preview' ? 'dev' : null, type, value });
+const APP_SITE_ROWS = ['production', 'preview'].flatMap((t) => [
+  appRow('STUDIO_CONTENT_GITHUB_APP_ID', t),
+  appRow('STUDIO_CONTENT_GITHUB_APP_KEY', t, 'sensitive'),
+  appRow('STUDIO_OWN_LINE', t, 'encrypted', 'true'),
+]);
+
+test('app: a new site gets both Apps, each recorded, its rows id plain, key Sensitive, marker plain; a re-run makes none', async () => {
+  const vercel = vercelStore([BLOB_ROW]);
+  const maker = appMaker();
+  const w = world({ vercel, state: appStarted(), deps: { makeApp: maker.makeApp } });
+  const r = await step(w, ['app']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.appOk']);
+  assert.deepEqual(maker.calls, ['read', 'write']);
+  const at = (key, target) => vercel.rows.filter((x) => x.key === key && x.target.join() === target);
+  for (const [target, branch, id] of [['production', null, '7001'], ['preview', 'dev', '7002']]) {
+    const [idRow] = at('STUDIO_CONTENT_GITHUB_APP_ID', target);
+    const [keyRow] = at('STUDIO_CONTENT_GITHUB_APP_KEY', target);
+    const [marker] = at('STUDIO_OWN_LINE', target);
+    assert.deepEqual([idRow.value, idRow.type, idRow.gitBranch], [id, 'encrypted', branch], target);
+    assert.deepEqual([keyRow.type, keyRow.gitBranch], ['sensitive', branch], target);
+    assert.ok(keyRow.value.startsWith(`-----BEGIN ${KEY_LABEL}-----`));
+    assert.deepEqual([marker.value, marker.type], ['true', 'encrypted'], target);
+  }
+  assert.deepEqual(w.state().ids.githubApp, {
+    owner: 'pelda-owner',
+    ownerType: 'User',
+    ownerId: 4242,
+    read: { id: 7001, slug: 'pelda-site-read-7001', installation: 7101 },
+    write: { id: 7002, slug: 'pelda-studio-write-7002', installation: 7102 },
+  });
+  assert.ok(!JSON.stringify(w.state()).includes(KEY_LABEL), 'no key in the state');
+  assert.ok(!r.lines.join('\n').includes(KEY_LABEL), 'no key printed');
+  // the body went on stdin, never in an argument (C6 argv)
+  for (const c of vercel.calls) assert.ok(!c.args.join(' ').includes(KEY_LABEL));
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.deepEqual(maker.calls, ['read', 'write'], 'a role whose rows are present is not made again');
 });
 
-test('tokens: a row not Sensitive, or a missing Preview dev row, fails naming the row', async () => {
+test('app: an older site keeps its tokens until both Apps are proven; then the PAT rows, the expiry and the old tokens go', async () => {
+  const vercel = vercelStore();
+  const appRowsAt = [];
+  const maker = appMaker({ seen: (role) => appRowsAt.push([role, vercel.rows.filter((x) => x.key.startsWith('STUDIO_CONTENT_GITHUB_APP') || x.key === 'STUDIO_OWN_LINE').length]) });
+  const redeploys = [];
+  const w = world({
+    vercel,
+    state: appStarted({ tokenExpiry: '2027-06-30' }),
+    deps: { makeApp: maker.makeApp },
+    overrides: { redeployAndPrune: async (_c, o) => (redeploys.push(o), { ok: true, key: 'setup.redeployed', exit: EXIT.OK, removed: 1 }) },
+  });
+  const r = await step(w, ['app']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.appOk']);
+  assert.deepEqual(appRowsAt, [['read', 0], ['write', 0]], 'no App row while the tokens still run the site');
+  assert.ok(!vercel.rows.some((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN'), 'the PAT rows are removed');
+  assert.equal(vercel.calls.filter((c) => c.args.includes('DELETE')).length, 2);
+  assert.equal(w.state().tokenExpiry, undefined, 'an App site records no token expiry');
+  assert.deepEqual(redeploys, [{ repo: SITE, devAlias: DEV }]);
+  assert.ok(r.lines.includes(msg('appRevokeTokens', { url: 'https://github.com/settings/personal-access-tokens' }, 'hu', 'setup')), r.text);
+});
+
+test('app: a failed App stops the step with its key and exit, and writes no row of it', async () => {
+  const vercel = vercelStore([BLOB_ROW]);
+  const failure = new AppStepError('setup.appInstallTooWideTimeout', { exit: EXIT.REFUSED });
+  const maker = appMaker({ fail: { write: failure } });
+  const w = world({ vercel, state: appStarted(), deps: { makeApp: maker.makeApp } });
+  const r = await step(w, ['app']);
+  assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.appInstallTooWideTimeout']);
+  assert.ok(vercel.rows.some((x) => x.key === 'STUDIO_CONTENT_GITHUB_APP_ID' && x.target[0] === 'production'), 'the read App proven before stays');
+  assert.ok(!vercel.rows.some((x) => x.target[0] === 'preview' && x.key.startsWith('STUDIO_CONTENT_GITHUB_APP')), 'nothing for the failed App');
+  assert.equal(w.state().ids.githubApp.write, undefined);
+  // a second run names the App left over from the first (here none was recorded for write) and makes only write
+  const again = await step(world({ vercel, state: w.state(), deps: { makeApp: appMaker().makeApp } }), ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+});
+
+test('app check: a key not Sensitive, a missing marker and a move half done each name the row and the target', async () => {
+  const plainKey = APP_SITE_ROWS.map((x) => (x.key === 'STUDIO_CONTENT_GITHUB_APP_KEY' && x.target[0] === 'preview' ? { ...x, type: 'encrypted' } : x));
+  const a = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...plainKey]) }), ['app', '--check']);
+  assert.deepEqual([a.exit, a.key], [EXIT.FAILED, 'setup.secretNotSensitive']);
+  assert.match(a.text, /STUDIO_CONTENT_GITHUB_APP_KEY/);
+  const noMarker = APP_SITE_ROWS.filter((x) => !(x.key === 'STUDIO_OWN_LINE' && x.target[0] === 'production'));
+  const b = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...noMarker]) }), ['app', '--check']);
+  assert.deepEqual([b.exit, b.key], [EXIT.FAILED, 'setup.appRowsMissing']);
+  assert.match(b.text, /STUDIO_OWN_LINE/);
+  const mixed = await step(world({ state: appStarted(), vercel: vercelStore([...PERSON_ROWS, ...APP_SITE_ROWS]) }), ['app', '--check']);
+  assert.deepEqual([mixed.exit, mixed.key], [EXIT.FAILED, 'setup.appMoveUnfinished']);
+  const good = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS]) }), ['app', '--check']);
+  assert.deepEqual([good.exit, good.key], [EXIT.OK, 'setup.appOk']);
+});
+
+test('app check: an older site on its tokens passes as such; a token row not Sensitive or missing fails naming it', async () => {
+  const ok = await step(world({ state: appStarted() }), ['app', '--check']);
+  assert.deepEqual([ok.exit, ok.key], [EXIT.OK, 'setup.appOkTokens']);
   const plain = PERSON_ROWS.map((r) => (r.target[0] === 'preview' && r.key === 'STUDIO_CONTENT_GITHUB_TOKEN' ? { ...r, type: 'encrypted' } : r));
-  const a = await step(world({ state: started(), vercel: vercelStore(plain) }), ['tokens']);
+  const a = await step(world({ state: appStarted(), vercel: vercelStore(plain) }), ['app', '--check']);
   assert.deepEqual([a.exit, a.key], [EXIT.FAILED, 'setup.secretNotSensitive']);
   assert.match(a.text, /STUDIO_CONTENT_GITHUB_TOKEN/);
   const onlyProd = PERSON_ROWS.filter((r) => !(r.key === 'STUDIO_CONTENT_GITHUB_TOKEN' && r.target[0] === 'preview'));
-  const b = await step(world({ state: started(), vercel: vercelStore(onlyProd) }), ['tokens']);
+  const b = await step(world({ state: appStarted(), vercel: vercelStore(onlyProd) }), ['app', '--check']);
   assert.deepEqual([b.exit, b.key], [EXIT.FAILED, 'setup.secretRowMissing']);
+});
+
+test('renew-token on an App site has nothing to renew and deploys nothing', async () => {
+  const deployed = [];
+  const w = world({
+    state: appStarted(),
+    vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS]),
+    overrides: { deployBranch: async (_c, o) => (deployed.push(o), { ok: true, key: 'setup.deployReady', exit: EXIT.OK, uid: 'x', ref: o.ref, aliases: [] }) },
+  });
+  const r = await step(w, ['renew-token', '--target', 'preview']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.renewNotNeeded']);
+  assert.deepEqual(deployed, []);
+});
+
+test('a state written before the app step reads its tokens mark as app', async () => {
+  const passed = { passedAt: '2026-11-20T10:00:00.000Z', check: 'x' };
+  const w = world({ files: { '.studio-setup/state.json': JSON.stringify(started({ steps: { tokens: passed } })) } });
+  assert.deepEqual(w.state().steps, { app: passed });
+});
+
+// ── app: the merge review's cases ───────────────────────────────────────────────────────────────────────────────
+
+const OLD_APPS = { owner: 'pelda-owner', ownerType: 'User', ownerId: 4242, read: { id: 6001, slug: 'pelda-site-read-old' }, write: { id: 6002, slug: 'pelda-studio-write-old' } };
+const settingsOf = (slug) => `https://github.com/settings/apps/${slug}`;
+const redeployCounter = () => {
+  const calls = [];
+  return { calls, redeployAndPrune: async (_c, o) => (calls.push(o), { ok: true, key: 'setup.redeployed', exit: EXIT.OK, removed: 1 }) };
+};
+
+test('app: makeApp gets the role, the content repo and branch, the owner, the site id and the Production home', async () => {
+  const maker = appMaker();
+  await step(world({ vercel: vercelStore([BLOB_ROW]), state: appStarted(), deps: { makeApp: maker.makeApp } }), ['app']);
+  for (const [i, role] of ['read', 'write'].entries()) {
+    const o = maker.opts[i];
+    assert.deepEqual(
+      { role: o.role, repo: o.repo, branch: o.branch, homeUrl: o.homeUrl, owner: o.owner, siteId: o.siteId, open: o.open },
+      { role, repo: CONTENT, branch: 'main', homeUrl: `https://${PROD}`, owner: { login: 'pelda-owner', id: 4242, type: 'User' }, siteId: 'pelda', open: null },
+    );
+  }
+});
+
+test('app --open system opens each start page; --open claude and no flag open none; a failed opener is one line', async () => {
+  for (const [flags, want] of [[['--open', 'system'], 2], [['--open', 'claude'], 0], [[], 0]]) {
+    const opened = [];
+    const w = world({ vercel: vercelStore([BLOB_ROW]), state: appStarted(), deps: { makeApp: appMaker().makeApp, open: async (url) => (opened.push(url), { ok: true }) } });
+    const r = await step(w, ['app', ...flags]);
+    assert.equal(r.key, 'setup.appOk');
+    assert.equal(opened.length, want, flags.join(' ') || 'no flag');
+  }
+  const w = world({ vercel: vercelStore([BLOB_ROW]), state: appStarted(), deps: { makeApp: appMaker().makeApp, open: async () => ({ ok: false, key: 'setup.openerFailed' }) } });
+  const r = await step(w, ['app', '--open', 'system']);
+  assert.equal(r.key, 'setup.appOk');
+  assert.equal(r.lines.filter((l) => l === msg('openerFailed', {}, 'hu', 'setup')).length, 2);
+});
+
+test('main hands each line to onLine at once: the start page is out before the App is made', async () => {
+  const got = [];
+  const inner = appMaker();
+  let outBeforeReturn = null;
+  const makeApp = async (o) => {
+    const made = await inner.makeApp(o);
+    outBeforeReturn ??= got.some((l) => l.includes('/start/read'));
+    return made;
+  };
+  const w = world({ vercel: vercelStore([BLOB_ROW]), state: appStarted(), deps: { makeApp } });
+  const r = await main(['app'], w.deps, { onLine: (l) => got.push(l) });
+  assert.equal(r.code, EXIT.OK);
+  assert.equal(outBeforeReturn, true);
+  assert.deepEqual(got, r.lines.slice(0, got.length), 'the same lines, in the same order');
+});
+
+test('app: an App recorded by an earlier run but never written is named for deletion, and only that role is made', async () => {
+  const vercel = vercelStore([BLOB_ROW, ...APP_SITE_ROWS.filter((x) => x.target[0] === 'production')]);
+  const maker = appMaker();
+  const w = world({ vercel, state: appStarted({ ids: { ...IDS, siteId: 'pelda', githubApp: OLD_APPS } }), deps: { makeApp: maker.makeApp } });
+  const r = await step(w, ['app']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.appOk']);
+  assert.deepEqual(maker.calls, ['write']);
+  const orphan = r.lines.indexOf(msg('appOrphaned', { url: settingsOf('pelda-studio-write-old') }, 'hu', 'setup'));
+  assert.ok(orphan >= 0 && orphan < r.lines.findIndex((l) => l.includes('/start/write')), 'named before the new one is made');
+  assert.equal(w.state().ids.githubApp.write.slug, 'pelda-studio-write-7002');
+});
+
+test('app --replace: a role whose rows exist is made again, both branches rebuilt, the old App named after the rebuild', async () => {
+  for (const [which, roles] of [['write', ['write']], ['read', ['read']], ['both', ['read', 'write']]]) {
+    const vercel = vercelStore([BLOB_ROW, ...APP_SITE_ROWS]);
+    const maker = appMaker({ ids: { read: 8001, write: 8002 } });
+    const r1 = redeployCounter();
+    const order = [];
+    const w = world({
+      vercel,
+      state: appStarted({ ids: { ...IDS, siteId: 'pelda', githubApp: OLD_APPS } }),
+      deps: { makeApp: maker.makeApp },
+      overrides: { redeployAndPrune: async (c, o) => (order.push('redeploy'), r1.redeployAndPrune(c, o)) },
+    });
+    const r = await step(w, ['app', '--replace', which]);
+    assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.appOk'], which);
+    assert.deepEqual(maker.calls, roles, which);
+    assert.equal(r1.calls.length, 1, `${which}: one rebuild of both branches`);
+    for (const role of ['read', 'write']) {
+      const target = role === 'read' ? 'production' : 'preview';
+      const idRow = vercel.rows.find((x) => x.key === 'STUDIO_CONTENT_GITHUB_APP_ID' && x.target[0] === target);
+      assert.equal(idRow.value, roles.includes(role) ? String(role === 'read' ? 8001 : 8002) : 'v', `${which} ${role}`);
+      const line = msg('appReplaced', { url: settingsOf(OLD_APPS[role].slug) }, 'hu', 'setup');
+      assert.equal(r.lines.includes(line), roles.includes(role), `${which}: old ${role} named`);
+      assert.ok(!r.lines.some((l) => l.startsWith(msg('appOrphaned', { url: '' }, 'hu', 'setup').slice(0, 20))), `${which}: the live App is not called a leftover`);
+    }
+    const lastStart = Math.max(...r.lines.map((l, i) => (l.includes('/start/') ? i : -1)));
+    const firstOrphan = r.lines.findIndex((l) => l.startsWith(msg('appReplaced', { url: '' }, 'hu', 'setup').slice(0, 20)));
+    assert.ok(firstOrphan > lastStart, `${which}: the old App is named only after the new one is live`);
+    assert.equal(w.state().appReplace, undefined, `${which}: the replace is finished`);
+  }
+  const bad = await step(world({ state: appStarted() }), ['app', '--replace', 'other']);
+  assert.equal(bad.exit, EXIT.USAGE);
+});
+
+test('app --replace (round 2): a failed rebuild is finished by the next plain run, which names the old App', async () => {
+  const vercel = vercelStore([BLOB_ROW, ...APP_SITE_ROWS]);
+  let fail = true;
+  const rebuilt = [];
+  const maker = appMaker({ ids: { read: 8001, write: 8002 } });
+  const overrides = {
+    redeployAndPrune: async (_c, o) => {
+      rebuilt.push(o);
+      return fail ? { ok: false, key: 'setup.deployFailed', exit: EXIT.FAILED } : { ok: true, key: 'setup.redeployed', exit: EXIT.OK, removed: 1 };
+    },
+  };
+  const w = world({ vercel, state: appStarted({ ids: { ...IDS, siteId: 'pelda', githubApp: OLD_APPS } }), deps: { makeApp: maker.makeApp }, overrides });
+  const first = await step(w, ['app', '--replace', 'read']);
+  assert.deepEqual([first.exit, first.key], [EXIT.FAILED, 'setup.deployFailed']);
+  const named = msg('appReplaced', { url: settingsOf(OLD_APPS.read.slug) }, 'hu', 'setup');
+  assert.ok(!first.lines.includes(named), 'not named while the site still runs on it');
+  assert.deepEqual(w.state().appReplace, { roles: [], orphans: [OLD_APPS.read.slug] });
+  const check = await step(w, ['app', '--check']);
+  assert.deepEqual([check.exit, check.key], [EXIT.FAILED, 'setup.appReplaceUnfinished']);
+  fail = false;
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.ok(again.lines.includes(named), 'the old read App is named after the rebuild');
+  assert.equal(rebuilt.length, 2);
+  assert.deepEqual(maker.calls, ['read'], 'no App made again');
+  assert.equal(w.state().appReplace, undefined);
+  assert.deepEqual([(await step(w, ['app', '--check'])).key], ['setup.appOk']);
+});
+
+test('app --replace both (round 2): a failed write App leaves the replace open; the plain re-run makes it and names every old App', async () => {
+  const vercel = vercelStore([BLOB_ROW, ...APP_SITE_ROWS]);
+  const rebuilt = redeployCounter();
+  let failWrite = true;
+  const inner = appMaker({ ids: { read: 8001, write: 8002 } });
+  const makeApp = async (o) => {
+    if (o.role === 'write' && failWrite) {
+      // as the real one: the App exists (recorded), then the installation wait times out
+      o.onCreated({ id: 8100, slug: 'pelda-studio-write-8100' });
+      throw new AppStepError('setup.appInstallTimeout');
+    }
+    return inner.makeApp(o);
+  };
+  const w = world({ vercel, state: appStarted({ ids: { ...IDS, siteId: 'pelda', githubApp: OLD_APPS } }), deps: { makeApp }, overrides: { redeployAndPrune: rebuilt.redeployAndPrune } });
+  const first = await step(w, ['app', '--replace', 'both']);
+  assert.deepEqual([first.exit, first.key], [EXIT.FAILED, 'setup.appInstallTimeout']);
+  assert.equal(rebuilt.calls.length, 0);
+  assert.deepEqual(w.state().appReplace, { roles: ['write'], orphans: [OLD_APPS.read.slug, OLD_APPS.write.slug] });
+  assert.deepEqual([(await step(w, ['app', '--check'])).key], ['setup.appReplaceUnfinished']);
+  failWrite = false;
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.deepEqual(inner.calls, ['read', 'write'], 'the read App is not made again');
+  assert.equal(rebuilt.calls.length, 1);
+  for (const slug of [OLD_APPS.read.slug, OLD_APPS.write.slug, 'pelda-studio-write-8100']) {
+    assert.ok(again.lines.includes(msg('appReplaced', { url: settingsOf(slug) }, 'hu', 'setup')), slug);
+  }
+  const idRow = vercel.rows.find((x) => x.key === 'STUDIO_CONTENT_GITHUB_APP_ID' && x.target[0] === 'preview');
+  assert.equal(idRow.value, '8002');
+  assert.equal(w.state().appReplace, undefined);
+});
+
+test('app --replace (round 2): with no record of the old App, the owner\'s Apps page is named after the rebuild', async () => {
+  const vercel = vercelStore([BLOB_ROW, ...APP_SITE_ROWS]);
+  const { read, ...noRead } = OLD_APPS;
+  const w = world({ vercel, state: appStarted({ ids: { ...IDS, siteId: 'pelda', githubApp: noRead } }), deps: { makeApp: appMaker().makeApp }, overrides: { redeployAndPrune: redeployCounter().redeployAndPrune } });
+  const r = await step(w, ['app', '--replace', 'read']);
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.appOk']);
+  assert.ok(r.lines.includes(msg('appReplacedUnknown', { url: 'https://github.com/settings/apps' }, 'hu', 'setup')));
+  assert.equal(w.state().appReplace, undefined);
+});
+
+test('app (round 2): an older site whose PAT rows went but whose removal then failed loses its expiry warning on the re-run', async () => {
+  const vercel = vercelStore();
+  let failRemove = true;
+  const overrides = {
+    removeRows: async (c, names) => {
+      const r = await vercelModule.removeRows(c, names);
+      return failRemove ? { ok: false, key: 'setup.envRowNotRemoved', exit: EXIT.FAILED } : r;
+    },
+    redeployAndPrune: redeployCounter().redeployAndPrune,
+  };
+  const w = world({ vercel, state: appStarted({ tokenExpiry: '2027-06-30' }), deps: { makeApp: appMaker().makeApp }, overrides });
+  const first = await step(w, ['app']);
+  assert.deepEqual([first.exit, first.key], [EXIT.FAILED, 'setup.envRowNotRemoved']);
+  assert.ok(!vercel.rows.some((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN'), 'the rows went before the read-back failed');
+  failRemove = false;
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.equal(w.state().tokenExpiry, undefined);
+  assert.equal(w.state().appMove, undefined);
+});
+
+test('credentialFindings (round 2): a PAT row only for Development is not a second credential of a deployment', async () => {
+  const dev = { key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['development'], gitBranch: null, type: 'sensitive', value: 'x' };
+  const ok = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS, dev]) }), ['app', '--check']);
+  assert.deepEqual([ok.exit, ok.key], [EXIT.OK, 'setup.appOk']);
+  const prod = { ...dev, target: ['production', 'development'] };
+  const mixed = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS, prod]) }), ['app', '--check']);
+  assert.deepEqual([mixed.exit, mixed.key], [EXIT.FAILED, 'setup.appMoveUnfinished']);
+});
+
+test('app: an older site whose redeploy failed after the PAT rows went is finished by the next run', async () => {
+  const vercel = vercelStore();
+  let fail = true;
+  const rebuilt = [];
+  const maker = appMaker();
+  const deps = { makeApp: maker.makeApp };
+  const overrides = {
+    redeployAndPrune: async (_c, o) => {
+      rebuilt.push(o);
+      return fail ? { ok: false, key: 'setup.deployFailed', exit: EXIT.FAILED } : { ok: true, key: 'setup.redeployed', exit: EXIT.OK, removed: 1 };
+    },
+  };
+  const w = world({ vercel, state: appStarted({ tokenExpiry: '2027-06-30' }), deps, overrides });
+  const first = await step(w, ['app']);
+  assert.deepEqual([first.exit, first.key], [EXIT.FAILED, 'setup.deployFailed']);
+  assert.ok(!vercel.rows.some((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN'));
+  assert.equal(w.state().appMove, 'pending');
+  const revoke = msg('appRevokeTokens', { url: 'https://github.com/settings/personal-access-tokens' }, 'hu', 'setup');
+  assert.ok(!first.lines.includes(revoke));
+  const check = await step(w, ['app', '--check']);
+  assert.deepEqual([check.exit, check.key], [EXIT.FAILED, 'setup.appMoveNotRedeployed']);
+  fail = false;
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.ok(again.lines.includes(revoke), 'the person is told to revoke the old tokens');
+  assert.equal(rebuilt.length, 2);
+  assert.equal(w.state().appMove, undefined);
+  assert.deepEqual(maker.calls, ['read', 'write'], 'no App made again');
+});
+
+test('app: an older site whose PAT rows could not be removed keeps them, and the next run finishes the move', async () => {
+  const vercel = vercelStore();
+  let failRemove = true;
+  const rebuilt = redeployCounter();
+  const overrides = {
+    removeRows: async (c, names) => (failRemove ? { ok: false, key: 'setup.envRowNotRemoved', exit: EXIT.FAILED } : vercelModule.removeRows(c, names)),
+    redeployAndPrune: rebuilt.redeployAndPrune,
+  };
+  const maker = appMaker();
+  const w = world({ vercel, state: appStarted(), deps: { makeApp: maker.makeApp }, overrides });
+  const first = await step(w, ['app']);
+  assert.deepEqual([first.exit, first.key], [EXIT.FAILED, 'setup.envRowNotRemoved']);
+  assert.equal(vercel.rows.filter((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN').length, 2);
+  assert.equal(rebuilt.calls.length, 0);
+  failRemove = false;
+  const again = await step(w, ['app']);
+  assert.deepEqual([again.exit, again.key], [EXIT.OK, 'setup.appOk']);
+  assert.ok(!vercel.rows.some((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN'));
+  assert.equal(rebuilt.calls.length, 1);
+  assert.deepEqual(maker.calls, ['read', 'write']);
+});
+
+test('app: on an older site a failed write App leaves the tokens running: no App row, no removal, no rebuild', async () => {
+  const vercel = vercelStore();
+  const rebuilt = redeployCounter();
+  const w = world({ vercel, state: appStarted(), deps: { makeApp: appMaker({ fail: { write: new AppStepError('setup.appProbeFailed', { vars: { code: 'unexpected' } }) } }).makeApp }, overrides: { redeployAndPrune: rebuilt.redeployAndPrune } });
+  const r = await step(w, ['app']);
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.appProbeFailed']);
+  assert.equal(vercel.rows.filter((x) => x.key === 'STUDIO_CONTENT_GITHUB_TOKEN').length, 2);
+  assert.ok(!vercel.rows.some((x) => x.key.startsWith('STUDIO_CONTENT_GITHUB_APP') || x.key === 'STUDIO_OWN_LINE'));
+  assert.equal(rebuilt.calls.length, 0);
+  assert.equal(w.state().appMove, undefined);
+});
+
+test('probeFinding: on an App site an unusable credential is the App\'s, named with the role to replace', () => {
+  for (const [target, role] of [['production', 'read'], ['preview', 'write']]) {
+    assert.deepEqual(probeFinding(target, { probe: 'fail', code: 'app_permission' }, 'apps'), { key: 'setup.appWrongPermission', vars: { target, role } });
+    for (const code of ['token_invalid', 'no_read']) {
+      assert.deepEqual(probeFinding(target, { probe: 'fail', code }, 'apps'), { key: 'setup.appUnusable', vars: { target, code, role } });
+      assert.equal(probeFinding(target, { probe: 'fail', code }, 'pat').key, 'setup.tokenUnusable');
+    }
+    assert.equal(probeFinding(target, { probe: 'pass', code: 'permission' }, 'apps'), null);
+  }
+});
+
+test('env check on an App site: the other role\'s App and an uninstalled App are named with app --replace', async () => {
+  const appSite = () => vercelStore([BLOB_ROW, ...APP_SITE_ROWS]);
+  const swapped = ghWorld({ probe: { [PROD]: { probe: 'fail', code: 'app_permission' }, [DEV]: { probe: 'pass', code: 'stale_head' } } });
+  const a = await step(world({ state: appStarted(), gh: swapped, vercel: appSite() }), ['env']);
+  assert.deepEqual([a.exit, a.key], [EXIT.FAILED, 'setup.appWrongPermission']);
+  assert.match(a.text, /app --replace read/);
+  const gone = ghWorld({ probe: { [PROD]: { probe: 'pass', code: 'permission' }, [DEV]: { probe: 'fail', code: 'no_read' } } });
+  const b = await step(world({ state: appStarted(), gh: gone, vercel: appSite() }), ['env']);
+  assert.deepEqual([b.exit, b.key], [EXIT.FAILED, 'setup.appUnusable']);
+  assert.match(b.text, /app --replace write/);
+});
+
+test('credentialFindings: a doubled row, and a PAT row on both targets beside the Apps, are named', async () => {
+  const doubled = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS, appRow('STUDIO_OWN_LINE', 'production', 'encrypted', 'true')]) }), ['app', '--check']);
+  assert.deepEqual([doubled.exit, doubled.key], [EXIT.FAILED, 'setup.envRowDuplicated']);
+  const wide = { key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['production', 'preview'], gitBranch: null, type: 'sensitive', value: 'x' };
+  const mixed = await step(world({ state: appStarted(), vercel: vercelStore([BLOB_ROW, ...APP_SITE_ROWS, wide]) }), ['app', '--check']);
+  assert.deepEqual([mixed.exit, mixed.key], [EXIT.FAILED, 'setup.appMoveUnfinished']);
 });
 
 // ── env (C2.6) ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -683,9 +1125,9 @@ test('rotate webhook: row, redeploy, hook patch, then the ping, with one new sec
 // ── the start warning and resume ────────────────────────────────────────────────────────────────────────────────
 
 test('every start warns when the recorded token expiry is within 14 days', async () => {
-  const r = await step(world({ state: started({ tokenExpiry: '2026-11-30' }) }), ['tokens']);
+  const r = await step(world({ state: started({ tokenExpiry: '2026-11-30' }) }), ['app', '--check']);
   assert.ok(r.lines.includes(msg('tokenExpirySoon', { date: '2026-11-30' }, 'hu', 'setup')));
-  const far = await step(world({ state: started({ tokenExpiry: '2027-06-30' }) }), ['tokens']);
+  const far = await step(world({ state: started({ tokenExpiry: '2027-06-30' }) }), ['app', '--check']);
   assert.ok(!far.lines.some((l) => l.includes('2027-06-30')));
 });
 
@@ -1034,11 +1476,8 @@ test('13.7: author with an unverified e-mail fails with authorNotVerified', asyn
 test('13.7: a walk from prereq to admin with canary secrets leaves no canary in any file it wrote', async () => {
   const canary = (n) => `CANARYsecret${n}-${'q'.repeat(24)}`;
   const token = `gho_${canary('gh').replace(/[^A-Za-z0-9]/g, '')}`;
-  const rows = [
-    { key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['production'], gitBranch: null, type: 'sensitive', value: canary('read') },
-    { key: 'STUDIO_CONTENT_GITHUB_TOKEN', target: ['preview'], gitBranch: 'dev', type: 'sensitive', value: canary('write') },
-    { key: 'BLOB_READ_WRITE_TOKEN', target: ['production', 'preview', 'development'], gitBranch: null, type: 'sensitive', value: canary('blob') },
-  ];
+  // the App keys come from the fake makeApp, written Sensitive by the app step, so they are among the checked secrets
+  const rows = [{ key: 'BLOB_READ_WRITE_TOKEN', target: ['production', 'preview', 'development'], gitBranch: null, type: 'sensitive', value: canary('blob') }];
   const vercel = vercelStore(rows);
   const created = {};
   const store = { 'content/oldal.json': { allapot: 'epul' }, 'content/editors.json': { schema: 1, editors: [{ role: 'admin', status: 'active', kind: 'human' }] } };
@@ -1069,7 +1508,7 @@ test('13.7: a walk from prereq to admin with canary secrets leaves no canary in 
     ['author'],
     ['vercel', '--project', PROJECT, '--region', 'fra1', '--protection-off', 'yes'],
     SITE_ARGS,
-    ['tokens'],
+    ['app'],
     ['env'],
     ['seed'],
     ['admin'],
@@ -1151,7 +1590,7 @@ test('--help prints the help in the asked language, touches no state and runs no
     const w = world({ deps: { gh: never, git: never, withLock: never, readState: never, writeState: never, exists: never } });
     const r = await step(w, argv);
     assert.deepEqual([r.step, r.exit, r.key], ['setup', EXIT.OK, 'setup.help']);
-    assert.equal(r.text, msg('help', { steps: 'prereq, signin, repos, author, vercel, site, tokens, seed, env, admin, connect, golive' }, lang, 'setup'));
+    assert.equal(r.text, msg('help', { steps: 'prereq, signin, repos, author, vercel, site, app, seed, env, admin, connect, golive' }, lang, 'setup'));
     assert.ok(!existsSync(join(w.root, '.studio-setup')), 'no state written');
   }
   // a token on the line is still refused first

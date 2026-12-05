@@ -95,7 +95,7 @@ test('a közvetlen `process.env[...]` és a destrukturált olvasás is számít'
 
 // ── E5: a kizáró csoport (`# @kizaro=<csoport>/<ág>`, hosted-tenants 6.3b) ──────────────────
 const PAT_FEJ = '# @valaszthato @hatokor=mind\n# @kizaro=github-auth/pat\n';
-const KULCS_FEJ = '# @kotelezo @hatokor=mind\n# @kizaro=github-auth/app\n# @line=operator @secret\n# A tartalom-App privát kulcsa';
+const KULCS_FEJ = '# @kotelezo @hatokor=mind\n# @kizaro=github-auth/app\n# @line=all @own=optional @secret\n# A tartalom-App privát kulcsa';
 
 test('E5: két kötelező ág (a PAT is kötelező) — a felállító mindkettőt követelné', () => {
   const hibak = futtat({ mag: csere(valodi(MAG), PAT_FEJ, '# @kotelezo @hatokor=mind\n# @kizaro=github-auth/pat\n') });
@@ -156,8 +156,9 @@ test('E6 does not apply to local and platform rows', () => {
 });
 
 test('E5: members of one exclusive branch must share a line', () => {
-  const regi = '# @kizaro=github-auth/app\n# @line=operator @secret\n# A tartalom-App privát kulcsa';
-  const hibak = futtat({ mag: csere(valodi(MAG), regi, '# @kizaro=github-auth/app\n# @line=all @secret\n# A tartalom-App privát kulcsa') });
+  // selfhost-github-app-setup D8: the App pair is `all` now; moving its key alone back to `operator` splits the branch
+  const regi = '# @kizaro=github-auth/app\n# @line=all @own=optional @secret\n# A tartalom-App privát kulcsa';
+  const hibak = futtat({ mag: csere(valodi(MAG), regi, '# @kizaro=github-auth/app\n# @line=operator @secret\n# A tartalom-App privát kulcsa') });
   assert.ok(hibak.some((h) => h.startsWith('E5 github-auth/app: the branch\'s members carry different deployment lines')), hibak.join('\n'));
 });
 
@@ -176,7 +177,8 @@ test('the purpose is the first comment line after the header, tag lines skipped'
   const [pat] = szerzodes(valodi(MAG), MAG).filter((b) => b.nev === 'STUDIO_CONTENT_GITHUB_TOKEN');
   assert.match(pat.purpose, /^A tár-repó írása PAT-tal/);
   assert.equal(pat.line, 'all');
-  assert.equal(pat.own, 'required');
+  // selfhost-github-app-setup D8: the PAT is an older site's credential; the walk writes the person's Apps
+  assert.equal(pat.own, 'optional');
   assert.equal(pat.secret, true);
 });
 
@@ -186,7 +188,6 @@ test('the real contract yields exactly the own-line required sets (pin, spec "Li
     'BLOB_READ_WRITE_TOKEN',
     'STUDIO_CONTENT_BACKEND',
     'STUDIO_CONTENT_BRANCH',
-    'STUDIO_CONTENT_GITHUB_TOKEN',
     'STUDIO_CONTENT_REPO',
     'STUDIO_ENABLED',
     'STUDIO_OAUTH_CLIENTS',
@@ -198,13 +199,17 @@ test('the real contract yields exactly the own-line required sets (pin, spec "Li
     'BLOB_READ_WRITE_TOKEN',
     'STUDIO_CONTENT_BACKEND',
     'STUDIO_CONTENT_BRANCH',
-    'STUDIO_CONTENT_GITHUB_TOKEN',
     'STUDIO_CONTENT_REPO',
     'STUDIO_TAR_WEBHOOK_SECRET',
   ]);
+  // selfhost-github-app-setup D8: the content credential is the person's own App pair with the marker, or an older
+  // site's PAT; each is optional in the listing, and the walk's `app` step writes the Apps
+  for (const target of ['preview', 'production']) {
+    for (const n of ['STUDIO_CONTENT_GITHUB_APP_ID', 'STUDIO_CONTENT_GITHUB_APP_KEY', 'STUDIO_OWN_LINE', 'STUDIO_CONTENT_GITHUB_TOKEN']) {
+      assert.ok(names(set[target].optional).includes(n), `${target} ${n}`);
+    }
+  }
   assert.deepEqual(names(set.operator), [
-    'STUDIO_CONTENT_GITHUB_APP_ID',
-    'STUDIO_CONTENT_GITHUB_APP_KEY',
     'STUDIO_CONTENT_TOKEN_SECRET',
     'STUDIO_CONTENT_TOKEN_SERVICE_URL',
     'STUDIO_DESIGN_SERVICE_URL',
@@ -232,7 +237,7 @@ test('the listing CLI: --list-line all exits 0 and prints no value; a bad argume
   const ok = run('--list-line', 'all');
   assert.equal(ok.code, 0);
   assert.match(ok.out, /Operator-only — do NOT set/);
-  assert.equal(JSON.parse(run('--list-line', 'all', '--json').out).preview.required.length, 10);
+  assert.equal(JSON.parse(run('--list-line', 'all', '--json').out).preview.required.length, 9);
   assert.equal(run('--list-line', 'operator').code, 2);
   assert.equal(run('--frobnicate').code, 2);
 });

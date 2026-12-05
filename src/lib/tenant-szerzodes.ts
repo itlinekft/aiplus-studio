@@ -268,6 +268,26 @@ export type TenantSkill = { name: string; description: string };
 export type TenantHelper = { file: string; description: string };
 
 /**
+ * A tenant's OWN REDIRECT (`tenant-extension-gaps` D1): a row the core's `next.config.ts` appends after its
+ * own and the site map's, on the main host only. `source` takes Next's syntax (`:param`, `:path*`); `destination` is a
+ * path or an `https://` address; `why` says why it exists (an unexplained redirect and a forgotten one look the same).
+ * For a moved PAGE, prefer the site map's `redirectTo`: it also handles the `/en` form.
+ */
+export type TenantRedirect = { source: string; destination: string; permanent: boolean; why: string };
+
+/**
+ * A tenant's OWN REWRITE (`tenant-extension-gaps` D1): `source` is answered by `destination`, a path on
+ * this site (never another host). `phase` is Next's: `beforeFiles` answers before a static file of `public/`,
+ * `afterFiles` (the default) after the files and pages, `fallback` only where nothing else answered.
+ */
+export type TenantRewrite = {
+  source: string;
+  destination: string;
+  phase?: 'beforeFiles' | 'afterFiles' | 'fallback';
+  why: string;
+};
+
+/**
  * THE TENANT'S EXTENSION MANIFEST — `tenant-extension-points`, task 3.1, D3. Every place where the
  * tenant's own code connects to the core, declared in ONE place: `src/tenant/extensions.ts`. The gate
  * (`check:extensions`) checks that the declaration and the tree agree; `docs/extension-points.md` is generated from it.
@@ -288,6 +308,10 @@ export type TenantExtensions = {
   integrations: Integraciok;
   /** A reference to the existing seam: the hosts besides the main one (`src/tenant/hosztok.ts`). */
   hosts: readonly HosztCsatolas[];
+  /** The tenant's own redirects (`tenant-extension-gaps` D1). Checked by `check:extensions` BV10 and at build. */
+  redirects?: readonly TenantRedirect[];
+  /** The tenant's own rewrites (`tenant-extension-gaps` D1). Checked by `check:extensions` BV10 and at build. */
+  rewrites?: readonly TenantRewrite[];
 };
 
 /**

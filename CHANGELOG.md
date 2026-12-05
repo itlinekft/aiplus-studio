@@ -1,5 +1,62 @@
 # CHANGELOG
 
+## v0.14.14
+
+Minor release on v0.14.13. A person who builds their own things on the Studio gets more places to put them without
+editing the core, so the next update still merges cleanly; and the self-host walk makes the person's own GitHub Apps
+instead of asking for hand-made tokens.
+
+### Tenant extension points
+
+- **Redirects and rewrites from `src/tenant/extensions.ts`.** Optional `redirects` (`source`, `destination`,
+  `permanent`, `why`) and `rewrites` (`source`, `destination`, `phase`, `why`) lists. The core appends them to its own
+  tables, main host only. A rewrite stays on the same site; `phase: "beforeFiles"` lets it answer before a static file.
+- **One validation for both.** `src/lib/tenant-routing.ts` refuses a source under a core-reserved prefix (`/api` other
+  than `/api/tenant`, `/_next`, `/studio`, `/mcp`, …), a duplicate source, a missing `why`, an outside rewrite target, a
+  loop, a chain and a row that can never fire. The build stops with the reason; `check:extensions` (BV10) reports it
+  first.
+- **Tenant npm packages.** The core declares one npm workspace, `tenant-deps`. A tenant that needs its own package writes
+  `tenant-deps/package.json` (tenant-owned) and runs `npm install`; the core's `package.json` is never edited.
+  `check:extensions` (BV11) refuses scripts, a non-private package, a dependency the core already declares, and a
+  credential in a version spec. A missing `tenant-deps/` folder is fine.
+- **Tenant field labels.** A tenant labels its own blocks' props in `messages/tenant/{hu,en}.json`
+  (`studio.fieldLabel.<key>`); the Studio editor and `check:lap-szerkezet` H4 accept them.
+- **`planSections` on the tenant API.** It takes an optional `humanTypes` list and is exported from
+  `@/lib/tenant-api/shared`; the tenant API goes 2.1.0 → 2.2.0.
+- **`redirectHuOnly` on a site-map node:** the `/en/` form of that node's redirect goes to the Hungarian target instead of
+  a 404.
+- **Core tests that assumed tenant content** (`nav-mentes` NM-EN, `elerhetoseg` RN-KL, the legacy header's go-live link
+  test) now use paths reserved for the test, so `npm run check` passes in a real tenant tree.
+- **The update names every red gate.** `update.mjs after` runs each gate of the check chain on its own and prints each red
+  gate with its own failure lines.
+- Docs for the person and their Claude: `docs/guide/extension-points.md`, the generated `docs/extension-points.md`, and
+  `AGENTS.md`'s extension line.
+
+### Self-host: the person's own GitHub Apps
+
+- **The walk step `app` replaces `tokens`.** It creates two GitHub Apps from manifests, owned by the content repo's owner
+  and installed on that repo only: a read App for Production and a write App for the Studio branch. The person confirms
+  in the browser; the walk converts the code, refuses an installation that reaches any other repo, proves each App with
+  the deployment probe, and only then writes `STUDIO_CONTENT_GITHUB_APP_ID`, `STUDIO_CONTENT_GITHUB_APP_KEY` and
+  `STUDIO_OWN_LINE=true`.
+- **The App transport asks for the scope its deployment needs** (read without `STUDIO_ENABLED`, write with it). A removed
+  or uninstalled App counts as a rejected token: the public site keeps its last good render, and the Studio card names
+  the `app` step.
+- **No migration is forced.** A site set up with tokens keeps working, and `renew-token` stays for it. Running `app` on
+  such a site moves it over and removes the token rows after the Apps are proven.
+- The VPS route keeps the token step for now; its App route is a later change.
+- The live proof of this step against a throwaway repository is still running at the time of this release.
+
+### Configuration
+
+- New env row `STUDIO_OWN_LINE` (own-line marker for an App-based self-host). The App rows
+  `STUDIO_CONTENT_GITHUB_APP_ID` / `STUDIO_CONTENT_GITHUB_APP_KEY` are now valid on a self-host, beside the token.
+  `selfhost:check` accepts either.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.13
 
 Patch release on v0.14.12. The content store rides out GitHub's rate limits instead of reading them as a missing

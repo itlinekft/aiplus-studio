@@ -17,6 +17,7 @@ import {
   rateLimitWaitMs,
 } from './transport-github.ts';
 import { isStaleAnchorError } from './store-git.ts';
+import { isTokenRejection } from './token-state.ts';
 
 // SELFTEST — `content-store-interface` 7.2.
 //
@@ -154,7 +155,7 @@ const { privateKey: KULCS, publicKey: NYILVANOS } = generateKeyPairSync('rsa', {
   privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
   publicKeyEncoding: { type: 'spki', format: 'pem' },
 });
-const APP = { appId: '424242', privateKey: KULCS, repo: 'minta-szervezet/minta-ceg-tartalom' };
+const APP = { appId: '424242', privateKey: KULCS, repo: 'minta-szervezet/minta-ceg-tartalom', scope: 'write' as const };
 const T0 = Date.parse('2026-10-04T12:00:00Z');
 const ORA = 60 * 60 * 1000;
 
@@ -313,6 +314,77 @@ test('TA-09 a PAT-út VÁLTOZATLAN: a PAT megy a fejlécben, App-hívás nincs',
 
 test('TA-10 az App-út `tulajdonos/repo` nélkül nem épül meg (a szűkítés célja hiányozna)', () => {
   assert.throws(() => createGitHubTransport({ app: { ...APP, repo: 'csak-nev' } }), /tulajdonos\/repo/);
+});
+
+// selfhost-github-app-setup D7: the App token's scope is required, checked after the conflict and the repo shape.
+test('TA-11 the App path refuses a missing or other scope at run time, after the repo-shape check', () => {
+  const { scope: _s, ...noScope } = APP;
+  assert.throws(() => createGitHubTransport({ app: noScope as never }), /token scope, "read" \(public site\) or "write"/);
+  assert.throws(() => createGitHubTransport({ app: { ...APP, scope: 'admin' as never } }), /token scope/);
+  // the repo-shape refusal still comes first
+  assert.throws(() => createGitHubTransport({ app: { ...noScope, repo: 'csak-nev' } as never }), /tulajdonos\/repo/);
+});
+
+test('TA-12 a read-scoped App asks GitHub for contents: read, narrowed to its repo', async () => {
+  const ora = { most: T0 };
+  const g = hamisGithub(ora);
+  const t = createGitHubTransport({ app: { ...APP, scope: 'read' }, fetchFn: g.fetchFn, now: () => ora.most });
+  await t.graphql('query{ok}', {});
+  assert.deepEqual(tokenHivasok(g.hivasok)[0].body, { repositories: ['minta-ceg-tartalom'], permissions: { contents: 'read', metadata: 'read' } });
+});
+
+test('TA-13 an App GitHub refuses (401/403/404) carries status and appRejected; a 404 drops the cached installation', async () => {
+  let installs = 0;
+  let mintStatus = 201;
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) {
+      installs += 1;
+      return valasz({ id: 777 });
+    }
+    if (url.endsWith('/access_tokens')) {
+      return mintStatus === 201 ? valasz({ token: 'ghs_x', expires_at: new Date(T0 + ORA).toISOString() }, 201) : valasz({ message: 'Not Found' }, mintStatus);
+    }
+    return valasz({ data: { ok: true } });
+  }) as typeof fetch;
+  for (const status of [401, 403, 404]) {
+    mintStatus = status;
+    const t = createGitHubTransport({ app: APP, fetchFn, now: () => T0 });
+    await assert.rejects(t.graphql('query{ok}', {}), (e: { status?: number; appRejected?: boolean }) => e.status === status && e.appRejected === true && isTokenRejection(e));
+  }
+  // a 404 on the mint drops the cached installation id: the next call looks it up again
+  installs = 0;
+  mintStatus = 404;
+  const t = createGitHubTransport({ app: APP, fetchFn, now: () => T0 });
+  await assert.rejects(t.graphql('query{ok}', {}));
+  mintStatus = 201;
+  await t.graphql('query{ok}', {});
+  assert.equal(installs, 2);
+});
+
+test('TA-13b an uninstalled App: the installation lookup answers 404, which is appRejected and a rejection', async () => {
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) return valasz({ message: 'Not Found' }, 404);
+    return valasz({ data: { ok: true } });
+  }) as typeof fetch;
+  const t = createGitHubTransport({ app: APP, fetchFn, now: () => T0 });
+  await assert.rejects(t.graphql('query{ok}', {}), (e: { status?: number; appRejected?: boolean }) => e.status === 404 && e.appRejected === true && isTokenRejection(e));
+});
+
+test('TA-14 a rate-limited App call never carries appRejected', async () => {
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/installation')) {
+      return new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(T0 / 1000) + 3600) },
+      });
+    }
+    return valasz({ data: { ok: true } });
+  }) as typeof fetch;
+  const t = createGitHubTransport({ app: APP, fetchFn, now: () => T0, sleepFn: async () => {} });
+  await assert.rejects(t.graphql('query{ok}', {}), (e: { rateLimited?: boolean; appRejected?: boolean }) => e.rateLimited === true && e.appRejected !== true && !isTokenRejection(e));
 });
 
 // A tenant's Vercel build failed three times on GitHub's 504 page for a read: reads are asked again, writes never.

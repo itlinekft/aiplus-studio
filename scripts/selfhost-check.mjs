@@ -46,7 +46,18 @@ const BINDINGS = Object.freeze({ BLOB_READ_WRITE_TOKEN: { types: ['sensitive'], 
 export const FINDINGS = Object.freeze({
   missing: { level: 'error', fix: (n, t) => `Set ${n} for ${envLabel(t)}.` },
   operator_row: { level: 'error', fix: (n) => `Remove ${n}: it belongs to the operator line and must not be set on your own deployment.` },
-  group_none: { level: 'error', fix: (g) => `Set exactly one branch of the ${g} group; on your own deployment that is the personal access token row.` },
+  group_none: {
+    level: 'error',
+    fix: (g) =>
+      `Set exactly one branch of the ${g} group. On your own deployment the setup's app step writes the App rows ` +
+      '(STUDIO_CONTENT_GITHUB_APP_ID and STUDIO_CONTENT_GITHUB_APP_KEY: the read App in Production, the write App on branch dev); ' +
+      'a site set up earlier keeps its personal access token row.',
+  },
+  // selfhost-github-app-setup D8: an App deployment without the marker is the hosted line's, never the person's own
+  own_line_unmarked: {
+    level: 'error',
+    fix: () => 'Set STUDIO_OWN_LINE=true beside the App rows: without it your own App deployment is read as the operator line. Run the setup\'s app step again.',
+  },
   group_many: { level: 'error', fix: (g) => `Set only one branch of the ${g} group; remove the rows of the others.` },
   pair_alone: { level: 'error', fix: (n, p) => `Set ${n} together with ${p}, or remove both.` },
   studio_on_production: {
@@ -137,6 +148,9 @@ export function check({ mag, berlo, rows, target }) {
       const [has, lacks] = present.has(a) ? [a, c] : [c, a];
       findings.push({ code: 'pair_alone', level: p.level, name: has, fix: FINDINGS.pair_alone.fix(has, lacks) });
     }
+  }
+  if (present.has('STUDIO_CONTENT_GITHUB_APP_ID') && present.has('STUDIO_CONTENT_GITHUB_APP_KEY') && !present.has('STUDIO_OWN_LINE')) {
+    add('own_line_unmarked', 'STUDIO_OWN_LINE');
   }
   if (target === 'production' && present.has('STUDIO_ENABLED')) add('studio_on_production', 'STUDIO_ENABLED');
   if (target === 'preview') {

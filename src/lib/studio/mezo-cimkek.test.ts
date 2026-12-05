@@ -5,7 +5,7 @@ import { KNOWN_TYPES } from '../blocks/registry.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { blokkCimke, type CimkeKereso, mezoCimke, szovegMezoFajta, tipusCimke, vanCimke, vanTipusCimke } from './mezo-cimkek.ts';
+import { blokkCimke, type CimkeKereso, missingLabelLocales, mezoCimke, szovegMezoFajta, tipusCimke, vanCimke, vanTipusCimke } from './mezo-cimkek.ts';
 
 // SELFTEST — `studio-editor-fields` 1.3, 1.4.
 
@@ -48,7 +48,9 @@ test('input vagy textarea: kulcs és sortörés dönt', () => {
 
 test('studio-i18n-en: a catalogue lookup wins for a known key, and an unknown key keeps the fallback', async () => {
   const { mezoCimke, tipusCimke, blokkCimke } = await import('./mezo-cimkek.ts');
-  const kereso = (fajta: 'field' | 'type', kulcs: string) => (fajta === 'field' ? `F:${kulcs}` : `T:${kulcs}`);
+  // Like the editor's lookup (`cimkeKeresoA`): `undefined` for a key the catalogue lacks (tenant-extension-gaps D7:
+  // every key is looked up, so the lookup decides).
+  const kereso = (fajta: 'field' | 'type', kulcs: string) => (kulcs === 'unknownKey' ? undefined : fajta === 'field' ? `F:${kulcs}` : `T:${kulcs}`);
   assert.equal(mezoCimke('title', kereso), 'F:title');
   assert.equal(tipusCimke('solution-faq', undefined, kereso), 'T:solution-faq');
   assert.equal(blokkCimke({ tipus: 'solution-faq' }, undefined, kereso), 'T:solution-faq');
@@ -85,4 +87,22 @@ test('studio-i18n-en 5.3: the badge label names the site owner through the catal
   const kereso: CimkeKereso = (fajta, kulcs, vars) =>
     fajta === 'field' ? HU.studio.fieldLabel[kulcs]?.replace('{nev}', vars?.nev ?? '') : undefined;
   assert.equal(mezoCimke('sajatJelveny', kereso), `${azonossag.legalName}-jelvény`);
+});
+
+// `tenant-extension-gaps` D7: a tenant labels its own blocks' fields in its catalogue.
+test('a tenant-only key takes its label from the merged catalogue', () => {
+  const merged: Record<string, string> = { ...HU.studio.fieldLabel, tierNote: 'Csomag megjegyzés' };
+  const kereso: CimkeKereso = (fajta, kulcs) => (fajta === 'field' ? merged[kulcs] : undefined);
+  assert.equal(vanCimke('tierNote'), false, 'the core does not list it');
+  assert.equal(mezoCimke('tierNote', kereso), 'Csomag megjegyzés');
+  assert.equal(mezoCimke('otherKey', kereso), 'Other key', 'an unlabelled key keeps the split-key fallback');
+});
+
+test('missingLabelLocales: core keys need nothing; a tenant key needs a non-empty label in every language', () => {
+  const tenant = (label?: unknown) => ({ studio: { fieldLabel: label === undefined ? {} : { tierNote: label } } });
+  assert.deepEqual(missingLabelLocales('title', { hu: {}, en: {} }), []);
+  assert.deepEqual(missingLabelLocales('tierNote', { hu: tenant('Megjegyzés'), en: tenant('Note') }), []);
+  assert.deepEqual(missingLabelLocales('tierNote', { hu: tenant('Megjegyzés'), en: tenant() }), ['en']);
+  assert.deepEqual(missingLabelLocales('tierNote', { hu: tenant(' '), en: tenant(3) }), ['hu', 'en']);
+  assert.deepEqual(missingLabelLocales('tierNote', { hu: {}, en: { studio: {} } }), ['hu', 'en']);
 });

@@ -275,6 +275,25 @@ export function vanCimke(kulcs: string): boolean {
   return CIMKEK.has(kulcs);
 }
 
+/** A catalogue's label branch, as much of it as this module reads. */
+export type LabelCatalogue = { studio?: { fieldLabel?: Readonly<Record<string, unknown>> } };
+
+/**
+ * The Studio languages in which a props key has NO label (`tenant-extension-gaps` D7). A key the core lists
+ * has its labels in the core's catalogue (pinned by `mezo-cimkek.test.ts`); any other key, a tenant block's field, is
+ * labelled when the MERGED catalogue (`messages/mag` + `messages/tenant`, `scripts/katalogus.mjs`) carries
+ * `studio.fieldLabel.<key>` as a non-empty string. `check:lap-szerkezet` H4 reports a key with any language missing.
+ */
+export function missingLabelLocales(kulcs: string, catalogues: Readonly<Record<string, LabelCatalogue>>): string[] {
+  if (vanCimke(kulcs)) return [];
+  return Object.entries(catalogues)
+    .filter(([, c]) => {
+      const label = c.studio?.fieldLabel?.[kulcs];
+      return typeof label !== 'string' || label.trim() === '';
+    })
+    .map(([lang]) => lang);
+}
+
 /** Ismert-e a típus — a kapu (`H5`). */
 export function vanTipusCimke(tipus: string): boolean {
   return (KNOWN_TYPES as readonly string[]).includes(tipus);
@@ -287,7 +306,9 @@ export function vanTipusCimke(tipus: string): boolean {
 export function mezoCimke(kulcs: string, kereso?: CimkeKereso): string {
   // the label is the catalogue's; without a lookup (or a key it lacks) the split key is the fallback
   // `{nev}` is the site owner's legal name (the `sajatJelveny` label)
-  const cimke = vanCimke(kulcs) ? kereso?.('field', kulcs, { nev: azonossag.legalName }) : undefined;
+  // `tenant-extension-gaps` D7: EVERY key is looked up, not only the core's listed ones, so a tenant's own block fields
+  // take their labels from the tenant catalogue (`messages/tenant/<lang>.json` `studio.fieldLabel.<key>`).
+  const cimke = kulcs ? kereso?.('field', kulcs, { nev: azonossag.legalName }) : undefined;
   if (cimke !== undefined) return cimke;
   if (!kulcs) return kulcs;
   const bontott = kulcs.replace(/([a-zà-ÿ0-9])([A-ZÀ-Ý])/g, '$1 $2').toLocaleLowerCase('hu');

@@ -69,9 +69,28 @@ test('operator_row: an operator-only row set (spec scenario)', () => {
 test('group_none and group_many: the content-auth group', () => {
   const none = json(complete().filter((x) => x.key !== 'STUDIO_CONTENT_GITHUB_TOKEN'), 'production');
   assert.deepEqual(codes(none), ['group_none:null']);
-  const many = json([...complete(), row('STUDIO_CONTENT_GITHUB_APP_ID', ['production']), row('STUDIO_CONTENT_GITHUB_APP_KEY', ['production'])], 'production');
+  const many = json([...complete(), row('STUDIO_CONTENT_GITHUB_APP_ID', ['production']), row('STUDIO_CONTENT_GITHUB_APP_KEY', ['production'], { type: 'sensitive' })], 'production');
   assert.ok(codes(many).includes('group_many:null'));
-  assert.ok(codes(many).includes('operator_row:STUDIO_CONTENT_GITHUB_APP_ID'));
+  // selfhost-github-app-setup D8: the App pair is on every line now, so it is no operator row
+  assert.ok(!codes(many).some((c) => c.startsWith('operator_row:STUDIO_CONTENT_GITHUB_APP')), codes(many).join());
+});
+
+test('own_line_unmarked: the person\'s own App pair passes with the marker, and fails without it (D8)', () => {
+  const apps = (target, marker) => [
+    ...complete().filter((x) => x.key !== 'STUDIO_CONTENT_GITHUB_TOKEN'),
+    row('STUDIO_CONTENT_GITHUB_APP_ID', [target]),
+    row('STUDIO_CONTENT_GITHUB_APP_KEY', [target], { type: 'sensitive' }),
+    ...(marker ? [row('STUDIO_OWN_LINE', [target], { value: 'true' })] : []),
+  ];
+  for (const t of ['production', 'preview']) {
+    assert.deepEqual(json(apps(t, true), t).findings, [], t);
+    const r = json(apps(t, false), t);
+    assert.deepEqual(codes(r), ['own_line_unmarked:STUDIO_OWN_LINE'], t);
+    assert.equal(r.complete, false);
+    assert.match(r.findings[0].fix, /STUDIO_OWN_LINE=true/);
+  }
+  const none = json(complete().filter((x) => x.key !== 'STUDIO_CONTENT_GITHUB_TOKEN'), 'production');
+  assert.match(none.findings[0].fix, /app step writes the App rows/);
 });
 
 test('pair_alone: the write pair blocks, the mail pair warns', () => {
@@ -181,7 +200,7 @@ test('the --json shape is pinned, and every code is from the closed set', () => 
     assert.ok(['error', 'warning'].includes(f.level));
   }
   assert.deepEqual(Object.keys(FINDINGS).sort(), [
-    'group_many', 'group_none', 'missing', 'operator_row', 'pair_alone', 'preview_all_branches', 'secret_not_sensitive', 'studio_on_production', 'unknown_name',
+    'group_many', 'group_none', 'missing', 'operator_row', 'own_line_unmarked', 'pair_alone', 'preview_all_branches', 'secret_not_sensitive', 'studio_on_production', 'unknown_name',
   ]);
 });
 

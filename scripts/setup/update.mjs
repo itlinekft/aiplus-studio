@@ -18,7 +18,9 @@
  * - `resolve` takes upstream's side of a conflicted core file and the person's side of a tenant-owned one, and commits
  *   the merge when none of the person's own files is left unmerged (D8). `abort` is `git merge --abort`.
  * - `after` runs `npm install`, regenerates the generated files and the extension-point document and commits only those
- *   and the lock until they settle, then runs `npm run check` and the type check on that commit and records it (D9).
+ *   and the lock until they settle, then runs every gate of `npm run check` one by one (a plain `npm run` chain is
+ *   split, so a red gate hides none after it) and the type check on that commit, names every red gate with its own
+ *   failure lines, and records the commit when all pass (D9; `tenant-extension-gaps` U2, U3).
  * - `push` sends only the checked commit, never forced: `preview` to `dev`, then `production` to `main` (D10).
  *
  * Like `check-step.mjs`: every person-facing line is a `setup` catalogue key (`messages/mag/<lang>.json`), the last
@@ -384,6 +386,50 @@ function tail(r) {
   return text.slice(-TAIL_LINES);
 }
 
+/**
+ * The gates of the merged tree's `check` script, one by one (`tenant-extension-gaps`, U3): run as one `&&` chain, the
+ * first red gate hid every gate after it. Only a chain of plain `npm run <name>` steps is split; anything else (or no
+ * readable script) returns null and the whole `npm run check` runs as before.
+ */
+export function checkGates(pkgText) {
+  try {
+    const chain = JSON.parse(pkgText)?.scripts?.check;
+    if (typeof chain !== 'string' || !chain.trim()) return null;
+    const names = chain.split('&&').map((s) => /^npm run ([A-Za-z0-9:._-]+)$/.exec(s.trim())?.[1]);
+    return names.every(Boolean) ? names : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A failure line worth showing: a test runner's `not ok`, a gate's ERROR/FAIL, a type error. */
+const FAILURE_LINE = /(^|\s)(not ok\b|ERROR\b|FAIL\b|✖|✗|error TS\d+)/;
+/** How many failure lines of one gate are shown, and how many closing lines beside them. */
+export const GATE_FAILURE_LINES = 25;
+export const GATE_TAIL_LINES = 5;
+
+/**
+ * The output of every failed gate, each under its own heading (`tenant-extension-gaps`, U2): a 60-line tail of the last
+ * output hid which gate failed and its `not ok` lines. A gate with failure lines shows those and its last lines; one
+ * without shows its tail.
+ */
+export function failureReport(failed) {
+  if (failed.length === 1 && !failed[0].lines.some((l) => FAILURE_LINE.test(l))) return failed[0].lines.slice(-TAIL_LINES);
+  const out = [];
+  for (const { command, code, lines } of failed) {
+    out.push(`── ${command} (exit ${code})`);
+    const hits = lines.filter((l) => FAILURE_LINE.test(l));
+    if (!hits.length) {
+      out.push(...lines.slice(-TAIL_LINES));
+      continue;
+    }
+    out.push(...hits.slice(0, GATE_FAILURE_LINES));
+    if (hits.length > GATE_FAILURE_LINES) out.push(`… ${hits.length - GATE_FAILURE_LINES} more failure line(s)`);
+    out.push(...lines.slice(-GATE_TAIL_LINES).filter((l) => !hits.slice(0, GATE_FAILURE_LINES).includes(l)));
+  }
+  return out;
+}
+
 /** `git status --porcelain -z` entries as paths (a rename's old path is skipped). */
 async function changedPaths(deps) {
   const parts = lines0((await must(deps, ['status', '--porcelain', '-z', '--untracked-files=all'])).raw);
@@ -429,10 +475,20 @@ async function after(ctx) {
       if (round === SETTLE_ROUNDS && (await deps.npm(LASTMOD_CHECK)).code !== 0) return fail('setup.updateChecksFailed', EXIT.FAILED, { command: LASTMOD_CHECK_COMMAND });
     }
   }
-  // the checks run on the committed tree, so the commit recorded is the one they passed on; a check never writes
-  for (const s of CHECKS) {
-    const r = await step(s);
-    if (r) return r;
+  // the checks run on the committed tree, so the commit recorded is the one they passed on; a check never writes.
+  // Every gate runs, so a red one does not hide the rest (U3), and each red gate is named with its own lines (U2).
+  const pkg = await g(deps, ['show', 'HEAD:package.json']);
+  const gates = pkg.code === 0 ? checkGates(pkg.raw) : null;
+  const checks = gates ? [...gates.map((n) => [`npm run ${n}`, ['run', '-s', n], 'setup.updateChecksFailed']), CHECKS[1]] : CHECKS;
+  const failed = [];
+  for (const [command, args] of checks) {
+    const r = await deps.npm(args);
+    if (r.code === 0) continue;
+    const text = `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\r/g, '').trimEnd();
+    failed.push({ command, code: r.code, lines: text ? text.split('\n') : [] });
+  }
+  if (failed.length) {
+    return fail('setup.updateChecksFailed', EXIT.FAILED, { command: list(failed.map((f) => f.command)) }, [], failureReport(failed));
   }
   if (await dirty(deps)) return fail('setup.updateLeftChanges', EXIT.FAILED, { files: list(await changedPaths(deps)) });
   ctx.state = { ...ctx.state, checkedHead: await head(deps) };

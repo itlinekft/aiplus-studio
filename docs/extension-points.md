@@ -20,6 +20,10 @@ core, to see every custom connection of this site.
 | Support file | any of the homes above | `helpers` | 0 |
 | Outside services | `src/tenant/integraciok.ts` | `integrations` (a reference) | no GA |
 | Extra hosts | `src/tenant/hosztok.ts` | `hosts` (a reference) | 0 |
+| Redirect | the manifest itself | `redirects` | 0 |
+| Rewrite | the manifest itself | `rewrites` | 0 |
+| npm dependency | `tenant-deps/package.json` (an npm workspace) | not in the manifest | 0 |
+| Field label of a tenant block | `messages/tenant/<lang>.json` `studio.fieldLabel.<key>` | not in the manifest | — |
 
 Everything else in `src/tenant/**` (the layout, the identity, the site map, the copy rules) is the tenant
 contract (`src/lib/tenant-szerzodes.ts`) that every tenant fills in; it is not an extension and is not listed here.
@@ -163,14 +167,88 @@ pages, a helper shared by two gates. A glob is allowed: `{ file: 'src/app/[local
 
 _No support file declared._
 
+## Redirects — `redirects`
+
+**For:** an old address that must keep working: a moved file (`/old/guide.zip`), a retired campaign path. For a moved
+**page** use the site map's `redirectTo` instead (`src/tenant/site-map.ts`): it also redirects the `/en/` form,
+and `redirectHuOnly: true` sends that form to the Hungarian page when the target has no English version.
+
+**Declare:**
+
+```ts
+redirects: [
+  { source: '/old/guide.zip', destination: '/new/guide.zip', permanent: true, why: 'the guide moved with its page' },
+],
+```
+
+`source` takes Next's syntax (`:param`, `:path*`); `destination` is a path or an `https://` address. The core
+adds the rows after its own, on the main host only. **Rules the gate enforces (BV10, and the build stops on the
+same):** the source starts with `/` and not under a path the core serves (`/studio`, `/mcp`, `/api` other than
+`/api/tenant`, `/_next`, `/kereses`, `/articles`, `/.well-known`, the home page, `sitemap.xml`, `robots.txt`,
+`llms.txt`, also after a locale prefix), not starting with a pattern, not declared twice, not a live code page, not already redirected by the site
+map; no loop and no chain; a page address with its trailing slash; `permanent` is true or
+false; `why` is not empty.
+
+_No tenant redirect yet._
+
+## Rewrites — `rewrites`
+
+**For:** an address answered by another path of this site without a redirect (an archive's old `.html` addresses served
+by today's pages).
+
+**Declare:**
+
+```ts
+rewrites: [
+  { source: '/newsletter/:issue.html', destination: '/hu/archivum/:issue', phase: 'beforeFiles', why: 'the old archive addresses' },
+],
+```
+
+`phase` is Next's: `beforeFiles` answers before a static file of `public/` with the same address, `afterFiles` (the
+default) after the files and pages, `fallback` only where nothing else answered. **A rewrite destination is always a
+path on this site**: a rewrite never fetches another host (BV10). The source rules are the redirects'.
+
+**A rewrite works beside the site's proxy, not through it.** The proxy gives a page address its locale (`/x/` →
+`/hu/x/`) before any rewrite runs, so (BV10):
+- the source is an address the proxy leaves alone: a file (`/old/a.html`), `/api/tenant/…`, a path under
+  `/newsletter`, `/articles` and the proxy's other skipped trees, or a locale-independent tree listed in
+  `src/tenant/hosztok.ts` `foHosztNyersElotagok`. A page address as a source never fires: use a redirect;
+- the destination carries its locale (`/hu/archivum/:issue`), unless it is such an address itself (a file,
+  `/api/tenant/…`, a locale-independent tree). A locale-independent tree lives outside the locale routes, so its
+  address is written without a locale (`/hirlevel/:issue` when `/hirlevel` is listed in `foHosztNyersElotagok`).
+
+_No tenant rewrite yet._
+
+## npm dependencies — `tenant-deps/package.json`
+
+**For:** an npm package the tenant's own code needs (an icon set, a chart library). The core's `package.json` is
+the core's: a dependency added there conflicts with the next release that touches it. The core declares one npm
+workspace, `tenant-deps`, which is yours (`merge=ours`):
+
+```json
+{ "name": "tenant-deps", "private": true, "version": "0.0.0", "dependencies": { "lucide-react": "^0.468.0" } }
+```
+
+Write it, run `npm install` (npm installs the package into the root `node_modules`, so your code imports it by
+name), and commit the file with `package-lock.json`. **Rules the gate enforces (BV11):** `name` is
+`tenant-deps`, `private` is true, no `scripts`, and no package the core already declares (import the core's copy).
+
+_No tenant npm dependency._
+
+## Field labels of tenant blocks
+
+A tenant block's props keys get their Studio labels from the tenant catalogue: `studio.fieldLabel.<key>` in
+`messages/tenant/hu.json` and `messages/tenant/en.json` (the Studio speaks both). `check:lap-szerkezet` H4 names
+every props key of the content that has no label in either language.
+
 ## Importing the core — the tenant API
 
-Tenant code imports the core **only** through `src/lib/tenant-api` (version **2.1.0**):
+Tenant code imports the core **only** through `src/lib/tenant-api` (version **2.2.0**):
 
 | Entry point | Use it from | Exports now |
 |---|---|---|
-| `@/lib/tenant-api` | server components, routes, metadata | 80 |
-| `@/lib/tenant-api/shared` | `'use client'` components (navigation, `cn`, YouTube helpers) | 18 |
+| `@/lib/tenant-api` | server components, routes, metadata | 82 |
+| `@/lib/tenant-api/shared` | `'use client'` components (navigation, `cn`, YouTube helpers) | 22 |
 | `@/lib/tenant-api/components/<Name>` | one core component per file | `BlockAnchor`, `ConsentSettingsButton`, `ContactForm`, `NewsletterSignup`, `YouTubePlayer` |
 | `src/lib/tenant-api/gate.ts` | tenant gates (Node) | 13 |
 
@@ -216,6 +294,7 @@ cookie. Nothing you do locally reaches the real store: push a branch, and review
 - `npm run check:extensions` — BV1 declared but missing, BV2 present but undeclared, BV3 malformed
   declaration, BV4 a core route shadowed, BV5 block types or templates rejected by the core, BV6 this page
   stale, BV7 a client file on the server surface, BV8 the tenant API changed without a version, BV9 a
-  locale-independent page the proxy would not let through.
+  locale-independent page the proxy would not let through, BV10 an invalid redirect or rewrite, BV11 an invalid
+  `tenant-deps/package.json`.
 - `npm run check:mag` — M15 core imports outside the tenant API; M6 the homes are `merge=ours`.
 - `npm run check:tenant` — runs every tenant gate and its test.

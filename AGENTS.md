@@ -20,7 +20,8 @@ Node 24 or newer, npm.
 1. **The core is not yours to edit.** `ownership.json` lists the core (`core`, `coreOther`) and the tenant layer
    (`tenant`). Your code goes into the extension points ([docs/extension-points.md](docs/extension-points.md)) and the
    tenant layer (`src/tenant/**`, `messages/tenant/**`, `content/**`, `public/**`). A changed core file stops the
-   update and `check:mag` warns about it. If the core needs a change, ask for it upstream.
+   update and `check:mag` warns about it. Redirects, rewrites, npm packages and field labels have their own points too
+   (never `next.config.ts` or the core's `package.json`). If the core needs a change, ask for it upstream.
 2. **Draft and live are two different things.** A Studio save writes a draft. Only the person's publish, go-live or
    approve button (or their explicit yes to a two-phase tool call) changes the public site. A scheduled page becomes
    visible at its time, with its published text: the schedule never publishes a draft. Never describe a draft as live.
@@ -43,7 +44,7 @@ Node 24 or newer, npm.
 | Pages, blocks, articles, the content store | [docs/guide/content.md](docs/guide/content.md) |
 | Design jobs, the brand kit, the theme | [docs/guide/design.md](docs/guide/design.md) |
 | The features and their settings | [docs/guide/modules.md](docs/guide/modules.md) |
-| Your own code: block types, templates, pages, endpoints, gates, skills | [docs/guide/extension-points.md](docs/guide/extension-points.md) |
+| Your own code: block types, templates, pages, endpoints, gates, skills, redirects, rewrites, npm packages, field labels | [docs/guide/extension-points.md](docs/guide/extension-points.md) |
 | Updating to the next release | [docs/guide/update.md](docs/guide/update.md) |
 | Hosting: Vercel or your own server | [docs/guide/hosting.md](docs/guide/hosting.md) |
 | Every Studio function, its tools and where they are registered (generated) | [docs/guide/functions.md](docs/guide/functions.md) |

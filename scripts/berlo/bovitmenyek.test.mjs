@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { doksi, exportNevek, feluletValtozas, forma, kliensSzerverImport, magUtak, utFajlbol, vizsgal } from './bovitmenyek.mjs';
+import { CREDENTIAL_IN_URL, doksi, exportNevek, routingErrors, feluletValtozas, forma, kliensSzerverImport, magUtak, tenantDeps, tenantDepsProblems, utFajlbol, vizsgal } from './bovitmenyek.mjs';
 
 const MAG_FA = [
   'src/app/[locale]/page.tsx',
@@ -152,4 +152,72 @@ test('BVT-11 a localeless page tree may carry its own <html> layout in an ancest
   assert.deepEqual(vizsgal({ m: m({ pages: [l] }), fa, nyersElotagok: ['/hirlevel'] }), []);
   assert.deepEqual(kodok(vizsgal({ m: m({ pages: [l] }), fa: [...fa, 'src/app/(tenant)/hirlevel/kozos.tsx'], nyersElotagok: ['/hirlevel'] })), ['ERROR BV2 src/app/(tenant)/hirlevel/kozos.tsx:']);
   assert.deepEqual(kodok(vizsgal({ m: ures, fa: [...MAG_FA, 'src/app/(tenant)/layout.tsx'] })), ['ERROR BV2 src/app/(tenant)/layout.tsx:']);
+});
+
+// `tenant-extension-gaps` D5: the tenant's npm workspace.
+test('BVT-12 BV11 tenant-deps: absent is fine; private, named, no scripts and no core dependency', () => {
+  const core = { dependencies: { next: '16.0.0', react: '19.0.0' }, devDependencies: { typescript: '5.9.0' } };
+  assert.deepEqual(tenantDepsProblems(null, core), []);
+  const jo = { name: 'tenant-deps', private: true, version: '0.0.0', dependencies: { 'lucide-react': '^0.468.0' } };
+  assert.deepEqual(tenantDepsProblems(jo, core), []);
+  const rossz = tenantDepsProblems(
+    { name: 'x', scripts: { postinstall: 'node a.js' }, dependencies: { next: '15.0.0' }, devDependencies: { typescript: '5.0.0' } },
+    core,
+  );
+  for (const re of [/`name` is "tenant-deps"/, /`private` is true/, /no `scripts`/, /next is already a core dependency/, /typescript is already a core dependency/]) {
+    assert.ok(rossz.some((h) => h.startsWith('ERROR BV11 tenant-deps/package.json: ') && re.test(h)), `${re}: ${rossz.join('\n')}`);
+  }
+  assert.match(tenantDepsProblems([], core).join(), /not a JSON object/);
+  const titok = tenantDepsProblems({ ...jo, dependencies: { privat: 'git+https://user:secret@example.invalid/x.git' } }, core);
+  assert.match(titok.join(), /privat: the version spec carries a credential/);
+  assert.ok(!titok.join().includes('secret'), 'the refusal never echoes the credential');
+  for (const spec of ['https://ghp_token@github.com/x/y.git', 'git+https://tok@example.invalid/x.git', 'HTTP://u:p@example.invalid/x.tgz']) {
+    assert.ok(CREDENTIAL_IN_URL.test(spec), spec);
+  }
+  for (const spec of ['git+ssh://git@github.com/x/y.git', '^1.2.3', 'github:x/y', 'npm:@scope/pkg@^1', 'https://example.invalid/x.tgz']) {
+    assert.ok(!CREDENTIAL_IN_URL.test(spec), spec);
+  }
+  assert.deepEqual(tenantDeps(jo), { 'lucide-react': '^0.468.0' });
+  // the page never copies a credential, and lists every kind of dependency
+  const rejtett = tenantDeps({ ...jo, devDependencies: { tipus: '1.0.0' }, dependencies: { privat: 'git+https://user:invented-token@example.invalid/x.git' } });
+  assert.deepEqual(rejtett, { privat: '(hidden: the spec carries a credential)', tipus: '1.0.0' });
+  const lap = doksi({ m: ures, felulet: { version: '2.2.0', entries: { 'index.ts': ['x'] } }, azonossag: { displayName: 'Minta' }, deps: rejtett });
+  assert.ok(!lap.includes('invented-token'), 'the generated page never holds the credential');
+  assert.deepEqual(tenantDeps(null), {});
+});
+
+// `tenant-extension-gaps` D1, D5, D8: the page lists redirects, rewrites and tenant npm dependencies, and changes with them.
+test('BVT-13 the page lists redirects, rewrites and tenant dependencies; a new redirect makes it stale', () => {
+  const felulet = { version: '2.2.0', entries: { 'index.ts': ['x'] } };
+  const azonossag = { displayName: 'Minta' };
+  const mm = m({
+    redirects: [{ source: '/old/guide.zip', destination: '/new/guide.zip', permanent: true, why: 'moved with its page' }],
+    rewrites: [{ source: '/newsletter/:issue.html', destination: '/hirlevel/:issue', phase: 'beforeFiles', why: 'old archive' }],
+  });
+  const lap = doksi({ m: mm, felulet, azonossag, deps: { 'lucide-react': '^0.468.0' } });
+  for (const s of ['`/old/guide.zip`', 'moved with its page', '`/newsletter/:issue.html`', 'beforeFiles', '`lucide-react`', '## Field labels of tenant blocks', 'BV10', 'BV11']) {
+    assert.ok(lap.includes(s), s);
+  }
+  assert.notEqual(doksi({ m: ures, felulet, azonossag }), doksi({ m: m({ redirects: mm.redirects }), felulet, azonossag }), 'a new redirect changes the page (BV6 then fails)');
+  assert.match(doksi({ m: ures, felulet, azonossag }), /No tenant redirect yet\./);
+});
+
+// `tenant-extension-gaps` D2: the gate wires the validator with the site's own facts.
+test('BVT-14 BV10 the gate reports every routing problem with the locales, the core sources and the live pages', async () => {
+  const { tenantRoutingProblems } = await import('../../src/lib/tenant-routing.ts');
+  const b = { tenantRoutingProblems, locales: ['hu', 'en'], coreSources: ['/moved/'], livePages: (pages) => ['/rolunk/', ...pages.map((p) => `${p.path}/`)] };
+  const why = 'x';
+  const hibak = routingErrors(b, m({
+    pages: [{ path: '/kamara', file: 'f', description: 'd' }],
+    redirects: [
+      { source: '/en/studio/x/', destination: '/a/', permanent: true, why },
+      { source: '/moved/', destination: '/a/', permanent: true, why },
+      { source: '/rolunk/', destination: '/a/', permanent: true, why },
+      { source: '/kamara/', destination: '/a/', permanent: true, why },
+    ],
+  }));
+  for (const re of [/^ERROR BV10 redirects\[0\]: .*under a path the core serves/, /^ERROR BV10 redirects\[1\]: .*never fires/, /^ERROR BV10 redirects\[2\]: .*live page/, /^ERROR BV10 redirects\[3\]: .*live page/]) {
+    assert.ok(hibak.some((h) => re.test(h)), `${re}: ${hibak.join('\n')}`);
+  }
+  assert.deepEqual(routingErrors(b, ures), []);
 });

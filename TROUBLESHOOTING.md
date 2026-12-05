@@ -20,6 +20,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **GitHub: bejelentkezés, repók, szerző**: G-1, G-2, G-3, G-4, G-5, G-6
 - **Vercel: projekt, védelem, telepítés**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
 - **Tokenek, env sorok, webhookok**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8, K-9
+- **Az `app` lépés: a saját GitHub Appok**: H-1, H-2, H-3, H-4, H-5, H-6
 - **Oldal, tartalom, admin, Claude, élesítés**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Frissítés egy újabb kiadásra (`update.mjs`, a `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
@@ -789,7 +790,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Üzenetkulcs.** `setup.tokenExpirySoon`
 - **Hol.** Bármelyik lépés vagy a `resume` indulásakor, a feljegyzett lejárat előtt.
-- **Ok.** A `tokens` lépés feljegyezte a tokenek lejáratát (alapból egy év, vagy a `--token-expiry` értéke), és az közel van. Lejárt token után az oldal nem olvassa a tartalmat, a Studio nem ír.
+- **Ok.** Egy tokenekkel beállított oldalon a beállítás feljegyezte a tokenek lejáratát (alapból egy év, vagy a `--token-expiry` értéke), és az közel van. Az Appokkal beállított oldalon nincs lejárat. Lejárt token után az oldal nem olvassa a tartalmat, a Studio nem ír.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a Fine-grained tokens oldalon a két token lejárata.
 - **Javítás.** Csinálj új tokent, töröld a régi sort a Vercelen, vedd fel újra az Add űrlapon (Secret), és futtasd a `renew-token --target production|preview` parancsot; ha átment, vond vissza a régit (K-5).
 - **Ki.** a gépnél ülő személy, Claude segítségével
@@ -840,6 +841,118 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Javítás.** Resend-fiók, hitelesített domain, a három beállítás a Production környezetben, majd új telepítés. Claude végigvezet rajta; saját szerveren a `deploy/vps/README.md` írja le.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.14.8
+
+## Az `app` lépés: a saját GitHub Appok
+
+### H-1 · Exit 1 · az App létrehozása vagy telepítése nem érkezett meg időben
+
+- **Tünet.**
+
+  > Tíz perc alatt nem érkezett meg az App létrehozása. Futtasd újra az app lépést, új címet kapsz.
+  >
+  > Tíz perc alatt nem látszott az App telepítése a tartalom-repón. Szervezeti repónál a szervezet tulajdonosának kell jóváhagynia a telepítést. Utána futtasd újra az app lépést.
+
+- **Üzenetkulcs.** `setup.appCreateTimeout`, `setup.appInstallTimeout`
+- **Hol.** Az `app` lépés, amíg a GitHub oldalán a személy kattintására vár.
+- **Ok.** A lépés mindkét várakozásnál tíz percet ad. A GitHub oldalán senki nem kattintott a Create GitHub App vagy az Install gombra, vagy szervezeti repónál a telepítés a szervezet tulajdonosának jóváhagyására vár.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a fiók vagy a szervezet Settings › Developer settings › GitHub Apps oldala: megvan-e az App. Szervezetnél a Settings › GitHub Apps oldalon a függő telepítési kérések.
+- **Javítás.** Futtasd újra az `app` lépést: új, egyszer használatos címet kap. Ha egy App már elkészült, a lépés kiírja a beállítási oldalát, ott töröld. Szervezeti repónál előbb a tulajdonos hagyja jóvá a telepítést.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.14
+
+### H-2 · Exit 4 · a lépés szándékosan leállt: hibás kérések, vagy túl széles telepítés
+
+- **Tünet.**
+
+  > A helyi visszahívási cím háromszor kapott hibás kérést, ezért lezártam. Futtasd újra az app lépést, új, egyszer használatos címet kapsz.
+  >
+  > Az App telepítése a határidőig sem szűkült le a tartalom-repóra, ezért semmit nem írtam be a Vercelbe. Töröld ezt az Appot (a címét fentebb írtam), és futtasd újra az app lépést.
+
+- **Üzenetkulcs.** `setup.appCallbackRefused`, `setup.appInstallTooWideTimeout`
+- **Hol.** Az `app` lépés helyi visszahívási címe, vagy a telepítés ellenőrzése.
+- **Ok.** A helyi cím (`127.0.0.1`) háromszor kapott rossz állapotkódú vagy rossz gazdanevű kérést, ezért lezárult; vagy az App a határidőig több repót ért el, mint a tartalom-repó. Egy túl széles App kulcsa nem kerül a Vercelbe.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon az App telepítésének beállítási oldala (a lépés kiírta): Repository access, Only select repositories, és csak a tartalom-repó.
+- **Javítás.** Töröld a megnevezett Appot a beállítási oldalán (Advanced, Delete GitHub App), és futtasd újra az `app` lépést. A telepítésnél válaszd az Only select repositories lehetőséget, és csak a tartalom-repót.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.14
+
+### H-3 · Exit 1 · az elkészült App adatai nem jöttek át
+
+- **Tünet.**
+
+  > A GitHub nem adta vissza az App adatait (HTTP {status}). Futtasd újra az app lépést.
+  >
+  > A GitHub nem adta vissza az App adatait (HTTP {status}), pedig az App valószínűleg elkészült. Az Appjaid listájában ({url}) töröld a(z) {name} nevűt, aztán futtasd újra az app lépést.
+  >
+  > A GitHub válasza az App létrehozására nem olvasható, pedig az App valószínűleg elkészült. Az Appjaid listájában ({url}) töröld a(z) {name} nevűt, aztán futtasd újra az app lépést. Ha megint ezt látod, kérj segítséget.
+  >
+  > Az App ({name}) nem a tartalom-repó tulajdonosánál készült el. Töröld abban a fiókban, ahol elkészült, és futtasd újra az app lépést. A GitHub oldalán ne válts fiókot.
+  >
+  > Belső hiba: ismeretlen App-szerep. Kérj segítséget.
+
+- **Üzenetkulcs.** `setup.appConversionFailed`, `setup.appConversionFailedDelete`, `setup.appConversionUnreadable`, `setup.appOwnerWrong`, `setup.appRoleUnknown`
+- **Hol.** Az `app` lépés, közvetlenül a Create GitHub App kattintás után.
+- **Ok.** A GitHub egy egyszer használatos kódot küld vissza, amiből a lépés átveszi az App azonosítóját és kulcsát. A GitHub nem válaszolt, olvashatatlan választ adott, vagy az App nem a tartalom-repó tulajdonosánál készült el (a GitHub oldalán fiókot váltottak). A kód egy óráig él, és egyszer használható.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon az Appjaid listája (a lépés kiírta a címét): megvan-e a megnevezett App.
+- **Javítás.** Töröld a megnevezett Appot, ha elkészült, és futtasd újra az `app` lépést. A GitHub oldalán ne válts fiókot. Ha újra ugyanez jön, kérj segítséget a lépés eredménysorával.
+- **Ki.** a gépnél ülő személy; ha nem segít, a támogatás
+- **Mióta / javítva.** v0.14.14
+
+### H-4 · Exit 1 · az App telepítése nem ellenőrizhető, vagy a próbája nem ment át
+
+- **Tünet.**
+
+  > Az App telepítését nem tudtam ellenőrizni (HTTP {status}). Futtasd újra az app lépést.
+  >
+  > A GitHub nem adott tokent az Appnak (HTTP {status}). Nézd meg, hogy az App telepítve van-e a tartalom-repón, aztán futtasd újra az app lépést.
+  >
+  > Az App próbája nem ment át ({code}), ezért nem írtam be a Vercelbe. Töröld ezt az Appot, és futtasd újra az app lépést.
+
+- **Üzenetkulcs.** `setup.appInstallUnreadable`, `setup.appTokenRefused`, `setup.appProbeFailed`
+- **Hol.** Az `app` lépés, a telepítés után, mielőtt bármit a Vercelbe írna.
+- **Ok.** A lépés a kulccsal megnézi, hogy az App a tartalom-repón van, a saját jogai a szerepének megfelelőek (olvasó vagy író), és egy ideiglenes tokennel kipróbálja: az olvasó App olvas és nem ír, az író App írna. A GitHub nem adott választ vagy tokent, vagy a próba más kódot adott (a kód az üzenetben van).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon az App beállítási oldala: Permissions (Contents: Read-only az olvasónál, Read and write az írónál), és a telepítés repója.
+- **Javítás.** Töröld az Appot (a lépés kiírta a beállítási oldalát), és futtasd újra az `app` lépést. A GitHub létrehozó oldalán a jogokat ne módosítsd.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** v0.14.14
+
+### H-5 · Exit 1 · a Vercel App-sorai hiányosak, felcserélődtek, vagy a régi token is ott maradt
+
+- **Tünet.**
+
+  > A(z) {target} környezetben a másik App kulcsa van: az olvasó helyett az író, vagy fordítva. Futtasd az app lépést így: app --replace {role}.
+  >
+  > A(z) {target} környezetben a régi token és az App sorai is megvannak, így az oldal nem indul el. Futtasd újra az app lépést, az befejezi az átállást.
+  >
+  > A régi token sorai már nincsenek a Vercelen, de az oldal még nem épült újra, ezért a régi tokenekkel fut. Futtasd újra az app lépést: újraépíti mindkét ágat, és megmondja, hol vond vissza a régi tokeneket.
+  >
+  > Egy App cseréje félbemaradt: még nem készült el minden új App, vagy az oldal még nem épült újra az új Appokkal. Futtasd újra az app lépést: befejezi a cserét, újraépíti mindkét ágat, és megmondja, melyik régi Appot töröld.
+  >
+  > Hiányzik a(z) {name} sor a(z) {target} környezetből. Futtasd az app lépést.
+  >
+  > A(z) {name} sor a törlés után is megvan a Vercelben. Futtasd újra az app lépést.
+
+- **Üzenetkulcs.** `setup.appWrongPermission`, `setup.appMoveUnfinished`, `setup.appMoveNotRedeployed`, `setup.appReplaceUnfinished`, `setup.appRowsMissing`, `setup.envRowNotRemoved`
+- **Hol.** Az `app` lépés ellenőrzése, az `env` lépés próbája, a `resume`.
+- **Ok.** A Productionben az olvasó, a Studio ágán (Preview, `dev`) az író App azonosítója, kulcsa (Sensitive) és a `STUDIO_OWN_LINE` jel kell. Egy sor hiányzik; a két App kulcsa felcserélődött; vagy egy tokenekkel beállított oldal átállása félbemaradt: a régi token sora is megvan, amivel az oldal nem indul el, vagy a sorai már nincsenek meg, de az oldal még nem épült újra. Egy `app --replace` is félbemaradhat: nem készült el minden új App, vagy az oldal még nem épült újra az újakkal.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Vercelen a projekt Settings › Environment Variables oldala: a sorok neve és környezete (az értéket nem kell megnézni).
+- **Javítás.** Futtasd újra az `app` lépést: pótolja a hiányzó Appot, és befejezi az átállást vagy a cserét (a régi token sorait törli, újraépít, és megnevezi a törlendő régi Appot). Felcserélt kulcsnál a hibás szerepet cseréld le: `app --replace read` (Production) vagy `app --replace write` (Studio). Kézzel ne vegyél fel App-sort.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.14.14
+
+### H-6 · Exit 1 · egy környezet Appja már nem olvassa a tartalom-repót
+
+- **Tünet.**
+
+  > A(z) {target} környezet Appja nem olvassa a tartalom-repót ({code}): törölték, eltávolították a telepítését, vagy levették róla a repót. Futtasd az app lépést így: app --replace {role}. Új Appot készít ennek a környezetnek, és megmondja, melyik régit töröld.
+
+- **Üzenetkulcs.** `setup.appUnusable`
+- **Hol.** Az `env` lépés próbája, a `resume`, és a Studio kártyája („a GitHub már nem fogadja el az oldalad tartalom-Appját”).
+- **Ok.** Az Appot törölték a GitHubon, eltávolították a telepítését, vagy a telepítésről levették a tartalom-repót. A Vercelen a sorai megvannak, de a GitHub nem ad vele tokent, ezért az oldal az utolsó jó állapotát mutatja.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a tartalom-repó tulajdonosánál a Settings › GitHub Apps (telepítések) oldal: ott van-e a környezet Appja, és a tartalom-repón van-e.
+- **Javítás.** Ha csak a telepítés hiányzik, telepítsd újra ugyanazt az Appot a tartalom-repóra. Különben futtasd az `app --replace read` (Production) vagy `app --replace write` (Studio) parancsot: új Appot készít, kicseréli a sorait, mindkét ágat újraépíti, és kiírja, melyik régit töröld.
+- **Ki.** Claude (a skill), a személy válaszával
+- **Mióta / javítva.** v0.14.14
 
 ## Oldal, tartalom, admin, Claude, élesítés
 
@@ -2784,6 +2897,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **GitHub: sign-in, repositories, author**: G-1, G-2, G-3, G-4, G-5, G-6
 - **Vercel: project, protection, deployment**: V-1, V-2, V-3, V-4, V-5, V-6, V-7, V-8, V-9, V-10, V-11
 - **Tokens, env rows, webhooks**: K-1, K-2, K-3, K-4, K-5, K-6, K-7, K-8, K-9
+- **The `app` step: your own GitHub Apps**: H-1, H-2, H-3, H-4, H-5, H-6
 - **Site, content, admin, Claude, go-live**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Updating to a newer release (`update.mjs`, the `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
@@ -3553,7 +3667,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Message key.** `setup.tokenExpirySoon`
 - **Where.** At the start of any step or `resume`, before the recorded expiry.
-- **Cause.** `tokens` recorded the tokens' expiry (one year by default, or `--token-expiry`), and it is near. After expiry the site cannot read its content and the Studio cannot write.
+- **Cause.** On a site set up with tokens the setup recorded their expiry (one year by default, or `--token-expiry`), and it is near. A site set up with Apps has no expiry. After expiry the site cannot read its content and the Studio cannot write.
 - **Check (read-only, never prints a secret).** GitHub's Fine-grained tokens page: the two tokens' expiry.
 - **Fix.** Make a new token, remove the old row on Vercel, add it again on the Add form (Secret), and run `renew-token --target production|preview`; when it passes, revoke the old one (K-5).
 - **Who.** the person at the machine, with Claude
@@ -3604,6 +3718,118 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** A Resend account, a verified domain, the three settings in the Production environment, then a new deployment. Claude walks you through it; on your own server `deploy/vps/README.md` describes it.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.14.8
+
+## The `app` step: your own GitHub Apps
+
+### H-1 · Exit 1 · the App's creation or installation did not arrive in time
+
+- **Symptom.**
+
+  > The App's creation did not arrive within ten minutes. Run the app step again; you get a new address.
+  >
+  > The App's installation on the content repository did not show within ten minutes. For an organization's repository an owner of the organization has to approve the installation. Then run the app step again.
+
+- **Message key.** `setup.appCreateTimeout`, `setup.appInstallTimeout`
+- **Where.** The `app` step, while it waits for the person's click on GitHub's page.
+- **Cause.** The step gives each wait ten minutes. Nobody clicked Create GitHub App or Install on GitHub's page, or, for an organization's repository, the installation waits for an owner of the organization to approve it.
+- **Check (read-only, never prints a secret).** GitHub's Settings › Developer settings › GitHub Apps page of the account or the organization: whether the App exists. For an organization, the pending installation requests under Settings › GitHub Apps.
+- **Fix.** Run the `app` step again: it gets a new one-time address. If an App was already created, the step prints its settings page; delete it there. For an organization's repository an owner approves the installation first.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.14
+
+### H-2 · Exit 4 · the step stopped on purpose: wrong requests, or a too-wide installation
+
+- **Symptom.**
+
+  > The local callback address got a wrong request three times, so it was closed. Run the app step again; you get a new one-time address.
+  >
+  > The App's installation was not narrowed to the content repository before the deadline, so nothing was written to Vercel. Delete this App (its address is above) and run the app step again.
+
+- **Message key.** `setup.appCallbackRefused`, `setup.appInstallTooWideTimeout`
+- **Where.** The `app` step's local callback address, or its installation check.
+- **Cause.** The local address (`127.0.0.1`) got a request with a wrong state or a wrong host name three times, so it closed; or the App reached more than the content repository until the deadline. A too-wide App's key never reaches Vercel.
+- **Check (read-only, never prints a secret).** On GitHub, the App installation's settings page (the step printed it): Repository access, Only select repositories, the content repository alone.
+- **Fix.** Delete the named App on its settings page (Advanced, Delete GitHub App) and run the `app` step again. At the installation choose Only select repositories and only the content repository.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.14
+
+### H-3 · Exit 1 · the created App's details did not come through
+
+- **Symptom.**
+
+  > GitHub did not return the App's details (HTTP {status}). Run the app step again.
+  >
+  > GitHub did not return the App's details (HTTP {status}), though the App was probably created. In your list of Apps ({url}) delete the one named {name}, then run the app step again.
+  >
+  > GitHub's answer to the App's creation cannot be read, though the App was probably created. In your list of Apps ({url}) delete the one named {name}, then run the app step again; if you see this again, ask for help.
+  >
+  > The App ({name}) was not created under the content repository's owner. Delete it in the account where it was created, and run the app step again; do not switch accounts on GitHub's page.
+  >
+  > Internal error: an unknown App role. Ask for help.
+
+- **Message key.** `setup.appConversionFailed`, `setup.appConversionFailedDelete`, `setup.appConversionUnreadable`, `setup.appOwnerWrong`, `setup.appRoleUnknown`
+- **Where.** The `app` step, right after the Create GitHub App click.
+- **Cause.** GitHub sends back a one-time code, from which the step takes the App's id and key. GitHub did not answer, gave an unreadable answer, or the App was created under another account than the content repository's owner (the account was switched on GitHub's page). The code lives one hour and works once.
+- **Check (read-only, never prints a secret).** On GitHub, your list of Apps (the step printed its address): whether the named App exists.
+- **Fix.** Delete the named App if it was created, and run the `app` step again. Do not switch accounts on GitHub's page. If it happens again, ask for help with the step's result line.
+- **Who.** the person at the machine; if that does not help, support
+- **Since / fixed in.** v0.14.14
+
+### H-4 · Exit 1 · the App's installation cannot be checked, or its probe failed
+
+- **Symptom.**
+
+  > The App's installation could not be checked (HTTP {status}). Run the app step again.
+  >
+  > GitHub gave the App no token (HTTP {status}). Check that the App is installed on the content repository, then run the app step again.
+  >
+  > The App's probe did not pass ({code}), so it was not written to Vercel. Delete this App and run the app step again.
+
+- **Message key.** `setup.appInstallUnreadable`, `setup.appTokenRefused`, `setup.appProbeFailed`
+- **Where.** The `app` step, after the installation, before anything is written to Vercel.
+- **Cause.** With the key the step checks that the App is on the content repository and that its own permissions fit its role (read or write), then tries a temporary token: the read App reads and cannot write, the write App would write. GitHub gave no answer or no token, or the probe gave another code (the message carries it).
+- **Check (read-only, never prints a secret).** On GitHub, the App's settings page: Permissions (Contents: Read-only for the read App, Read and write for the write App), and the installation's repository.
+- **Fix.** Delete the App (the step printed its settings page) and run the `app` step again. Do not change the permissions on GitHub's creation page.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** v0.14.14
+
+### H-5 · Exit 1 · the App rows on Vercel are incomplete, swapped, or the old token is still there
+
+- **Symptom.**
+
+  > The {target} environment holds the other App's key: the write App instead of the read App, or the reverse. Run the app step as app --replace {role}.
+  >
+  > The {target} environment holds both the old token and the App rows, so the site does not start. Run the app step again; it finishes the move.
+  >
+  > The old token rows are gone from Vercel, but the site has not been rebuilt yet, so it still runs on the old tokens. Run the app step again: it rebuilds both branches and tells you where to revoke the old tokens.
+  >
+  > An App replacement stopped halfway: not every new App is made yet, or the site has not been rebuilt on the new Apps. Run the app step again: it finishes the replacement, rebuilds both branches and tells you which old App to delete.
+  >
+  > The {name} row is missing from the {target} environment. Run the app step.
+  >
+  > The {name} row is still on Vercel after the removal. Run the app step again.
+
+- **Message key.** `setup.appWrongPermission`, `setup.appMoveUnfinished`, `setup.appMoveNotRedeployed`, `setup.appReplaceUnfinished`, `setup.appRowsMissing`, `setup.envRowNotRemoved`
+- **Where.** The `app` check, the `env` step's probe, `resume`.
+- **Cause.** Production needs the read App's id, its key (Sensitive) and the `STUDIO_OWN_LINE` marker; the Studio branch (Preview, `dev`) the write App's. A row is missing; the two Apps' keys are swapped; or a site set up with tokens stopped halfway through the move: the old token's row is still there, which keeps the site from starting, or its rows are gone but the site has not been rebuilt yet. An `app --replace` can stop halfway too: not every new App is made, or the site has not been rebuilt on the new ones.
+- **Check (read-only, never prints a secret).** On Vercel, the project's Settings › Environment Variables page: the rows' names and environments (no value needs reading).
+- **Fix.** Run the `app` step again: it makes the missing App and finishes the move or the replacement (removes the old token rows, rebuilds, and names the old App to delete). For swapped keys, replace the wrong role: `app --replace read` (Production) or `app --replace write` (Studio). Do not add App rows by hand.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.14.14
+
+### H-6 · Exit 1 · an environment's App can no longer read the content repository
+
+- **Symptom.**
+
+  > The {target} environment's App cannot read the content repo ({code}): it was deleted, uninstalled, or the repo was removed from it. Run the app step as app --replace {role}. It makes a new App for this environment and tells you which old one to delete.
+
+- **Message key.** `setup.appUnusable`
+- **Where.** The `env` step's probe, `resume`, and the Studio card ("GitHub no longer accepts your site's content App").
+- **Cause.** The App was deleted on GitHub, its installation was removed, or the content repository was taken off the installation. Its rows are still on Vercel, but GitHub gives no token for it, so the site keeps showing its last good state.
+- **Check (read-only, never prints a secret).** On GitHub, the content repository owner's Settings › GitHub Apps (installations) page: is the environment's App there, and on the content repository.
+- **Fix.** If only the installation is missing, install the same App on the content repository again. Otherwise run `app --replace read` (Production) or `app --replace write` (Studio): it makes a new App, replaces its rows, rebuilds both branches and prints which old App to delete.
+- **Who.** Claude (the skill), with the person's answer
+- **Since / fixed in.** v0.14.14
 
 ## Site, content, admin, Claude, go-live
 
