@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## v0.14.15
+
+Patch release on v0.14.14. A page that exists only in Hungarian is now Hungarian-only everywhere a visitor or a search
+engine meets it, and the update and setup texts call the `dev` branch what it is: the Studio branch.
+
+### Hungarian-only code pages
+
+- **A `huOnly` node of the site map is Hungarian-only on every surface.** The sitemap, `llms.txt`, the site search and
+  the page's `hreflang` alternates list it in Hungarian only; before, they also advertised an English address that
+  answered 404.
+- **The header's language switch** leads from such a page to the English home page, the same way it already did for a
+  store page with no English document. This is in the core's tenant header and in the preset's and the themes' headers.
+- New helpers in `src/lib/site-map.ts`: `nodeLocales(node, locales)` and `huOnlyPaths(publishedElsewhere)`.
+
+### The Studio branch
+
+- The `studio-update` skill, the update guide, the update script's messages and the README call `dev` the Studio branch:
+  the Studio runs on it at its own vercel.app address, so an update goes there first, and the Studio and the live site
+  run the same core. `push --target preview` keeps its flag name.
+
+### Self-host setup
+
+- The `app` step's instructions and the troubleshooting entry name GitHub's „Confirm access” prompt (a passkey or a
+  code). After it GitHub can answer „We didn't find an App Manifest for your request”, because the confirmation drops
+  the form: run the step again, and the new address opens the Create page.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+**Self-hosters who keep their own `Header.tsx`** (a `merge=ours` file, so the update does not touch it): carry the
+language-switch change over by hand if you want it. In your header, import `huOnlyPaths` from `@/lib/site-map`, and add
+`...(locale === 'hu' ? huOnlyPaths(masikon) : [])` to the list of single-language paths (the variable the core's header
+calls `egynyelvu`). See `src/tenant/layout/components/Header.tsx` in this release for the three changed lines.
+
 ## v0.14.14
 
 Minor release on v0.14.13. A person who builds their own things on the Studio gets more places to put them without

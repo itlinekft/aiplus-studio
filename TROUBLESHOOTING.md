@@ -854,9 +854,9 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Üzenetkulcs.** `setup.appCreateTimeout`, `setup.appInstallTimeout`
 - **Hol.** Az `app` lépés, amíg a GitHub oldalán a személy kattintására vár.
-- **Ok.** A lépés mindkét várakozásnál tíz percet ad. A GitHub oldalán senki nem kattintott a Create GitHub App vagy az Install gombra, vagy szervezeti repónál a telepítés a szervezet tulajdonosának jóváhagyására vár.
+- **Ok.** A lépés mindkét várakozásnál tíz percet ad. A GitHub oldalán senki nem kattintott a Create GitHub App vagy az Install gombra, vagy szervezeti repónál a telepítés a szervezet tulajdonosának jóváhagyására vár. Az is lehet, hogy a GitHub előbb a Confirm access oldalon megerősítést kért passkeyjel vagy kóddal, és utána ezt írta: „We didn't find an App Manifest for your request”. A megerősítés elejti az űrlapot, így a lépés címe elhasználódott.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A GitHubon a fiók vagy a szervezet Settings › Developer settings › GitHub Apps oldala: megvan-e az App. Szervezetnél a Settings › GitHub Apps oldalon a függő telepítési kérések.
-- **Javítás.** Futtasd újra az `app` lépést: új, egyszer használatos címet kap. Ha egy App már elkészült, a lépés kiírja a beállítási oldalát, ott töröld. Szervezeti repónál előbb a tulajdonos hagyja jóvá a telepítést.
+- **Javítás.** Futtasd újra az `app` lépést: új, egyszer használatos címet kap, és egy megerősítés után egy ideig nem kér újat. Ha egy App már elkészült, a lépés kiírja a beállítási oldalát, ott töröld. Szervezeti repónál előbb a tulajdonos hagyja jóvá a telepítést.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.14.14
 
@@ -1220,17 +1220,17 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** Claude (a skill), a személy válaszával
 - **Mióta / javítva.** a `studio-update` skill első kiadása óta
 
-### U-8 · Exit 4 · csak ellenőrzött állapot tölthető fel, előbb az előnézetre
+### U-8 · Exit 4 · csak ellenőrzött állapot tölthető fel, előbb a Studio ágára
 
 - **Tünet.**
 
   > Ez az állapot nincs ellenőrizve: az after parancs óta változott, vagy még nem futott. Futtasd az after parancsot, utána tölts fel.
   >
-  > Az élő oldal előtt az előnézet jön: előbb push --target preview, nézd meg az előnézetet és benne a Studiót, utána jöhet az élő oldal.
+  > Az élő oldal előtt a Studio ága jön, hogy a Studio ugyanazt a magot futtassa, mint az oldal: előbb push --target preview, nézd meg a saját címén, hogy a Studio működik, utána jöhet az élő oldal.
 
 - **Üzenetkulcs.** `setup.updateNotChecked`, `setup.updatePreviewFirst`
 - **Hol.** Az `update.mjs push` parancs.
-- **Ok.** A feltöltés csak azt a commitot küldi, amelyiken az `after` átment, és az élő oldalra csak az előnézet után.
+- **Ok.** A feltöltés csak azt a commitot küldi, amelyiken az `after` átment, és az élő oldalra csak a Studio ága (`dev`) után, hogy a Studio és az oldal ugyanazt a magot futtassa.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** `git log --oneline -1`, és a `.studio-setup/update.json` `checkedHead` értéke.
 - **Javítás.** Futtasd az `after` parancsot, aztán `push --target preview`; az élő oldal (`push --target production`) ezután jön.
 - **Ki.** Claude (a skill), a személy válaszával
@@ -3731,9 +3731,9 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Message key.** `setup.appCreateTimeout`, `setup.appInstallTimeout`
 - **Where.** The `app` step, while it waits for the person's click on GitHub's page.
-- **Cause.** The step gives each wait ten minutes. Nobody clicked Create GitHub App or Install on GitHub's page, or, for an organization's repository, the installation waits for an owner of the organization to approve it.
+- **Cause.** The step gives each wait ten minutes. Nobody clicked Create GitHub App or Install on GitHub's page, or, for an organization's repository, the installation waits for an owner of the organization to approve it. GitHub may also have asked for a confirmation first, on its Confirm access page with a passkey or a code, and then answered „We didn't find an App Manifest for your request”: the confirmation drops the form, so the step's address is spent.
 - **Check (read-only, never prints a secret).** GitHub's Settings › Developer settings › GitHub Apps page of the account or the organization: whether the App exists. For an organization, the pending installation requests under Settings › GitHub Apps.
-- **Fix.** Run the `app` step again: it gets a new one-time address. If an App was already created, the step prints its settings page; delete it there. For an organization's repository an owner approves the installation first.
+- **Fix.** Run the `app` step again: it gets a new one-time address, and after a confirmation GitHub does not ask again for a while. If an App was already created, the step prints its settings page; delete it there. For an organization's repository an owner approves the installation first.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.14.14
 
@@ -4097,17 +4097,17 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** Claude (the skill), with the person's answer
 - **Since / fixed in.** since the first release with the `studio-update` skill
 
-### U-8 · Exit 4 · only a checked state can be pushed, the preview first
+### U-8 · Exit 4 · only a checked state can be pushed, the Studio branch first
 
 - **Symptom.**
 
   > This state is not checked: it changed since after ran, or after has not run. Run after, then push.
   >
-  > The preview comes before the live site: push --target preview first, look at the preview and the Studio there, then the live site.
+  > The Studio branch comes before the live site, so the Studio runs the same core as the site: push --target preview first, check that the Studio works at its own address, then the live site.
 
 - **Message key.** `setup.updateNotChecked`, `setup.updatePreviewFirst`
 - **Where.** The `update.mjs push` command.
-- **Cause.** A push sends only the commit `after` passed, and to the live site only after the preview.
+- **Cause.** A push sends only the commit `after` passed, and to the live site only after the Studio branch (`dev`), so the Studio and the site run the same core.
 - **Check (read-only, never prints a secret).** `git log --oneline -1`, and `checkedHead` in `.studio-setup/update.json`.
 - **Fix.** Run `after`, then `push --target preview`; the live site (`push --target production`) comes after that.
 - **Who.** Claude (the skill), with the person's answer

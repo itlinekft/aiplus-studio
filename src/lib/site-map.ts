@@ -113,6 +113,19 @@ export const siteMap: SiteNode[] = TABLA;
 /** A fejléc-sáv plafonja — a bérlő döntése (l. `src/tenant/site-map.ts`). */
 export const NAV_SEAT_LIMIT: number = PLAFON;
 
+/** The locales a node exists in: a `huOnly` node in Hungarian only, every other path in all of them. */
+export function nodeLocales<L extends string>(node: SiteNode | undefined, locales: readonly L[]): L[] {
+  return node?.huOnly ? locales.filter((l) => l === 'hu') : [...locales];
+}
+
+/**
+ * The `huOnly` pages with no published document in the other language: from them the header's language switch leads to
+ * that language's home page. Matched by the node's own path (a `dynamic` node's concrete URLs are not covered).
+ */
+export function huOnlyPaths(publishedElsewhere: ReadonlySet<string>, nodes: readonly SiteNode[] = siteMap): string[] {
+  return nodes.filter((n) => n.huOnly && !publishedElsewhere.has(n.path)).map((n) => n.path);
+}
+
 export function nodeFor(path: string): SiteNode | undefined {
   return siteMap.find((n) => n.path === path);
 }

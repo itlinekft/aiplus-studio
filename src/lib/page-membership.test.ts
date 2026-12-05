@@ -56,3 +56,35 @@ test('MEMBERSHIP-MCP a store with no mcp document lists no /mcp; withdrawn, it i
   assert.deepEqual(live?.locales, ['hu'], 'published in hu: in, on that language only');
   assert.equal(live?.tarbeli, true);
 });
+
+test('MEMBERSHIP-HUONLY a Hungarian-only code page has no other locale; one without the flag keeps all', async () => {
+  const { tagsagBol } = await import('./page-membership.ts');
+  const { routing } = await import('../i18n/routing.ts');
+  const out = tagsagBol({
+    tar: new Set<string>(),
+    publikalt: new Map(),
+    archivalt: new Set<string>(),
+    nav: { entries: [] },
+    codeNodes: [
+      { path: '/only-hu', role: 'deep', index: true, huOnly: true },
+      { path: '/both', role: 'deep', index: true },
+    ],
+  });
+  assert.deepEqual(out.find((l) => l.path === '/only-hu')?.locales, ['hu']);
+  assert.deepEqual(out.find((l) => l.path === '/both')?.locales, [...routing.locales]);
+});
+
+test('MEMBERSHIP-NODELOCALES the rule on its own, independent of the tenant locales', async () => {
+  const { nodeLocales } = await import('./site-map.ts');
+  const node = { path: '/x', role: 'deep' as const, index: true };
+  assert.deepEqual(nodeLocales({ ...node, huOnly: true }, ['hu', 'en']), ['hu']);
+  assert.deepEqual(nodeLocales(node, ['hu', 'en']), ['hu', 'en']);
+  assert.deepEqual(nodeLocales(undefined, ['hu', 'en']), ['hu', 'en']);
+});
+
+test('MEMBERSHIP-HUONLY-SWITCH the language switch leaves a huOnly page, unless the other language has it', async () => {
+  const { huOnlyPaths } = await import('./site-map.ts');
+  const node = { role: 'deep' as const, index: true };
+  const nodes = [{ ...node, path: '/only-hu', huOnly: true }, { ...node, path: '/has-en', huOnly: true }, { ...node, path: '/both' }];
+  assert.deepEqual(huOnlyPaths(new Set(['/has-en']), nodes), ['/only-hu']);
+});

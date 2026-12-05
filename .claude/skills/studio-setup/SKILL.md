@@ -165,7 +165,10 @@ builds the site. Auto-connect also needs the Studio's public address pinned: on 
      walk should open them with the operating system's opener. Never both.
    - `setup.appCreateRead` and `setup.appCreateWrite` carry a local address (`http://127.0.0.1:…/start/…`): open it.
      It forwards to GitHub's „Create GitHub App” page for the content repository's owner. Tell the person to click
-     Create GitHub App and change nothing on the form. If GitHub asks them to sign in, that is theirs.
+     Create GitHub App and change nothing on the form. If GitHub asks them to sign in, that is theirs. GitHub may
+     first ask for „Confirm access” (a passkey or a code): that is theirs too. After it GitHub can answer „We didn't
+     find an App Manifest for your request”, because the confirmation drops the form: run the step again, and the new
+     address opens the Create page with no second confirmation for a while (measured 2026-12-05).
    - `setup.appInstall` carries the install page: tell them to choose Only select repositories, pick the content
      repository by its name, and click Install. For an organisation's repository, an owner of the organisation (or an
      App manager) has to do it, or approve the request.

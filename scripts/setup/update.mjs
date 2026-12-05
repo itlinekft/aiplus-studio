@@ -21,7 +21,7 @@
  *   and the lock until they settle, then runs every gate of `npm run check` one by one (a plain `npm run` chain is
  *   split, so a red gate hides none after it) and the type check on that commit, names every red gate with its own
  *   failure lines, and records the commit when all pass (D9; `tenant-extension-gaps` U2, U3).
- * - `push` sends only the checked commit, never forced: `preview` to `dev`, then `production` to `main` (D10).
+ * - `push` sends only the checked commit, never forced: `preview` to `dev` (the Studio branch), then `production` to `main` (D10).
  *
  * Like `check-step.mjs`: every person-facing line is a `setup` catalogue key (`messages/mag/<lang>.json`), the last
  * line is the closed result `{"step", "exit", "key"}`, the codes are `exit.mjs` `EXIT`, and every transport is
@@ -44,7 +44,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const COMMANDS = Object.freeze(['status', 'merge', 'resolve', 'abort', 'after', 'push']);
 export const UPDATE_FILE = 'update.json';
 export const SIGNERS_FILE = 'allowed_signers';
-/** The branch the person develops on and the live site deploys from, and the preview branch (the walk's `repos`). */
+/** The branch the person develops on and the live site deploys from, and the Studio branch (the walk's `repos`). */
 export const MAIN = 'main';
 export const PREVIEW = 'dev';
 export const TARGETS = Object.freeze({ preview: PREVIEW, production: MAIN });

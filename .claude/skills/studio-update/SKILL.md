@@ -1,6 +1,6 @@
 ---
 name: studio-update
-description: Update this self-hosted AI+ Studio site to a newer Studio release while keeping the person's own work - check for a release, read its changes, merge the signed release, sort the conflicts, run the checks, push to the preview, then to the live site. Use when the person asks whether a newer Studio version exists, or asks to update the site or the Studio („van új verzió?”, „frissítsd a Studiót”, „frissítsük az oldalt az új kiadásra”, "update the Studio").
+description: Update this self-hosted AI+ Studio site to a newer Studio release while keeping the person's own work - check for a release, read its changes, merge the signed release, sort the conflicts, run the checks, push to the Studio branch, then to the live site. Use when the person asks whether a newer Studio version exists, or asks to update the site or the Studio („van új verzió?”, „frissítsd a Studiót”, „frissítsük az oldalt az új kiadásra”, "update the Studio").
 ---
 
 # Updating your own AI+ Studio site
@@ -81,8 +81,9 @@ on 2026-11-21): if you run in Cowork, say so and stop.
    `setup.updateChecksFailed` the sentence names every red gate, and the quoted output has a `── <gate>` heading per
    red gate with its failing lines: fix the person's own code (never a core file, rule 1), commit, and run `after` again. On `setup.updateLeftChanges` look
    at the files it names with the person. On `setup.updateChecksOk` go on.
-6. **`push --target preview`**, after their yes. Vercel builds the preview (the `dev` branch). The person opens the
-   preview address and the Studio on it, and looks at a few pages. Wait for their word.
+6. **`push --target preview`**, after their yes. `preview` is the flag's name for `dev`, the Studio branch: the Studio
+   runs on it, at its own vercel.app address, so it takes the checked commit first and the Studio and the live site run
+   the same core. Vercel builds it. The person opens the Studio there and checks that it works. Wait for their word.
 7. **`push --target production`**, after a second yes: the live site. Say `setup.updatePushed`, and that the update is
    done.
 

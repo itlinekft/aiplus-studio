@@ -296,8 +296,8 @@ Ha az oldalt az ITLine üzemelteti, a frissítést is az ITLine végzi.
 Saját telepítésnél nyisd meg a klón mappáját a Claude Code-ban, és kérd meg Claude-ot: „van új verzió?” vagy „frissítsd
 a Studiót”. A `studio-update` skill végigvezet a frissítésen. Megnézi, van-e újabb kiadás, és elmondja, mi változott
 benne. Csak a kiadó kulcsával aláírt kiadást olvasztja be. Ütközésnél a mag fájljaiban a kiadás változatát veszi, a saját
-fájljaidban a tiédet. Lefuttatja az ellenőrzéseket, aztán az igened után előbb az előnézetre tölt fel, egy újabb igen után
-az élő oldalra.
+fájljaidban a tiédet. Lefuttatja az ellenőrzéseket, aztán az igened után előbb a Studio ágára (`dev`) tölt fel, ahol maga a Studio fut a saját
+vercel.app címén, és egy újabb igen után az élő oldalra.
 
 A mag fájljait ne módosítsd: a saját kódod a bővítési pontokba kerül (`docs/extension-points.md`), és ha egy
 mag-fájl el van térve, a frissítés megáll, a `check:mag` pedig minden futáskor figyelmeztet rá. A saját oldal-fájljaidban
@@ -326,8 +326,8 @@ If ITLine runs the site, ITLine does the update too.
 On your own installation, open the clone's folder in Claude Code and ask Claude: "is there a new version?" or "update the
 Studio". The `studio-update` skill walks you through it. It checks for a newer release and tells you what changed in
 it. It merges only a release signed with the publisher's key. On a conflict it takes the release's version of core files
-and yours of your own files. It runs the checks, then, after your yes, pushes to the preview first, and after another
-yes to the live site.
+and yours of your own files. It runs the checks, then, after your yes, pushes first to the Studio branch (`dev`, where the
+Studio runs on its own vercel.app address), and after another yes to the live site.
 
 Do not change the core's files: your own code goes into the extension points (`docs/extension-points.md`). The update
 stops on a changed core file, and `check:mag` warns about it on every run. Your own site files (`merge=ours`) keep

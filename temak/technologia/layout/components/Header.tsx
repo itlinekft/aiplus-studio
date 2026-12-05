@@ -1,6 +1,6 @@
 import { getLocale } from 'next-intl/server';
 
-import { urlFor } from '@/lib/site-map';
+import { huOnlyPaths, urlFor } from '@/lib/site-map';
 import type { Locale } from '@/i18n/routing';
 import { locales } from '@/tenant/nyelvek';
 import { menuFor } from '@/lib/nav/nav-document';
@@ -76,7 +76,9 @@ export default async function Header() {
   // Egynyelvű BÉRLŐ (hosted-tenants 1.6): nincs másik nyelv, nincs mit sorolni.
   const masik = locales.find((l) => l !== locale) as Locale | undefined;
   const masikon = new Set(masik ? (await readPublishedPagePaths(masik)).map((p) => `/${p}`) : []);
-  const egynyelvu = masik ? [...elo].filter((p) => !masikon.has(p)) : [];
+  // A `huOnly` code page has no store document: it is single-language too.
+  const huOnly = locale === 'hu' ? huOnlyPaths(masikon) : [];
+  const egynyelvu = masik ? [...[...elo].filter((p) => !masikon.has(p)), ...huOnly] : [];
 
   // A fejléc telefonja (`first-tenant-fixes` D6): ugyanaz a forrás, mint a kapcsolat-kártyáé; minta-érték
   // nem-demó bérlőn nem jelenik meg.

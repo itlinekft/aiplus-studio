@@ -9,7 +9,7 @@
  * A sorrend a menüé (`sortByMenu`), mint eddig.
  */
 import { routing, type Locale } from '../i18n/routing.ts';
-import { indexableStaticNodes, nodeFor, type SiteNode } from './site-map.ts';
+import { indexableStaticNodes, nodeFor, nodeLocales, type SiteNode } from './site-map.ts';
 import { sortByMenu } from './nav/nav-model.ts';
 import { readNavDocument } from './nav/nav-read.ts';
 import { readArchivedPagePaths, readPublishedPagePaths, readStorePagePaths } from './blocks/read.ts';
@@ -69,13 +69,15 @@ export function tagsagBol(be: {
   publikalt: ReadonlyMap<Locale, ReadonlySet<string>>;
   archivalt: ReadonlySet<string>;
   nav: Parameters<typeof sortByMenu>[2];
+  /** The indexable code pages; a test passes its own. */
+  codeNodes?: readonly SiteNode[];
 }): NyilvanosLap[] {
   const { tar, publikalt, archivalt } = be;
-  const kod: NyilvanosLap[] = indexableStaticNodes
+  const kod: NyilvanosLap[] = (be.codeNodes ?? indexableStaticNodes)
     // An optional route-hosted page (`/mcp`) is a page only while its document is published: with the document missing
     // it is no code page either (a store with no `mcp` document).
     .filter((n) => !tar.has(n.path) && !archivalt.has(n.path) && !OPTIONAL_ROUTE_PATHS.has(n.path))
-    .map((n) => ({ path: n.path, node: n, locales: [...routing.locales], tarbeli: false }));
+    .map((n) => ({ path: n.path, node: n, locales: nodeLocales(n, routing.locales), tarbeli: false }));
 
   const tarbeli: NyilvanosLap[] = [...tar].flatMap((path) => {
     const node = nodeFor(path);

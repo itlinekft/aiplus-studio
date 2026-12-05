@@ -8,8 +8,9 @@ The core arrives as signed release tags (`vX.Y.Z`) of the public repository, whi
 Open the site's folder in Claude Code and ask "is there a new version?" or "update the Studio". The `studio-update`
 skill (`.claude/skills/studio-update/`) runs `scripts/setup/update.mjs`: it finds the newer release, reads its
 CHANGELOG with the person, merges only a tag whose signature checks out, sorts the conflicts (the release's version of
-core files, the person's of tenant files), runs `npm install` and `npm run check`, then pushes to the preview after the
-person's yes, and to the live site after another yes. Cowork cannot run it.
+core files, the person's of tenant files), runs `npm install` and `npm run check`, then pushes to the Studio branch (`dev`,
+where the Studio runs on its own vercel.app address) after the person's yes, and to the live site after another yes.
+Cowork cannot run it.
 
 ## By hand
 
