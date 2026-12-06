@@ -73,6 +73,9 @@ export function sutiSzovegKulcs(kor: MeresKore): 'text' | 'textAds' {
   return kor === 'statisztika-hirdetes' ? 'textAds' : 'text';
 }
 
+/** Set by the start script when the site counts leads, so `sendLeadEvent` needs no prop from a theme. */
+const LEAD_EVENTS_FLAG = 'studioLeadEvents';
+
 /**
  * The gtag start script — on the page ONLY after „Elfogadom” (`meresBetoltheto`).
  *
@@ -83,14 +86,14 @@ export function sutiSzovegKulcs(kor: MeresKore): 'text' | 'textAds' {
  * `consent default` stands BEFORE `config`: Google Ads uses EEA traffic for conversions and
  * audiences only when it arrives with `ad_user_data` / `ad_personalization`.
  */
-export function gtagIndito(measurementId: string, kor: MeresKore = 'statisztika'): string {
+export function gtagIndito(measurementId: string, kor: MeresKore = 'statisztika', leadEvents = false): string {
   if (!GA_ID.test(measurementId)) throw new Error(`[suti-hozzajarulas] not a GA4 measurement id: ${JSON.stringify(measurementId)}`);
   const hirdetes = kor === 'statisztika-hirdetes' ? 'granted' : 'denied';
   return `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: '${hirdetes}', ad_user_data: '${hirdetes}', ad_personalization: '${hirdetes}'});
 gtag('js', new Date());
-gtag('config', '${measurementId}');`;
+gtag('config', '${measurementId}');${leadEvents ? `\nwindow.${LEAD_EVENTS_FLAG} = true;` : ''}`;
 }
 
 /** The measurement cookies — GA4 (`_ga`, `_ga_<id>`) and the Google Ads conversion linker (`_gcl_*`). */
@@ -113,4 +116,31 @@ export function gaTorloSorok(cookies: string, hostname: string): string[] {
   return gaSutik(cookies).flatMap((name) =>
     domains.map((d) => `${name}=; Path=/; Max-Age=0${d ? `; Domain=${d}` : ''}`),
   );
+}
+
+export type LeadEvent = {
+  /** GA4's recommended event: an enquiry is a lead, a newsletter signup is a sign-up. */
+  readonly name: 'generate_lead' | 'sign_up';
+  /** The block id of the form. */
+  readonly formId: string;
+  /** The page path the send named (`sentPagePath`): no query string, no language prefix. */
+  readonly pagePath: string;
+};
+
+/**
+ * One GA4 event after a successful submit (`consent-analytics`). Only where the start script ran with lead events on
+ * (so: GA4 configured, accepted, switched on) AND the stored choice still reads „Elfogadom”. Nothing is pushed to
+ * `dataLayer` for a later accept. It carries no submitted value, and it never throws (a measurement must not change
+ * what the visitor is told).
+ */
+export function sendLeadEvent(e: LeadEvent): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as Record<string, unknown>;
+    const gtag = w.gtag;
+    if (w[LEAD_EVENTS_FLAG] !== true || typeof gtag !== 'function' || olvasValasz(document.cookie) !== 'elfogad') return;
+    gtag('event', e.name, { form_id: e.formId, page_path: e.pagePath, ...(e.name === 'sign_up' ? { method: 'newsletter' } : {}) });
+  } catch {
+    // measurement only
+  }
 }

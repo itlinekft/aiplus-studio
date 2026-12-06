@@ -931,7 +931,7 @@ export const SUGO: Record<string, string> = {
     'más írta, pl. egy MCP-tool), hívd a `reloadDraft({ discard: true })`-t, és végezd el újra a módosítást.',
   'reloadDraft({ discard })':
     'A megnyitott lapot és a mentés horgonyát újraolvassa a szerverről (a draftot, ha van, különben a ' +
-    'publikáltat): ez kell, ha a lapot közben MCP-tool írta (`set_block_image`, `set_page_corner_card`), és a ' +
+    'publikáltat): ez kell, ha a lapot közben MCP-tool írta (`studio_set_page_fields`, `set_block_image`, `set_page_corner_card`), és a ' +
     '`ment()` `konfliktus`-t adott. Mentetlen munkával csak `{ discard: true }`-val fut, és azt a munkát eldobja: ' +
     'utána végezd el újra a módosítást, és ments. A tárba nem ír.',
   'lapKlonoz(ut)':

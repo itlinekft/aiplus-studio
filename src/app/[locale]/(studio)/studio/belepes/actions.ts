@@ -111,6 +111,8 @@ export async function kodosBelepesAction(form: FormData): Promise<void> {
   if (ui !== null) jar.set(ui.name, ui.value, ui.options);
   console.log(`[studio.login] code sign-in — ${r.claims.editorId}`);
 
-  // `studio-sign-in-code` D2: through the sign-in page, so a session the browser did not keep shows a message.
-  vissza('session-not-kept', visszaut ?? '/studio/');
+  // Straight to the target, as the password action does: the cookie is set on this very response, so a hop through the
+  // sign-in page only added a blank wait under an error address (the hop belongs to the link route, which a mail client
+  // opens in another browser).
+  redirect(visszaut ?? '/studio/');
 }

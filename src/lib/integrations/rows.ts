@@ -35,7 +35,7 @@ export function integrationRows(
   const doc = read.state === 'present' ? read.doc : null;
   const rows = MODULES.map((m): IntegrationRow => {
     const entry = doc?.items[m.id] ?? (read.state === 'unreadable' ? { on: false, settings: {} } : tenantBaseline(m.id, tenant));
-    const fields = m.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, value: Object.hasOwn(entry.settings, f.key) ? entry.settings[f.key]! : null }));
+    const fields = m.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, value: Object.hasOwn(entry.settings, f.key) ? entry.settings[f.key]! : (f.default ?? null) }));
     if (m.kind === 'server') {
       // the newsletter's own state (an unreadable file reads as off); `missing` only while it is on but not ready
       const st = newsletterState(read, env);

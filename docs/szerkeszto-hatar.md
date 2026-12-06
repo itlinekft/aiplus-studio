@@ -58,6 +58,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `get_site_structure` | olvas | Az oldal szerkezete: menü, lapok állapottal, layout-családok, cikkek, eltérések — csak olvas. |
 | `edit_menu` | **ír** | A menü írása műveletlistával (beszur · atnevez · mozgat · torol) — KÉT FÁZISBAN. |
 | `get_page_layout` | olvas | Egy lap szerkezete és szerkeszthető mezői — navigálás nélkül, csak olvas. |
+| `studio_set_page_fields` | **ír** | Egy meglévő lap szövegmezői (blokkok, fejléc, SEO-cím és -leírás) a piszkozatba, egy nyelven: mind vagy egyik sem. |
 | `studio_get_page_history` | olvas | Egy lap korábbi változatai nyelvenként, és egy változat eltérései a mai laptól — csak olvas. |
 | `studio_restore_page_version` | **ír** | Egy korábbi változat visszaállítása a lap piszkozatába; az élő oldal nem változik. |
 | `studio_list_site_snapshots` | olvas | Az egész oldalról készült, névvel ellátott mentések, a legújabb elöl — csak olvas. |
@@ -90,6 +91,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `create_page` | **ír** | Új lap egy forrás-lap szerkezetéből — rejtetten, minden nyelven, alapból üres szöveggel. |
 | `create_language_variant` | **ír** | Nyelvi változat meglévő lapokhoz — KÉT FÁZISBAN, rejtetten, az alapnyelv szövegével. |
 | `create_page_template` | **ír** | Kompozíció-változat egy LÉTEZŐ sablonon: blokkok elhagyása, sorrend, felvétel mintából — rejtetten. |
+| `create_legal_page` | **ír** | Impresszum vagy adatkezelési tájékoztató a cégadatokból — rejtetten. |
 | `create_image_upload` | **ír** | Rövid életű feltöltő-jegy egy képhez — a bájt HTTP-n megy, nem a kontextuson át. |
 | `set_block_image` | **ír** | Kép egy lap kép-slotjába — mért mérettel, kötelező alt-tal, a DRAFTBA. |
 | `create_design_upload` | **ír** | Rövid életű feltöltő-jegy a Claude Design zipjéhez — a bájt HTTP-n megy, nem a kontextuson át. |

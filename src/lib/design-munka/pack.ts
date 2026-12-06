@@ -24,7 +24,7 @@ import { ContentStoreConflictError, type ContentStore } from '../content-store/c
 import { requireCapability } from '../studio/authz.ts';
 import { withAudit } from '../studio/audit/index.ts';
 import { assertContentWriteScope } from '../studio/content-scope.ts';
-import { MUNKA_ID_RE, MUNKA_MAPPA, type DesignMunka } from './munka.ts';
+import { MUNKA_ID_RE, MUNKA_MAPPA, POLL_AFTER_SECONDS, type DesignMunka } from './munka.ts';
 import { designMunkaOlvas, hibaHibabol, type MunkaHiba, type MunkaIroFuggosegek, type MunkaOlvasoFuggosegek } from './tar.ts';
 
 const TAG = '[design-pack]';
@@ -133,10 +133,22 @@ export async function packState(store: ContentStore, job: string): Promise<{ rea
 export type PackWaiting = { readonly pack: string; readonly outputs: number; readonly received: number };
 
 export async function packWaiting(store: ContentStore, m: DesignMunka): Promise<PackWaiting | null> {
-  if (m.allapot !== 'fut') return null;
+  return (await packFlow(store, m)).waiting;
+}
+
+/**
+ * The pack flow `get_design_job` reports: the waiting pack, or when the last pack's answer was closed. A run sends
+ * one pack after another, and the worker publishes the next one within seconds of an answer (measured: about 12 s),
+ * so a recent answer means the next pack is close.
+ */
+export type PackFlow = { readonly waiting: PackWaiting | null; readonly answeredAt: string | null };
+
+export async function packFlow(store: ContentStore, m: DesignMunka): Promise<PackFlow> {
+  if (m.allapot !== 'fut') return { waiting: null, answeredAt: null };
   const s = await packState(store, m.id);
-  if (!s.pack || s.answer?.done) return null;
-  return { pack: s.pack.pack, outputs: s.pack.outputs.length, received: Object.keys(s.answer?.files ?? {}).length };
+  if (!s.pack) return { waiting: null, answeredAt: null };
+  if (s.answer?.done) return { waiting: null, answeredAt: s.answer.updated };
+  return { waiting: { pack: s.pack.pack, outputs: s.pack.outputs.length, received: Object.keys(s.answer?.files ?? {}).length }, answeredAt: null };
 }
 
 const fail = (error: MunkaHiba['error'], message: string, nextStep: string): MunkaHiba => ({ ok: false, error, message, nextStep });
@@ -184,6 +196,46 @@ async function waitingJob(f: MunkaOlvasoFuggosegek, id: string | undefined): Pro
   return { m: r.munka, pack: s.pack, answer: s.answer };
 }
 
+const SUBMIT_STEP =
+  'Végezd el, amit az `instruction` kér, és az összes kimeneti fájlt egyetlen submit_design_pack hívással küldd be: `pack`, ' +
+  'a `files` listában fájlonként `file` és a teljes `content`, és ugyanabban a hívásban `done: true`. Az `outputs` lista ' +
+  'minden fájlját küldd be, kihagyni csak azt szabad, amit az `instruction` megenged. Más fájl hiánya egy javító kört okoz. Az élő oldal ettől nem változik: a munkás ellenőrzi és az előnézetre teszi.';
+
+/**
+ * A waiting pack's overview: its id, instruction, input list, outputs, what was already received, and the first
+ * batch of input files. `get_design_pack` returns it without parameters; `submit_design_pack` and `get_design_job`
+ * carry the same object as `next` when the next pack is ready (`hold.ts`), so the pack needs no call of its own.
+ */
+export function packOverview(pack: DesignPack, answer: PackAnswer | null): Record<string, unknown> & { readonly batches: number } {
+  const batches = inputBatches(pack.inputs);
+  return {
+    pack: pack.pack,
+    model: pack.model,
+    instruction: pack.instruction,
+    inputs: Object.entries(pack.inputs).map(([file, text]) => ({ file, chars: text.length, parts: parts(text) })),
+    outputs: pack.outputs,
+    received: Object.keys(answer?.files ?? {}),
+    batch: 1,
+    batches: batches.length,
+    files: batches[0] ?? [],
+    nextStep:
+      batches.length > 1
+        ? `A bemeneti fájlok ${batches.length} kötegben jönnek, ez az 1. Olvasd be a többit ezzel a toollal, \`batch: 2\`-től \`batch: ${batches.length}\`-ig. Utána: ${SUBMIT_STEP}`
+        : `Minden bemeneti fájl ebben a válaszban van (\`files\`). ${SUBMIT_STEP}`,
+  };
+}
+
+/** What to do with a pack that arrived as `next` in another tool's answer (`hold.ts`): no `get_design_pack` call. */
+export function nextPackStep(batches: number): string {
+  return (
+    'A következő lépés ebben a válaszban van, a `next` mezőben, a bemeneti fájlokkal együtt (`next.files`). Ehhez a lépéshez ne hívd a get_design_pack-ot és a get_design_job-ot: minden itt van. ' +
+    (batches > 1 ? `A bemeneti fájlok ${batches} kötegben jönnek, a \`next.files\` az 1. A többit a get_design_pack adja, \`batch: 2\`-től \`batch: ${batches}\`-ig. ` : '') +
+    'Végezd el, amit a `next.instruction` kér, és az összes kimeneti fájlt egyetlen submit_design_pack hívással küldd be: a `pack` értéke a `next.pack`, ' +
+    'a `files` listában fájlonként `file` és a teljes `content`, és ugyanabban a hívásban `done: true`. Az `outputs` lista ' +
+    'minden fájlját küldd be, kihagyni csak azt szabad, amit az `instruction` megenged. Más fájl hiánya egy javító kört okoz. Az élő oldal ettől nem változik: a munkás ellenőrzi és az előnézetre teszi.'
+  );
+}
+
 /** `get_design_pack`: without `file` the pack's overview, with `file` one input file (or one part of it). Read-only. */
 export async function designPackGet(
   f: MunkaOlvasoFuggosegek,
@@ -195,10 +247,7 @@ export async function designPackGet(
   if (answer?.done)
     return fail('pack_done', 'Erre a lépésre már megérkezett a válaszod, a munkás dolgozik tovább.', 'Nézd meg a get_design_job hívással, hol tart a munka.');
   const batches = inputBatches(pack.inputs);
-  const submitStep =
-    'Végezd el, amit az `instruction` kér, és az összes kimeneti fájlt egyetlen submit_design_pack hívással küldd be: `pack`, ' +
-    'a `files` listában fájlonként `file` és a teljes `content`, és ugyanabban a hívásban `done: true`. Amelyik fájlon nem ' +
-    'változtatsz, azt hagyd ki. Az élő oldal ettől nem változik: a munkás ellenőrzi és az előnézetre teszi.';
+  const submitStep = SUBMIT_STEP;
   if (be.batch !== undefined) {
     if (be.file !== undefined)
       return fail('batch_and_file', 'A `batch` és a `file` paraméter együtt nem adható meg.', 'Kötegenként a `batch`, egy fájlhoz a `file` paramétert használd.');
@@ -215,27 +264,7 @@ export async function designPackGet(
       nextStep: last ? `Minden bemeneti fájl nálad van. ${submitStep}` : `Olvasd be a következő köteget: \`batch: ${be.batch + 1}\`.`,
     };
   }
-  if (be.file === undefined) {
-    const received = Object.keys(answer?.files ?? {});
-    const inputs = Object.entries(pack.inputs).map(([file, text]) => ({ file, chars: text.length, parts: parts(text) }));
-    return {
-      ok: true,
-      id: m.id,
-      pack: pack.pack,
-      model: pack.model,
-      instruction: pack.instruction,
-      inputs,
-      outputs: pack.outputs,
-      received,
-      batch: 1,
-      batches: batches.length,
-      files: batches[0] ?? [],
-      nextStep:
-        batches.length > 1
-          ? `A bemeneti fájlok ${batches.length} kötegben jönnek, ez az 1. Olvasd be a többit ezzel a toollal, \`batch: 2\`-től \`batch: ${batches.length}\`-ig. Utána: ${submitStep}`
-          : `Minden bemeneti fájl ebben a válaszban van (\`files\`). ${submitStep}`,
-    };
-  }
+  if (be.file === undefined) return { ok: true, id: m.id, ...packOverview(pack, answer) };
   const text = pack.inputs[be.file];
   if (text === undefined)
     return fail('no_such_file', 'Ilyen bemeneti fájl nincs ebben a lépésben.', 'Hívd a get_design_pack-ot `file` nélkül: az `inputs` lista adja a fájlok pontos nevét.');
@@ -280,7 +309,7 @@ async function submit(
   if ('ok' in w) return w;
   const { m, pack, answer } = w;
   if (be.pack !== pack.pack)
-    return fail('pack_mismatch', 'Ez a válasz nem a most váró lépéshez tartozik. Semmi nem íródott.', 'Hívd a get_design_pack-ot, és a válaszában szereplő `pack` értékkel küldd be.');
+    return fail('pack_mismatch', 'Ez a válasz nem a most váró lépéshez tartozik. Semmi nem íródott.', 'Ezt a választ ne küldd be újra. Hívd a get_design_pack-ot, és azt a lépést végezd el, amelyik most vár.');
   if (answer?.done) return fail('pack_done', 'Erre a lépésre a válaszod már lezárult. Semmi nem íródott.', 'Nézd meg a get_design_job hívással, hol tart a munka.');
   const incoming: { file: string; content: string | undefined }[] = [
     ...(be.file !== undefined ? [{ file: be.file, content: be.content }] : []),
@@ -335,10 +364,11 @@ async function submit(
       received,
       missing,
       done,
+      ...(done ? { pollAfterSeconds: POLL_AFTER_SECONDS.afterAnswer } : {}),
       nextStep: done
-        ? 'A válaszod megérkezett. A munkás ellenőrzi és az előnézetre teszi; az állapotát a get_design_job adja, nézz vissza percenként.'
+        ? `A válaszod megérkezett, a munkás ellenőrzi. Ha van következő lépés, azt fél percen belül kiadja: ${POLL_AFTER_SECONDS.afterAnswer} másodperc múlva nézd meg a get_design_job hívással.`
         : missing.length
-          ? `Még nem küldted: ${missing.join(', ')}. Amelyiken változtatsz, azt küldd be a \`files\` listában; a többit hagyd ki. Ugyanabban a hívásban zárd le \`done: true\` értékkel.`
+          ? `Még nem küldted: ${missing.join(', ')}. Küldd be őket a \`files\` listában, kivéve azt, amit az \`instruction\` kihagyni enged. Ugyanabban a hívásban zárd le \`done: true\` értékkel.`
           : 'Minden kimeneti fájl megérkezett. Zárd le a lépést a submit_design_pack hívással, `done: true` értékkel.',
     };
   });

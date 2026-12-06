@@ -236,6 +236,12 @@ export const API_HIBA_KODOK = [
   'invalid_slug',
   'iras_sikertelen',
   'unknown_block',
+  // A legal page from the company details (`legal-pages/create.ts`, `create_legal_page`).
+  'company_details_missing',
+  'legal_page_exists',
+  'legal_page_too_long',
+  'no_explainer_page',
+  'page_set_refused',
   // Placing an image on a page (`kep-elhelyezes.ts`) and the corner card (`sarokkartya-beallitas.ts`).
   'bad_url',
   'draft_conflict',

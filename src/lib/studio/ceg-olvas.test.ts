@@ -49,3 +49,13 @@ test('an empty field is null, never an empty string the skill could compare agai
   assert.deepEqual(v.profilok, []);
   assert.deepEqual(v.nyitvatartas, []);
 });
+
+test('the registration number comes with its kind; none is null (legal-pages D2)', () => {
+  const r = nezet().REGISTERED_DETAILS;
+  const company = cegOlvas(nezet({ REGISTERED_DETAILS: { ...r, registrationNumber: '01-09-000000' } }), 'https://x.example');
+  assert.equal(company.registrationNumber, '01-09-000000');
+  assert.equal(company.registrationKind, 'company');
+  const none = cegOlvas(nezet({ REGISTERED_DETAILS: { ...r, registrationNumber: null } }), 'https://x.example');
+  assert.equal(none.registrationNumber, null);
+  assert.equal(none.registrationKind, null);
+});

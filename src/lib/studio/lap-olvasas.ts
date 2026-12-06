@@ -25,6 +25,9 @@ import { kepSlotok } from './lap-kep.ts';
 import { mcpNext } from './mcp-copy.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 
+/** `page-text-fields-tool` D9: the SEO keys the connector writes, the two texts the person writes; the rest stays on the SEO tab. */
+export const SEO_TEXT_KEYS = ['title', 'description'] as const;
+
 const dec = new TextDecoder();
 const LAP_KULCS = /^pages(?:-draft)?\/(.+)\.([a-z]{2})\.json$/;
 
@@ -51,6 +54,8 @@ export type LapElrendezes = {
   allow: readonly string[];
   /** A fejléc szöveg-mezői (`fejIr`), a `header/<mező>` úttal. */
   fej: { path: string; field: string; baseValue: string }[];
+  /** `page-text-fields-tool` D9: the SEO title and description, keyed as `studio_set_page_fields` takes them; absent reads `""`. */
+  seoFields: { path: string; baseValue: string }[];
   blocks: { id: string; type: string; name?: string }[];
   editableFields: SzerkeszthetoMezo[];
   /** Hány tömb-elem mezője maradt ki (`include: 'elements'` nélkül). */
@@ -169,6 +174,10 @@ export async function lapSzerkezetOlvas(
       fej: FEJ_SZOVEG_MEZOK.flatMap((mezo) =>
         typeof fejlec[mezo] === 'string' ? [{ path: `header/${mezo}`, field: mezo, baseValue: fejlec[mezo] as string }] : [],
       ),
+      seoFields: SEO_TEXT_KEYS.map((k) => {
+        const v = (doc.seo as Record<string, unknown> | undefined)?.[k];
+        return { path: `seo/${k}`, baseValue: typeof v === 'string' ? v : '' };
+      }),
       blocks: doc.blocks.map((b) => ({ id: b.id, type: b.type, ...(b.name === undefined ? {} : { name: b.name }) })),
       editableFields: mezok,
       omittedElementFields: kihagyott,

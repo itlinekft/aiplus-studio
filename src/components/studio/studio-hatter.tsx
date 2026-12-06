@@ -7,6 +7,7 @@ import { intlLocale, studioProviderMessages } from '@/lib/copy-resolver';
 import type { StudioTema } from '@/lib/studio/tema';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import './agent-tema.css';
+import './heading-colour.css';
 import TemaValto from './tema-valto';
 import { NavigaciosToltes } from './toltes-jelzo';
 import UiLanguageSwitch from './ui-language-switch';

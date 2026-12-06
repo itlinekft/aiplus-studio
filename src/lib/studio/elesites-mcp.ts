@@ -14,6 +14,8 @@ import { CIKK_NYELV } from '@/lib/cms/cikk-nyelv';
 import { sajatHostok } from '@/lib/link-audit/sajat-hostok';
 import { readOldal } from '@/lib/oldal/read';
 import { articleFrameValues } from '@/lib/oldal/article-frame-values';
+import { SITE_URL } from '@/lib/seo';
+import { publicFormMail } from '@/lib/urlap/mail-status';
 import { cikkKeret } from '@/tenant/cikk-keret';
 import { routing } from '@/i18n/routing';
 import * as tenantLanding from '@/tenant/layout/LandingPage';
@@ -43,10 +45,11 @@ export function elesitesLinkKor(): LinkKor {
 
 /**
  * The article frame's go-live inputs (studio-self-host-setup D5): the rendered frame values and the own-line flag, the
- * same for the MCP tool, the Studio tab and the go-live action.
+ * same for the MCP tool, the Studio tab and the go-live action. With them, the question to the public site whether it
+ * can mail a contact form.
  */
-export function elesitesKeret(): { renderedFrame: ElesitesBemenet['renderedFrame']; ownLine: boolean } {
-  return { renderedFrame: articleFrameValues(cikkKeret), ownLine: sajatVonalon() };
+export function elesitesKeret(): { renderedFrame: ElesitesBemenet['renderedFrame']; ownLine: boolean; formMail: () => Promise<boolean | null> } {
+  return { renderedFrame: articleFrameValues(cikkKeret), ownLine: sajatVonalon(), formMail: () => publicFormMail(SITE_URL) };
 }
 
 export function studioIndulasUrl(eredet: string): string {

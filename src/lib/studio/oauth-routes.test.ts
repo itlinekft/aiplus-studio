@@ -17,7 +17,7 @@ import { ContentStoreConflictError, type ContentStore, type ContentVersion, type
 import { AUTO_CONNECT_KEY } from './auto-connect.ts';
 import { EDITORS_KEY } from './content-scope.ts';
 import { createEditorStore, serializeEditorsDoc } from './editors/store.ts';
-import { verifyAccessToken } from './oauth.ts';
+import { deriveChallenge, issueAuthorizationCode, verifyAccessToken } from './oauth.ts';
 import { CLAUDE_CIMD_URL } from './oauth-cimd.ts';
 import { EMA_THROTTLE, ID_JAG_TYP, JWT_BEARER_GRANT } from './oauth-ema.ts';
 import type { Editor, EditorRole, Subject } from './types.ts';
@@ -259,6 +259,45 @@ test('R-11 token: past the per-address limit the JWT bearer grant answers 429 wi
   assert.equal(last?.headers.get('retry-after'), String(EMA_THROTTLE.windowSeconds));
   const refresh = await tokenCall({ grant_type: 'refresh_token', refresh_token: 'nope', client_id: CLAUDE_CIMD_URL }, ip);
   assert.equal(refresh.status, 400, 'a refresh exchange from the same address is answered by its own check, not the brake');
+});
+
+test('R-12 token: a sign-in and its renewals leave a log line each, a code only; a refused renewal names its reason code', async () => {
+  world(subjectOf(WRITER));
+  const lines: string[] = [];
+  const original = { info: console.info, warn: console.warn };
+  console.info = (...args: unknown[]) => void lines.push(args.join(' '));
+  console.warn = (...args: unknown[]) => void lines.push(args.join(' '));
+  const tokens: string[] = [];
+  try {
+    const verifier = 'r'.repeat(64);
+    const code = await issueAuthorizationCode(
+      { editorId: WRITER.id, tokenVersion: WRITER.tokenVersion, clientId: CLAUDE_CIMD_URL, redirectUri: CALLBACK, codeChallenge: await deriveChallenge(verifier), codeChallengeMethod: 'S256' },
+      SECRET,
+    );
+    const first = await tokenCall({ grant_type: 'authorization_code', code, client_id: CLAUDE_CIMD_URL, redirect_uri: CALLBACK, code_verifier: verifier });
+    assert.equal(first.status, 200);
+    const a = (await first.json()) as { access_token: string; refresh_token: string; expires_in: number };
+    assert.equal(a.expires_in, 3600);
+
+    // The renewal a client sends when the hour is up: the refresh token and the client id, nothing else.
+    const second = await tokenCall({ grant_type: 'refresh_token', refresh_token: a.refresh_token, client_id: CLAUDE_CIMD_URL });
+    assert.equal(second.status, 200);
+    const b = (await second.json()) as { access_token: string; refresh_token: string; expires_in: number };
+    assert.equal((await verifyAccessToken(b.access_token, SECRET))?.editorId, WRITER.id);
+    assert.ok(b.refresh_token.length > 0, 'the renewal returns the next refresh token');
+
+    // The same renewal for a client id that does not own the token is refused with the standard code.
+    const refused = await tokenCall({ grant_type: 'refresh_token', refresh_token: b.refresh_token, client_id: 'someone-else' });
+    assert.equal(refused.status, 400);
+    assert.equal(((await refused.json()) as { error: string }).error, 'invalid_grant');
+    tokens.push(code, a.access_token, a.refresh_token, b.access_token, b.refresh_token);
+  } finally {
+    console.info = original.info;
+    console.warn = original.warn;
+  }
+  const oauth = lines.filter((l) => l.startsWith('[studio/oauth]'));
+  assert.deepEqual(oauth, ['[studio/oauth] code exchanged', '[studio/oauth] refresh ok', '[studio/oauth] refresh refused reason=client']);
+  for (const t of tokens) assert.ok(!lines.some((l) => l.includes(t)), 'no token in a log line');
 });
 
 // ── 8.2 the interactive sign-in does not depend on auto-connect ──────────────────────────────────────────────────

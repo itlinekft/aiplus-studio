@@ -36,6 +36,8 @@ type Props = {
   measurementId: string | null;
   /** The tenant's scope: which Consent Mode signals an accept grants (`Integraciok.meresKore`). */
   kor: MeresKore;
+  /** Count successful form and newsletter submits (`ga4.leadEvents`). */
+  leadEvents?: boolean;
   /** The bar's words; without them only an earlier „Elfogadom” is honoured (the articles). */
   szovegek?: SutiSzovegek;
   privacyHref?: string;
@@ -44,7 +46,7 @@ type Props = {
 const GOMB =
   'inline-flex min-w-[8.5rem] justify-center border border-text-secondary px-4 py-2 text-sm font-semibold hover:border-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-export default function SutiHozzajarulas({ measurementId, kor, szovegek, privacyHref }: Props) {
+export default function SutiHozzajarulas({ measurementId, kor, leadEvents, szovegek, privacyHref }: Props) {
   // undefined = not read yet (the server render and the first client render match: nothing).
   const [valasz, setValasz] = useState<Valasz | null | undefined>(undefined);
   const [nyitva, setNyitva] = useState(false);
@@ -84,7 +86,7 @@ export default function SutiHozzajarulas({ measurementId, kor, szovegek, privacy
         <>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`} strategy="afterInteractive" />
           <Script id="ga-gtag" strategy="afterInteractive">
-            {gtagIndito(measurementId!, kor)}
+            {gtagIndito(measurementId!, kor, leadEvents)}
           </Script>
         </>
       ) : null}

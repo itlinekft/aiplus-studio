@@ -42,6 +42,15 @@ test('2.1 a hero az első blokk — máshol DOB', () => {
   assert.throws(() => planLanding([]), /\(nincs blokk\)/);
 });
 
+test('a page without any hero keeps its document order, the first block leading', () => {
+  const alone = planLanding([blk('landing-contact', 0)]);
+  assert.equal(alone.hero.type, 'landing-contact');
+  assert.deepEqual(alone.sections, []);
+  const two = planLanding(['landing-faq', 'landing-contact'].map(blk));
+  assert.equal(two.hero.type, 'landing-faq');
+  assert.deepEqual(two.sections.map((s) => s.block.type), ['landing-contact']);
+});
+
 test('2.1 két hero DOB, a második azonosítójával', () => {
   assert.throws(() => planLanding([...MAI_SORREND, 'landing-hero'].map(blk)), /második "landing-hero" blokkja: "b10"/);
 });

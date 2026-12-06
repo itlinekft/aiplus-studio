@@ -27,7 +27,7 @@
  * NINCS rajta, szándékosan: ott nem a hitelesítés hiányzik.
  */
 import { MissingCapabilityError } from './authz.ts';
-import { UnauthenticatedError } from './api-auth.ts';
+import { AUTH_REFUSALS, UnauthenticatedError } from './api-auth.ts';
 import { mcpNext } from './mcp-copy.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import type { API_HIBA_KODOK } from './error-codes.ts';
@@ -151,7 +151,13 @@ export function kapuHibaValasz(
   resourceMetadataUrl?: string,
   lang?: CopyLang,
 ): Response {
-  if (err instanceof UnauthenticatedError) return hitelesitetlenValasz(resourceMetadataUrl, lang);
+  if (err instanceof UnauthenticatedError) {
+    // A closed code only (`AUTH_REFUSALS`): never the token, the editor or the free-text reason. It is what tells an
+    // expired access token, which the client renews by itself, from a sign-in that really ended.
+    // Checked again at run time: a caller that slipped free text past the type gets `other`.
+    console.info(`[studio/auth] 401 reason=${AUTH_REFUSALS.includes(err.refusal) ? err.refusal : 'other'}`);
+    return hitelesitetlenValasz(resourceMetadataUrl, lang);
+  }
   if (err instanceof MissingCapabilityError) return jogosulatlanValasz(capability, lang);
   throw err;
 }

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { REFRESH_TOKEN_TTL_SECONDS } from './oauth.ts';
 import { approvalRedirectUrl, authorizeParams, azonosEredet, fetchMetadataOk, hozzajarulasLap, tovabbLap } from './oauth-hozzajarulas.ts';
 
 const CLIENT = { clientId: 'claude', redirectUri: 'https://claude.ai/api/mcp/auth_callback', redirectUris: ['https://claude.ai/api/mcp/auth_callback'] };
@@ -190,4 +191,18 @@ test('the setup consent page warns to approve only a setup the admin started, in
   }
   const plain = await hozzajarulasLap(authorizeParams(setupQ), CLIENT, '/api/studio/oauth/authorize/', 'szerk@example.test', 'en').text();
   assert.doesNotMatch(plain, /studio-oauth-setup-warn/);
+});
+
+test('the consent page says how long the grant really lasts: renewed while in use, a new sign-in after the idle window, never "one hour"', async () => {
+  const days = String(REFRESH_TOKEN_TTL_SECONDS / 86400);
+  const hu = await hozzajarulasLap(authorizeParams(q), CLIENT, '/api/studio/oauth/authorize/', 'szerk@example.test').text();
+  const en = await hozzajarulasLap(authorizeParams(q), CLIENT, '/api/studio/oauth/authorize/', 'szerk@example.test', 'en').text();
+  assert.ok(hu.includes(`ha ${days} napig nem használtad`), 'hu names the idle window from the refresh lifetime');
+  assert.ok(en.includes(`after ${days} days without use`), 'en names the idle window from the refresh lifetime');
+  assert.ok(hu.includes('ha jelszót cseréltél') && hu.includes('ha a hozzáférésedet visszavonták'), 'hu names the two ways the grant ends early');
+  assert.ok(en.includes('after a password change') && en.includes('when your access is revoked'), 'en names the two ways the grant ends early');
+  for (const page of [hu, en]) {
+    assert.ok(!/egy órán át|for one hour/.test(page), 'the access token’s hour is not the length of the grant');
+    assert.ok(!page.includes('{days}') && !page.includes('\u0000'), 'the slot is filled');
+  }
 });

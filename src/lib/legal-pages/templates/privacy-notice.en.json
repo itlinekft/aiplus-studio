@@ -1,0 +1,58 @@
+{
+  "path": "adatkezeles",
+  "template": "l5-explainer",
+  "allow": [],
+  "header": {
+    "title": "Privacy notice",
+    "lede": "This page describes what happens to your data when you contact the {{NEV}} team through the form on this site or by email."
+  },
+  "seo": {
+    "title": "Privacy notice | {{NEV}}",
+    "description": "Who handles the data sent through the contact form, what it is used for, how long it is kept, and what your rights are."
+  },
+  "blocks": [
+    {
+      "type": "tenant-text",
+      "id": "adatkezelo",
+      "props": {
+        "title": "The controller",
+        "paragraphs": [
+          "The controller: {{CEGNEV}}. {{ELERHETOSEG}}"
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "adatok",
+      "props": {
+        "title": "Data and purpose",
+        "paragraphs": [
+          "The form asks for your name, your email address, your phone number if you give it, and your message. We use them only to answer your enquiry and, if you ask, to make you an offer.",
+          "The legal basis is your consent, or, for a request for an offer, steps taken before entering into a contract (GDPR Article 6(1)(a) and (b))."
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "megorzes",
+      "props": {
+        "title": "Retention",
+        "paragraphs": [
+          "We keep your message for at most one year after your enquiry is closed, then delete it. If we make a contract, we keep the data the contract needs for as long as the law requires.",
+          "Our team has access to your data. The website's hosting provider and the provider that forwards the emails handle it technically, but may not use it for their own purposes."
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "jogok",
+      "props": {
+        "title": "Your rights",
+        "paragraphs": [
+          "You may ask what data of yours we hold. You may ask us to correct or delete it or to restrict its use, and you may withdraw your consent. Write to us at the contact details above; we answer within one month.",
+          "If you feel we have breached your rights, you may go to court. You may also lodge a complaint with the Hungarian National Authority for Data Protection and Freedom of Information (NAIH). Its address is 1055 Budapest, Falk Miksa utca 9-11., and its website is naih.hu."
+        ]
+      }
+    }
+  ]
+}

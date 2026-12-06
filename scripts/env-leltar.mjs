@@ -59,6 +59,9 @@ export const KIHAGY = [
   // operator env (its Vercel token file, tenant team and tenant org), never in a tenant's env; its contract is
   // `services/provisioner/env.example` and the script's header.
   /^scripts\/operator\/web-analytics\.mjs$/,
+  // The site-switch gate (`visual-diff-gate`) runs on the machine of whoever moves a site; its two preview-bypass names
+  // never reach a deployment's env. Its contract is the tool's header and `docs/runbooks/site-switch.md`.
+  /^scripts\/operator\/visual-diff(\.test)?\.mjs$/,
   // The VPS container proof (`studio-vps-mode` D7) runs on the operator machine with the content org's provisioner App
   // from the operator env; it is not core and never reaches a deployment's env.
   /^scripts\/operator\/vps-proof\//,

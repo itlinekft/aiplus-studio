@@ -21,13 +21,16 @@ const lap = (path: string, blocks: Blokk[] = [], extra: Record<string, unknown> 
 const link = (href: string): Blokk => ({ id: 'b1', type: 'text', props: { href } });
 const KAPCSOLAT: Blokk = { id: 'contact', type: 'landing-contact', props: { heading: 'Írj nekünk' } };
 
-/** A file store from `{ relative path: contents }`; a landing page and a company contact are always there. */
+/** A file store from `{ relative path: contents }`; a landing page, the legal pages and a company contact are always there. */
 function tar(fajlok: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'elesites-linkek-'));
   const minden = {
     'pages/landing.hu.json': lap('landing'),
     'nav.hu.json': JSON.stringify({ entries: [] }),
     'ceg.json': JSON.stringify({ v: 1, telefon: '+36 1 234 5678', leiras: { hu: 'Kávépörkölő.' } }),
+    // the legal pages a finished site has (legal-pages-and-registration-number D5)
+    'pages/impresszum.hu.json': lap('impresszum'),
+    'pages/adatkezeles.hu.json': lap('adatkezeles'),
     ...fajlok,
   };
   for (const [ut, tartalom] of Object.entries(minden)) {

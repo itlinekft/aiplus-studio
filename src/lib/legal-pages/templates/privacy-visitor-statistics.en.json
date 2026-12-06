@@ -1,0 +1,16 @@
+{
+  "type": "tenant-text",
+  "id": "latogatasmeres",
+  "props": {
+    "title": "Visitor statistics",
+    "paragraphs": [
+      "We measure how many people view the site and which of its pages with the Vercel Web Analytics service.",
+      "This measurement puts no cookie in your browser, so we do not ask for separate consent to it.",
+      "For every page opened we record the time, the page's web address with its filtered parameters, and the page you came from.",
+      "We also record the country, the region and the city, and what browser, operating system and device you use.",
+      "The provider tells visitors apart by an identifier it calculates from the browser's request and discards after 24 hours.",
+      "From the data we see only totals, never a single visitor. The measurement is done by our hosting provider, Vercel Inc.",
+      "The legal basis is our legitimate interest in seeing what the site's visitors need (GDPR Article 6(1)(f))."
+    ]
+  }
+}

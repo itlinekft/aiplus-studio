@@ -3,12 +3,15 @@
  *
  * One root file, `ceg.json`: `{ v: 1, telefon?, email?, adoszam?, szekhely? {iranyitoszam, telepules, utca},
  * terulet?: string[], leiras? {hu, en?}, szolgaltatasok?: {hu, en?}[], profilok?: string[],
- * nyitvatartas?: {napok, nyit, zar}[] }`, closed fields (`profilok`, `nyitvatartas`: `kereshetoseg-mag` D2). The person's
+ * nyitvatartas?: {napok, nyit, zar}[], registrationNumber? }`, closed fields (`profilok`, `nyitvatartas`: `kereshetoseg-mag`
+ * D2; `registrationNumber`: `legal-pages-and-registration-number` D1). The person's
  * Claude writes it (`set_company_details`)
  * during the first conversation. A fault names the FIELD and the fix, never the value (it may be personal data).
  *
  * ⚠ Imports are RELATIVE with extensions: Node `--experimental-strip-types` loads it.
  */
+
+import { checkRegistrationNumber } from '../legal-pages/registration-number.ts';
 
 export const CEG_KULCS = 'ceg.json';
 
@@ -35,10 +38,12 @@ export type CegAdat = {
   readonly profilok?: readonly string[];
   /** Opening hours; the JSON-LD `openingHoursSpecification` of a `LocalBusiness` (`kereshetoseg-mag` D1). */
   readonly nyitvatartas?: readonly Nyitvatartas[];
+  /** Cégjegyzékszám (`01-09-123456`) or egyéni vállalkozó nyilvántartási szám (8 digits); Ekertv. § 4 (d). */
+  readonly registrationNumber?: string;
 };
 
 /** The fields a caller may set (everything but the version). */
-export const CEG_MEZOK = ['telefon', 'email', 'adoszam', 'szekhely', 'terulet', 'leiras', 'szolgaltatasok', 'profilok', 'nyitvatartas'] as const;
+export const CEG_MEZOK = ['telefon', 'email', 'adoszam', 'szekhely', 'terulet', 'leiras', 'szolgaltatasok', 'profilok', 'nyitvatartas', 'registrationNumber'] as const;
 export type CegMezo = (typeof CEG_MEZOK)[number];
 
 /** A sample line from a template or a descriptor: never a real value, and never public. */
@@ -90,7 +95,8 @@ export function cegHibai(raw: unknown): CegHiba[] {
     if (typeof v === 'string' && MINTA_RE.test(v)) hiba(mezo, 'mintaszöveg („MINTA:”), írd be a valódi adatot');
   };
   // `""` is an explicit „no public phone": it wins over a build-time sample (an own-line site cannot clear `org.ts`
-  // from the Studio), and the site shows no phone line. The tax number has no such choice: a business site shows it.
+  // from the Studio), and the site shows no phone line. The tax number takes the same `""`, „this site has none” (a
+  // private person, or a site with no tax number); a business site gives its number.
   if ('telefon' in d && d.telefon !== '') {
     if (!szoveg(d.telefon, 24) || !TELEFON.test(d.telefon) || d.telefon.replace(/\D/g, '').length < 6) hiba('telefon', 'telefonszám kell, legalább 6 számjeggyel (pl. +36 1 234 5678)');
     minta('telefon', d.telefon);
@@ -99,9 +105,13 @@ export function cegHibai(raw: unknown): CegHiba[] {
     if (!szoveg(d.email, 254) || !EMAIL.test(d.email)) hiba('email', 'e-mail cím kell (nev@domain.hu alakban)');
     minta('email', d.email);
   }
-  if ('adoszam' in d) {
+  if ('adoszam' in d && d.adoszam !== '') {
     if (!szoveg(d.adoszam, 20) || !ADOSZAM.test(d.adoszam)) hiba('adoszam', 'adószám kell (pl. 12345678-1-42)');
     minta('adoszam', d.adoszam);
+  }
+  if ('registrationNumber' in d) {
+    const r = checkRegistrationNumber(d.registrationNumber);
+    if (!r.valid || d.registrationNumber !== r.normalized) hiba('registrationNumber', 'cégjegyzékszám (pl. 01-09-123456) vagy egyéni vállalkozói nyilvántartási szám (8 számjegy) kell');
   }
   if ('szekhely' in d) {
     const s = d.szekhely as Record<string, unknown> | null;
@@ -196,6 +206,12 @@ export function cegValtozas(regi: CegAdat | null, valtozas: Partial<Record<CegMe
     if (v === undefined) continue;
     if (v === null) delete ki[k];
     else ki[k] = trim(v);
+    // the stored form is the bare number (`Cg. 01 09 123456` → `01-09-123456`); an invalid value stays as sent, so the
+    // check names it
+    if (k === 'registrationNumber') {
+      const r = checkRegistrationNumber(ki[k]);
+      if (r.valid) ki[k] = r.normalized;
+    }
   }
   return ki;
 }

@@ -56,6 +56,8 @@ export const SetCompanyDetailsSchema = {
     .nullable()
     .optional()
     .describe(ceg('nyitvatartas')),
+  // `legal-pages-and-registration-number` D1: cégjegyzékszám or egyéni vállalkozó nyilvántartási szám, for the Impresszum.
+  registrationNumber: z.string().nullable().optional().describe(ceg('registrationNumber')),
 };
 
 export function setCompanyDetailsValasz(e: CegEredmeny): Record<string, unknown> {

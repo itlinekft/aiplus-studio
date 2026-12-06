@@ -69,14 +69,44 @@ export const ETA = {
   alap: 'mért karcsú futások 2026-11-06: a téma-futás 5–6 perc, utána a telepítés és az előnézet buildje',
 } as const;
 
+/**
+ * The suggested wait, in seconds, before the next `get_design_job` (the answers' `pollAfterSeconds`). A lean run sends
+ * one pack after another and the worker publishes the next pack about 12 s after an answer (measured on the worker log),
+ * so right after an answer the client looks again soon; a pack that waits is taken at once; the long round is only for
+ * the theme run, the gates and the preview build, when no pack is coming.
+ */
+export const POLL_AFTER_SECONDS = {
+  /** A pack waits for the client's Claude: take it now. */
+  packWaiting: 0,
+  /** `submit_design_pack` closed an answer. */
+  afterAnswer: 20,
+  /** `get_design_job` within `packFlowWindow` of the last closed answer: the next pack is close. */
+  packFlow: 30,
+  /** How long after an answer a next pack is still expected. */
+  packFlowWindow: 120,
+  /** The worker runs the theme, the gates or the preview build. */
+  working: 180,
+  /** In the queue, or a go-live or discard the worker has not done yet. */
+  queued: 300,
+  /**
+   * A job just started (`start_design_job`), or just claimed with no pack answered yet: the worker's next round takes
+   * it and the first pack follows, so the client looks again soon instead of sitting out a long round.
+   */
+  firstPack: 30,
+  /** How long after the start, or after the claim, the first pack is still expected. */
+  firstPackWindow: 300,
+  /** A held call (`hold.ts`) ended at its bound while the worker still runs: call again now, the next call is held too. */
+  heldAgain: 0,
+} as const;
+
 /** A running job older than this with no live lock is a crashed run (D6). */
 export const ELAVULT_ORA = 6;
-/** After this long in the queue, `get_design_job` tells the client to ask the Studio team (risk in design.md). */
+/** After this long in the queue, `get_design_job` says the worker is not taking jobs now and that the job stays queued (risk in design.md). */
 export const VARAKOZAS_JELZES_PERC = 30;
 
 /** What the person reads per state — the MCP answer and the Studio's „Kinézet” section use the same words. */
 export const ALLAPOT_SZOVEG: Readonly<Record<MunkaAllapot, string>> = {
-  varakozik: 'Sorban áll, a Studio csapatának munkása veszi fel.',
+  varakozik: 'Sorban áll, a kinézetet készítő munkás veszi fel.',
   fut: 'Készül a kinézet a designból.',
   javit: 'Készül a kinézet, egy javító kör fut az ellenőrzések után.',
   elonezeten: 'Kész, az előnézeten megnézhető.',
@@ -91,27 +121,32 @@ export const ALLAPOT_SZOVEG: Readonly<Record<MunkaAllapot, string>> = {
 export const MUNKA_HIBA_KODOK = ['kapu_piros', 'telepites_bukott', 'elesites_bukott', 'design_hianyzik', 'futtato_hiba', 'futtato_megszakadt', 'pack_not_answered', 'elvetes_bukott', 'discard_stuck'] as const;
 export type MunkaHibaKod = (typeof MUNKA_HIBA_KODOK)[number];
 
-/** The fixed sentences for a job's error: what happened, and the way out. Never the runner's own text. */
+/**
+ * The fixed sentences for a job's error: what happened, and the way out. Never the runner's own text.
+ *
+ * Every way out is a step the person or the person's Claude takes: a new job, a new design version, a button in the
+ * Studio. No sentence sends the person to somebody else. Where only a Studio update helps, the sentence says so.
+ */
 export const MUNKA_HIBAK: Readonly<Record<MunkaHibaKod, { readonly message: string; readonly nextStep: string }>> = {
   kapu_piros: {
-    message: 'A design-ből készült kinézet egy javító kör után sem ment át az ellenőrzéseken, ezért nem került az előnézetre.',
-    nextStep: 'Az élő oldal változatlan. A Studio csapata megnézi, mi akadt el. Ha a designon közben javítottál, töltsd fel új verzióként, és indíts új munkát.',
+    message: 'A design-ből készült kinézet nem ment át az ellenőrzéseken, ezért nem került az előnézetre.',
+    nextStep: 'Az élő oldal változatlan. A get_design_job válasza felsorolja, melyik ellenőrzés akadt el és mit lehet vele tenni: a Claude-od ebből javít, aztán új munkát indít.',
   },
   telepites_bukott: {
     message: 'A kinézet elkészült, de az előnézetre telepítés nem sikerült.',
-    nextStep: 'Az élő oldal és a publikált tartalom változatlan. Szólj annak, aki meghívott a Studióba.',
+    nextStep: 'Az élő oldal és a publikált tartalom változatlan. Indíts új munkát ugyanezzel a design-verzióval. Ha az is a telepítésnél akad el, a hiba a Studio oldalán van, és a Studio következő frissítése javítja.',
   },
   elesites_bukott: {
     message: 'Az új kinézet élesítése nem sikerült.',
-    nextStep: 'Az élő oldal a régi kinézettel fut tovább. Szólj annak, aki meghívott a Studióba.',
+    nextStep: 'Az élő oldal a régi kinézettel fut tovább. Indíts új munkát ugyanezzel a design-verzióval: amikor az előnézetre kerül, onnan újra élesíthető.',
   },
   design_hianyzik: {
     message: 'A munkához tartozó design-verzió nincs a Studio tárában.',
     nextStep: 'Nézd meg a get_design hívással, mely verziók vannak tárolva, és azzal indíts új munkát.',
   },
   futtato_hiba: {
-    message: 'A kinézet készítése közben üzemeltetési hiba történt.',
-    nextStep: 'Az élő oldal változatlan. Próbáld újra később egy új munkával, és ha megint elakad, szólj annak, aki meghívott a Studióba.',
+    message: 'A kinézet készítése közben hiba történt a Studio oldalán.',
+    nextStep: 'Az élő oldal változatlan. Próbáld újra később egy új munkával, a designon nem kell változtatni. Ha megint itt akad el, a Studio következő frissítése javítja.',
   },
   pack_not_answered: {
     message: 'A kinézet egyik lépése a te Claude-odra várt, de nem érkezett rá válasz időben.',
@@ -119,15 +154,15 @@ export const MUNKA_HIBAK: Readonly<Record<MunkaHibaKod, { readonly message: stri
   },
   elvetes_bukott: {
     message: 'Az új kinézet elvetése nem sikerült, az előnézeten még az új kinézet van.',
-    nextStep: 'Az élő oldal és a publikált tartalom változatlan. Szólj annak, aki meghívott a Studióba. Ha szólt, hogy rendben van, az elvetést újra kérheted, vagy az új kinézetet élesítheted.',
+    nextStep: 'Az élő oldal és a publikált tartalom változatlan. Az elvetést a Studióban újra kérheted, vagy az új kinézetet élesítheted. Ha másik kinézet kell, egy új munka előnézete leváltja ezt.',
   },
   discard_stuck: {
     message: 'Az új kinézet elvetése elakadt, és órák óta nem tud befejeződni.',
-    nextStep: 'Az élő oldal és a publikált tartalom változatlan, ezt a kinézetet már nem lehet élesíteni. Szólj annak, aki meghívott a Studióba, ő rendbe teszi az előnézetet. Ha új kinézet kell, indíts új munkát.',
+    nextStep: 'Az élő oldal és a publikált tartalom változatlan, ezt a kinézetet már nem lehet élesíteni. Az előnézet rendbetétele a Studio oldalán történik, neked ezzel nincs teendőd. Ha új kinézet kell, indíts új munkát.',
   },
   futtato_megszakadt: {
     message: 'A kinézet készítése félbeszakadt, és órák óta nem folytatódott.',
-    nextStep: 'Az élő oldal változatlan. Indíts új munkát, és ha megint elakad, szólj annak, aki meghívott a Studióba.',
+    nextStep: 'Az élő oldal változatlan. Indíts új munkát ugyanezzel a design-verzióval, a designon nem kell változtatni.',
   },
 };
 

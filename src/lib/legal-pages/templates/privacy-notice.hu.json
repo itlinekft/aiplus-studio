@@ -1,0 +1,58 @@
+{
+  "path": "adatkezeles",
+  "template": "l5-explainer",
+  "allow": [],
+  "header": {
+    "title": "Adatkezelési tájékoztató",
+    "lede": "Ez a lap leírja, mi történik az adataiddal, ha az oldalon lévő űrlapon vagy e-mailben megkeresed {{NEVELO}} {{NEV}} csapatát."
+  },
+  "seo": {
+    "title": "Adatkezelési tájékoztató | {{NEV}}",
+    "description": "Ki kezeli a kapcsolati űrlapon küldött adatokat, mire használja őket, meddig őrzi, és milyen jogaid vannak."
+  },
+  "blocks": [
+    {
+      "type": "tenant-text",
+      "id": "adatkezelo",
+      "props": {
+        "title": "Az adatkezelő",
+        "paragraphs": [
+          "Az adatkezelő: {{CEGNEV}}. {{ELERHETOSEG}}"
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "adatok",
+      "props": {
+        "title": "Adatok és cél",
+        "paragraphs": [
+          "Az űrlapon a nevedet, az e-mail címedet, ha megadod, a telefonszámodat, és az üzenetedet kérjük. Csak arra használjuk őket, hogy válaszoljunk a megkeresésedre, és ha kéred, ajánlatot adjunk.",
+          "Az adatkezelés jogalapja a hozzájárulásod, illetve ajánlatkérésnél a szerződés előkészítése (GDPR 6. cikk (1) bekezdés a) és b) pont)."
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "megorzes",
+      "props": {
+        "title": "Megőrzés",
+        "paragraphs": [
+          "Az üzenetedet a megkeresés lezárása után legfeljebb egy évig őrizzük, utána töröljük. Ha szerződést kötünk, a szerződéshez szükséges adatokat a jogszabályokban előírt ideig tartjuk meg.",
+          "Az adataidhoz a csapatunk fér hozzá. A weboldal tárhelyszolgáltatója és a levelek továbbítását végző szolgáltató technikailag kezeli őket, de a saját céljára nem használhatja."
+        ]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "jogok",
+      "props": {
+        "title": "Jogaid",
+        "paragraphs": [
+          "Kérhetsz tájékoztatást arról, milyen adatodat kezeljük. Kérheted az adataid helyesbítését, törlését vagy a kezelésük korlátozását, és visszavonhatod a hozzájárulásodat. Ehhez írj nekünk a fenti elérhetőségen, egy hónapon belül válaszolunk.",
+          "Ha úgy érzed, hogy megsértettük a jogaidat, bírósághoz fordulhatsz, vagy panaszt tehetsz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál. A hatóság címe 1055 Budapest, Falk Miksa utca 9-11., a honlapja naih.hu."
+        ]
+      }
+    }
+  ]
+}

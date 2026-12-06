@@ -1,7 +1,7 @@
 {
   "name": "studio-core",
   "type": "module",
-  "version": "0.14.16",
+  "version": "0.14.17",
   "private": true,
   "license": "Apache-2.0",
   "author": "ITLine Kft.",
@@ -64,7 +64,7 @@
     "check:extensions": "node --experimental-strip-types scripts/berlo/bovitmenyek.mjs",
     "check:bovitmenyek": "echo \"[check:bovitmenyek] renamed: npm run check:extensions (v0.14; the old name goes in v0.15)\" >&2 && npm run -s check:extensions --",
     "check:core-edits": "node scripts/check-core-edits.mjs",
-    "check:tenant": "node --test --test-global-setup=scripts/test-tmpdir.mjs scripts/berlo/leiro.test.mjs scripts/berlo/init.test.mjs scripts/berlo/katalogus.test.mjs scripts/berlo/import-tar.test.mjs scripts/berlo/bovitmenyek.test.mjs scripts/berlo/tenant-api.test.mjs scripts/berlo/kapuk-futtat.test.mjs scripts/berlo/snapshot.test.mjs && node scripts/berlo/katalogus.mjs && node scripts/berlo/leiro.mjs berlo.json berlo-sablon/pelda.berlo.json && node scripts/check-lap-szerkezet.mjs --dir seed && node scripts/berlo/kapuk-futtat.mjs && node scripts/check-studio-language.mjs --overrides",
+    "check:tenant": "node --experimental-strip-types --test --test-global-setup=scripts/test-tmpdir.mjs src/lib/oldal/article-frame-tenant.test.ts scripts/berlo/leiro.test.mjs scripts/berlo/init.test.mjs scripts/berlo/katalogus.test.mjs scripts/berlo/import-tar.test.mjs scripts/berlo/bovitmenyek.test.mjs scripts/berlo/tenant-api.test.mjs scripts/berlo/kapuk-futtat.test.mjs scripts/berlo/snapshot.test.mjs && node scripts/berlo/katalogus.mjs && node scripts/berlo/leiro.mjs berlo.json berlo-sablon/pelda.berlo.json && node scripts/check-lap-szerkezet.mjs --dir seed && node scripts/berlo/kapuk-futtat.mjs && node scripts/check-studio-language.mjs --overrides",
     "check:berlo": "echo \"[check:berlo] renamed: npm run check:tenant (v0.14; the old name goes in v0.15)\" >&2 && npm run -s check:tenant --",
     "check:env": "node --test --test-global-setup=scripts/test-tmpdir.mjs scripts/check-env.test.mjs && node scripts/check-env.mjs",
     "studio:session": "node --experimental-strip-types scripts/studio-session.ts",

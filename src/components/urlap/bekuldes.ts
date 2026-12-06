@@ -7,6 +7,9 @@
  * The client component keeps the visitor's input whenever this returns `hiba`.
  */
 
+// relative with the extension: Node tests load it
+import { sendLeadEvent, type LeadEvent } from '../../lib/suti-hozzajarulas.ts';
+
 /** Everything the client form needs, serialisable: built on the server (`adat.ts`), used in the browser. */
 export type UrlapAdat = {
   readonly oldal: string;
@@ -64,22 +67,31 @@ export async function bekuld(
   csapda: string,
   fetchFn: typeof fetch = fetch,
   pathname: string | undefined = typeof window === 'undefined' ? undefined : window.location.pathname,
+  countLead: (e: LeadEvent) => void = sendLeadEvent,
 ): Promise<Eredmeny> {
   const sz = adat.szovegek;
+  const pagePath = sentPagePath(adat.oldal, pathname, adat.nyelv);
   let status: number;
   let torzs: { ok?: unknown; kod?: unknown; mezo?: unknown } = {};
   try {
     const v = await fetchFn(URLAP_VEGPONT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ oldal: sentPagePath(adat.oldal, pathname, adat.nyelv), nyelv: adat.nyelv, blokk: adat.blokk, mezok: ertekek, _csapda: csapda }),
+      body: JSON.stringify({ oldal: pagePath, nyelv: adat.nyelv, blokk: adat.blokk, mezok: ertekek, _csapda: csapda }),
     });
     status = v.status;
     torzs = (await v.json().catch(() => ({}))) as typeof torzs;
   } catch {
     return { fajta: 'hiba', szoveg: sz.nemKuldheto };
   }
-  if (status === 200 && torzs.ok === true) return { fajta: 'siker', szoveg: sz.siker };
+  if (status === 200 && torzs.ok === true) {
+    try {
+      countLead({ name: 'generate_lead', formId: adat.blokk, pagePath });
+    } catch {
+      // measurement only: the visitor is told the truth about the send
+    }
+    return { fajta: 'siker', szoveg: sz.siker };
+  }
   const cimke = adat.mezok.find((m) => m.kulcs === torzs.mezo)?.cimke;
   switch (torzs.kod) {
     case 'tul_sok':

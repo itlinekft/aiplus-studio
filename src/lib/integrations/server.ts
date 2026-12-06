@@ -9,7 +9,7 @@ import type { Integraciok } from '@/lib/tenant-szerzodes';
 import { berlo } from '@/tenant';
 
 import { privacyNoticePage, type PrivacyNoticePage } from './privacy-page';
-import { readIntegrations, resolveRenderedGa, type ReadResult, type TenantDefaults } from './document';
+import { leadEventsOn, readIntegrations, resolveRenderedGa, type ReadResult, type TenantDefaults } from './document';
 
 const tenantFile: Integraciok = berlo.integraciok;
 
@@ -24,6 +24,11 @@ export const siteIntegrations = cache(async (): Promise<ReadResult> => readInteg
 /** The effective GA id for the page being rendered (D3); an unreadable document reads as no GA (D1). */
 export async function renderedGa(): Promise<{ readonly id: string | null; readonly source: 'content' | 'tenant' }> {
   return resolveRenderedGa(await siteIntegrations(), tenantDefaults);
+}
+
+/** Whether the page's successful submits are counted (`analytics-lead-event` D4). */
+export async function renderedLeadEvents(): Promise<boolean> {
+  return leadEventsOn(await siteIntegrations());
 }
 
 /**

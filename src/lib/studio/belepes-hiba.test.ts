@@ -41,7 +41,11 @@ test('minden hibakulcs mindkét nyelven létezik, és a hu mondat a régi, byte 
   };
   for (const [kod, kulcs] of Object.entries(BELEPES_HIBAK)) {
     // The codes added later (`studio-sign-in-code` D5) have no older sentence; they only have to exist in both languages.
-    if (kod in REGI) assert.equal(resolveCopy(kulcs, {}, 'hu'), REGI[kod]);
+    // `nincs-belepes` keeps its old sentence and now names the way out after it (an error with its way out).
+    if (kod === 'nincs-belepes') {
+      assert.ok(resolveCopy(kulcs, {}, 'hu').startsWith(`${REGI[kod]} `));
+      assert.match(resolveCopy(kulcs, {}, 'hu'), /belépési linket/);
+    } else if (kod in REGI) assert.equal(resolveCopy(kulcs, {}, 'hu'), REGI[kod]);
     else assert.notEqual(resolveCopy(kulcs, {}, 'hu'), `[${kulcs}]`);
     assert.notEqual(resolveCopy(kulcs, {}, 'en'), `[${kulcs}]`);
   }

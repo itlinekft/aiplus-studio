@@ -15,6 +15,8 @@ export type IntegrationField = {
   readonly required: boolean;
   /** `studio-newsletter` D4: required while the module is on AND this holds for the entry's settings. */
   readonly requiredWhen?: (settings: Readonly<Record<string, string>>) => boolean;
+  /** The effective value while the field is absent. It is never stored, so a document carries only a real choice. */
+  readonly default?: string;
   readonly pattern: RegExp;
   readonly maxLength: number;
   /** Hungarian label and help, user-facing copy (Studio panel and tool answers). */
@@ -61,6 +63,16 @@ export const GA4: TagModule = {
       maxLength: 20,
       label: 'Mérési azonosító',
       help: 'A Google Analytics 4 adatfolyam mérési azonosítója, G- kezdettel (például G-ABC123XYZ). Az Analytics felületén: Adminisztráció, Adatfolyamok.',
+    },
+    {
+      // `analytics-lead-event` D4: stored only as `off`; an older core reads a document with this field as GA off
+      key: 'leadEvents',
+      required: false,
+      default: 'on',
+      pattern: /^(on|off)$/,
+      maxLength: 3,
+      label: 'Űrlap- és feliratkozás-esemény',
+      help: 'on: ha a látogató elfogadta a mérést, a sikeres űrlapküldésről generate_lead, a hírlevél-feliratkozásról sign_up esemény megy az Analyticsbe, a beírt adatok nélkül (ez az alap). off: ilyen esemény nem megy.',
     },
   ],
   // The GA4 set the tenants carry today (`src/tenant/integraciok.ts`): the tag and its regional collectors.

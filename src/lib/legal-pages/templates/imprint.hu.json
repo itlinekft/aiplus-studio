@@ -1,0 +1,49 @@
+{
+  "path": "impresszum",
+  "template": "l5-explainer",
+  "allow": [],
+  "header": {
+    "title": "Impresszum",
+    "lede": "A weboldal üzemeltetőjének és tárhely-szolgáltatójának adatai."
+  },
+  "seo": {
+    "title": "Impresszum | {{NEV}}",
+    "description": "Ki üzemelteti a weboldalt, hogyan érhető el, és ki a tárhely-szolgáltatója."
+  },
+  "lines": {
+    "operator": "Az oldalt {{NEVELO}} {{CEGNEV}} üzemelteti.",
+    "demo": "Bemutató cég: kitalált vállalkozás, bemutatókhoz készült, ezért nincs székhelye és adószáma.",
+    "seat": "Székhely: {{ERTEK}}.",
+    "seatMissing": "[KITÖLTENDŐ: székhely]",
+    "taxNumber": "Adószám: {{ERTEK}}.",
+    "taxNumberMissing": "[KITÖLTENDŐ: adószám]",
+    "registrationCompany": "Cégjegyzékszám: {{ERTEK}}.",
+    "registrationSoleTrader": "Egyéni vállalkozói nyilvántartási szám: {{ERTEK}}.",
+    "email": "E-mail: {{ERTEK}}.",
+    "phone": "Telefon: {{ERTEK}}.",
+    "contactMissing": "Elérhetőség: [KITÖLTENDŐ: e-mail vagy telefon].",
+    "hostingVercel": "Tárhely-szolgáltató: Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, Egyesült Államok. E-mail: privacy@vercel.com.",
+    "hostingOther": "Tárhely-szolgáltató: [KITÖLTENDŐ: a tárhely-szolgáltató neve, címe és e-mail címe]."
+  },
+  "blocks": [
+    {
+      "type": "tenant-text",
+      "id": "uzemelteto",
+      "props": {
+        "title": "Az üzemeltető",
+        "paragraphs": ["{{UZEMELTETO}}"]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "tarhely",
+      "props": {
+        "title": "Tárhely",
+        "paragraphs": [
+          "{{TARHELY}}",
+          "{{SZERKESZTO}}"
+        ]
+      }
+    }
+  ]
+}

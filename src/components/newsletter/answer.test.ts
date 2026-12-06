@@ -90,3 +90,19 @@ test('NS-04 a landing subpage rendered with the front page path sends the browse
   await submitNewsletter({ ...DATA, page: '/', locale: 'en' }, { email: 'a@example.test', consent: true, trackingConsent: false, trap: '' }, fake, '/en/szolgaltatas/');
   assert.equal(body.page, '/szolgaltatas');
 });
+
+test('NL-LEAD one sign_up on success only; a throwing sender changes nothing', async () => {
+  const seen: unknown[] = [];
+  const count = (e: unknown) => void seen.push(e);
+  const v = { email: 'a@example.test', consent: true, trackingConsent: false, trap: '' };
+  const answers = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  await submitNewsletter(DATA, v, answers(200, { ok: true, state: 'pending' }), '/kapcsolat/', count);
+  assert.deepEqual(seen.map((e) => (e as { name: string; formId: string }).name), ['sign_up']);
+  assert.equal((seen[0] as { formId: string }).formId, DATA.block);
+  await submitNewsletter(DATA, v, answers(503, { code: 'unavailable' }), '/', count);
+  assert.equal(seen.length, 1);
+  const r = await submitNewsletter(DATA, v, answers(200, { ok: true }), '/', () => {
+    throw new Error('x');
+  });
+  assert.equal(r.kind, 'success');
+});

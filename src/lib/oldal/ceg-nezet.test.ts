@@ -161,3 +161,15 @@ test('an explicitly empty phone wins over the build-time sample: no phone line, 
   assert.ok(minta(n).includes('adoszam'), 'an absent tax number still falls back and is named');
   assert.equal(nyilvanosNezet(n, false).REGISTERED_DETAILS.phone, '');
 });
+
+test('an explicitly empty tax number wins over the build-time sample: nothing shown, nothing for the go-live check', () => {
+  const n = cegNezet(ALAP, { v: 1, adoszam: '' } as Parameters<typeof cegNezet>[1]);
+  assert.equal(n.REGISTERED_DETAILS.taxNumber, '');
+  assert.ok(!minta(n).includes('adoszam'), 'the empty tax number is not a sample');
+  assert.equal(nyilvanosNezet(n, false).REGISTERED_DETAILS.taxNumber, '');
+});
+
+test('the registration number: the file wins, the descriptor value stays without one (legal-pages D2)', () => {
+  assert.equal(cegNezet(ALAP, null).REGISTERED_DETAILS.registrationNumber, null);
+  assert.equal(cegNezet(ALAP, { v: 1, registrationNumber: '01-09-000000' }).REGISTERED_DETAILS.registrationNumber, '01-09-000000');
+});

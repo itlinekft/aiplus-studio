@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { barShown, measurementIdFor, ownReopen as needsOwnReopen } from '@/lib/integrations/render';
 import { privacyNoticePath } from '@/lib/integrations/privacy-page';
-import { publishedPrivacyNoticePage, renderedGa } from '@/lib/integrations/server';
+import { publishedPrivacyNoticePage, renderedGa, renderedLeadEvents } from '@/lib/integrations/server';
 import { urlFor } from '@/lib/site-map';
 import { siteEnv } from '@/lib/site-env';
 import { meresKore, sutiSzovegKulcs } from '@/lib/suti-hozzajarulas';
@@ -59,11 +59,12 @@ export default async function GoogleAnalytics({ locale }: { locale?: Locale }) {
   if (!barShown(ga)) return vercel;
   const measurementId = measurementIdFor(ga, PRODUCTION);
   const ownReopen = needsOwnReopen(ga, integraciok.gaMeasurementId);
+  const leadEvents = await renderedLeadEvents();
   if (!locale) {
     return (
       <>
         {vercel}
-        <SutiHozzajarulas measurementId={measurementId} kor={KOR} />
+        <SutiHozzajarulas measurementId={measurementId} kor={KOR} leadEvents={leadEvents} />
       </>
     );
   }
@@ -74,6 +75,7 @@ export default async function GoogleAnalytics({ locale }: { locale?: Locale }) {
       <SutiHozzajarulas
         measurementId={measurementId}
         kor={KOR}
+        leadEvents={leadEvents}
         privacyHref={await adatkezelesHref(locale)}
         szovegek={{ label: t('label'), text: t(sutiSzovegKulcs(KOR)), accept: t('accept'), reject: t('reject'), more: t('more'), ...(ownReopen ? { settings: t('settings') } : {}) }}
       />

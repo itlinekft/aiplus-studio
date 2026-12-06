@@ -13,13 +13,16 @@ import type { BerloCikkKeret } from '../tenant-szerzodes.ts';
 /** One rendered value: `field` is the `cikk-keret.ts` path that sets it (never the value), `value` the text. */
 export type RenderedFrameValue = { readonly field: string; readonly value: string };
 
-/** Every value the article shell renders from the frame. An empty box or company line renders nothing, so yields none. */
+/** Every value the article shell renders from the frame. An empty or untouched-sample box or company line renders
+ * nothing, so yields none. */
 export function articleFrameValues(cikkKeret: BerloCikkKeret): RenderedFrameValue[] {
   const out: RenderedFrameValue[] = [];
   // The same reading as `articleFrameParts()` (`article-frame-parts.ts`), inlined: the operator's publish script loads
   // this file alone from a tenant tree, so it imports nothing at run time. `article-frame-parts.test.ts` holds both equal.
-  const showRelated = cikkKeret.kapcsolodo.linkek.length > 0;
-  const showCompanyLine = cikkKeret.kolofon.cegLeiras.trim() !== '';
+  const sample = /^\s*(?:MINTA|SAMPLE)\s*:/i;
+  const { cim, linkek } = cikkKeret.kapcsolodo;
+  const showRelated = linkek.length > 0 && !(sample.test(cim) && linkek.every((l) => sample.test(l.cimke)));
+  const showCompanyLine = cikkKeret.kolofon.cegLeiras.trim() !== '' && !sample.test(cikkKeret.kolofon.cegLeiras);
   const add = (field: string, value: string) => out.push({ field, value });
   cikkKeret.felsoLinkek.forEach((l, i) => {
     add(`felsoLinkek.${i}.cimke`, l.cimke);

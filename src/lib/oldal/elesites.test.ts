@@ -25,7 +25,14 @@ const KERET_KESZ: BerloCikkKeret = {
     visszajelzes: 'info@kavezo.example',
   },
 };
+/** A hand-edited sample: a half-filled related box and a sample company name. */
 const KERET_MINTA: BerloCikkKeret = {
+  ...KERET_KESZ,
+  kapcsolodo: { cim: 'SAMPLE: related', linkek: [{ href: '/', cimke: 'Blog' }] },
+  kolofon: { ...KERET_KESZ.kolofon, ceg: { ...KERET_KESZ.kolofon.ceg, nev: 'MINTA: cégnév' } },
+};
+/** The untouched template sample (`go-live-person-way-outs`): never rendered, so never blocking. */
+const KERET_SABLON: BerloCikkKeret = {
   ...KERET_KESZ,
   kapcsolodo: { cim: 'SAMPLE: related', linkek: [{ href: '/', cimke: 'SAMPLE: home' }] },
   kolofon: { ...KERET_KESZ.kolofon, cegLeiras: 'SAMPLE: one line on what the company does.' },
@@ -36,13 +43,21 @@ const KERET_URES: BerloCikkKeret = { ...KERET_KESZ, kapcsolodo: { cim: '', linke
 
 const LAP = (cim: string, publishAt?: string | null) => JSON.stringify({ path: 'x', template: 't', blocks: [{ type: 'hero', cim }], ...(publishAt !== undefined ? { publishAt } : {}) });
 
-function tar(o: { landing?: string | null; rolunk?: string; piszkozat?: boolean; menu?: string; ceg?: object | null } = {}) {
+const FOOTER = (hrefs: string[]) => JSON.stringify({ v: 1, lablec: { linkek: hrefs.map((href, i) => ({ key: `l${i}`, cimke: href.slice(1), href })) } });
+
+function tar(o: { landing?: string | null; rolunk?: string; piszkozat?: boolean; menu?: string; ceg?: object | null; legal?: Record<string, string>; frame?: string | null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'elesites-'));
   mkdirSync(join(dir, 'pages'));
   mkdirSync(join(dir, 'pages-draft'));
   if (o.landing !== null) writeFileSync(join(dir, 'pages', 'landing.hu.json'), o.landing ?? LAP('Kávé, frissen pörkölve'));
   writeFileSync(join(dir, 'pages', 'rolunk.hu.json'), o.rolunk ?? LAP('Rólunk'));
+  // the two legal pages a finished site has (legal-pages-and-registration-number D5); `legal` replaces them
+  for (const [path, doc] of Object.entries(o.legal ?? { impresszum: LAP('Impresszum'), adatkezeles: LAP('Adatkezelés') })) {
+    writeFileSync(join(dir, 'pages', `${path}.hu.json`), doc);
+  }
   if (o.piszkozat) writeFileSync(join(dir, 'pages-draft', 'arak__kave.hu.json'), LAP('Árak'));
+  // the published frame's footer links the legal pages, as on a finished site
+  if (o.frame !== null) writeFileSync(join(dir, 'oldal-keret.hu.json'), o.frame ?? FOOTER(['/impresszum', '/adatkezeles']));
   writeFileSync(join(dir, 'nav.hu.json'), o.menu ?? JSON.stringify({ entries: [{ label: 'Rólunk', href: '/rolunk', order: 1 }] }));
   if (o.ceg !== null) writeFileSync(join(dir, 'ceg.json'), JSON.stringify(o.ceg ?? { v: 1, telefon: '+36 1 234 5678', leiras: { hu: 'Kávépörkölő.' } }));
   return { store: createFileStore(dir), done: () => rmSync(dir, { recursive: true, force: true }) };
@@ -110,7 +125,7 @@ test('a sample left in the article frame blocks, names the frame fields, and nev
   assert.equal(e.mehet, false);
   assert.deepEqual(kodok(e.blokkolo), ['minta_cikk_keretben']);
   const b = e.blokkolo[0]!;
-  assert.deepEqual(b.hol, ['kapcsolodo.cim', 'kapcsolodo.linkek.0.cimke', 'kolofon.cegLeiras']);
+  assert.deepEqual(b.hol, ['kapcsolodo.cim', 'kolofon.ceg.nev']);
   assert.deepEqual(b.vars, { line: 'own' });
   assert.ok(!('uzenet' in b), 'the check returns a code, the sentence is the edge\'s');
   assert.ok(!JSON.stringify(e).includes('SAMPLE: related'), 'the finding names where, never the text');
@@ -126,6 +141,11 @@ test('the empty frame (no links, no company line) renders no value for them and 
   const v = articleFrameValues(KERET_URES);
   assert.ok(!v.some((x) => x.field.startsWith('kapcsolodo') || x.field === 'kolofon.cegLeiras'));
   const e = await futtat(tar(), [], { renderedFrame: v, ownLine: true });
+  assert.deepEqual([e.mehet, kodok(e.blokkolo)], [true, []]);
+});
+
+test('the untouched template sample in the frame does not block: no article shows it', async () => {
+  const e = await futtat(tar(), [], { renderedFrame: articleFrameValues(KERET_SABLON), ownLine: false });
   assert.deepEqual([e.mehet, kodok(e.blokkolo)], [true, []]);
 });
 
@@ -170,4 +190,67 @@ test('GL-CT-01 a top-level menu entry on the contact target advises (never block
 test('GL-CT-02 a broken menu file raises no contact advice (other checks name it)', async () => {
   const e = await futtat(tar({ menu: '{ nem json' }), [{ hol: 'org.phone', ertek: '+36 1 234 5678' }]);
   assert.ok(!kodok(e.tanacs).includes('contact_twice_in_menu'));
+});
+
+// `legal-pages-and-registration-number` D5: the Impresszum and the privacy notice block until published.
+test('a missing or hidden legal page blocks; the privacy notice only beside a form; jogi counts for both', async () => {
+  const FORM = JSON.stringify({ path: 'kapcsolat', template: 't', blocks: [{ type: 'contact-section', props: { heading: 'Írj', urlap: { mezok: [] } } }] });
+  // no form on the site: only the imprint is asked for
+  assert.deepEqual(kodok((await futtat(tar({ frame: null, legal: {} }))).blokkolo), ['no_imprint']);
+  assert.deepEqual(kodok((await futtat(tar({ frame: null, legal: { kapcsolat: FORM } }))).blokkolo), ['no_imprint', 'no_privacy_notice']);
+  const hidden = await futtat(tar({ frame: null, legal: { impresszum: LAP('Impresszum', null), adatkezeles: LAP('Adatkezelés'), kapcsolat: FORM } }));
+  assert.deepEqual(kodok(hidden.blokkolo), ['no_imprint']);
+  assert.equal(hidden.mehet, false);
+  assert.deepEqual(kodok((await futtat(tar({ frame: null, legal: { impresszum: LAP('Impresszum'), kapcsolat: FORM } }))).blokkolo), ['no_privacy_notice']);
+  // a notice at another accepted path (privacy-page.ts) counts
+  assert.deepEqual(kodok((await futtat(tar({ frame: null, legal: { impresszum: LAP('Impresszum'), adatvedelem: LAP('Adatvédelem'), kapcsolat: FORM } }))).blokkolo), []);
+  const jogi = await futtat(tar({ frame: null, legal: { jogi: LAP('Jogi nyilatkozat'), kapcsolat: FORM } }));
+  assert.deepEqual([jogi.mehet, kodok(jogi.blokkolo)], [true, []]);
+});
+
+const FORM_PAGE = JSON.stringify({ path: 'rolunk', template: 'l5-explainer', allow: ['contact-section'], blocks: [{ id: 'k', type: 'contact-section', props: { urlap: { adatkezeles: '/adatkezeles' } } }] });
+
+async function withForm(answer: boolean | null, page = FORM_PAGE) {
+  const t = tar({ rolunk: page });
+  let asked = 0;
+  try {
+    const input = await elesitesBemenet(t.store, {
+      renderelt: [], nyelvek: ['hu'], alapNyelv: 'hu', link: { sajatHostok: [], headerResolvesContact: true }, renderedFrame: [], ownLine: true,
+      formMail: async () => { asked += 1; return answer; },
+    });
+    return { e: elesitesEllenorzes(input), asked };
+  } finally {
+    t.done();
+  }
+}
+
+test('a published form the public site cannot mail blocks; the finding names the page', async () => {
+  const { e } = await withForm(false);
+  assert.deepEqual(e.blokkolo.filter((x) => x.kod === 'form_without_mail').map((x) => [x.hol, x.vars]), [[['rolunk (hu)'], { line: 'own' }]]);
+});
+
+test('with mail set there is no form finding; no answer is advice, not a block', async () => {
+  const yes = await withForm(true);
+  assert.ok(!kodok([...yes.e.blokkolo, ...yes.e.tanacs]).some((k) => k.startsWith('form_')));
+  const unknown = await withForm(null);
+  assert.ok(!kodok(unknown.e.blokkolo).includes('form_without_mail'));
+  assert.ok(kodok(unknown.e.tanacs).includes('form_mail_unknown'));
+});
+
+test('a site without a published form never asks about mail', async () => {
+  assert.equal((await withForm(false, LAP('Rólunk'))).asked, 0);
+});
+
+test('a published legal page the published footer does not link is advice, not a block; the menu or the footer clears it', async () => {
+  const none = await futtat(tar({ frame: null }));
+  assert.equal(none.mehet, true);
+  const f = none.tanacs.find((x) => x.kod === 'legal_page_not_in_footer');
+  assert.deepEqual(f?.hol, ['/impresszum', '/adatkezeles']);
+  const half = await futtat(tar({ frame: FOOTER(['/impresszum']) }));
+  assert.deepEqual(half.tanacs.find((x) => x.kod === 'legal_page_not_in_footer')?.hol, ['/adatkezeles']);
+  const menu = JSON.stringify({ entries: [{ label: 'Adatkezelés', href: '/adatkezeles', order: 1 }] });
+  assert.ok(!kodok((await futtat(tar({ frame: FOOTER(['/impresszum']), menu }))).tanacs).includes('legal_page_not_in_footer'));
+  // a hidden legal page is the blocker's case, not this advice's
+  const hidden = await futtat(tar({ frame: null, legal: { impresszum: LAP('Impresszum', null) } }));
+  assert.ok(!kodok(hidden.tanacs).includes('legal_page_not_in_footer'));
 });

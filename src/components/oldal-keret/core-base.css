@@ -1,0 +1,14 @@
+/*
+ * Core base rules every tenant gets, loaded by the core locale layout.
+ *
+ * Tailwind 4's preflight no longer gives <button> a pointer cursor, and the tenant styles did not restore it, so a
+ * menu toggle looked like it could not be opened. The rule sits in the `base` layer: any utility class
+ * (`cursor-default`, `cursor-not-allowed`) still wins over it, and a disabled control keeps the default cursor.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary {
+    cursor: pointer;
+  }
+}

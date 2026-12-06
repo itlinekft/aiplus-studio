@@ -1,0 +1,12 @@
+/*
+ * Studio headings keep their own colour (measured in Edge dark mode).
+ *
+ * A tenant's global CSS may carry an UNLAYERED `h1, h2, h3, h4 { color: var(--color-text-primary) }`. Unlayered rules
+ * beat every Tailwind utility (those sit in a cascade layer), so `text-neutral-100` on the sign-in page's and the
+ * Studio's headings lost, and the brand colour showed dark on the near-black Studio. This rule is unlayered too and
+ * more specific (attribute + element), and `revert-layer` rolls the heading back to what the layers give it: its
+ * utility class, else the frame's inherited text colour (themed by agent-tema.css in the agent view).
+ */
+[data-studio-ui-lang] :is(h1, h2, h3, h4) {
+  color: revert-layer;
+}

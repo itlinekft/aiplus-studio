@@ -41,6 +41,8 @@ import { createMcpHandler } from 'mcp-handler';
 import { z } from 'zod';
 
 import { mcpTransport } from '@/lib/studio/mcp-transport';
+import { withMcpRequestLog } from '@/lib/studio/mcp-request-log';
+import { MCP_STATELESS_CAPABILITIES } from '@/lib/studio/mcp-serving';
 import { ismeretlenUtValasz } from '@/lib/studio/api-valasz';
 import {
   createThrottle,
@@ -67,6 +69,9 @@ import { routing, type Locale } from '@/i18n/routing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// A stated limit instead of the host's default, which is its maximum: a call that never answers ends after two
+// minutes. A literal on purpose (the framework reads it statically); `MCP_MAX_DURATION_SECONDS` explains the number.
+export const maxDuration = 120;
 
 const KATALOGUS = katalogusIndex(PUBLIC_TOOLS);
 
@@ -222,8 +227,14 @@ const mcp = createMcpHandler(
       'gondozott tartalmából származik, nyelvi modell nélkül — amit nem tud, arra „nincs ' +
       'találat"-ot mond. ⚠ Árat nem ad (nincs listaár), megbízót nem nevez meg, és ' +
       'székhely-címet nem közöl. Írni ezen a felületen nem lehet.',
+    // ⚠ Without this the SDK announces `tools.listChanged`, a client subscribes, and that stream holds a function
+    // until the host kills it (`mcp-serving.ts`). This route answers without sign-in, so anyone could open one.
+    capabilities: MCP_STATELESS_CAPABILITIES,
   },
 );
+
+/** The tool names the request log may write (`mcp-request-log.ts`): the public catalogue, nothing a caller sends. */
+const LOG_TOOL_NAMES: ReadonlySet<string> = new Set(KATALOGUS.keys());
 
 async function kezel(
   request: Request,
@@ -236,7 +247,11 @@ async function kezel(
 
   if (!FEK.tryConsume(keroIp(request))) return ratakorlatValasz(FEK_CONFIG);
 
-  return mcp(request);
+  // One closed-code line per request, and one more when it is still running after a minute.
+  return withMcpRequestLog('public', async (entry) => {
+    await entry.identify(request, LOG_TOOL_NAMES);
+    return mcp(request);
+  });
 }
 
 export { kezel as GET, kezel as POST, kezel as DELETE };

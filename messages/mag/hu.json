@@ -55,7 +55,9 @@
     "email": "E-mail"
   },
   "cegadat": {
-    "adoszam": "Adószám"
+    "adoszam": "Adószám",
+    "registrationCompany": "Cégjegyzékszám",
+    "registrationSoleTrader": "Nyilvántartási szám"
   },
   "consent": {
     "label": "Süti-hozzájárulás",
@@ -328,8 +330,8 @@
     "runtimeInstallCommand": "Claude telepíteni tudja, ha igent mondasz rá, utána pedig újra kell indítanod a Claude Desktopot, vagy új terminált kell nyitnod. A parancs: {command}",
     "runtimeInstallLinux": "Ezeket te telepíted, mert rendszergazdai jelszót kérnek, utána új terminált nyitsz, vagy újraindítod a Claude Desktopot: {command}",
     "prereqNotChecked": "Ez az ellenőrzés nem nézi a GitHub-bejelentkezést, azt a signin lépés nézi meg. A Vercel-fiókot és a Vercel elérhetőségét a vercel lépés ellenőrzi, a böngésző megnyitását az admin lépés, a connect lépés pedig azt, hogy a Studio connectora felvehető-e és működik-e, amihez fizetős Claude-csomag kell.",
-    "pluginListed": "A Studio szerkesztő-bővítménye ({plugin}, {version}) elérhető a nyilvános {marketplace} marketplace-en. Claude Desktopban: Customize › Plugins › Add › Add marketplace, ide írd: {marketplace}, aztán a bővítménynél Add. Claude Code-ban (2.1.292 vagy újabb): claude plugin install {plugin} --marketplace {marketplace}",
-    "pluginListedNoVersion": "A Studio szerkesztő-bővítménye ({plugin}) elérhető a nyilvános {marketplace} marketplace-en. Claude Desktopban: Customize › Plugins › Add › Add marketplace, ide írd: {marketplace}, aztán a bővítménynél Add. Claude Code-ban (2.1.292 vagy újabb): claude plugin install {plugin} --marketplace {marketplace}",
+    "pluginListed": "A Studio szerkesztő-bővítménye ({plugin}, {version}) elérhető a nyilvános {marketplace} marketplace-en. Claude Desktopban a lépéseket a README „A Studio Claude Desktopban” része írja le, a marketplace címe: {marketplace}. Claude Code-ban (2.1.292 vagy újabb): claude plugin install {plugin} --marketplace {marketplace}",
+    "pluginListedNoVersion": "A Studio szerkesztő-bővítménye ({plugin}) elérhető a nyilvános {marketplace} marketplace-en. Claude Desktopban a lépéseket a README „A Studio Claude Desktopban” része írja le, a marketplace címe: {marketplace}. Claude Code-ban (2.1.292 vagy újabb): claude plugin install {plugin} --marketplace {marketplace}",
     "pluginNotPublished": "A Studio szerkesztő-bővítménye ({plugin}) még nincs a nyilvános {marketplace} marketplace-en. A szerkesztéshez a connector magában is elég. Ha később megjelenik, ugyanott veheted fel.",
     "pluginListUnreadable": "A nyilvános bővítménylistát ({marketplace}) most nem tudtam elolvasni. A szerkesztéshez a connector magában is elég, a bővítményt később is felveheted.",
     "runtimesNoAdmin": "Ehhez a telepítéshez rendszergazdai jog kell. Ha nincs ilyen jogod, kérd meg a gép rendszergazdáját, hogy futtassa le ugyanezt a parancsot, aztán folytatjuk.",
@@ -643,7 +645,7 @@
     },
     "signIn": {
       "title": "Belépés a Studióba",
-      "linkSent": "Ha a cím szerkesztőé, a belépési link elindult. ⚠ Ugyanezt látod akkor is, ha nem — a különbség elárulná, ki szerkesztő.",
+      "linkSent": "Ha a cím szerkesztőé, elküldtük rá a belépési linket és egy kódot. A link és a kód {minutes} percig érvényes. Ha pár perc múlva sincs meg a levél, nézd meg a levélszemét mappát is, és hogy jó címet írtál-e be.",
       "emailLabel": "A szerkesztői e-mail-címed",
       "passwordLabel": "Jelszó",
       "signIn": "Belépés",
@@ -653,14 +655,26 @@
       "error": {
         "hianyzo-token": "A link nem tartalmaz belépési tokent. Kérj újat lent.",
         "ervenytelen-link": "Ez a belépési link nem érvényes — lejárt, vagy már felhasználtad. Kérj újat lent.",
-        "nincs-belepes": "A megadott adatokkal nem tudunk beléptetni.",
+        "nincs-belepes": "A megadott adatokkal nem tudunk beléptetni. Nézd meg a címet és a jelszót, vagy kérj lent belépési linket.",
         "hianyzo-mezo": "Add meg a címet és a jelszót is.",
         "session-not-kept": "A link érvényes volt, de ez a böngésző nem tartotta meg a belépést. Írd be lent a címedet és a levélben kapott kódot, vagy engedélyezd a sütiket ennél az oldalnál, és nyisd meg újra a linket.",
         "invalid-code": "Ezzel a címmel és kóddal nem tudunk beléptetni. A kód 10 percig él, és egyszer használható. Ha lejárt, kérj új linket."
       },
       "codeIntro": "Kaptál kódot a levélben? Ha a link másik böngészőben nyílt meg, itt is beléphetsz vele:",
       "codeLabel": "A kód a levélből",
-      "signInWithCode": "Belépés kóddal"
+      "signInWithCode": "Belépés kóddal",
+      "sentToLabel": "Erre a címre kérted:",
+      "signInAgain": "Ehhez be kell lépned: a belépésed lejárt, vagy ebben a böngészőben még nem léptél be. Belépés után visszaviszünk oda, ahonnan jöttél.",
+      "pending": {
+        "password": "Beléptetés folyamatban…",
+        "link": "A link küldése folyamatban…",
+        "code": "A kód ellenőrzése folyamatban…",
+        "slow": "Még tart: a Studio első megnyitása több másodpercig is eltarthat. Ne nyomd meg újra, mindjárt belépsz."
+      },
+      "continuing": {
+        "text": "Belépve. Megnyitjuk a Studiót…",
+        "link": "Ha pár másodperc múlva sem nyílik meg, nyisd meg itt."
+      }
     },
     "signInMail": {
       "subject": "Belépés a Studióba",
@@ -700,11 +714,16 @@
         "minta_menuben": "A menüben mintaszöveg („MINTA:”) maradt. Javítsd a Menü fülön.",
         "halott_link": "Van belső link vagy gomb, amelyik nem létező, rejtett vagy archivált lapra, vagy hiányzó kapcsolat-szakaszra visz. Javítsd a linket, vagy tedd közzé a céllapot.",
         "nincs_elerhetoseg": "Nincs megadva telefonszám vagy e-mail cím. Add meg a cégadatoknál.",
-        "minta_cegadatban": "A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószámot csak cég vagy vállalkozás esetén kell megadni; magánszemélynek vagy adószám nélküli oldalnak nem.",
+        "no_imprint": "Nincs közzétett Impresszum. Ha a lap már megvan, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el a cégadatokból.",
+        "no_privacy_notice": "Az oldalon űrlap van, de nincs közzétett adatkezelési tájékoztató. Ha a lap már megvan, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el.",
+        "minta_cegadatban": "A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószámot csak cég vagy vállalkozás esetén kell megadni. Ha nincs adószám, jelöld be a Cégadatok fülön a „Nincs adószám” négyzetet, vagy mondd meg Claude-nak.",
         "minta_cikk_keretben": "{line, select, own {A cikkek keretében mintaszöveg maradt. Írd át a megnevezett mezőket az src/tenant/cikk-keret.ts fájlban, vagy kérd meg rá Claude-ot, aztán töltsd fel újra az oldalt.} other {A cikkek keretében mintaszöveg maradt. Ezt a Studióban nem tudod átírni, ezért szólj az üzemeltetőnek, ő kicseréli.}}",
         "csak_piszkozat": "Ezek a lapok még csak piszkozatban vannak, a látogató nem látja őket.",
         "nincs_leiras": "Nincs rövid leírás a cégről. A keresők és az AI-asszisztensek ebből mutatják be a céget.",
-        "contact_twice_in_menu": "A menü felső szintjén van egy menüpont, amelyik a Kapcsolat lapra vagy a kapcsolat-szakaszra visz. Ha a fejlécben Kapcsolat gomb is van, a Kapcsolat kétszer látszik. Vedd ki ezt a menüpontot a Menü fülön, vagy kérd meg rá Claude-ot."
+        "contact_twice_in_menu": "A menü felső szintjén van egy menüpont, amelyik a Kapcsolat lapra vagy a kapcsolat-szakaszra visz. Ha a fejlécben Kapcsolat gomb is van, a Kapcsolat kétszer látszik. Vedd ki ezt a menüpontot a Menü fülön, vagy kérd meg rá Claude-ot.",
+        "form_without_mail": "{line, select, own {Egy közzétett lapon kapcsolati űrlap van, de az oldal még nem tud levelet küldeni, ezért a látogató azt látná, hogy az üzenet nem ment el. Kérd meg Claude-ot: „állítsuk be az űrlap levélküldését”, vagy vedd le az űrlapot a megnevezett lapokról, és tedd közzé újra.} other {Egy közzétett lapon kapcsolati űrlap van, de az oldal még nem tud levelet küldeni. Szólj az üzemeltetőnek, vagy vedd le az űrlapot a megnevezett lapokról, és tedd közzé újra.}}",
+        "form_mail_unknown": "Egy közzétett lapon kapcsolati űrlap van, de nem sikerült megkérdezni az oldaltól, hogy tud-e levelet küldeni. Élesítés után küldj magadnak egy próbaüzenetet az űrlapon.",
+        "legal_page_not_in_footer": "Ezek a jogi lapok közzé vannak téve, de a közzétett lábléc nem linkel rájuk, ezért a látogató nem éri el őket minden lapról. A link valószínűleg még a keret piszkozatában van: tedd közzé a keretet a Studióban."
       },
       "result": {
         "blocked": "Még van blokkoló pont: az oldal nem élesíthető.",
@@ -1107,6 +1126,7 @@
       "fieldPhone": "telefon",
       "fieldEmail": "e-mail",
       "fieldTaxNumber": "adószám",
+      "fieldRegistrationNumber": "cégjegyzékszám vagy nyilvántartási szám",
       "fieldSeat": "székhely",
       "fieldArea": "terület",
       "fieldDescription": "rövid leírás",
@@ -1128,16 +1148,19 @@
       "labelPhone": "Telefon",
       "labelEmail": "E-mail",
       "labelTaxNumber": "Adószám",
+      "noTaxNumber": "Nincs adószám (az oldalon sem jelenik meg)",
+      "labelRegistrationNumber": "Cégjegyzékszám vagy nyilvántartási szám",
+      "registrationNumberHint": "Cégnél a cégjegyzékszám (pl. 01-09-123456), egyéni vállalkozónál a 8 számjegyű nyilvántartási szám. Az Impresszumba kerül.",
       "labelPostcode": "Irányítószám",
       "labelCity": "Település",
       "labelStreet": "Utca, házszám",
       "labelArea": "Terület (vesszővel elválasztva)",
       "areaHint": "Ha a cég az egész országban dolgozik, írd be azt is, hogy „az ország egész területén”. A mellé írt városok így példaként jelennek meg.",
       "labelDescription": "Rövid leírás a cégről",
-      "englishVersionNote": "Az angol változat is Claude javaslata, a mentéssel együtt kerül be: {text}",
       "labelServices": "Szolgáltatások",
-      "servicesRemoved": "Claude azt javasolja, hogy a szolgáltatások listája kerüljön le.",
-      "servicesReadOnly": "Ezt itt nem tudod szerkeszteni. A mentéssel így kerül be, ha másképp kell, kérd meg Claude-ot.",
+      "labelDescriptionEn": "Rövid leírás a cégről angolul",
+      "labelServicesEn": "Szolgáltatások angolul, soronként egy, ugyanabban a sorrendben",
+      "servicesHint": "Soronként egy szolgáltatás. Ezt látják a keresők és az AI-asszisztensek.",
       "labelProfiles": "A cég profiljai máshol (soronként egy link)",
       "profilesHint": "Például a Google Cégprofil megosztási linkje, a Facebook-oldal vagy a LinkedIn-cégoldal. Mindegyik https://-sel kezdődjön, a végéről a ?utm_… részt vedd le.",
       "labelOpeningHours": "Nyitvatartás (ÓÓ:PP, például 08:00 és 17:00)",
@@ -1344,7 +1367,10 @@
       "goLiveNeedsRight": "Élesíteni vagy elvetni a közzétételi joggal rendelkező szerkesztő tud.",
       "discard": "Elvetem az új kinézetet…",
       "discardConfirm": "Igen, elvetem",
-      "discardSent": "Az elvetést elküldted. Néhány percen belül a Studio előnézete újra az élő oldal kinézetét mutatja."
+      "discardSent": "Az elvetést elküldted. Néhány percen belül a Studio előnézete újra az élő oldal kinézetét mutatja.",
+      "findingsTitle": "Ezeken az ellenőrzéseken akadt el:",
+      "findingsMore": "…és még {count} lelet.",
+      "findingsHint": "A Claude-od ugyanezt látja a munka állapotában, a teendőkkel együtt. Kérd meg, hogy javítsa ki, amit a leletek kérnek, és indítson új munkát."
     },
     "frame": {
       "maxChars": "(legfeljebb {max} karakter)",
@@ -1402,6 +1428,7 @@
       "save": "Mentés",
       "cancel": "Mégse",
       "needsPublishRight": "A méréshez közzétételi jog kell; kérd meg az oldal gazdáját.",
+      "leadEvents": "Űrlap- és feliratkozás-esemény a mérésben: {state, select, on {bekapcsolva} other {kikapcsolva}}. A váltást a Claude-odtól kérheted.",
       "fieldMeasurementIdHelp": "A Google Analytics 4 adatfolyam mérési azonosítója, G- kezdettel (például G-ABC123XYZ). Az Analytics felületén: Adminisztráció, Adatfolyamok.",
       "newsletterRow": "Hírlevél",
       "newsletterOff": "Ki van kapcsolva.",
@@ -1525,6 +1552,7 @@
       "crossLink": "Kereszthivatkozás",
       "steps": "Lépések",
       "columns": "Oszlop-fejlécek",
+      "perRow": "Kártyák egy sorban",
       "what": "Mit csinál",
       "subtitle": "Alcím",
       "beliefs": "Állítások",
@@ -1773,7 +1801,7 @@
     },
     "oauthConsent": {
       "title": "Hozzáférés engedélyezése",
-      "asks": "A(z) {client} kliens a te nevedben ({editor}) kér hozzáférést a Studióhoz. Ezzel a te jogaiddal olvashat és írhat tartalmat, egy órán át.",
+      "asks": "A(z) {client} kliens a te nevedben ({editor}) kér hozzáférést a Studióhoz. Ezzel a te jogaiddal olvashat és írhat tartalmat. A kapcsolat magától megújul, amíg használod. Újra belépned akkor kell, ha {days} napig nem használtad, ha jelszót cseréltél, vagy ha a hozzáférésedet visszavonták.",
       "next": "Engedélyezés után ide lépsz tovább: {host}",
       "notYou": "Ha nem te indítottad, ne engedélyezd.",
       "approve": "Engedélyezem",
@@ -2100,7 +2128,7 @@
       }
     },
     "apiResponse": {
-      "unauthenticated": "A kérés nem hordoz felismerhető belépőt.",
+      "unauthenticated": "A Studio-belépésed már nem érvényes, vagy ez a kapcsolat még nem lépett be a Studióba.",
       "missingCapability": "A belépés rendben, de ehhez a művelethez „{capability}\" képesség kell.",
       "notFound": "Nincs ilyen út.",
       "serviceUnavailable": "A Studio API átmenetileg nem szolgál ki: {reason}",
@@ -2121,10 +2149,10 @@
       "noRepoMessage": "Ehhez a Studióhoz nincs privát plugin-repó, vagy még nem került bele verzió.",
       "noRepoNextStep": "A plugint a kiküldött telepítőcsomag hozza; frissítéshez új csomagot küld az üzemeltető.",
       "updateCodeMode": "claude plugin marketplace update, utána claude plugin update '<'plugin'>'@'<'marketplace'>' — majd a Claude Code újraindítása.",
-      "updateDesktopMode": "Chat és Cowork módban: előbb futtasd újra a telepítőt, Windowson a kicsomagolt csomag Telepites.cmd fájlját, macOS-en a Telepites.command fájlt. A legújabb ZIP-et a telepítés desktop mappájába teszi, és meg is nyitja a mappát. Ez Windowson a %LOCALAPPDATA%\\aiplus\\aiplus-studio, macOS-en a ~/Library/Application Support/aiplus/aiplus-studio alatt van, a bérlőd mappájában. Utána Customize › Plugins › Add plugin › Upload plugin, és válaszd ezt a ZIP-et. A „Replace existing plugin?” kérdésre Replace. Végül lépj ki a Claude Desktopból teljesen, és indítsd újra: az új plugin csak ezután töltődik be. Code módban: Add › Plugins › Manage plugins › Add plugin ▾ › Manage marketplaces › a marketplace „More actions\" menüje › Check for updates, utána a plugin oldalán Update. Ha a Desktop azt írja, „Update will overwrite local changes\", és egy `.in_use` fájlt sorol, az a Desktop saját jelölője, nem a te módosításod: Update anyway. Az újraindítás magában NEM frissít.",
+      "updateDesktopMode": "Chat és Cowork módban: előbb futtasd újra a telepítőt, Windowson a kicsomagolt csomag Telepites.cmd fájlját, macOS-en a Telepites.command fájlt. A legújabb ZIP-et a telepítés desktop mappájába teszi, és meg is nyitja a mappát. Ez Windowson a %LOCALAPPDATA%\\aiplus\\aiplus-studio, macOS-en a ~/Library/Application Support/aiplus/aiplus-studio alatt van, a bérlőd mappájában. Utána nyisd meg a Plugins oldalt: a Microsoft Store-ból telepített Windows alkalmazásban a bal oldali sávban Customize › Plugins, a többi buildben Settings › Plugins. Ott Add › Upload plugin, és válaszd ezt a ZIP-et. A „Replace existing plugin?” kérdésre Replace. Végül lépj ki teljesen a Claude Desktopból, és indítsd újra. Windowson a bal felső ≡ gombbal nyitott menüben File › Exit, Macen Claude › Quit. ⚠ Az ablak bezárása ehhez nem elég: az új plugin csak a teljes újraindítás után töltődik be. Code módban: Add › Plugins › Manage plugins › Add plugin ▾ › Manage marketplaces › a marketplace „More actions\" menüje › Check for updates, utána a plugin oldalán Update. Ha a Desktop azt írja, „Update will overwrite local changes\", és egy `.in_use` fájlt sorol, az a Desktop saját jelölője, nem a te módosításod: Update anyway. Az újraindítás magában NEM frissít.",
       "updateOnError": "Ha a marketplace frissítése „Failed\" / „Couldn''t check for updates\" hibát ad, futtasd újra a telepítőt: új hozzáférést tesz le a gépre.",
       "sharedCodeMode": "Claude Code-ban egyelőre maradj a mostani pluginnál: a közös plugin Code-os útját még mérjük, ezért arról nem kapsz lépéseket. Amint kész, ugyanitt megkapod.",
-      "sharedDesktopMode": "A Studiód átáll a közös AI+ pluginra, ehhez előbb a mostani pluginodat le kell cserélned, mert két azonos nevű skill nem fér meg egy gépen. A Claude Desktopban a Customize › Plugins alatt nyisd meg a mostani Studio-pluginodat, és töröld ki. Utána a Customize › Plugins › Add plugin › Add marketplace pontban add hozzá az AI+ marketplace-t (a címét a telepítési útmutatóban találod), és telepítsd az „aiplus-studio” plugint. Végül a Customize › Connectors alatt vedd fel a Studiódat csatlakozóként, és lépj be a szerkesztői belépéseddel. Ha a szervezeted csak engedélyezett marketplace-eket enged, a rendszergazdának fel kell vennie az AI+ marketplace címét. Ezután a frissítés a marketplace „Check for updates” gombjával megy.",
+      "sharedDesktopMode": "A Studiód átáll a közös AI+ pluginra. Előbb töröld a mostani Studio-pluginodat, mert két azonos nevű skill nem fér meg egy gépen: a Plugins oldalon nyisd meg, és távolítsd el (a Microsoft Store-ból telepített Windows alkalmazásban bal oldali sáv › Customize › Plugins › Yours, a többi buildben Settings › Plugins › Your plugins). Ha régi Studio-marketplace is van ott, azt is töröld. Utána ezek a lépések jönnek:\n{steps}\nHa a szervezeted csak engedélyezett marketplace-eket enged, a rendszergazdának fel kell vennie az AI+ marketplace címét. A későbbi frissítést az AI+ Studio plugin oldalán az Update gombbal kapod meg (a Microsoft Store-ból telepített Windows alkalmazásban Customize › Plugins › Yours, a többi buildben Settings › Plugins › Your plugins).",
       "sharedOnError": "Ha valamelyik lépés nem megy, írj a Studio üzemeltetőjének, és küldd el, melyik lépésnél akadtál el."
     },
     "editorOps": {
@@ -2291,6 +2319,13 @@
         "privacyMissing": "A hírlevél nem kapcsolható be, amíg az oldalon nincs közzétett adatkezelési tájékoztató. Semmi nem íródott.",
         "nextStep": "A hírlevelet a set_integration kapcsolja a newsletter modulon: előbb tervet ad, és csak a szerkesztő kifejezett igene után alkalmazd. Az állapotát a studio_get_newsletter_status mutatja."
       }
+    },
+    "installGuide": {
+      "desktop": "1. Nyisd meg a Claude Desktopban a Plugins oldalt. A Microsoft Store-ból telepített Windows alkalmazásban ez a bal oldali sávban Customize › Plugins, és a telepített pluginokat a Yours fül mutatja, mert az oldal a Discover fülön nyílik. A többi buildben Settings › Plugins. Az Add gombot azon az oldalon keresd; ha nincs ott, próbáld a másik útvonalat.\n2. A Plugins oldalon nyomd meg az Add gombot, és válaszd az Add marketplace pontot. Régebbi buildekben ez Add from a repository néven szerepel. A „Select a repository” mezőbe ezt írd: {marketplace}. Nyomd meg a Sync gombot.\n3. A marketplace listájában több plugin is van: aiplus, aiplus-office, aiplus-kereso, aiplus-desktape és aiplus-studio. A Studióhoz ez kell:\n   **aiplus-studio**\n   Kattints rá, és nyomd meg az Add gombot. A többi a Studióhoz nem kell.\n4. **Lépj ki teljesen a Claude Desktopból, és indítsd újra.** Windowson File › Exit. Ezt a bal felső sarokban a ≡ gomb menüje tartalmazza, vagy a menüsor, ha az ablak mutat ilyet. Macen Claude › Quit. ⚠ Az ablak bezárása ehhez nem elég: a plugin csak a teljes újraindítás után töltődik be.\n5. Vedd fel a Studiódat connectorként: a Customize oldal Connectors fülén Add › Add custom connector. Két képernyő jön. Az elsőn a Server URL a Studiód címe /api/studio/mcp/ végződéssel, utána Continue. Ha ezt írja: „Your organization already has a connector with this URL”, a szervezetednek már van ilyen connectora: ne vedd fel újra, a Connectors listában azt használd. A másodikon a Name mezőbe írd be a Studiód nevét. Az előre kitöltött név a címből jön, ezért minden Studiónál ugyanaz, és két connectort nem tudnál megkülönböztetni. A Sign-in method OAuth, az OAuth client pedig magától „Claude''s OAuth client (CIMD)”. Ezen ne változtass, Client ID-t nem kell megadni. Nyomd meg az Add gombot.\n6. Nyomd meg a Connect gombot. A böngészőben megnyílik a Studiód belépő lapja, ott lépj be a szerkesztői címeddel: jelszóval, belépési linkkel vagy a levélben kapott kóddal. Ha nem nyílik meg böngésző, nyisd meg kézzel a Studiód címét /studio/belepes/ végződéssel.\n7. A belépés után a Studio saját lapja kér engedélyt: azt írja, hogy a Claude a te nevedben szeretne hozzáférni a Studióhoz. Ha te kezdted a csatlakozást, nyomd meg az Engedélyezem gombot.\n8. Ezután a böngésző a „Connect and open desktop app” gombot mutatja. Nyomd meg, és visszakerülsz a Claude Desktopba.\n9. Nyiss egy új beszélgetést, és kérdezd meg: „Melyik Studióhoz kapcsolódsz, és friss-e a pluginom?” Az első kérdéseknél a Claude engedélyt kér, akár többször egymás után, a kártyán ez áll: „Claude wants to use …”. Az olvasó eszközöknél nyugodtan választhatod az Always allow gombot. Ha nem akarsz egyenként kattintani, nyisd meg a Studio connectorának oldalát a Customize › Connectors alatt, és a Tool permissions panelben állítsd a Read-only tools csoportot Always allow-ra. A panel az eszközöket a címükön sorolja fel, nem a nevükön. Az írás így is két lépésben megy: a Claude előbb megmutatja a tervet, és csak a kifejezett igened után ír.",
+      "desktopUpdate": "1. Nyisd meg a plugin oldalát. A Microsoft Store-ból telepített Windows alkalmazásban ez a bal oldali sávban Customize › Plugins › Yours, mert az oldal a Discover fülön nyílik. A többi buildben Settings › Plugins › Your plugins. Kattints az AI+ Studio pluginra, és nyomd meg az Update gombot. Ha az Update szürke, nyisd meg mellette a „…” menüt, nyomd meg a Check for updates pontot, és várj nagyjából tíz másodpercet: a gomb magától aktív lesz. Ez a menü ugyanezt nézi meg akkor is, ha az Update aktív. Ha nincs újabb verzió, ezt írja: „No changes since the last release.” A válasz is tíz másodperc körül késik, és csak néhány másodpercig látszik.\n2. **Lépj ki teljesen a Claude Desktopból, és indítsd újra.** Windowson File › Exit. Ezt a bal felső sarokban a ≡ gomb menüje tartalmazza, vagy a menüsor, ha az ablak mutat ilyet. Macen Claude › Quit. ⚠ Az ablak bezárása ehhez nem elég.\n3. Az újraindítás után a telepített verziót a plugin oldalán a Contents fülön, a többi buildben a Files fülön, a .claude-plugin/plugin.json fájlban látod. A kilépés előtt ez még a régi verziót mutatja, és a plugin leírása is a régit mutathatja egy ideig, mert a Desktop a régit tárolja.\n4. Nyiss egy új beszélgetést, és kérdezd meg: „Melyik Studióhoz kapcsolódsz, és friss-e a pluginom?” A Claude a plugin_verzio válaszából mondja meg, melyik verzió fut. Ezt nézd, ne a plugin leírását.\n\nA bal oldali sáv alján megjelenő „Update available” a Claude Desktop saját frissítése, a pluginhoz nincs köze.",
+      "updateHeading": "A plugin frissítése",
+      "marketplaceFromMail": "az AI+ marketplace repója, a pontos címét a telepítési levélben kapod, és /aiplus-plugins a vége",
+      "marketplaceFromClone": "'<'kiadó'>'/aiplus-plugins, ahol a '<'kiadó'>' az a GitHub-fiók, ahonnan ezt a repót klónoztad"
     }
   },
   "mcp": {
@@ -2371,10 +2406,10 @@
       },
       "get_page_layout": {
         "title": "Egy lap szerkezete (csak olvas, nem navigál)",
-        "returns": "`path` NÉLKÜL a tár lapjainak listája (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjai, a fejléc szöveg-mezői (`fej`) és a szerkeszthető mezők (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; a `source` mondja meg, draftot vagy publikáltat látsz. A `guideline` a blokkok mező-keretei (`maxKarakter`, `sortores`, `maxSor`, `stilus`).",
-        "when": "AKKOR válaszd, ha egy MÁSIK lap szerkezetét kell látnod (minta-lap új laphoz, egy mező pontos útja), és a szerkesztő nézetét nem viheted el. A `field` pontosan az, amit az ajtó `mezoIr`-ja elfogad; a `path` a `create_page` `fields` kulcsa.",
+        "returns": "`path` NÉLKÜL a tár lapjainak listája (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjai, a fejléc szöveg-mezői (`fej`), a SEO-cím és -leírás (`seoFields`) és a szerkeszthető mezők (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; a `source` mondja meg, draftot vagy publikáltat látsz. A `guideline` a blokkok mező-keretei (`maxKarakter`, `sortores`, `maxSor`, `stilus`).",
+        "when": "AKKOR válaszd, ha egy MÁSIK lap szerkezetét kell látnod (minta-lap új laphoz, egy mező pontos útja), és a szerkesztő nézetét nem viheted el. A `field` pontosan az, amit az ajtó `mezoIr`-ja elfogad; a `path` a `create_page` `fields` kulcsa, és a `studio_set_page_fields` kulcsa is.",
         "cannot": "Nem ír és nem navigál. Alapból a blokkok felső szintű mezőit adja, a tömb-elemekét (`items/0/q`) az `include: \"elements\"`; a kihagyottakat az `omittedElementFields` számolja. Kép-helyeket nem sorol.",
-        "next": "Új lapot a `create_page` ad (a `fields`-be ezekből a `path`-okból tölts elő); a megnyitott lap mezőit az ajtó írja."
+        "next": "Új lapot a `create_page` ad (a `fields`-be ezekből a `path`-okból tölts elő); egy meglévő lap mezőit a `studio_set_page_fields` írja a piszkozatba, a megnyitott lapét az ajtó is."
       },
       "audit_links": {
         "title": "Linkek auditja (csak olvas)",
@@ -2421,7 +2456,7 @@
       "set_integration": {
         "title": "Mérés és hírlevél be- és kikapcsolása (előbb terv)",
         "returns": "Terv-azonosító nélkül `fazis: \"terv\"`: a `changes` sorai (`field`, `from`, `to`), a `reminder` mondat és a `tervAzonosito`; semmi nem íródik. Azonosítóval `fazis: \"alkalmazva\"` és `irva`. Elutasításnál `hiba`, `uzenet` és `kovetkezoLepes`, a hibás érték visszaírása nélkül.",
-        "when": "AKKOR válaszd, ha a szerkesztő megadja a Google Analytics mérési azonosítóját (G- kezdettel), ki akarja kapcsolni a mérést, vagy a hírlevelet kapcsolná a newsletter modulon. A bekapcsoláshoz közzétett jogi oldal kell az adatkezelési tájékoztatóval.",
+        "when": "AKKOR válaszd, ha a szerkesztő megadja a Google Analytics mérési azonosítóját (G- kezdettel), ki akarja kapcsolni a mérést, vagy a hírlevelet kapcsolná a newsletter modulon. A bekapcsoláshoz közzétett jogi oldal kell az adatkezelési tájékoztatóval. Az űrlap- és feliratkozás-eseményt a ga4 `leadEvents` mezője kapcsolja.",
         "cannot": "Hirdetési pixelt (Meta, Google Ads, LinkedIn) nem kapcsol. Titkos kulcsot nem tárol. A Google Analytics fiókot nem hozza létre. A mérés csak a süti-sáv „Elfogadom” gombja után indul.",
         "next": "A tervet és a `reminder` mondatot mutasd meg a szerkesztőnek változatlanul, és tedd fel a `kovetkezoLepes` kérdését, ami megnevezi az új azonosítót. Csak kifejezett igen után hívd újra a `tervAzonosito`-val."
       },
@@ -2453,6 +2488,13 @@
         "cannot": "⚠ ÚJ sablon-kulcsot NEM nyit: itt a sablon kód (TEMPLATES), az új kulcs fejlesztői munka — `template_create_failed`. A sablon által nem engedett blokktípust `missingBlockTypes`-szal utasítja el. Nem publikál, menüpontot nem ír.",
         "next": "Töltsd ki a szövegeket minden nyelven (get_page_layout); menüpontot a szerkesztő tesz rá a Studio {menuTab} fülén (az `edit_menu` a tervét adja)."
       },
+      "create_legal_page": {
+        "title": "Impresszum vagy adatkezelési tájékoztató a cégadatokból (rejtetten)",
+        "returns": "Létrehozza az `impresszum` vagy az `adatkezeles` lapot egy meglévő magyarázó lap minden nyelvén, rejtetten, a cégadatokból kitöltött szöveggel. Válasz: `path`, `url`, `locales`, `advice` (amit a személynek a lapon át kell néznie) és `message`; elutasításnál `error` és a hiányzó `fields`.",
+        "when": "AKKOR válaszd, ha az oldalnak még nincs Impresszuma vagy adatkezelési tájékoztatója, például élesítés előtt, vagy ha a request_go_live `no_imprint` vagy `no_privacy_notice` hibát ad. Előbb töltsd ki a cégadatokat a set_company_details-szel: székhely, e-mail, és ha van, adószám és cégjegyzékszám.",
+        "cannot": "Nem publikál: a lapot a szerkesztő nézi át és teszi közzé. Meglévő lapot (`impresszum`, `adatkezeles`, `jogi`) nem ír felül. Jogi tanácsot nem ad: a szöveg sablon, a cég saját helyzetét (engedély, kamarai tagság) a személy egészíti ki. Publikálói jog kell (content.publish).",
+        "next": "Olvasd fel a lapot a szerkesztőnek az `advice` pontjaival együtt, és kérd meg, hogy a Studióban tegye közzé."
+      },
       "create_image_upload": {
         "title": "Feltöltő-jegy egy képhez",
         "returns": "`uploadUrl`, `ticket` (15 percig él, EGY sikeres feltöltésre), `expiresAt`, `maxBytes`, `accepts` és a `next` mondat. Shell-parancsot nem ad, a feltöltés a `kep` skill rögzített lépése. Titok nélküli telepítésen `not_configured`.",
@@ -2483,38 +2525,38 @@
       },
       "analyze_design": {
         "title": "A tárolt design kötési elemzése (csak olvas)",
-        "returns": "A verzió lapjait szakaszonként: `szerep`, `dontes` (`preset`, `ugynok`, `uj`, `layout`) és a választott `blokk`; az `osszesito`-t, a `sablonok` csoportjait, az `ujBlokkok` listáját, a `tokenek` színeit és betűit, a CRITICAL és WARN `higienia` leleteket, és az `itelet`-et (`epitheto` vagy `kritikus`). A `forma` mondja meg, honnan jött a design. Artifactnál a `posztKepek` sorolja a fix méretű táblákat a méretükkel: ezek közösségi posztok vagy plakátok, lap nem lesz belőlük. A `tervrendszerek` a designba másolt design systemeket sorolja.",
+        "returns": "A verzió lapjait szakaszonként: `szerep`, `dontes` (`preset`, `ugynok`, `uj`, `layout`) és a választott `blokk`; az `osszesito`-t, a `sablonok` csoportjait, az `ujBlokkok` listáját, a `tokenek` színeit és betűit, a CRITICAL és WARN `higienia` leleteket, és az `itelet`-et (`epitheto` vagy `kritikus`). A `kept` azokat a szakaszokat sorolja, amelyek az oldal saját blokktípusán maradnak; a `tenantTypes` megmondja, sikerült-e beolvasni az oldal saját blokktípusait (`status`: `read` vagy `unavailable`). A `forma` mondja meg, honnan jött a design. Artifactnál a `posztKepek` sorolja a fix méretű táblákat a méretükkel: ezek közösségi posztok vagy plakátok, lap nem lesz belőlük. A `tervrendszerek` a designba másolt design systemeket sorolja.",
         "when": "AKKOR válaszd, ha egy feltöltött design-ról tudni kell, mennyi köthető a meglévő blokkokra, és mihez kell új blokk. Verzió nélkül a legújabbat elemzi.",
-        "cannot": "Nem ír: lapot, draftot és élő oldalt nem változtat, és modellt nem hív. A TSX-et nem állítja elő, az a Studio csapatának munkája. Box nélküli telepítésen `not_configured`.",
+        "cannot": "Nem ír: lapot, draftot és élő oldalt nem változtat, és modellt nem hív. A TSX-et nem állítja elő: az a start_design_job munkájában készül. Box nélküli telepítésen `not_configured`.",
         "next": "Kritikus ítéletnél a designt javítsd a Claude Designban, és töltsd fel új verzióként; különben add át az eredményt a szerkesztőnek."
       },
       "start_design_job": {
         "title": "Kinézet készítése a designból (az előnézetre)",
-        "returns": "A munka azonosítóját (`id`, `dm-…`), az állapotát (`varakozik`), a várható időt (`eta`: 6–15 perc, a mért futásokból) és a Studio linkjét. Elutasításkor nevesített kódot: `no_such_version`, `job_running` (a futó munkával), `design_not_buildable`, `not_configured`, `analysis_unavailable`. Ilyenkor semmi nem indul el.",
+        "returns": "A munka azonosítóját (`id`, `dm-…`), az állapotát (`varakozik`), a várható időt (`eta`: 6–15 perc, a mért futásokból), a Studio linkjét, és azt, hány másodperc múlva érdemes először a get_design_job-ot hívni (`pollAfterSeconds`). Elutasításkor nevesített kódot: `no_such_version`, `job_running` (a futó munkával), `design_not_buildable`, `not_configured`, `analysis_unavailable`. Ilyenkor semmi nem indul el.",
         "when": "AKKOR válaszd, ha a szerkesztő a feltöltött designból kéri az új kinézetet, és az analyze_design szerint építhető. A tool az elemzést maga is lefuttatja, és csak `epitheto` ítéletnél indít.",
-        "cannot": "Nem élesít, és a publikált tartalomhoz sem nyúl: a kinézet az előnézetre kerül, a mostani szövegek a piszkozatokba. Egyszerre egy munka futhat. A munkát a Studio csapatának gépe futtatja, ezért akkor kezdődik, amikor az felveszi.",
+        "cannot": "Nem élesít, és a publikált tartalomhoz sem nyúl: a kinézet az előnézetre kerül, a mostani szövegek a piszkozatokba. Egyszerre egy munka futhat. A munkát a kinézetet készítő munkás futtatja, ezért akkor kezdődik, amikor az felveszi.",
         "next": "Az állapotot a get_design_job adja. Ha kész, az előnézetet a szerkesztő nézi meg, és ő élesíti a Studióban."
       },
       "get_design_job": {
         "title": "Egy design-munka állapota (csak olvas)",
-        "returns": "Az `allapot`-ot (`varakozik`, `fut`, `javit`, `elonezeten`, `elesites-kerve`, `elesitve`, `hiba`, `lecserelve`) magyar mondattal, a várakozás perceit, a hátralévő időt, az előnézet címét (`elonezet`), az átvételt (`atvetel`: hány szöveg és SEO-mező jött át, és a `nemAtvitt` lista), hibánál a kódot és a kiutat. Előnézeten az élesítés tervét (`elesitesTerv`) és a Studio linkjét is.",
+        "returns": "Az `allapot`-ot (`varakozik`, `fut`, `javit`, `elonezeten`, `elesites-kerve`, `elesitve`, `hiba`, `lecserelve`) magyar mondattal, a várakozás perceit, a hátralévő időt, az előnézet címét (`elonezet`), az átvételt (`atvetel`: hány szöveg és SEO-mező jött át, és a `nemAtvitt` lista), hibánál a kódot és a kiutat. Ha a kinézet az ellenőrzéseken akadt el (`kapu_piros`), a leleteket is: a `hiba.findings` minden eleme megadja az ellenőrzés kódját (`gate`), a mért sort (`message`), az érintett lapot, szakaszt és fájlt (`page`, `section`, `file`), a napló hibasorait (`detail`) és a teendőt (`whatToDo`). Előnézeten az élesítés tervét (`elesitesTerv`) és a Studio linkjét is.",
         "when": "AKKOR válaszd, ha egy elindított design-munkáról kell tudni, hol tart. Azonosító nélkül a legújabbat adja.",
-        "cannot": "Nem ír és nem élesít: az élesítést a szerkesztő kéri a Studio {launchTab} fülén, az „{appearanceGoLiveButton}” gombbal. A kinézet forrását és a kapuk részleteit nem adja vissza.",
-        "next": "Előnézetnél mutasd meg a szerkesztőnek a linket és a `nemAtvitt` listát, és add meg a `studioUrl`-t, ahol élesíti. Ha a válaszban `pack` szerepel, a munka egyik lépése a te Claude-odra vár: a get_design_pack-kal kezdd. Várakozásnál nézz vissza később."
+        "cannot": "Nem ír és nem élesít: az élesítést a szerkesztő kéri a Studio {launchTab} fülén, az „{appearanceGoLiveButton}” gombbal. A kinézet forrását nem adja vissza.",
+        "next": "Előnézetnél mutasd meg a szerkesztőnek a linket és a `nemAtvitt` listát, és add meg a `studioUrl`-t, ahol élesíti. Ha a munka az ellenőrzéseken akadt el, a `hiba.findings` leleteiből te javítasz: a designt vagy a lépések fájljait, aztán új munkát indítasz. Ha a válaszban `next` van, az a rád váró lépés a fájljaival: végezd el, más hívás nem kell. A folytatást a `nextStep` adja."
       },
       "get_design_pack": {
         "title": "A design-munka rád váró lépése (csak olvas)",
         "returns": "Paraméter nélkül az áttekintést: a lépés azonosítóját (`pack`), az utasítást (`instruction`), a bemeneti fájlok listáját (`inputs`), a kért kimeneti fájlokat (`outputs`), a már beküldötteket (`received`), és magukat a bemeneti fájlokat (`files`) az 1. kötegben. Ha `batches` 1-nél több, a többi köteget a `batch` paraméter adja. `file` paraméterrel egy bemeneti fájl szövegét, hosszú fájlnál `part` szerint részenként. Ha semmi nem vár, `no_pack` kódot.",
-        "when": "AKKOR válaszd, ha a get_design_job válaszában `pack` szerepel: a kinézet modell-munkáját ilyenkor a te Claude-od végzi.",
+        "when": "AKKOR válaszd, ha `pack` vár, és nem jött vele `next`, vagy a lépés további kötege kell. A `next`-ben kapott lépéshez ne hívd.",
         "cannot": "Nem ír, és nem indít munkát. A lépés eredményét nem ellenőrzi: azt a munkás kapui teszik, a beküldés után.",
         "next": "Végezd el az utasítást, és az összes kimeneti fájlt egy submit_design_pack hívással küldd be, `done: true` értékkel."
       },
       "submit_design_pack": {
         "title": "A rád váró lépés kimeneti fájljai és a lezárása",
         "returns": "A beküldött (`received`) és a még hiányzó (`missing`) kimeneti fájlokat, és hogy a lépés lezárult-e (`done`). Elutasításkor nevesített kódot: `pack_mismatch`, `not_an_output`, `duplicate_file`, `empty_content`, `file_too_large`, `too_many_files`, `answer_too_large`, `pack_done`, `nothing_received`, `no_pack`. Ilyenkor semmi nem íródik.",
-        "when": "AKKOR válaszd, ha a get_design_pack lépését elvégezted: a `files` listában minden fájl egészben, és ugyanabban a hívásban `done: true`.",
+        "when": "AKKOR válaszd, ha a rád váró lépést elvégezted: a `files` listában minden fájl egészben, és ugyanabban a hívásban `done: true`.",
         "cannot": "Csak a lépés `outputs` listáján szereplő fájlokat fogadja el, hívásonként legfeljebb 20-at, fájlonként legfeljebb 200 000 karaktert. Nem teszi az előnézetre és nem élesít: a munkás ellenőrzi a választ, és ha átmegy a kapukon, az előnézetre teszi.",
-        "next": "A lezárás után a get_design_job mutatja, hol tart a munka. Nézz vissza percenként, amíg az előnézet elkészül."
+        "next": "Lezárás után a válasz `next` mezője hozza a következő lépést, vagy a `job` a munka állapotát. A folytatás a `nextStep`-ben áll."
       },
       "create_brand_upload": {
         "title": "Feltöltő-jegy egy SVG logóhoz",
@@ -2553,7 +2595,7 @@
       },
       "get_company_details": {
         "title": "A cég közzétett adatai (csak olvas)",
-        "returns": "`'{' ok, nev, telefon, email, adoszam, szekhely, terulet, profilok, nyitvatartas, studioUrl, nextStep '}'`: amit az oldal, az `llms.txt`, a JSON-LD és a nyilvános MCP mutat. Ami nincs megadva, az `null` vagy üres lista.",
+        "returns": "`'{' ok, nev, telefon, email, adoszam, registrationNumber, registrationKind, szekhely, terulet, profilok, nyitvatartas, studioUrl, nextStep '}'`: amit az oldal, az `llms.txt`, a JSON-LD és a nyilvános MCP mutat. Ami nincs megadva, az `null` vagy üres lista.",
         "when": "AKKOR válaszd, ha össze kell vetned a cég adatait a lapok szövegével, például Google Cégprofil előtt, vagy ha a szerkesztő azt kérdezi, mi áll most a cégadatokban.",
         "cannot": "Nem ír semmit, és nem mondja meg, melyik lapon mi áll: azt a `get_page_layout` adja.",
         "next": "Ha valami eltér a lapoktól, kérdezd meg a szerkesztőt, melyik a jó. A cégadatot a `set_company_details` írja, a lap szövegét a lap szerkesztése."
@@ -2802,9 +2844,20 @@
         "when": "AKKOR válaszd, ha a szerkesztő azt kéri, hogy egy cím ne kapjon több hírlevelet, például mert valaki levélben leiratkozást kért.",
         "cannot": "Közzétételi jog kell hozzá. A címet nem naplózza, csak egy rövid lenyomatát. Kampányt nem állít le. Semmit nem töröl: a szolgáltatótól letiltást kér, törlést nem.",
         "next": "A tervet mutasd meg a szerkesztőnek változatlanul, és tedd fel a `nextStep` kérdését. Csak kifejezett igen után hívd újra ugyanazzal a címmel és a `planId`-val."
+      },
+      "studio_set_page_fields": {
+        "title": "Egy lap szövegmezőinek írása (a piszkozatba)",
+        "returns": "Sikerre: `written` (a beírt kulcsok), `unchanged` (amit nem kellett átírni), `savedTo: \"draft\"`, `pendingPublish: true`, `live: false`, és a beírt mezők keretei (`guideline`, `guidelineWarnings`). Ha egyik kulcs sem változott, `savedTo: \"nothing\"`, és nincs mentés. Hibára `nem_szerkesztheto_mezo` a `rejected` listával (kulcs és ok) és a blokk írható kulcsaival (`editableFields`). Ilyenkor egyik mező sem íródik be. További kódok: `no_such_page`, `draft_conflict`, `link_ervenytelen`, `named_client`, `hidden_character`.",
+        "when": "AKKOR válaszd, ha egy MEGLÉVŐ lap szövegét kell átírni: a blokkok mezőit, a fejléc szövegét, a SEO-címet vagy a SEO-leírást, akár egy minta-lap összes mintaszövegét egy hívásban. A kulcsokat előbb a get_page_layout adja: `editableFields[].path`, `fej[].path`, `seoFields[].path`. Listaelem mezőjéhez ott az `include: \"elements\"` kell.",
+        "cannot": "Nem publikál, és a lap szerkezetéhez sem nyúl: blokkot vagy listaelemet nem vesz fel és nem töröl, hiányzó mezőt sem hoz létre. Képet a set_block_image tesz be. Egy hívás egy nyelvet ír, a másik nyelvhez külön hívás kell, és egyszerre legfeljebb 60 mezőt.",
+        "next": "Mondd el a szerkesztőnek, mit írtál át. A szöveg a piszkozatban van, és a Studio előnézetében látja. Élesre ő teszi, a Studióban vagy a kétfázisú publikálással."
       }
     },
     "next": {
+      "legalPage": {
+        "created": "Olvasd fel a lapot a szerkesztőnek az `advice` pontjaival együtt. A közzététel az övé: a Studióban teszi közzé.",
+        "refused": "Olvasd el a `message`-et: megnevezi, mi hiányzik, és mivel pótolható. Pótold, aztán hívd újra."
+      },
       "writerContext": {
         "voiceUnreadable": "⚠ A hangnem-szólisták nem voltak olvashatók, tehát az audit-pontszám HANGNEM NÉLKÜL értendő ({error}). Az ÍRÁS ettől függetlenül megtörtént. A `cikk_audit` ugyanezen a hibán DOBNI fog — ott a mérés maga a termék, itt kísérő adat.",
         "fullPicture": "A részletes méréshez hívd a `cikk_audit`-ot a szluggal — ott áll minden megállapítás kóddal, üzenettel és BLOKK-AZONOSÍTÓVAL, amivel javítani tudsz.",
@@ -2865,13 +2918,28 @@
         "stored": "A design v{version} verzióként tárolva ({shape}). Az élő oldalon és a lapokon ettől semmi nem változott. Visszakérni a get_design hívással lehet, az elemzést az analyze_design adja.",
         "createNext": "A zip a Claude Design Project archive exportja, vagy egy Claude-ban készült Design artifact csomagja: a project/ mappában a canvas.json, a táblák .dc.html fájljai, a ds/ mappa, a letöltött képek a blobs/ mappában és a blobs.json, ami az azonosítókat a fájlokhoz köti. Legfeljebb {maxMb} MB. Az uploadUrl-re a jegyet Bearer fejlécben küldd, a zipet a `file`, a DESIGN.md-t a `design_md`, az átadási jegyzetet az `atadas` mezőben. Ez a `design-valtoztatas` skill rögzített lépése. A DESIGN.md és az átadási jegyzet (Hiányzó elem lista, [KITÖLTENDŐ] helyek) opcionális, de kérjük. A jegy 15 percig él, és egy verzióra szól. A feltöltés csak tárol: az oldalon semmi nem változik. Ha a zip nagyobb, előbb vedd ki belőle a lapok által nem használt képeket, általában a teljes uploads/ mappát. A 413-as „Request Entity Too Large” válasz is azt jelenti, hogy a zip túl nagy."
       },
+      "designJob": {
+        "redEnd": "A kinézet {total} ellenőrzésen akadt el, az élő oldal változatlan. A `hiba.findings` lista minden leletnél megadja, melyik lapot, szakaszt vagy fájlt érinti, a `whatToDo` mezőben pedig azt, hogy mit tehetsz vele. Mondd el a szerkesztőnek röviden, mi akadt el, javítsd, amit a leletek kérnek, és indíts új munkát a start_design_job hívással.",
+        "redEndPartial": "A listában az első {shown} lelet áll a(z) {total} közül, a többi egy új futás után látszik.",
+        "redEndNoFindings": "Ehhez a munkához nincs tárolt leletlista, csak a leletek száma. Indíts új munkát a start_design_job hívással: ha az is elakad, a válasza már a leleteket is felsorolja. Az élő oldal változatlan.",
+        "finding": {
+          "design": "A kész kinézet itt eltér a designtól. Indíts új munkát, és a megnevezett szakasz lépésénél kövesd a design elrendezését: ugyanannyi oszlop, minden szöveg, kép és választó a saját mezőjében. Ha a design a gond, javítsd a Claude Designban, töltsd fel új verzióként, és azzal indíts.",
+          "steps": "Ezt egy olyan fájl okozza, amit a munka lépéseiben a te Claude-od írt. Indíts új munkát, és a megnevezett fájlnál tartsd be, amit a lelet kér. A designon nem kell változtatni.",
+          "studio": "Ez a Studio saját kódjának ellenőrzése, nem a designod és nem a lépéseid okozták. A Studio következő frissítése javítja, utána indíts új munkát ugyanezzel a design-verzióval. Ha más lelet is van, azokat addig is kijavíthatod.",
+          "boundary": "Ezt a te Claude-od kimenetének egy változtatása okozza: a munka csak a bérlő src/tenant rétegét és a tartalmat írhatja, a megnevezett fájl ezen kívül esik. A megnevezett fájl változtatását vedd ki a lépések kimenetéből, hogy a fájl úgy maradjon, ahogy az oldalon van, aztán indíts új munkát. A designon nem kell változtatni.",
+          "layoutMatch": "A kész oldal és a design szakaszai nem párosodnak elég jól: a lelet alatti sorok megnevezik, melyik szakasz hiányzik vagy áll más helyen vagy más szereppel. Indíts új munkát, és a megnevezett szakaszoknál építsd a téma szakaszait a design sorrendjében és szerepével (a design szakaszának azonosítója a sorban van): ne vonj össze két szakaszt egybe, ne bonts szét egyet kettőre, és ne tegyél be a designban nem szereplő szakaszt. Minden megnevezett szakasz egy lépés, nem kell kérdezned.",
+          "boundaryUnclear": "A megnevezett fájl a munka határán kívül esik, és az ellenőrzés nem tudja megmondani, ki írt bele: a te Claude-od kimenete vagy a Studio saját mezőcímke-összefésülése. Ha a te Claude-od írt bele, tartsd ki a változtatást a lépések kimenetéből, és indíts új munkát. Ha nem, a Studio okozta: a designon és a lépéseken nem kell változtatni, egy új munka ugyanígy végződne, a Studio következő frissítése javítja."
+        }
+      },
       "designAnalysis": {
         "notConfiguredOperator": "A tárolt design a get_design hívással olvasható. Az elemzés üzemeltetési beállítás: szólj annak, aki meghívott a Studióba.",
         "noSuchVersion": "Hívd a get_design-t verzió nélkül, a válasz felsorolja a tárolt verziókat. Ha még nincs, a create_design_upload a kezdet.",
         "unavailable": "A tárolt design érintetlen. Próbáld újra néhány perc múlva, és ha akkor sem megy, szólj annak, aki meghívott a Studióba.",
         "refused": "Ez üzemeltetési hiba, nem a designé. Szólj annak, aki meghívott a Studióba.",
         "critical": "A designban CRITICAL lelet van (higienia), ebből így nem építhető oldal. Javítsd a Claude Designban, töltsd fel új verzióként, és elemezd újra.",
-        "ready": "Az elemzés kész. Az ujBlokkok szakaszaihoz új blokk kell, ezt a Studio csapata építi meg; a többi a meglévő blokkokra köthető.",
+        "ready": "Az elemzés kész. Az ujBlokkok szakaszait a start_design_job munkája a blokk-készlet egy típusára teszi, a lépéseit a te Claude-od végzi el; a többi a meglévő blokkokra köthető.",
+        "kept": "A kept listában {count} szakasz az oldal saját blokktípusán marad, a mezőivel együtt: ezekhez nem kell fejlesztés, a start_design_job csak a kinézetüket cseréli. A design-valtoztatas skill viszi tovább.",
+        "tenantTypesUnavailable": "Az oldal saját blokktípusait most nem sikerült beolvasni, a tenantTypes állapota unavailable, ezért a kötés a szakaszok szerepéből készült. Mielőtt fejlesztői munkát javasolnál, futtasd újra az analyze_design-t néhány perc múlva.",
         "socialImages": "A posztKepek {count} fix méretű táblája közösségi bejegyzés vagy plakát képe. Ezekből nem lesz lap, a közösségi bejegyzésekhez lehet őket használni.",
         "placeholders": "A designban {count} kitöltendő helyőrző maradt (placeholders). Ilyen szöveggel a lap nem tehető közzé: kérdezd meg a szerkesztőt, írd be a valódi adatot a Claude Designban, és töltsd fel új verzióként a design-munka előtt."
       },
@@ -2955,7 +3023,7 @@
         "tagsInvalid": "Javítsd a listát (legfeljebb 8 címke, egyenként legfeljebb 40 karakter, # és sortörés nélkül), és küldd el újra az egészet. A meglévő címkéket a get_site_structure cikk-sorai mutatják."
       },
       "api": {
-        "unauthenticated": "Küldj `Authorization: Bearer '<'token>` fejlécet. OAuth-konnektor esetén a felfedezés a(z) {path} úton kezdődik.",
+        "unauthenticated": "Lépj be újra: a Claude-ban a Studio connectoránál nyomd meg a Connect gombot, és lépj be a Studio belépő lapján, ennek a címe /studio/belepes/ végződésű. A Studio panelén elég újratölteni a lapot, az a belépő lapra visz. Szkriptnek: küldj `Authorization: Bearer '<'token>` fejlécet. OAuth-kliensnek: a felfedezés a(z) {path} úton kezdődik.",
         "missingCapability": "Kérd egy adminisztrátortól a(z) „{capability}\" képességet adó szerepkört. Újbóli bejelentkezés ezen NEM segít — a belépés már sikerült.",
         "notFound": "A nyilvános MCP a `/api/mcp/` címen felel. Ezt a címet add meg a csatlakozónak.",
         "serviceUnavailable": "Ez ÜZEMELTETÉSI hiba, nem jogosultsági — újbóli bejelentkezés NEM segít. A telepítés környezeti változóit kell kijavítani.",
@@ -3232,9 +3300,19 @@
         "removePlan": "Mutasd meg a szerkesztőnek változatlanul: a Studio azt kéri a szolgáltatótól, hogy erre a címre a cég egész szolgáltatói fiókjából ne menjen több marketinglevél, nemcsak a(z) {list} listáról. Törlést a Studio nem kér, a címet ez nem törli. Ha valaki az adatai törlését kérte, azt a szolgáltató saját felületén, a névjegy törlésével lehet teljesíteni. Kérdezd meg, letiltható-e. Csak kifejezett igen után hívd újra ugyanezzel a címmel és planId=\"{planId}\" mezővel, {minutes} percen belül.",
         "removed": "A szolgáltató elfogadta a kérést: a Studio azt kérte tőle, hogy erre a címre ne küldjön több marketinglevelet. Törlést nem kért. Mondd meg a szerkesztőnek.",
         "removedUnknown": "A szolgáltató ezt a címet nem ismerte, így nem volt mit letiltani. Mondd meg a szerkesztőnek."
+      },
+      "pageFields": {
+        "rejected": "Javítsd a `rejected` kulcsait az `editableFields` alapján, vagy hagyd ki őket, és küldd újra a teljes hívást.",
+        "conflict": "Olvasd be újra a lapot a get_page_layout-tal, és küldd újra a hívást ugyanazokkal a szövegekkel.",
+        "fixRequest": "Javítsd a kérést a `message` szerint. A lapra semmi nem íródott.",
+        "unchanged": "Minden mezőben már ez a szöveg állt, ezért nem mentettem semmit.",
+        "saved": "A szöveg a PISZKOZATBAN van: a Studio előnézete mutatja, a látogató még nem látja. A másik nyelvhez külön hívás kell. Élesre a szerkesztő teszi a Studio „{publishButton}” gombjával, vagy az ajtó kétfázisú publikálásával."
       }
     },
     "params": {
+      "create_legal_page": {
+        "kind": "`imprint` = Impresszum (az üzemeltető és a tárhely-szolgáltató adatai), `privacy` = adatkezelési tájékoztató (a kapcsolati űrlaphoz)."
+      },
       "cikk_audit": {
         "szlug": "A cikk szlugja, kiterjesztés nélkül."
       },
@@ -3378,7 +3456,8 @@
         "clear": "null = a mező törlése; ha kihagyod, marad, ami volt.",
         "telefon": "A nyilvános telefonszám, pl. \"+36 1 234 5678\". {clear}",
         "email": "A nyilvános e-mail cím. {clear}",
-        "adoszam": "Az adószám, pl. \"12345678-1-42\". Csak cégnél vagy vállalkozásnál kell: magánszemély vagy adószám nélküli oldal esetén hagyd ki, és ne kérdezd meg a személytől. {clear}",
+        "adoszam": "Az adószám, pl. \"12345678-1-42\". Csak cégnél vagy vállalkozásnál kell. Ha a személy azt mondja, hogy nincs adószáma (magánszemély vagy adószám nélküli oldal), add meg üres szövegként (\"\"): az oldalon nem jelenik meg, és az élesítés sem kéri. Ha nem tudod, hagyd ki. {clear}",
+        "registrationNumber": "Cégjegyzékszám (pl. \"01-09-123456\") vagy egyéni vállalkozói nyilvántartási szám (8 számjegy). Az Impresszumba kerül. Ha a személy nem tudja, kérdezd meg, van-e ilyen száma. {clear}",
         "szekhely": "A bejegyzett székhely. {clear}",
         "terulet": "Ahol a cég dolgozik: települések vagy területek, 1–30 db. Országos munkánál legyen benne „az ország egész területén”. A mellé írt városok példák lesznek. {clear}",
         "leiras": "Egy-két mondat arról, mivel foglalkozik a cég, nyelvenként. {clear}",
@@ -3477,6 +3556,11 @@
       "studio_remove_newsletter_subscriber": {
         "email": "A cím, amelyre a szolgáltató ne küldjön több marketinglevelet.",
         "planId": "Az előző hívás tervének azonosítója. Nélküle a tool csak tervet ad, és semmit nem változtat."
+      },
+      "studio_set_page_fields": {
+        "path": "A lap útja (`megoldasok/gyartoszoftver`), ahogy a get_page_layout adja.",
+        "fields": "Kulcs és új szöveg párok. A kulcs a get_page_layout `editableFields[].path`-ja (`blokkId/mező`), a fejlécé `header/title` alakú, a SEO-é `seo/title` vagy `seo/description`. Választható mezőbe csak a felsorolt értékek egyike kerülhet. Az üres SEO-szöveg törli a mezőt, a fejléc mezője viszont nem lehet üres.",
+        "locale": "A nyelv (alap: `hu`). Egy hívás egy nyelvet ír."
       }
     },
     "articleAudit": {
@@ -3586,6 +3670,37 @@
       "noStore": "A lap képet visz, de a mentés nem kapott kép-tárat — ellenőrizetlen képet nem mentünk.",
       "notInStore": "A(z) {ut} képe nincs a tárban ({nev}) — előbb töltsd fel (create_image_upload)."
     },
+    "legalPage": {
+      "exists": "Már van ilyen lap az oldalon: /{path}. Nem írtam felül. Ha rejtett, a szerkesztő nézze át, és tegye közzé a Studióban. A tartalmát a get_page_layout mutatja meg.",
+      "noTemplate": "Ehhez a nyelvhez ({locale}) nincs sablon.",
+      "companyMissing": "A cégadatokból hiányzik: {fields}. Add meg a set_company_details-szel (vagy a szerkesztő a Studio Cégadatok fülén), aztán hívd újra. Semmit nem írtam.",
+      "noExplainer": "Az oldalon még egyetlen lap sincs, amelyre a jogi lap épülhetne. Előbb a Studióban kell lennie legalább egy lapnak, utána hívd újra.",
+      "tooLong": "A(z) /{path} egyik mondata nem fér az oldal mezőkeretébe ({limit} karakter). Semmit nem írtam. Szólj a Studio csapatának.",
+      "created": "Elkészült rejtetten: /{path} ({locales}). A látogató még nem látja. A szöveg sablon, nem jogi tanácsadás: a szerkesztő nézze át.",
+      "adviceIntro": "A szerkesztővel nézzétek át ezeket is: {items}.",
+      "field": {
+        "szekhely": "székhely",
+        "contact": "e-mail cím vagy telefonszám",
+        "email": "e-mail cím",
+        "adoszam": "adószám",
+        "registrationNumber": "cégjegyzékszám",
+        "hostingProvider": "tárhely-szolgáltató"
+      },
+      "advice": {
+        "adoszam": "nincs adószám a cégadatokban: ha a cég áfaalany, add meg, és írd be a lap szövegébe",
+        "registrationNumber": "nincs cégjegyzékszám vagy nyilvántartási szám: ha a cég be van jegyezve, add meg, és írd be a lap szövegébe",
+        "hostingProvider": "a tárhely-szolgáltató sora kitöltendő, mert az oldal nem Vercelen fut. Közzététel előtt írd be a nevét, címét és e-mail címét"
+      },
+      "footer": {
+        "written": "A láblécbe linket tettem a lapra, a keret piszkozatába. A szerkesztő a keretet is tegye közzé a Studióban: épülő oldalon az élesítés előtt, élő oldalon a lap előtt. Közzé nem tett keretnél a látogató nem látja a linket.",
+        "present": "A lábléc már linkel a lapra. Ha a link csak a keret piszkozatában van, a szerkesztő a keretet is tegye közzé a Studióban.",
+        "not_written": "A lábléc linkjét nem tudtam beírni, mert a lista tele van, vagy a keret nem fogadta el. Tegyél linket a /{path} lapra a set_site_frame_field eszközzel (lablec.linkek), mert e nélkül a lap nem tehető közzé. Ezután a keretet is közzé kell tenni a Studióban."
+      },
+      "footerLabel": {
+        "imprint": "Impresszum",
+        "privacy": "Adatkezelési tájékoztató"
+      }
+    },
     "pageCreate": {
       "unknownLang": "ismeretlen nyelv: {langs}",
       "notString": "az érték csak szöveg lehet",
@@ -3598,7 +3713,7 @@
     },
     "route": {
       "unknownArticle": "Nincs ilyen cikk a tárban: {szlug}.",
-      "elementFieldsHint": "A mezőket az ajtó `mezoIr(blockId, field, …)`-ja írja a MEGNYITOTT lapon; új lapot a create_page ad.",
+      "elementFieldsHint": "A mezőket a `studio_set_page_fields` írja a piszkozatba (kulcs: `path`), a MEGNYITOTT lapon az ajtó `mezoIr(blockId, field, …)`-ja is; új lapot a create_page ad.",
       "elementFieldsInclude": "include: \"elements\" adja a tömb-elemek mezőit is.",
       "mcpAddress": "A Studio MCP a `/api/studio/mcp/` címen felel. Ezt a címet add meg a csatlakozónak."
     },
@@ -3665,7 +3780,7 @@
         "elemTorol": "Egy tömb-elem törlése. Az utolsó kártya nem törölhető. Nem-alapnyelvű lapon a blokk- és kártya-művelet `szerkezet_zarolva`-t ad (a `hu` mentése igazítja); a szöveg-sorok szabadok.",
         "elemMozgat": "Egy tömb-elem eggyel feljebb vagy lejjebb: \"fel\" | \"le\".",
         "ment": "A HÍVÁS pillanatának állapotát menti — a DRAFTBA (`draft: true`): a publikált lap és a látogató nem változik. A draftot a `kozzetetel` (a Studióban: Publikálás…) viszi a lapra — kétfázisúan, a szerkesztő kimondott igenjével. Az eredet az ajtó ténye: machine. Ha `konfliktus`-t ad (a lapot közben más írta, pl. egy MCP-tool), hívd a `reloadDraft('{' discard: true '}')`-t, és végezd el újra a módosítást.",
-        "reloadDraft": "A megnyitott lapot és a mentés horgonyát újraolvassa a szerverről (a draftot, ha van, különben a publikáltat): ez kell, ha a lapot közben MCP-tool írta (`set_block_image`, `set_page_corner_card`), és a `ment()` `konfliktus`-t adott. Mentetlen munkával csak `'{' discard: true '}'`-val fut, és azt a munkát eldobja: utána végezd el újra a módosítást, és ments. A tárba nem ír.",
+        "reloadDraft": "A megnyitott lapot és a mentés horgonyát újraolvassa a szerverről (a draftot, ha van, különben a publikáltat): ez kell, ha a lapot közben MCP-tool írta (`studio_set_page_fields`, `set_block_image`, `set_page_corner_card`), és a `ment()` `konfliktus`-t adott. Mentetlen munkával csak `'{' discard: true '}'`-val fut, és azt a munkát eldobja: utána végezd el újra a módosítást, és ments. A tárba nem ír.",
         "lapKlonoz": "A megnyitott lapból ÚJ lapot hoz létre az `ut`-on (pl. \"megoldasok/uj-lap\"), a szerkezetével és a szövegével együtt (a fejléccel, tehát a FŐCÍMMEL is — `fejIr`), NEM PUBLIKÁLTAN: a látogató nem látja, a sitemapben nincs. Utána nyisd meg a `/studio/?lap='<'ut>` lapot, és töltsd ki — MINDEN nyelven: a klón a forrás angol szövegét is viszi, és az Élesítés minden nyelvet egyszerre tesz ki. A publikálás, az élesítés és az archiválás kétfázisú (`kozzetetel`, `lathatova`, `lapArchival`): terv, a szerkesztő igenje, majd végrehajtás. Foglalt vagy kódbeli lappal ütköző útra `ervenytelen_ut`.",
         "lapArchival": "A MEGNYITOTT lap ARCHIVÁLÁSA (a Studióban: Archiválás…, az oldalsó panelen a „Továbbiak” alatt) — kétfázisú. Azonosító NÉLKÜL hívva `fazis: \"terv\"`-et ad és SEMMIT nem ír: a `terv.figyelmeztetes` a szerver szövege, mutasd meg VÁLTOZATLANUL, és kérj kimondott igent. Az alkalmazás a szerkesztő gombja a Studióban. ⚠ Nem `delete`: a dokumentumok az archívumba költöznek és VISSZAÁLLÍTHATÓK (`lapVisszaallit`, a Studióban: Archívum → Visszaállítás…) — de az út azonnal 404, és a lap kiesik a sitemapből. Ha a terv közben elavult, `fazis: \"elavult\"` jön egy ÚJ tervvel. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
         "lathatova": "A MEGNYITOTT lap ÉLESÍTÉSE (a Studióban: Élesítés) — a látogató eléri; kétfázisú, ugyanaz a menet. ⚠ Ez a VALÓDI publikálás: a lap bekerül a sitemapbe és az `llms.txt`-be, és a kereső indexelheti. A `seo.title` és a `seo.description` KÖTELEZŐ hozzá (`seoIr`) — nélkülük nevesített hibát ad. Visszafordítható: a `visszavonas` (Elrejtés…) elrejti. A szerkesztőnek a GOMB nevét mondd: Élesítés. ⚠ 1.16.0 — MENÜ-KAPU: ha a lap nincs a menüben (se fejléc-menüpont, se lap-tábla-szerep, se kivétel), a terv `elhelyezes` mezője NEM null, és a terv így nem alkalmazható (`menu_hely_kell`). Ilyenkor kérdezd meg a szerkesztőt `AskUserQuestion`-nel, hová kerüljön: opciók az `elhelyezes.szulok` közül (legfeljebb 3) és „Menü nélkül: kampány-lap\". Utána `menuSzerkeszt` (beszúrás a választott szülő alá) vagy `menuKivetel`, majd kérj ÚJ `lathatova` tervet. Az `elerhetoseg` mező továbbra is sorolja, honnan érhető el a lap. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
@@ -3768,7 +3883,7 @@
       "page-text": {
         "title": "Szöveg átírása egy lapon",
         "ask": "„A nyitó blokk bevezetője legyen rövidebb”, „írd át a címet”, „javítsd a SEO-leírást”",
-        "steps": "1. A szerkesztő megnyitja a lapot a Studióban, a Cowork oldalsávjában.\n2. Az allapot() alapján megnevezed a blokkot és a mezőt, és a beszélgetésben megírod az új szöveget.\n3. A szerkesztő igene után beírod a mezőbe (mezoIr, seoIr vagy fejIr), és mented: ment(), vagy ő nyomja meg a „{saveButton}” gombot.\n4. Az élő oldalon a szöveg csak a „{publishButton}” után cserélődik.",
+        "steps": "1. A get_page_layout megadja a lap mezőit a kulcsukkal és a mostani szövegükkel.\n2. A beszélgetésben megírod az új szöveget, és a szerkesztő igene után a studio_set_page_fields egy hívásban beírja a piszkozatba, egy nyelven.\n3. Ha a lap nyitva van a Studióban, a Cowork oldalsávjában, az ajtó is beírhatja (mezoIr, seoIr vagy fejIr), utána ment(), vagy a szerkesztő megnyomja a „{saveButton}” gombot.\n4. Az élő oldalon a szöveg csak a „{publishButton}” után cserélődik.",
         "live": "A mentés piszkozatba ír, az élő oldal nem változik. A „{publishButton}” teszi a piszkozatot a publikált szöveg helyére; rejtett lapon ez is rejtve marad."
       },
       "page-blocks": {
@@ -3894,7 +4009,7 @@
       "measurement": {
         "title": "Google Analytics mérés",
         "ask": "„Mér az oldal?”, „kössük be a Google Analyticset”, „kapcsold ki a mérést”",
-        "steps": "1. A get_integrations megmutatja, mi van bekapcsolva.\n2. A set_integration előbb tervet ad arról, mi mire változik. Megmutatod, és igent kérsz.\n3. Igen után ugyanazzal a tervAzonosito-val alkalmazod. Bekapcsolás előtt a meres skill szerint elmondod, mit jelent ez a látogatóknak.",
+        "steps": "1. A get_integrations megmutatja, mi van bekapcsolva.\n2. A set_integration előbb tervet ad arról, mi mire változik. Megmutatod, és igent kérsz.\n3. Igen után ugyanazzal a tervAzonosito-val alkalmazod. Bekapcsolás előtt a meres skill szerint elmondod, mit jelent ez a látogatóknak.\nA sikeres űrlapküldés generate_lead, a hírlevél-feliratkozás sign_up eseményként látszik az Analyticsben, ha a látogató elfogadta a mérést; a ga4 modul leadEvents mezője off értékkel kikapcsolja. A Google „felhasználó által megadott adatok” gyűjtését csak akkor kapcsold be a fiókban, ha az adatkezelési tájékoztató kiterjed rá.",
         "live": "A mérés be- és kikapcsolása élesre hat, ezért csak a szerkesztő igene után történik."
       },
       "editors": {
@@ -3960,7 +4075,8 @@
         "imageText": "kép szövege",
         "imageAlt": "kép alt szövege",
         "youtubeTitle": "YouTube-cím",
-        "youtubeTags": "YouTube-címkék"
+        "youtubeTags": "YouTube-címkék",
+        "pageField": "a lap szövegmezője"
       },
       "namedClient": "Nem mentettem, mert a szövegben olyan ügyfél neve szerepel, aki rajta van a nevesített ügyfelek listáján, a jóváhagyott referenciák között viszont nincs. Érintett mező: {field}.",
       "namedClientWarning": "Mentettem, de a szövegben {count} olyan ügyfél neve szerepel, aki rajta van a nevesített ügyfelek listáján, a jóváhagyott referenciák között viszont nincs. Érintett mező: {field}. Mielőtt a cikk kimegy, kérdezd meg a szerkesztőt, kiadható-e a név.",
@@ -3985,6 +4101,18 @@
       "removeNotReady": "A hírlevél nincs készen, ezért a szolgáltató listája nem érhető el. {missing} Semmi nem változott.",
       "planInvalid": "A terv azonosítója nem érvényes ehhez a címhez, vagy 15 percnél régebbi. Semmi nem változott.",
       "providerFailed": "A szolgáltató most nem válaszolt jól, a cím letiltása nem biztos. Semmi nem változott a Studióban."
+    },
+    "pageFields": {
+      "badLocale": "Ismeretlen nyelv: \"{locale}\". Az ismert nyelvek: {locales}.",
+      "noFields": "A `fields` üres, nincs mit beírni.",
+      "tooMany": "Egy hívás legfeljebb {max} mezőt ír. Oszd el több hívásra.",
+      "noPage": "Nincs ilyen lap: \"{path}\" ({locale}).",
+      "rejected": "{count} kulcsot nem lehet így beírni, ezért egyik mezőt sem írtam át. A `rejected` lista megmondja, melyiket és miért.",
+      "noSuchSeoField": "a SEO-ból itt csak a `seo/title` és a `seo/description` írható",
+      "headerEmpty": "a fejléc mezője nem lehet üres, mert ez adja a lap nyitó részének alakját",
+      "draftConflict": "A lap közben megváltozott, ezért semmi nem íródott be.",
+      "imageField": "egy kép mezője: a képet a set_block_image teszi be, a kép saját alt szövegét a studio_set_image_alt menti",
+      "tooLong": "Egy mező szövege legfeljebb {max} karakter lehet. Rövidítsd, vagy oszd el több mezőre."
     }
   },
   "embed": {

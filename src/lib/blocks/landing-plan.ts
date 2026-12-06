@@ -18,6 +18,10 @@
  *      A dokumentum sorrendje szabad — ez az EGY kötés nem az, és itt HANGOSAN bukik,
  *      nem némán rendeződik át.
  *
+ *      A page with NO hero block at all (a contact block alone) is not a wrong order: its first block leads,
+ *      in document order. Throwing there made the draft preview answer 500. The lead is returned as `hero`, because a
+ *      tenant's own `LandingPage` renders `plan.hero` first and the rest from `sections`.
+ *
  * ⚠ A FELÜLET NEM DOKUMENTUM-MEZŐ, és ez szándékos: a felület jelent valamit, és egy
  * szerkesztő, aki a „kinek nem való" szakaszt sötétre állítja, a jelentést írná át, nem a
  * színt. Ha egy típus egyszer más felületre kerül, az itt, egy sorban történik.
@@ -51,13 +55,13 @@ export type LandingSectionPlan = {
 
 const LABEL = '[blocks.landing-plan]';
 
-/** A hero és a szakaszok terve. Hibás sorrendre (hero nem első, vagy kétszer áll) DOB. */
+/** The hero (or, without one, the first block) and the sections. Throws on a hero that is not first or stands twice, and on no block. */
 export function planLanding(
   blocks: readonly BlockInstance[],
   path = 'landing',
 ): { hero: BlockInstance; sections: LandingSectionPlan[] } {
   const [hero, ...rest] = blocks;
-  if (hero?.type !== LANDING_HERO_TYPE) {
+  if (hero === undefined || (hero.type !== LANDING_HERO_TYPE && rest.some((b) => b.type === LANDING_HERO_TYPE))) {
     throw new Error(
       `${LABEL} a(z) /${path} első blokkja "${LANDING_HERO_TYPE}" kell legyen, ` +
         `ez "${hero?.type ?? '(nincs blokk)'}" — a hero az LCP-elem, nem kerülhet görgetés mögé.`,

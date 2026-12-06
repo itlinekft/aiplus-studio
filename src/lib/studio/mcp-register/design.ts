@@ -21,12 +21,21 @@ import {
   SubmitDesignPackSchema,
   hibaValaszKi,
   inditasValaszKi,
-  munkaValaszKi,
 } from '@/lib/design-munka/mcp';
-import { designPackGet, designPackSubmit, packWaiting } from '@/lib/design-munka/pack';
+import { jobFindings, withFindings } from '@/lib/design-munka/findings-answer';
+import { designJobHeld, designSubmitHeld, holdSeconds, type HoldDeps } from '@/lib/design-munka/hold';
+import { designPackGet, designPackSubmit } from '@/lib/design-munka/pack';
 import { designMunkaIndit, designMunkaOlvas } from '@/lib/design-munka/tar';
 import { SITE_URL } from '@/lib/seo';
 import { AI_NYELV, cim, iroValasz, keresEredet, leirat, olvasoJson, type McpToolServer } from '@/lib/studio/mcp-register/shared';
+
+/**
+ * What a held design call reads with (`hold.ts`): the store, and the job answer's findings on a red end, so the
+ * state a held `submit_design_pack` carries is the same object `get_design_job` gives.
+ */
+function holdDeps(store: ReturnType<typeof contentStore>['store']): HoldDeps {
+  return { store, decorate: async (answer, m) => withFindings(answer, m, await jobFindings(store, m), AI_NYELV) };
+}
 
 export function registerDesignTools(server: McpToolServer): void {
   // ── `design-upload` D2 — a kezdő design feltöltő-jegye. A jegy a kiadó szerkesztőt viszi, az a manifestbe kerül. ──
@@ -111,9 +120,12 @@ export function registerDesignTools(server: McpToolServer): void {
     },
     async ({ id }, extra) =>
       toolFutas('get_design_job', kontextus().subject, { resource: id === undefined ? 'design/munkak' : `design/munkak/${id}` }, kontextus().audit, async () => {
+        // While the worker runs the job and no pack waits, the call is held here (`hold.ts`) and answers with the pack.
+        const started = Date.now();
         const { store } = contentStore();
         const v = await designMunkaOlvas({ store }, id !== undefined ? { id } : {});
-        return olvasoJson(v.ok ? munkaValaszKi(v.munka, keresEredet(extra), new Date(), await packWaiting(store, v.munka)) : hibaValaszKi(v));
+        if (!v.ok) return olvasoJson(hibaValaszKi(v));
+        return olvasoJson(await designJobHeld(holdDeps(store), v.munka, { started, seconds: holdSeconds(process.env), eredet: keresEredet(extra) }));
       }),
   );
 
@@ -146,14 +158,19 @@ export function registerDesignTools(server: McpToolServer): void {
       inputSchema: z.object(SubmitDesignPackSchema),
       annotations: leirat('submit_design_pack').annotations,
     },
-    async ({ id, pack, files, file, content, done }) =>
-      toolFutas('submit_design_pack', kontextus().subject, { resource: id === undefined ? 'design/munkak' : `design/munkak/${id}` }, kontextus().audit, async () => {
+    async ({ id, pack, files, file, content, done }, extra) => {
+      const started = Date.now();
+      const { store } = contentStore();
+      // The write and its audit row end here; the hold below is a read and must not keep the row open.
+      const v = await toolFutas('submit_design_pack', kontextus().subject, { resource: id === undefined ? 'design/munkak' : `design/munkak/${id}` }, kontextus().audit, async () => {
         const ctx = kontextus();
-        const v = await designPackSubmit(
-          { store: contentStore().store, subject: ctx.subject, audit: ctx.audit },
+        return designPackSubmit(
+          { store, subject: ctx.subject, audit: ctx.audit },
           { pack, ...(id !== undefined ? { id } : {}), ...(files !== undefined ? { files } : {}), ...(file !== undefined ? { file } : {}), ...(content !== undefined ? { content } : {}), ...(done !== undefined ? { done } : {}) },
         );
-        return iroValasz({ design: v });
-      }),
+      });
+      // A closed answer is held for the worker's next pack (`hold.ts`); a refusal or a partial submit passes through.
+      return iroValasz({ design: await designSubmitHeld(holdDeps(store), v, { started, seconds: holdSeconds(process.env), eredet: keresEredet(extra) }) });
+    },
   );
 }

@@ -13,6 +13,7 @@ import type { CegNezet } from '../oldal/ceg-nezet.ts';
 import type { Nyitvatartas } from '../oldal/ceg.ts';
 import { studioCegUrl } from './ceg-beallitas.ts';
 import { mcpNext } from './mcp-copy.ts';
+import { registrationNumberKind, type RegistrationKind } from '../legal-pages/registration-number.ts';
 
 export type CegOlvasValasz = {
   readonly ok: true;
@@ -21,6 +22,9 @@ export type CegOlvasValasz = {
   readonly email: string | null;
   readonly adoszam: string | null;
   readonly szekhely: string | null;
+  /** `legal-pages-and-registration-number` D2: the number and its kind, or both `null`. */
+  readonly registrationNumber: string | null;
+  readonly registrationKind: RegistrationKind | null;
   readonly terulet: readonly string[];
   readonly profilok: readonly string[];
   readonly nyitvatartas: readonly Nyitvatartas[];
@@ -39,6 +43,8 @@ export function cegOlvas(n: CegNezet, eredet: string): CegOlvasValasz {
     email: ures(r.email),
     adoszam: ures(r.taxNumber),
     szekhely: n.seatLine,
+    registrationNumber: registrationNumberKind(r.registrationNumber) ? r.registrationNumber : null,
+    registrationKind: registrationNumberKind(r.registrationNumber),
     terulet: [...new Set([...n.PRIMARY_CITIES, ...n.SERVICE_AREA_CITIES])],
     profilok: n.SAME_AS,
     nyitvatartas: n.NYITVATARTAS,

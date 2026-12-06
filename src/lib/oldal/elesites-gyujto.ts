@@ -14,6 +14,7 @@ import { linkAuditFuttat } from '../link-audit/futtat.ts';
 import type { CegAdat } from './ceg.ts';
 import type { ElesitesBemenet } from './elesites.ts';
 import { readCeg } from './read.ts';
+import { KAPCSOLAT_TIPUSOK } from '../urlap/mezok.ts';
 import { KAPCSOLAT_LAP, kapcsolatCel, kodosKapcsolatLinkek, vanKapcsolatSzakasz, type KapcsolatCel } from './kapcsolat-cel.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 
@@ -79,6 +80,8 @@ export async function elesitesBemenet(
     readonly ownLine: boolean;
     readonly landing?: string;
     readonly most?: Date;
+    /** Asks the public site whether it can mail a form; called only when a published page carries one. */
+    readonly formMail?: () => Promise<boolean | null>;
   },
 ): Promise<ElesitesBemenet> {
   const lapok = new Map<string, { path: string; locale: string; publikalt: string | null; piszkozat: boolean }>();
@@ -155,7 +158,24 @@ export async function elesitesBemenet(
     halott.push('a belső linkeket nem sikerült ellenőrizni, mert egy menü- vagy lapdokumentum hibás [nem-ellenorizheto]');
   }
 
+  const formPages = [...lapok.values()]
+    .filter((l) => dok(l)?.blocks.some((x) => KAPCSOLAT_TIPUSOK.includes(x.type) && Boolean((x.props as { urlap?: unknown }).urlap)))
+    .map((l) => `${l.path} (${l.locale})`)
+    .sort();
+  const forms = formPages.length && o.formMail ? { pages: formPages, mail: await o.formMail() } : undefined;
+
+  const footer = await store.read(`oldal-keret.${o.alapNyelv}.json`);
+  let publishedFooterLinks: string[] = [];
+  try {
+    const frame = footer === null ? null : (JSON.parse(new TextDecoder().decode(footer.bytes)) as { lablec?: { linkek?: { href?: unknown }[] } });
+    publishedFooterLinks = (frame?.lablec?.linkek ?? []).flatMap((x) => (typeof x.href === 'string' && x.href.startsWith('/') ? [x.href.split('#')[0]!.replace(/(.)\/+$/, '$1')] : []));
+  } catch {
+    // an unreadable frame is the frame check's finding; here it only means no footer link is known
+  }
+
   return {
+    ...(forms ? { forms } : {}),
+    publishedFooterLinks,
     lapok: [...lapok.values()].sort((a, b) => `${a.path}.${a.locale}`.localeCompare(`${b.path}.${b.locale}`)),
     menu,
     ceg,

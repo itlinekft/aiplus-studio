@@ -386,6 +386,16 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     olvaso(),
     ['get_site_structure'],
   ),
+  // ── `page-text-fields-tool` — an existing page's text fields into its draft ──────────────────
+  spec(
+    'studio_set_page_fields',
+    'Egy meglévő lap szövegmezői (blokkok, fejléc, SEO-cím és -leírás) a piszkozatba, egy nyelven: mind vagy egyik sem.',
+    "An existing page's text fields (blocks, header, SEO title and description) into the draft, in one language: all or none.",
+    // Not destructive: the draft only, the published page is untouched and the page history restores the draft (D6).
+    // Idempotent: the same call again finds every value unchanged and writes nothing (D4).
+    // No overlap row: `create_page` prefills a NEW page; this writes an existing one (the self-install image slot precedent).
+    iro({ destructive: false, idempotent: true, openWorld: false }),
+  ),
   // ── `page-version-history` 2.2 / 3.2 — a lap korábbi változatai és a visszaállítás a piszkozatba ──────
   spec(
     'studio_get_page_history',
@@ -608,7 +618,7 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     "A new page from a source page's structure — hidden, in every language, empty text by default.",
     // LÉTREHOZÁS: nem idempotens (a második hívás foglalt útba fut), nem destruktív (rejtett, új út).
     iro({ destructive: false, idempotent: false, openWorld: false }),
-    ['create_page_template'],
+    ['create_page_template', 'create_legal_page'],
   ),
   spec(
     'create_language_variant',
@@ -622,6 +632,14 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     'A composition variant on an EXISTING template: drop, reorder, add blocks from a sample — hidden.',
     iro({ destructive: false, idempotent: false, openWorld: false }),
     ['create_page'],
+  ),
+  // ── `legal-pages-and-registration-number` D4 — the legal pages from the company details ─────────
+  spec(
+    'create_legal_page',
+    'Impresszum vagy adatkezelési tájékoztató a cégadatokból — rejtetten.',
+    'A legal notice or privacy notice from the company details — hidden.',
+    iro({ destructive: false, idempotent: false, openWorld: false }),
+    ['create_page', 'set_company_details'],
   ),
   // ── `studio-images` D4 — a referencia-Studio kép-toolja, ugyanazzal a névvel ─────────────────────
   spec(
@@ -747,6 +765,7 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     "The company's details (phone, e-mail, tax number, seat, area, description, own profiles, opening hours) into the content store.",
     // Not destructive (fields are replaced, `null` removes one on purpose); idempotent: the same call writes nothing.
     iro({ destructive: false, idempotent: true, openWorld: false }),
+    ['create_legal_page'],
   ),
   // ── `first-run-in-desktop` 4.2 ──
   spec(

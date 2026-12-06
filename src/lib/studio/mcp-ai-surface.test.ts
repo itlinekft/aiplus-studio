@@ -38,7 +38,7 @@ const SNAPSHOT = JSON.parse(readFileSync(new URL('./tool-katalogus.hu-snapshot.j
  * The tools registered after the move (2026-11-20): the snapshot is the pre-move text, so they are not in it, and each
  * is named here instead. A new tool is added to this list, never to the snapshot.
  */
-const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image'];
+const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image', 'studio_set_page_fields', 'create_legal_page'];
 
 test('MCP-ROUNDTRIP resolveCopy with hu equals the pre-move description byte for byte, all 48', () => {
   const nevek = Object.keys(SNAPSHOT.descriptions);

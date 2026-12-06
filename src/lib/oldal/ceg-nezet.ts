@@ -84,6 +84,8 @@ export function cegNezet(a: CegAlap, c: CegAdat | null): CegNezet {
     email: c?.email ?? r.email,
     taxNumber: c?.adoszam ?? r.taxNumber,
     seat,
+    // `legal-pages-and-registration-number` D2: the file's number wins over the descriptor's (today always `null`)
+    registrationNumber: c?.registrationNumber ?? r.registrationNumber,
   };
   const kozos = {
     LEGAL_NAME: a.LEGAL_NAME,

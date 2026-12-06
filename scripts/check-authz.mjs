@@ -321,6 +321,9 @@ const KESZLET_FAJL = join(ROOT, 'src', 'lib', 'studio', 'lap-keszlet.ts');
 const KESZLET_KOZOS_MAG = new Set([
   join(ROOT, 'src', 'lib', 'studio', 'lap-letrehozas.ts'),
   join(ROOT, 'src', 'lib', 'studio', 'sablon-muvelet.ts'),
+  // `legal-pages-and-registration-number` D4: `create_legal_page` creates a hidden page through the same set core;
+  // the capability wall (content.publish, below) stays in `keszletVegrehajt`.
+  join(ROOT, 'src', 'lib', 'legal-pages', 'create.ts'),
 ]);
 const keszletElerok = files.filter((f) => {
   if (f === KESZLET_FAJL || PUBLIKALO_HIVHATO.has(f) || KESZLET_KOZOS_MAG.has(f) || f.endsWith('.test.ts')) return false;

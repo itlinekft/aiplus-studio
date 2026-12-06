@@ -38,6 +38,7 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
   const row = data.rows.find((r) => r.module === 'ga4')!;
   const newsletter = data.rows.find((r) => r.module === 'newsletter');
   const field = row.fields[0];
+  const leadEvents = row.fields.find((f) => f.key === 'leadEvents')?.value;
   const [on, setOn] = useState(row.on);
   const [measurementId, setMeasurementId] = useState(field?.value ?? '');
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -88,6 +89,12 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
         {t('studio.measurement.statusLine', { label: row.label, state: row.on ? 'on' : 'off', source: row.source === 'tenant' ? 'tenant' : 'studio' })}{' '}
         {t('studio.measurement.consentNote')}
       </p>
+      {row.on ? (
+        // read-only: the person's Claude switches it through set_integration (`analytics-lead-event` D4)
+        <p className="mt-1 text-xs text-neutral-300" data-lead-events={leadEvents === 'off' ? 'off' : 'on'}>
+          {t('studio.measurement.leadEvents', { state: leadEvents === 'off' ? 'off' : 'on' })}
+        </p>
+      ) : null}
       {data.unreadable ? (
         <p className="mt-2 text-xs text-amber-300" data-measurement-unreadable>
           {t('studio.measurement.unreadable')}

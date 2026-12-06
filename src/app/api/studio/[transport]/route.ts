@@ -53,12 +53,18 @@ import { sajatVonalon } from '@/lib/studio/sajat-vonal';
 import { SITE_URL } from '@/lib/seo';
 import { AI_NYELV } from '@/lib/studio/mcp-register/shared';
 import { registerStudioTools } from '@/lib/studio/mcp-register';
+import { withMcpRequestLog } from '@/lib/studio/mcp-request-log';
+import { MCP_STATELESS_CAPABILITIES } from '@/lib/studio/mcp-serving';
+import { STUDIO_TOOLS } from '@/lib/studio/tool-katalogus';
 
 
 const STUDIO_MCP_LEIRAS = studioMcpLeiras(SZOVEG.AzNev, AI_NYELV, SZOVEG.nev, SITE_URL);
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// A stated limit instead of the host's default, which is its maximum: a call that never answers ends after two
+// minutes. A literal on purpose (the framework reads it statically); `MCP_MAX_DURATION_SECONDS` explains the number.
+export const maxDuration = 120;
 
 /**
  * ⚠ A transport ÍRÓ felület, ezért a kapu `content.write`-ot kér — akkor is, ha a ma
@@ -81,8 +87,14 @@ const mcp = createMcpHandler(
     // semmilyen úton nem publikálhat — az ajtó 1.6.0 óta tervvel és a szerkesztő igenével élesít. Ami
     // IGAZ, és ezt mondjuk: MCP-n nincs publikáló tool (a `publikalas-hianya.test.ts` méri).
     instructions: STUDIO_MCP_LEIRAS,
+    // ⚠ Without this the SDK announces `tools.listChanged`, a client subscribes, and that stream holds a function
+    // until the host kills it (`mcp-serving.ts`).
+    capabilities: MCP_STATELESS_CAPABILITIES,
   },
 );
+
+/** The tool names the request log may write (`mcp-request-log.ts`): the catalogue, nothing a caller sends. */
+const LOG_TOOL_NAMES: ReadonlySet<string> = new Set(STUDIO_TOOLS.map((t) => t.name));
 
 /** Set once this instance has seen the stamp written or already present: later calls skip the read. */
 let elsoKapcsolatKesz = false;
@@ -142,32 +154,39 @@ async function kezel(
     );
   }
 
-  let subject;
-  try {
-    subject = await requireStudioGate(
-      request,
-      studioAuthDeps(readStudioAuthConfig(), studioEditorStore()),
-      CAPABILITY,
-    );
-  } catch (err) {
-    // ⚠ A felfedezési URL a KÉRÉS eredetéből épül, nem konstansból: a dev és a produkciós
-    // hoszt különbözik, és egy rossz hosztra mutató `resource_metadata` a konnektort
-    // odaküldené, ahol nincs semmi.
-    return kapuHibaValasz(err, CAPABILITY, new URL(PROTECTED_RESOURCE_PATH, request.url).toString(), resultLang(AI_NYELV));
-  }
+  // One closed-code line per request, and one more when it is still running after a minute, so a stuck call can be
+  // named. The gate runs inside it: a sign-in check that hangs is a stuck call too.
+  return withMcpRequestLog('studio', async (entry) => {
+    let subject;
+    try {
+      subject = await requireStudioGate(
+        request,
+        studioAuthDeps(readStudioAuthConfig(), studioEditorStore()),
+        CAPABILITY,
+      );
+    } catch (err) {
+      // ⚠ A felfedezési URL a KÉRÉS eredetéből épül, nem konstansból: a dev és a produkciós
+      // hoszt különbözik, és egy rossz hosztra mutató `resource_metadata` a konnektort
+      // odaküldené, ahol nincs semmi.
+      return kapuHibaValasz(err, CAPABILITY, new URL(PROTECTED_RESOURCE_PATH, request.url).toString(), resultLang(AI_NYELV));
+    }
 
-  // ⚠ A napló-háttér feloldása DOBHAT elgépelt `STUDIO_AUDIT_BACKEND`-re, szándékosan
-  // (l. `audit/resolve.ts`): egy elgépelt érték nem eshet vissza memóriára, mert a
-  // naplózás bekapcsoltnak LÁTSZANA, a bejegyzések pedig a hideg indítással eltűnnének.
-  const { backend } = resolveAuditBackend(process.env);
+    // Only now: an unauthenticated body is never parsed for the log.
+    await entry.identify(request, LOG_TOOL_NAMES);
 
-  // `first-run-in-desktop` D6: the first authenticated call stamps `elsoKapcsolat` once. Never fails the call.
-  await elsoKapcsolat();
-  await sajatSzabalyok();
+    // ⚠ A napló-háttér feloldása DOBHAT elgépelt `STUDIO_AUDIT_BACKEND`-re, szándékosan
+    // (l. `audit/resolve.ts`): egy elgépelt érték nem eshet vissza memóriára, mert a
+    // naplózás bekapcsoltnak LÁTSZANA, a bejegyzések pedig a hideg indítással eltűnnének.
+    const { backend } = resolveAuditBackend(process.env);
 
-  // ⚠⚠ A kezelők EZEN BELÜL futnak — innen veszik a megbízó szerkesztőt és a naplót.
-  // A kontextus kérés-szintű, a regisztráció modul-szintű marad (l. `mcp-kontextus.ts`).
-  return kontextusban({ subject, audit: { backend } }, () => mcp(request));
+    // `first-run-in-desktop` D6: the first authenticated call stamps `elsoKapcsolat` once. Never fails the call.
+    await elsoKapcsolat();
+    await sajatSzabalyok();
+
+    // ⚠⚠ A kezelők EZEN BELÜL futnak — innen veszik a megbízó szerkesztőt és a naplót.
+    // A kontextus kérés-szintű, a regisztráció modul-szintű marad (l. `mcp-kontextus.ts`).
+    return kontextusban({ subject, audit: { backend } }, () => mcp(request));
+  });
 }
 
 export { kezel as GET, kezel as POST, kezel as DELETE };

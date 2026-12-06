@@ -115,7 +115,7 @@ test('DM-02 start: the newest version by default, the record and the pointer in 
   const ki = inditasValaszKi(v.munka, 'https://x-studio.pelda.hu');
   assert.deepEqual(ki.eta, { minPerc: 6, maxPerc: 15, alap: (ki.eta as { alap: string }).alap });
   assert.equal(ki.studioUrl, 'https://x-studio.pelda.hu/studio?tab=indulas&mod=agent');
-  assert.match(String(ki.nextStep), /munkása veszi fel/);
+  assert.match(String(ki.nextStep), /munkás veszi fel/);
 });
 
 test('DM-03 start refusals, in order, each writing nothing: no version, a busy job, a non-buildable design, no analysis; no job cap', async () => {
@@ -230,7 +230,7 @@ test('DM-08 get_design_job answers: waiting minutes and the 30-minute warning, t
   const korai = munkaValaszKi(m, 'https://s.pelda.hu', new Date(MOST.getTime() + 5 * 60_000));
   assert.equal(korai.varakozikPerce, 5);
   assert.match(String(korai.nextStep), /sorban áll/);
-  assert.match(String(munkaValaszKi(m, 'https://s.pelda.hu', new Date(MOST.getTime() + 40 * 60_000)).nextStep), /40 perce vár/);
+  assert.match(String(munkaValaszKi(m, 'https://s.pelda.hu', new Date(MOST.getTime() + 40 * 60_000)).nextStep), /40 perce sorban áll/);
   const fut = atmenet(m, 'fut', MOST);
   assert.deepEqual(hatraPerc(fut, new Date(MOST.getTime() + 5 * 60_000)), { min: 1, max: 10 });
   assert.deepEqual(hatraPerc(fut, new Date(MOST.getTime() + 30 * 60_000)), { min: 0, max: 5 });

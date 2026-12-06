@@ -15,8 +15,13 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { cegJavaslatElvetAction, cegMentesAction } from '@/app/[locale]/(studio)/studio/actions';
+import { routing } from '@/i18n/routing';
 import { NAPOK, type CegAdat, type CegMezo, type Nap, type Nyitvatartas } from '@/lib/oldal/ceg';
+import { servicesFromText, servicesKeepingEnglish, servicesToText } from '@/lib/oldal/ceg-services';
 import type { CegJavaslatNezet } from '@/lib/studio/ceg-javaslat';
+
+/** A site with an English version needs the English texts too: a sample left there blocks the go-live. */
+const HAS_ENGLISH = (routing.locales as readonly string[]).includes('en');
 
 const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
 const MEZO_JELOLT = 'mt-1 w-full border border-amber-400 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
@@ -43,6 +48,7 @@ const MEZO_KULCS = {
   szolgaltatasok: 'studio.company.fieldServices',
   profilok: 'studio.company.fieldProfiles',
   nyitvatartas: 'studio.company.fieldOpeningHours',
+  registrationNumber: 'studio.company.fieldRegistrationNumber',
 } as const satisfies Record<CegMezo, string>;
 
 type NapIdo = { nyit: string; zar: string };
@@ -82,11 +88,17 @@ type Urlap = {
   telefon: string;
   email: string;
   adoszam: string;
+  /** The „no tax number” box: stored as `adoszam: ""`. */
+  noTaxNumber: boolean;
+  registrationNumber: string;
   irsz: string;
   telepules: string;
   utca: string;
   terulet: string;
   leirasHu: string;
+  leirasEn: string;
+  szolgHu: string;
+  szolgEn: string;
   profilok: string;
   napok: Record<Nap, NapIdo>;
   tobbes: boolean;
@@ -100,11 +112,16 @@ function urlapBol(c: CegAdat | null): Urlap {
     telefon: k.telefon ?? '',
     email: k.email ?? '',
     adoszam: k.adoszam ?? '',
+    noTaxNumber: k.adoszam === '',
+    registrationNumber: k.registrationNumber ?? '',
     irsz: k.szekhely?.iranyitoszam ?? '',
     telepules: k.szekhely?.telepules ?? '',
     utca: k.szekhely?.utca ?? '',
     terulet: (k.terulet ?? []).join(', '),
     leirasHu: k.leiras?.hu ?? '',
+    leirasEn: k.leiras?.en ?? '',
+    szolgHu: servicesToText(k.szolgaltatasok).hu,
+    szolgEn: servicesToText(k.szolgaltatasok).en,
     profilok: (k.profilok ?? []).join('\n'),
     napok: ny.napok,
     tobbes: ny.tobbes,
@@ -116,12 +133,12 @@ function Jel() {
   return <span className="ml-2 border border-amber-400 px-1 text-[10px] font-semibold text-amber-200">{t('studio.company.suggestionBadge')}</span>;
 }
 
-function Mezo({ cim, nev, ertek, set, sugo, jelolt }: { cim: string; nev: string; ertek: string; set: (v: string) => void; sugo?: string; jelolt?: boolean }) {
+function Mezo({ cim, nev, ertek, set, sugo, jelolt, kikapcsolva }: { cim: string; nev: string; ertek: string; set: (v: string) => void; sugo?: string; jelolt?: boolean; kikapcsolva?: boolean }) {
   return (
     <label className="block text-xs text-neutral-300">
       {cim}
       {jelolt ? <Jel /> : null}
-      <input className={jelolt ? MEZO_JELOLT : MEZO} name={nev} value={ertek} onChange={(e) => set(e.target.value)} data-ceg-mezo={nev} data-ceg-jelolt={jelolt ? '' : undefined} />
+      <input className={jelolt ? MEZO_JELOLT : MEZO} name={nev} value={ertek} disabled={kikapcsolva} onChange={(e) => set(e.target.value)} data-ceg-mezo={nev} data-ceg-jelolt={jelolt ? '' : undefined} />
       {sugo ? <span className="mt-1 block text-[11px] text-neutral-500">{sugo}</span> : null}
     </label>
   );
@@ -138,6 +155,7 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
   const [betoltve, setBetoltve] = useState(friss(javaslat));
   const [u, setU] = useState<Urlap>(() => urlapBol(friss(javaslat) ? javaslat!.ertekek : kezdeti));
   const [nyitvaValtozott, setNyitvaValtozott] = useState(false);
+  const [servicesEdited, setServicesEdited] = useState(false);
 
   // A new proposal after a refresh replaces the form (fresh) or is offered (stale); a removed one leaves the saved values.
   const [latott, setLatott] = useState(javaslat?.id ?? null);
@@ -147,21 +165,28 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
     if (friss(javaslat)) {
       setU(urlapBol(javaslat!.ertekek));
       setNyitvaValtozott(false);
+      setServicesEdited(false);
     }
   }
 
   const aktiv = betoltve && javaslat !== null ? javaslat : null;
   const jelolt = (m: CegMezo) => aktiv !== null && aktiv.valtozott.includes(m);
-  const allit = (mezo: keyof Omit<Urlap, 'forras' | 'napok' | 'tobbes'>) => (v: string) => setU((r) => ({ ...r, [mezo]: v }));
+  const allit = (mezo: keyof Omit<Urlap, 'forras' | 'napok' | 'tobbes' | 'noTaxNumber'>) => (v: string) => setU((r) => ({ ...r, [mezo]: v }));
   const napAllit = (n: Nap, mezo: keyof NapIdo, v: string) => {
     setU((r) => ({ ...r, napok: { ...r.napok, [n]: { ...r.napok[n], [mezo]: v } } }));
     setNyitvaValtozott(true);
+  };
+
+  const servicesChange = (field: 'szolgHu' | 'szolgEn') => (v: string) => {
+    allit(field)(v);
+    setServicesEdited(true);
   };
 
   function betolt() {
     if (javaslat === null) return;
     setU(urlapBol(javaslat.ertekek));
     setNyitvaValtozott(false);
+    setServicesEdited(false);
     setBetoltve(true);
     setAllapot(null);
   }
@@ -175,6 +200,7 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
         setBetoltve(false);
         setU(urlapBol(kezdeti));
         setNyitvaValtozott(false);
+        setServicesEdited(false);
         setAllapot(t('studio.company.suggestionDismissed'));
         router.refresh();
       } else {
@@ -188,21 +214,26 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
   function ment() {
     setAllapot(null);
     const szekhelyUres = [u.irsz, u.telepules, u.utca].every((x) => x.trim() === '');
-    const leirasEn = u.forras.leiras?.en;
-    // the proposal's opening hours and services go with the save as proposed when the form cannot edit them
+    const leirasEn = HAS_ENGLISH ? u.leirasEn.trim() : u.forras.leiras?.en;
+    // the proposal's opening hours go with the save as proposed when the form cannot edit them
     const nyitvaJavaslatbol = aktiv !== null && aktiv.mezok.includes('nyitvatartas') && !nyitvaValtozott;
     const nyitvatartas = nyitvaValtozott
       ? { nyitvatartas: bejegyzesek(u.napok).length ? bejegyzesek(u.napok) : null }
       : nyitvaJavaslatbol
         ? { nyitvatartas: aktiv.ertekek.nyitvatartas ?? null }
         : {};
-    const szolgaltatasok = aktiv !== null && aktiv.mezok.includes('szolgaltatasok') ? { szolgaltatasok: aktiv.ertekek.szolgaltatasok ?? null } : {};
+    // sent when the boxes were edited or the proposal carries the list
+    const szolgaltatasok =
+      servicesEdited || (aktiv !== null && aktiv.mezok.includes('szolgaltatasok')) ? { szolgaltatasok: HAS_ENGLISH ? servicesFromText(u.szolgHu, u.szolgEn) : servicesKeepingEnglish(u.szolgHu, u.forras.szolgaltatasok) } : {};
     startTransition(async () => {
       const v = await cegMentesAction(
         {
-          telefon: ertek(u.telefon),
+          // a stored "" is the explicit „no public phone” and stays: null would bring a build-time sample back
+          telefon: u.forras.telefon === '' && u.telefon.trim() === '' ? '' : ertek(u.telefon),
           email: ertek(u.email),
-          adoszam: ertek(u.adoszam),
+          // "" is „this site has no tax number”: null would bring a build-time sample back
+          adoszam: u.noTaxNumber ? '' : ertek(u.adoszam),
+          registrationNumber: ertek(u.registrationNumber),
           szekhely: szekhelyUres ? null : { iranyitoszam: u.irsz, telepules: u.telepules, utca: u.utca },
           terulet: u.terulet.trim() === '' ? null : u.terulet.split(',').map((x) => x.trim()).filter(Boolean),
           leiras: u.leirasHu.trim() === '' ? null : { ...(leirasEn ? { en: leirasEn } : {}), hu: u.leirasHu },
@@ -262,7 +293,19 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
       ) : null}
       <Mezo cim={t('studio.company.labelPhone')} nev="telefon" ertek={u.telefon} set={allit('telefon')} jelolt={jelolt('telefon')} />
       <Mezo cim={t('studio.company.labelEmail')} nev="email" ertek={u.email} set={allit('email')} jelolt={jelolt('email')} />
-      <Mezo cim={t('studio.company.labelTaxNumber')} nev="adoszam" ertek={u.adoszam} set={allit('adoszam')} jelolt={jelolt('adoszam')} />
+      <Mezo cim={t('studio.company.labelTaxNumber')} nev="adoszam" ertek={u.noTaxNumber ? '' : u.adoszam} set={allit('adoszam')} jelolt={jelolt('adoszam')} kikapcsolva={u.noTaxNumber} />
+      <label className="flex items-center gap-2 text-xs text-neutral-300">
+        <input type="checkbox" checked={u.noTaxNumber} onChange={(e) => setU((r) => ({ ...r, noTaxNumber: e.target.checked }))} data-ceg-no-tax-number />
+        {t('studio.company.noTaxNumber')}
+      </label>
+      <Mezo
+        cim={t('studio.company.labelRegistrationNumber')}
+        nev="registrationNumber"
+        ertek={u.registrationNumber}
+        set={allit('registrationNumber')}
+        jelolt={jelolt('registrationNumber')}
+        sugo={t('studio.company.registrationNumberHint')}
+      />
       <div className="grid grid-cols-3 gap-2">
         <Mezo cim={t('studio.company.labelPostcode')} nev="iranyitoszam" ertek={u.irsz} set={allit('irsz')} jelolt={jelolt('szekhely')} />
         <Mezo cim={t('studio.company.labelCity')} nev="telepules" ertek={u.telepules} set={allit('telepules')} jelolt={jelolt('szekhely')} />
@@ -280,25 +323,25 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
         {t('studio.company.labelDescription')}
         {jelolt('leiras') ? <Jel /> : null}
         <textarea className={jelolt('leiras') ? MEZO_JELOLT : MEZO} rows={3} value={u.leirasHu} onChange={(e) => allit('leirasHu')(e.target.value)} data-ceg-mezo="leiras" />
-        {aktiv !== null && aktiv.mezok.includes('leiras') && aktiv.ertekek.leiras?.en ? (
-          <span className="mt-1 block text-[11px] text-neutral-400">{t('studio.company.englishVersionNote', { text: aktiv.ertekek.leiras.en })}</span>
-        ) : null}
       </label>
-      {aktiv !== null && aktiv.mezok.includes('szolgaltatasok') ? (
-        <div className="text-xs text-neutral-300" data-ceg-mezo="szolgaltatasok">
-          {t('studio.company.labelServices')}
-          {jelolt('szolgaltatasok') ? <Jel /> : null}
-          {aktiv.ertekek.szolgaltatasok ? (
-            <ul className="mt-1 list-disc space-y-0.5 border border-amber-400 py-1 pl-5 pr-2 text-neutral-100">
-              {aktiv.ertekek.szolgaltatasok.map((s, i) => (
-                <li key={i}>{s.hu}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 text-neutral-100">{t('studio.company.servicesRemoved')}</p>
-          )}
-          <span className="mt-1 block text-[11px] text-neutral-500">{t('studio.company.servicesReadOnly')}</span>
-        </div>
+      {HAS_ENGLISH ? (
+        <label className="block text-xs text-neutral-300">
+          {t('studio.company.labelDescriptionEn')}
+          {jelolt('leiras') ? <Jel /> : null}
+          <textarea className={jelolt('leiras') ? MEZO_JELOLT : MEZO} rows={3} value={u.leirasEn} onChange={(e) => allit('leirasEn')(e.target.value)} data-ceg-mezo="leiras-en" />
+        </label>
+      ) : null}
+      <label className="block text-xs text-neutral-300">
+        {t('studio.company.labelServices')}
+        {jelolt('szolgaltatasok') ? <Jel /> : null}
+        <textarea className={jelolt('szolgaltatasok') ? MEZO_JELOLT : MEZO} rows={4} value={u.szolgHu} onChange={(e) => servicesChange('szolgHu')(e.target.value)} data-ceg-mezo="szolgaltatasok" />
+        <span className="mt-1 block text-[11px] text-neutral-500">{t('studio.company.servicesHint')}</span>
+      </label>
+      {HAS_ENGLISH ? (
+        <label className="block text-xs text-neutral-300">
+          {t('studio.company.labelServicesEn')}
+          <textarea className={jelolt('szolgaltatasok') ? MEZO_JELOLT : MEZO} rows={4} value={u.szolgEn} onChange={(e) => servicesChange('szolgEn')(e.target.value)} data-ceg-mezo="szolgaltatasok-en" />
+        </label>
       ) : null}
       <label className="block text-xs text-neutral-300">
         {t('studio.company.labelProfiles')}

@@ -47,9 +47,9 @@ const f = (
 
 export const GUIDE_FUNCTIONS: readonly GuideFunction[] = Object.freeze([
   f('site-overview', 'content', 'read-only', ['get_site_structure', 'studio_allapot', 'get_page_layout', 'plugin_verzio'], ['verzio', 'sugo', 'allapot', 'lapSzerkezet', 'mezoMutat', 'archivum'], ['studio-navigacio', 'studio-ajto']),
-  f('page-text', 'content', 'draft', [], ['mezoIr', 'seoIr', 'fejIr', 'elemFelvesz', 'elemTorol', 'elemMozgat', 'ment', 'reloadDraft'], ['lap-szerkesztes', 'studio-ajto']),
+  f('page-text', 'content', 'draft', ['studio_set_page_fields'], ['mezoIr', 'seoIr', 'fejIr', 'elemFelvesz', 'elemTorol', 'elemMozgat', 'ment', 'reloadDraft'], ['lap-szerkesztes', 'studio-ajto']),
   f('page-blocks', 'content', 'draft', [], ['blokkFelvesz', 'blokkTorol', 'blokkMozgat'], ['lap-szerkesztes', 'studio-ajto']),
-  f('new-page', 'content', 'draft', ['create_page', 'create_page_template'], ['lapLetrehoz', 'sablonLetrehoz', 'lapKlonoz'], ['uj-layout']),
+  f('new-page', 'content', 'draft', ['create_page', 'create_page_template', 'create_legal_page'], ['lapLetrehoz', 'sablonLetrehoz', 'lapKlonoz'], ['uj-layout']),
   f('language-version', 'content', 'person-step', ['create_language_variant'], ['nyelviValtozat'], ['uj-layout']),
   f('publish', 'publish', 'person-step', [], ['kozzetetel', 'draftPublikal', 'lathatova', 'lapLathatova', 'kozzetetelEsElesites', 'draftPublikalEsElesit'], ['kesz-jelentes', 'studio-ajto']),
   f('unpublish-archive', 'publish', 'person-step', [], ['visszavonas', 'lapVisszavon', 'lapArchival', 'lapokArchival', 'lapVisszaallit'], ['studio-ajto']),

@@ -7,9 +7,9 @@
  */
 import { z } from 'zod';
 
-import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, VARAKOZAS_JELZES_PERC, type DesignMunka } from './munka.ts';
+import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, POLL_AFTER_SECONDS, VARAKOZAS_JELZES_PERC, type DesignMunka } from './munka.ts';
 import { elesitesTerv, elvetesTerv, kinezetStudioUrl, type MunkaHiba } from './tar.ts';
-import type { PackWaiting } from './pack.ts';
+import { nextPackStep, type PackWaiting } from './pack.ts';
 
 export { ALLAPOT_SZOVEG };
 
@@ -37,7 +37,7 @@ export const SubmitDesignPackSchema = {
     .min(1)
     .max(20)
     .optional()
-    .describe('Az összes kimeneti fájl egy hívásban. Amelyiken nem változtatsz, azt hagyd ki.'),
+    .describe('Az összes kimeneti fájl egy hívásban, fájlonként a teljes tartalommal. Kihagyni csak azt szabad, amit az `instruction` kifejezetten megenged.'),
   file: z.string().min(1).max(300).optional().describe('Egyetlen kimeneti fájl útja, ha fájlonként küldöd (a `files` helyett).'),
   content: z.string().max(200_000).optional().describe('Az egyetlen kimeneti fájl teljes tartalma (a `file` mellé).'),
   done: z.boolean().optional().describe('true: minden fájl beküldve, a lépés lezárul, a munkás folytatja. Mehet ugyanabban a hívásban, mint a `files`.'),
@@ -58,7 +58,58 @@ export function hatraPerc(m: DesignMunka, most: Date): { readonly min: number; r
   return { min: Math.max(0, ETA.minPerc - eltelt), max: Math.max(5, ETA.maxPerc - eltelt) };
 }
 
-function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWaiting | null): string {
+/** True while the last closed answer is recent enough that the worker's next pack is close. */
+function packFlowing(most: Date, answeredAt: string | null): boolean {
+  if (answeredAt === null) return false;
+  const since = (most.getTime() - Date.parse(answeredAt)) / 1000;
+  return since >= 0 && since < POLL_AFTER_SECONDS.packFlowWindow;
+}
+
+/**
+ * True while the job's first pack is still due: the job was queued moments ago, or the worker claimed it moments ago
+ * and no pack has been answered yet. After the window the long rounds apply (a worker that is not taking jobs, or a
+ * run whose model step is not on the client).
+ */
+function firstPackDue(m: DesignMunka, most: Date, answeredAt: string | null): boolean {
+  if (answeredAt !== null) return false;
+  const from = m.allapot === 'varakozik' ? m.kerve : m.allapot === 'fut' ? (m.lepesek.find((l) => l.allapot === 'fut')?.ido ?? m.frissitve) : null;
+  if (from === null) return false;
+  const since = (most.getTime() - Date.parse(from)) / 1000;
+  return since >= 0 && since < POLL_AFTER_SECONDS.firstPackWindow;
+}
+
+/**
+ * Seconds to wait before the next `get_design_job`, or `null` when nothing more comes without the person (the preview
+ * is ready, the job ended or failed). A waiting pack says 0: take it now. `held`: the answer comes from a held call
+ * (`hold.ts`), so while the worker runs the next call is made at once and is held again.
+ */
+export function pollAfterSeconds(m: DesignMunka, most: Date, pack: PackWaiting | null, answeredAt: string | null = null, held = false): number | null {
+  if (pack) return POLL_AFTER_SECONDS.packWaiting;
+  switch (m.allapot) {
+    case 'varakozik':
+      return firstPackDue(m, most, answeredAt) ? POLL_AFTER_SECONDS.firstPack : POLL_AFTER_SECONDS.queued;
+    case 'elesites-kerve':
+    case 'elvetes-kerve':
+      return POLL_AFTER_SECONDS.queued;
+    case 'fut':
+    case 'javit':
+      if (held) return POLL_AFTER_SECONDS.heldAgain;
+      return packFlowing(most, answeredAt) ? POLL_AFTER_SECONDS.packFlow : firstPackDue(m, most, answeredAt) ? POLL_AFTER_SECONDS.firstPack : POLL_AFTER_SECONDS.working;
+    default:
+      return null;
+  }
+}
+
+/** The sentence of a held call that ended at its bound while the worker still runs: the next call follows at once. */
+export const HELD_AGAIN_STEP =
+  'Készül a kinézet, a munkás dolgozik. Az élő oldal és a publikált tartalom nem változik. Hívd újra a get_design_job-ot most: ' +
+  'a hívás megvárja a következő lépést vagy az előnézetet. Közben ne várakozz, és ne futtass sleep parancsot.';
+
+/** What a held call adds to `munkaValaszKi`: the answer came from a held call, and the waiting pack's overview. */
+export type HeldAnswer = { readonly held?: boolean; readonly next?: Record<string, unknown> & { readonly batches: number } };
+
+function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWaiting | null, answeredAt: string | null, o: HeldAnswer = {}): string {
+  if (pack && o.next) return `A kinézet egyik lépése rád vár: a modell-munkát a te Claude-od végzi. ${nextPackStep(o.next.batches)}`;
   if (pack)
     return (
       'A kinézet egyik lépése rád vár: a modell-munkát a te Claude-od végzi. Hívd a get_design_pack-ot paraméter nélkül: a ' +
@@ -68,12 +119,19 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
     case 'varakozik': {
       const vart = perc(most.getTime() - Date.parse(m.kerve));
       return vart >= VARAKOZAS_JELZES_PERC
-        ? `A munka ${vart} perce vár, a Studio csapatának munkása még nem vette fel. Szólj annak, aki meghívott a Studióba. Az élő oldal változatlan.`
-        : `A munka sorban áll. Ha a munkás felveszi, ${ETA.minPerc}–${ETA.maxPerc} perc alatt kerül az előnézetre. Nézz vissza 5 perc múlva a get_design_job hívással.`;
+        ? `A munka ${vart} perce sorban áll, a kinézetet készítő munkás még nem vette fel. Az élő oldal változatlan, és a munka nem vész el: elindul, amint a munkás újra dolgozik. Nézz vissza később a get_design_job hívással.`
+        : firstPackDue(m, most, answeredAt)
+          ? `A munka sorban áll, a munkás hamarosan felveszi, és az első lépés utána rögtön rád vár. Nézz vissza ${POLL_AFTER_SECONDS.firstPack} másodperc múlva a get_design_job hívással.`
+          : `A munka sorban áll. Ha a munkás felveszi, ${ETA.minPerc}–${ETA.maxPerc} perc alatt kerül az előnézetre. Nézz vissza 5 perc múlva a get_design_job hívással.`;
     }
     case 'fut':
     case 'javit':
-      return 'Készül a kinézet. Az élő oldal és a publikált tartalom nem változik. Nézz vissza 5 perc múlva a get_design_job hívással.';
+      if (o.held) return HELD_AGAIN_STEP;
+      return packFlowing(most, answeredAt)
+        ? `A munkás feldolgozta a válaszodat, a következő lépés fél percen belül jöhet. Az élő oldal nem változik. Nézz vissza ${POLL_AFTER_SECONDS.packFlow} másodperc múlva a get_design_job hívással.`
+        : firstPackDue(m, most, answeredAt)
+          ? `Készül a kinézet, az első lépés hamarosan rád vár. Az élő oldal és a publikált tartalom nem változik. Nézz vissza ${POLL_AFTER_SECONDS.firstPack} másodperc múlva a get_design_job hívással.`
+          : `Készül a kinézet. Az élő oldal és a publikált tartalom nem változik. Nézz vissza ${POLL_AFTER_SECONDS.working / 60} perc múlva a get_design_job hívással.`;
     case 'elonezeten':
       return (
         (m.hiba?.kod === 'elvetes_bukott' ? `${MUNKA_HIBAK.elvetes_bukott.message} ${MUNKA_HIBAK.elvetes_bukott.nextStep} ` : '') +
@@ -94,13 +152,20 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
     case 'elvetve':
       return 'Az új kinézetet a szerkesztő elvetette, az előnézet újra az élő oldal kinézetét mutatja. Ha mégis új kinézet kell, a start_design_job új munkát indít.';
     case 'hiba':
-      return m.hiba ? MUNKA_HIBAK[m.hiba.kod].nextStep : 'Szólj annak, aki meghívott a Studióba.';
+      return m.hiba ? MUNKA_HIBAK[m.hiba.kod].nextStep : 'Az élő oldal változatlan. Indíts új munkát a start_design_job hívással.';
     case 'lecserelve':
       return 'Ezt az előnézetet egy újabb munka váltotta fel. A get_design_job azonosító nélkül a legújabbat adja.';
   }
 }
 
-export function munkaValaszKi(m: DesignMunka, eredet: string, most: Date, pack: PackWaiting | null = null): Record<string, unknown> {
+export function munkaValaszKi(
+  m: DesignMunka,
+  eredet: string,
+  most: Date,
+  pack: PackWaiting | null = null,
+  answeredAt: string | null = null,
+  o: HeldAnswer = {},
+): Record<string, unknown> {
   const studioUrl = kinezetStudioUrl(eredet);
   const hatra = hatraPerc(m, most);
   return {
@@ -120,8 +185,11 @@ export function munkaValaszKi(m: DesignMunka, eredet: string, most: Date, pack: 
     ...(m.allapot === 'elonezeten' ? { elesitesTerv: elesitesTerv(m), ...(m.atvetel !== null ? { elvetesTerv: elvetesTerv(m) } : {}) } : {}),
     ...(m.elesitve ? { elesitve: m.elesitve } : {}),
     ...(pack ? { pack: { waiting: true, id: pack.pack, outputs: pack.outputs, received: pack.received } } : {}),
+    // the waiting pack itself, with its first input batch: the client's Claude needs no get_design_pack call for it
+    ...(pack && o.next ? { next: o.next } : {}),
     studioUrl,
-    nextStep: kovetkezo(m, most, studioUrl, pack),
+    pollAfterSeconds: pollAfterSeconds(m, most, pack, answeredAt, o.held === true),
+    nextStep: kovetkezo(m, most, studioUrl, pack, answeredAt, o),
   };
 }
 
@@ -133,9 +201,12 @@ export function inditasValaszKi(m: DesignMunka, eredet: string): Record<string, 
     allapot: m.allapot,
     eta: { minPerc: ETA.minPerc, maxPerc: ETA.maxPerc, alap: ETA.alap },
     studioUrl: kinezetStudioUrl(eredet),
+    // the first pack is due soon after the worker's next round: the first status call does not sit out a long round
+    pollAfterSeconds: POLL_AFTER_SECONDS.firstPack,
     nextStep:
-      `A munka sorba állt (${m.id}). Az élő oldal és a publikált tartalom nem változik. A Studio csapatának munkása veszi fel, ` +
-      `onnan ${ETA.minPerc}–${ETA.maxPerc} perc alatt kerül az előnézetre. Az állapotát a get_design_job adja.`,
+      `A munka sorba állt (${m.id}). Az élő oldal és a publikált tartalom nem változik. A kinézetet készítő munkás veszi fel, ` +
+      `onnan ${ETA.minPerc}–${ETA.maxPerc} perc alatt kerül az előnézetre. Az állapotát a get_design_job adja: ` +
+      `nézz rá ${POLL_AFTER_SECONDS.firstPack} másodperc múlva, az első lépés hamar rád vár.`,
   };
 }
 

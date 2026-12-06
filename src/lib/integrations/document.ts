@@ -139,6 +139,12 @@ export function resolveRenderedGa(read: ReadResult, tenant: TenantDefaults): { r
   return effectiveGa(read.state === 'present' ? read.doc : null, tenant);
 }
 
+/** `analytics-lead-event` D4: on unless the content's ga4 entry says `off` (an unreadable file renders no GA anyway). */
+export function leadEventsOn(read: ReadResult): boolean {
+  if (read.state === 'unreadable') return false;
+  return read.state !== 'present' || read.doc.items.ga4?.settings.leadEvents !== 'off';
+}
+
 /** A module's state when the content has no entry: what the tenant file gives (D3; v1 knows only ga4). */
 export function tenantBaseline(moduleId: string, tenant: TenantDefaults): IntegrationEntry {
   if (moduleId === 'ga4' && tenant.gaMeasurementId !== null) return { on: true, settings: { measurementId: tenant.gaMeasurementId } };

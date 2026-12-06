@@ -20,6 +20,11 @@ const FEK = createThrottle(URLAP_FEK);
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
+/** Whether this site can mail a form, for the Studio's go-live check: a boolean, no value, no name. */
+export function GET(): Response {
+  return json(200, { mail: urlapBeallitas(process.env).ok });
+}
+
 export async function POST(request: Request): Promise<Response> {
   const szoveg = await request.text().catch(() => '');
   let torzs: unknown = null;

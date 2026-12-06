@@ -202,9 +202,27 @@ builds the site. Auto-connect also needs the Studio's public address pinned: on 
 12. **`golive`.** In the Studio: the company details (an e-mail at least), the area, the description and the
     services, the first page, then every finding the go-live check lists, the sample text of the seed pages and the
     menu included, and the go-live itself.
-    **Say plainly that Claude cannot write a page's text fields yet:** no connector tool does (checked 2026-12-03; it is
-    on the backlog), so the person types the seed pages' sample text in the Studio's page editor themselves (the seed's `/mcp` page, the connector page for AI agents, has 25 sample fields: the person rewrites it, or hides or archives it on its page in the Studio if the site needs no such page; hidden, it answers 404 and leaves the sitemap and `llms.txt`), while Claude
-    does the company details, the menu, new pages and the rest of its tools. Run the check when the person says it is live. Each finding names the page
+    **The two legal pages, right after the company details** (`legal-pages-and-registration-number`): ask for the
+    registration number too (cégjegyzékszám for a company, the 8-digit nyilvántartási szám for an egyéni vállalkozó;
+    `set_company_details` `registrationNumber`), then call `create_legal_page` with `kind: "imprint"` and again with
+    `kind: "privacy"`. Do it before the seed pages are archived: the tool takes the design's text block from an
+    explainer page (`/mcp`, `/kapcsolat`) when there is one. The imprint needs the seat and an e-mail address (Ekertv.
+    § 4); a refusal names the missing company field, so fill it and call again. Read each page to the person with its
+    `advice` points; on an own server (not Vercel) the hosting line stays to fill, and the person writes the provider's
+    name, address and e-mail in the page editor. The tool also puts a footer link to each page into the frame draft; the
+    person publishes the frame too, on a site being built before go-live (go-live does not publish it), on a live site
+    before the page, or the page's publish is refused for want of a place. The person
+    publishes both pages; the go-live check refuses without a published Impresszum (`no_imprint`) and, once a page
+    carries a form, without a published privacy notice (`no_privacy_notice`). The text is a template, not legal advice:
+    the retention period, who has access, a licence, a chamber membership or a web shop's consumer information is the
+    person's to check and add.
+    **Claude writes the seed pages' sample text** with `studio_set_page_fields`: it reads the page with
+    `get_page_layout`, and one call per page and language writes the draft. The person publishes each page in the
+    Studio, because the go-live check reads the published pages. On a core older than the release that carries the tool
+    (it is missing from the connector's tool list), the person types the sample text in the Studio's page editor. The
+    seed's `/mcp` page, the connector page for AI agents, has 25 sample fields: Claude rewrites them, or the person hides
+    or archives the page in the Studio if the site needs no such page; hidden, it answers 404 and leaves the sitemap and
+    `llms.txt`. Claude also does the company details, the menu, new pages and the rest of its tools. Run the check when the person says it is live. Each finding names the page
     and the field; say where to edit it: `seo.title` and `seo.description` are on the page's SEO tab (Pages, the page,
     SEO), the rest in the page editor, and the company fields on the Company details tab. The e-mail and phone given
     at `site` are already in the company details (the `seed` step writes them); the tax number is asked only for a
@@ -218,7 +236,9 @@ the person wants one.
 ## The contact form's mail (optional)
 
 Offer it after `golive`, and whenever the person asks or `resume` or `golive` says `setup.formMailMissing` (a page
-carries a form and Production lacks some of the three settings). It has no script step, and the person may skip it.
+carries a form and Production lacks some of the three settings). It has no script step, and the person may skip it
+while no published page carries a form. With a published form the go-live check blocks until the three settings are on
+Production and redeployed: do this section first, or the person takes the form off the page in the Studio.
 
 1. Say `setup.formMail`: it names `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT` and `STUDIO_URLAP_FELADO`. If the
    person skips it, say no more; the note comes back at the next `resume` once the site has a form. When the note
@@ -250,6 +270,28 @@ On your own server the same three go into `public.env` (`deploy/vps/README.md`).
 - **A generated secret:** `check-step.mjs rotate --secret session|oauth|webhook`. Say what it does first: `session`
   signs every editor out, `oauth` makes the Claude connector reconnect, `webhook` is changed on the site and on the
   content repository's hooks, then checked.
+
+## Moving an existing site or its domain
+
+When the new site takes the place of one that already exists (a port, a redesign, a domain that moves to it), compare
+the two **before** the domain moves, while the old site still answers. A 200, a sitemap and a working form say nothing
+about the design.
+
+1. Bring the design over as a whole: brand colours and tokens, fonts, logo, section and layout config, block renderers,
+   global styles, footer.
+2. Run the visual comparison. It screenshots every page of both sitemaps at 1440 and 390 px and writes `report.html`
+   and `summary.json`; exit 0 is a pass, 1 a difference or a partial run, 2 no comparison. It needs a Chromium for Playwright
+   (`npx playwright install chromium`, a download: ask first, rule 4).
+
+   ```bash
+   node scripts/operator/visual-diff.mjs <old-origin> <new-origin>
+   # a cookie bar, clicked on both sides:   --dismiss <selector>
+   # differences the person accepted:       --accept <file.json>
+   ```
+3. Show the person the report. Each differing page is fixed, or the person accepts it by name. Every accept entry is
+   capped, so do not type the file: run again with `--propose-accept <new file>`, keep only the rows the person accepted,
+   write their words into each row's `reason` and `ok`, and run with `--accept <file>`. Never accept a page yourself.
+4. Move the domain only after a pass.
 
 ## Taking the site down
 

@@ -75,6 +75,8 @@ const CIMKEK: ReadonlySet<string> = new Set([
   // `content-page-blocks` 1.3
   'steps',
   'columns',
+  // the block kit's card grid: how many cards the design draws side by side
+  'perRow',
   'what',
 
   // `landing-page-blocks` 1.3 — a főoldal szakaszainak mezői

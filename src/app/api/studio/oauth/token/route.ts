@@ -143,6 +143,8 @@ export async function POST(request: Request): Promise<Response> {
         (id) => editors.get(id),
         secret,
       );
+      // A code only: a renewed sign-in leaves a trace, so "did the refresh run" is one log query.
+      console.info('[studio/oauth] refresh ok');
       return tokenValasz(pair);
     } catch (err) {
       if (err instanceof OAuthError) {
@@ -169,7 +171,10 @@ export async function POST(request: Request): Promise<Response> {
       },
       secret,
     );
-    if (grant.kind === 'tokens') return tokenValasz(grant.pair);
+    if (grant.kind === 'tokens') {
+      console.info('[studio/oauth] code exchanged');
+      return tokenValasz(grant.pair);
+    }
     // `studio-auto-connect` D0/D8: a setup code yields ONLY the five-minute setup token and `ema_setup_endpoint`, never
     // an access or a refresh token; only on the pinned origin (D11) and only for Claude's client.
     const setup = setupTokenResponse(grant, {

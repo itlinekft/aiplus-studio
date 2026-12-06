@@ -106,8 +106,28 @@ test('the reader: missing → null; invalid → null with a warning naming the f
   }
 });
 
-test('ceg.json: an empty phone is the explicit „no public phone"; an empty tax number is refused', () => {
+test('ceg.json: an empty phone is „no public phone”, an empty tax number „no tax number”; a blank one is refused', () => {
   assert.deepEqual(cegHibai({ v: 1, telefon: '', email: 'iroda@pelda.hu' }), []);
-  assert.ok(cegHibai({ v: 1, adoszam: '' }).some((h) => h.mezo === 'adoszam'));
+  assert.deepEqual(cegHibai({ v: 1, adoszam: '' }), []);
+  assert.ok(cegHibai({ v: 1, adoszam: '   ' }).some((h) => h.mezo === 'adoszam'));
   assert.equal(cegKapcsolat(validateCeg({ v: 1, telefon: '', email: 'iroda@pelda.hu' }, 'test'))?.telefon, undefined);
+});
+
+// `legal-pages-and-registration-number` D1: the registration number, by its two shapes.
+test('a registration number is stored bare, and only in one of the two shapes', () => {
+  const company = cegValtozas(null, { registrationNumber: '  Cg. 01 09 000000 ' });
+  assert.equal(company.registrationNumber, '01-09-000000');
+  assert.deepEqual(cegHibai(company), []);
+  const sole = cegValtozas(null, { registrationNumber: '1234 5678' });
+  assert.equal(sole.registrationNumber, '12345678');
+  assert.deepEqual(cegHibai(sole), []);
+  for (const bad of ['21-09-000000', '1234567', 'MINTA: 01-09-000000', '']) {
+    const h = cegHibai(cegValtozas(null, { registrationNumber: bad }));
+    assert.deepEqual(h.map((x) => x.mezo), ['registrationNumber'], bad);
+    assert.ok(!h[0].uzenet.includes(bad) || bad === '', 'the fault never echoes the value');
+  }
+  // a hand-edited file with the dashes missing is refused: the file holds the stored form only
+  assert.deepEqual(cegHibai({ v: 1, registrationNumber: '0109000000' }).map((x) => x.mezo), ['registrationNumber']);
+  assert.equal('registrationNumber' in cegValtozas({ v: 1, registrationNumber: '12345678' }, { registrationNumber: null }), false);
+  assert.match(cegJson({ v: 1, registrationNumber: '01-09-000000' }), /"registrationNumber": "01-09-000000"/);
 });

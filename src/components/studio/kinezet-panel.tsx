@@ -20,6 +20,7 @@ import { useState, useTransition } from 'react';
 import { kinezetElesitesAction, kinezetElvetesAction, kinezetElvetesTervAction, kinezetTervAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ALLAPOT_SZOVEG, MUNKA_HIBAK, type DesignMunka } from '@/lib/design-munka/munka';
 import type { ElesitesTerv, ElvetesTerv } from '@/lib/design-munka/tar';
+import type { JobFindings } from '@/lib/design-munka/findings';
 
 const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
 const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
@@ -64,11 +65,14 @@ function Atvetel({ m }: { m: DesignMunka }) {
 export default function KinezetPanel({
   munka,
   designForras = null,
+  findings = null,
   publikalhat,
 }: {
   munka: DesignMunka | null;
   /** `design-utod` D7: what the job's design version came as (Project archive or artifact), named on the server. */
   designForras?: string | null;
+  /** What the gates found, for a job that ended red on them (`findings.ts`); `null` for any other job. */
+  findings?: JobFindings | null;
   publikalhat: boolean;
 }) {
   const t = useTranslations();
@@ -164,6 +168,22 @@ export default function KinezetPanel({
         <p className="mt-2 text-xs text-amber-200" data-kinezet-hiba={m.hiba.kod}>
           {MUNKA_HIBAK[m.hiba.kod].message} {MUNKA_HIBAK[m.hiba.kod].nextStep}
         </p>
+      ) : null}
+      {m.hiba?.kod === 'kapu_piros' && findings && findings.findings.length > 0 ? (
+        <div className="mt-2 text-xs" data-kinezet-leletek>
+          <p className="text-amber-200">{t('studio.appearance.findingsTitle')}</p>
+          <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 text-amber-100">
+            {findings.findings.map((f, i) => (
+              <li key={`${f.gate}-${i}`}>
+                <span className="font-mono text-[11px] text-neutral-400">{f.gate}</span> {f.message}
+              </li>
+            ))}
+          </ul>
+          {findings.total > findings.findings.length ? (
+            <p className="mt-1 text-neutral-400">{t('studio.appearance.findingsMore', { count: findings.total - findings.findings.length })}</p>
+          ) : null}
+          <p className="mt-1 text-neutral-300">{t('studio.appearance.findingsHint')}</p>
+        </div>
       ) : null}
       {m.allapot === 'elesitve' ? (
         <p className="mt-2 text-xs text-neutral-200">

@@ -33,7 +33,15 @@ import {
   createPageValasz,
 } from '@/lib/studio/lap-mcp';
 import { berloGuidelineResz, berloOlvasoGuideline, valtozatMertLapjai } from '@/lib/studio/lap-iranymutatas';
-import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, type McpToolServer } from '@/lib/studio/mcp-register/shared';
+import { createLegalPage } from '@/lib/legal-pages/create';
+import { legalContext } from '@/lib/legal-pages/context';
+import { LEGAL_PAGE_PATH } from '@/lib/legal-pages/paths';
+import { setPageFields } from '@/lib/studio/page-fields';
+import { SetPageFieldsSchema, setPageFieldsAnswer } from '@/lib/studio/page-fields-mcp';
+import { auditNotes } from '@/lib/studio/audit';
+import { pageViewUrl } from '@/lib/studio/studio-url';
+import { sajatHostok } from '@/lib/link-audit/sajat-hostok';
+import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
 export function registerPagesTools(server: McpToolServer): void {
   // ── `site-structure-and-menu` 3.1 — a referencia-Studio tooljai, ugyanazzal a névvel ─────────────
@@ -151,6 +159,50 @@ export function registerPagesTools(server: McpToolServer): void {
         const e = await generaljSablont({ ...f, lang: resultLang(AI_NYELV) }, createPageTemplateKeres(bemenet));
         const keret = e.ok ? await berloGuidelineResz(f.store, e.nyelvek.map((l) => [e.ut, l] as const), { figyelmeztet: true }) : {};
         return iroValasz({ lap: { ...createPageTemplateValasz(e), ...keret } });
+      }),
+  );
+
+  // ── `page-text-fields-tool` — an existing page's text fields into its DRAFT, one language per call. ──
+  server.registerTool(
+    'studio_set_page_fields',
+    {
+      title: cim('studio_set_page_fields'),
+      description: leirat('studio_set_page_fields').description,
+      inputSchema: z.object(SetPageFieldsSchema),
+      annotations: leirat('studio_set_page_fields').annotations,
+    },
+    async ({ path, fields, locale }, extra) => {
+      // D7: the text gate's codes reach this call's audit row, never a value.
+      const notes = auditNotes();
+      return toolFutas('studio_set_page_fields', kontextus().subject, { resource: path, notes }, kontextus().audit, async () => {
+        // D5: the site's own hosts, so the save's own-domain link warning fires (as `studio_set_form_fields` passes them).
+        const f = { ...cikkFuggosegek(), lang: resultLang(AI_NYELV), notes, sajatHostok: sajatHostok() };
+        const e = await setPageFields(f, { path, fields, ...(locale ? { locale } : {}) });
+        // D8: the guideline of exactly the written fields, measured on the saved draft.
+        const written = new Set(e.ok ? e.written : []);
+        const keret =
+          e.ok && e.written.length > 0
+            ? await berloGuidelineResz(f.store, [[e.path, e.locale]], { figyelmeztet: true, szukites: (field) => written.has(field) })
+            : {};
+        // The person's one-click preview of the page in the Studio (the page-links rule).
+        return iroValasz({ lap: { ...setPageFieldsAnswer(e), ...keret, ...(e.ok ? { studioUrl: pageViewUrl(studioEredet(extra), e.path) } : {}) } });
+      });
+    },
+  );
+
+  // ── `legal-pages-and-registration-number` D4 — the Impresszum or the privacy notice, hidden, from the company details. ──
+  server.registerTool(
+    'create_legal_page',
+    {
+      title: cim('create_legal_page'),
+      description: leirat('create_legal_page').description,
+      inputSchema: z.object({ kind: z.enum(['imprint', 'privacy']).describe(mcpParam('create_legal_page', 'kind', AI_NYELV)) }),
+      annotations: leirat('create_legal_page').annotations,
+    },
+    async ({ kind }) =>
+      toolFutas('create_legal_page', kontextus().subject, { resource: LEGAL_PAGE_PATH[kind] }, kontextus().audit, async () => {
+        const e = await createLegalPage({ ...cikkFuggosegek(), lang: resultLang(AI_NYELV) }, kind, await legalContext());
+        return iroValasz({ lap: { ...e, nextStep: e.ok ? mcpNext('legalPage.created') : mcpNext('legalPage.refused') } });
       }),
   );
 

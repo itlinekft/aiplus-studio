@@ -153,13 +153,18 @@ export async function designElemez(
   const forma = manifest === null ? 'archivum' : manifestForma(manifest);
   const posztok = Array.isArray(j.posztKepek) ? j.posztKepek.length : 0;
   const placeholders = await designPlaceholders(store, version);
-  console.info(`${CIMKE} analyze_design v${version}: itelet=${String(j.itelet)}, forma=${forma}, posztKepek=${posztok}`);
+  // `design-analysis-keeps-tenant-blocks`: sections that keep the site's own block types go to the design job, never to
+  // developer work; the box's report lists them in `kept`.
+  const kept = Array.isArray(j.kept) ? j.kept.length : 0;
+  console.info(`${CIMKE} analyze_design v${version}: itelet=${String(j.itelet)}, forma=${forma}, posztKepek=${posztok}, kept=${kept}`);
   return {
     ...j,
     forma,
     placeholders,
     nextStep:
       mcpNext(j.itelet === 'kritikus' ? 'designAnalysis.critical' : 'designAnalysis.ready') +
+      (kept > 0 && j.itelet !== 'kritikus' ? ` ${mcpNext('designAnalysis.kept', { count: kept })}` : '') +
+      ((j.tenantTypes as { status?: unknown } | undefined)?.status === 'unavailable' ? ` ${mcpNext('designAnalysis.tenantTypesUnavailable')}` : '') +
       (posztok > 0 ? ` ${mcpNext('designAnalysis.socialImages', { count: posztok })}` : '') +
       (placeholders.length > 0
         ? ` ${mcpNext('designAnalysis.placeholders', { count: placeholders.reduce((n, h) => n + h.texts.length, 0) })}`

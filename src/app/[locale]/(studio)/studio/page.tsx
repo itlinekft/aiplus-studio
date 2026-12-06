@@ -67,6 +67,7 @@ import { ContentTokenRejectedError } from '@/lib/content-store/token-state';
 import IndulasPanel from '@/components/studio/indulas-panel';
 import KinezetPanel from '@/components/studio/kinezet-panel';
 import { designMunkak } from '@/lib/design-munka/tar';
+import { jobFindings } from '@/lib/design-munka/findings-answer';
 import MarkaPanel from '@/components/studio/marka-panel';
 import MeresPanel from '@/components/studio/meres-panel';
 import EditorsPanel from '@/components/studio/editors-panel';
@@ -282,7 +283,7 @@ export default async function StudioHome({
 
   const fejlec = (
     <div className="mb-6">
-      <h1 className="text-2xl font-semibold">Studio</h1>
+      <h1 className="text-2xl font-semibold text-neutral-100">Studio</h1>
 
       {/* ⚠ A szerkesztő LÁTJA, kiként dolgozik — a spec kimondott követelménye. */}
       <p className="mt-4 text-sm text-neutral-400">
@@ -505,7 +506,9 @@ export default async function StudioHome({
     };
     const kinezetMunka = (await designMunkak(store))[0]?.munka ?? null;
     const kinezetForras = kinezetMunka === null ? null : await designForrasNev(store, kinezetMunka.verzio);
-    return { oldal, indulas, kinezetMunka, kinezetForras };
+    // a job that ended red on the gates shows what the gates found (the same list `get_design_job` returns)
+    const kinezetLeletek = kinezetMunka === null ? null : await jobFindings(store, kinezetMunka);
+    return { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek };
   }
 
   // `agent-view-person-steps`: in the agent view a person-step tab (menu, social, company) renders its panel; the full
@@ -552,14 +555,14 @@ export default async function StudioHome({
                 </section>
               );
             }
-            const { indulas, kinezetMunka, kinezetForras } = adat;
+            const { indulas, kinezetMunka, kinezetForras, kinezetLeletek } = adat;
             return (
               <div data-studio-attekintes="1">
                 {/* The person-step panels are reachable from here, not only through Claude's links */}
                 {/* `studio-agent-view-light` D4: the site card first, then each section as a card */}
                 <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} belepok={agentBelepok(elotagUrl).map((b) => ({ ...b, cimke: resolveCopy(b.cimkeKod, {}, uiLang) }))} />
                 <div className="studio-kartya mt-3"><IndulasPanel adat={indulas} /></div>
-                <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} publikalhat={indulas.publikalhat} /></div>
+                <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} /></div>
                 <div className="studio-kartya"><MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} /></div>
                 {/* `kereso-konzol` D8: the Search Console state is the person's to read and act on, so the
                     pane's overview has it too; streamed, it waits on the central reader */}
@@ -685,7 +688,7 @@ export default async function StudioHome({
   const cegMost = await readCeg(store);
   const cegJavaslat = cegJavaslatNezet(await readCegJavaslat(store), cegMost);
 
-  const { oldal, indulas, kinezetMunka, kinezetForras } = await indulasAdat();
+  const { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek } = await indulasAdat();
 
   // `publish-menu-placement` D5: az Élesítés `menu_hely_kell` válasza ide visz, a lapra célozva.
   const elhelyezParam = egyErtek(ELHELYEZ_KULCS);
@@ -698,7 +701,7 @@ export default async function StudioHome({
                   <>
                     <IndulasPanel adat={indulas} />
                     {/* `design-onallo` D9: the newest design job — its state, preview, carry-over and the person's go-live */}
-                    <KinezetPanel munka={kinezetMunka} designForras={kinezetForras} publikalhat={indulas.publikalhat} />
+                    <KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} />
                     {/* `marka-keszlet` D8: the brand kit — logo, colours, fonts, voice, draft vs live, and the person's go-live */}
                     <MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} />
                     {/* `kereshetoseg-mag` D6: the AI-readiness score, streamed so the full store read holds nothing up */}

@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { ContentStoreConflictError, type ContentStore, type ContentWrite } from '../content-store/contract.ts';
 import { createMemoryAuditBackend } from '../studio/audit/index.ts';
 import type { EditorRole, Subject } from '../studio/types.ts';
-import { munkaValaszKi } from './mcp.ts';
-import { atmenet, munkaJson, munkaKulcs, ujMunka, type DesignMunka } from './munka.ts';
-import { BATCH_CHARS, FILE_MAX, PART_CHARS, SUBMIT_FILES_MAX, answerKey, designPackGet, designPackSubmit, inputBatches, packKey, packWaiting, readPack } from './pack.ts';
+import { inditasValaszKi, munkaValaszKi, pollAfterSeconds } from './mcp.ts';
+import { POLL_AFTER_SECONDS, atmenet, munkaJson, munkaKulcs, ujMunka, type DesignMunka } from './munka.ts';
+import { BATCH_CHARS, FILE_MAX, PART_CHARS, SUBMIT_FILES_MAX, answerKey, designPackGet, designPackSubmit, inputBatches, packFlow, packKey, packWaiting, readPack } from './pack.ts';
 
 // SELFTEST: the design job's model step answered by the client's own Claude. The pack is read in parts, the
 // answer is taken file by file, only the pack's output paths, size-capped, and a finished answer is not reopened.
@@ -148,6 +148,8 @@ test('DP-05 (batches): the overview carries the input files in batches; `batch` 
     ],
   );
   assert.match(String(o.nextStep), /egyetlen submit_design_pack/);
+  assert.doesNotMatch(String(o.nextStep), /azt hagyd ki/, 'no blanket permission to leave files out: the instruction decides which may go');
+  assert.match(String(o.nextStep), /kihagyni csak azt szabad, amit az `instruction` megenged/);
 
   const big = { a: 'x'.repeat(BATCH_CHARS - 5), b: 'y'.repeat(10), c: 'z'.repeat(BATCH_CHARS + 1) };
   const batches = inputBatches(big);
@@ -175,4 +177,83 @@ test('DP-06 (batches): every output file and the close in one call; a bad file i
   assert.deepEqual([r.received, r.missing, r.done], [['tema.css', 'Header.tsx'], [], true]);
   assert.deepEqual(s.json(answerKey(ID)).files, { 'tema.css': ':root{}', 'Header.tsx': 'export {}' });
   assert.equal(await packWaiting(s.store, m), null, 'one call answered and closed the step');
+});
+
+test('DP-07 pollAfterSeconds: a waiting pack is taken at once, a fresh answer brings a short wait, the theme run a long one', async () => {
+  const { s, m } = running();
+  // a pack waits: 0, and get_design_job says so
+  const flow = await packFlow(s.store, m);
+  assert.deepEqual(flow, { waiting: { pack: 'skin', outputs: 2, received: 0 }, answeredAt: null });
+  assert.equal(munkaValaszKi(m, 'https://x.pelda.hu', NOW, flow.waiting, flow.answeredAt).pollAfterSeconds, POLL_AFTER_SECONDS.packWaiting);
+
+  // the answer is closed in one call: submit suggests the short wait before the next get_design_job
+  const done = (await designPackSubmit(deps(s.store), { pack: 'skin', files: [{ file: 'tema.css', content: ':root{}' }], done: true })) as Record<string, unknown>;
+  assert.equal(done.ok, true);
+  assert.equal(done.pollAfterSeconds, POLL_AFTER_SECONDS.afterAnswer);
+  assert.match(String(done.nextStep), new RegExp(`${POLL_AFTER_SECONDS.afterAnswer} másodperc`));
+
+  // right after the answer the next pack is close: the short round
+  const after = await packFlow(s.store, m);
+  assert.equal(after.waiting, null);
+  assert.equal(after.answeredAt, NOW.toISOString());
+  const soon = munkaValaszKi(m, 'https://x.pelda.hu', new Date(NOW.getTime() + 15_000), after.waiting, after.answeredAt);
+  assert.equal(soon.pollAfterSeconds, POLL_AFTER_SECONDS.packFlow);
+  assert.match(String(soon.nextStep), new RegExp(`${POLL_AFTER_SECONDS.packFlow} másodperc`));
+
+  // no pack for longer than the window: the worker runs the theme or the gates, the long round
+  const late = munkaValaszKi(m, 'https://x.pelda.hu', new Date(NOW.getTime() + POLL_AFTER_SECONDS.packFlowWindow * 1000), after.waiting, after.answeredAt);
+  assert.equal(late.pollAfterSeconds, POLL_AFTER_SECONDS.working);
+  assert.match(String(late.nextStep), /3 perc múlva/);
+  // a caller that passes no flow still gets a wait (the field is additive, never missing on a running job)
+  assert.equal(munkaValaszKi(m, 'https://x.pelda.hu', new Date(NOW.getTime() + POLL_AFTER_SECONDS.firstPackWindow * 1000)).pollAfterSeconds, POLL_AFTER_SECONDS.working);
+});
+
+test('DP-08 pollAfterSeconds per state: the queue and a requested go-live wait long, a finished or failed job is not polled', () => {
+  const q = ujMunka({ id: ID, verzio: 1, kerte: 'e1', most: NOW });
+  const LATER = new Date(NOW.getTime() + POLL_AFTER_SECONDS.firstPackWindow * 1000);
+  assert.equal(pollAfterSeconds(q, LATER, null), POLL_AFTER_SECONDS.queued);
+  const f = atmenet(q, 'fut', NOW);
+  assert.equal(pollAfterSeconds(f, NOW, null, 'not a date'), POLL_AFTER_SECONDS.working, 'an unreadable answer time is no flow');
+  assert.equal(pollAfterSeconds(f, NOW, null, new Date(NOW.getTime() + 60_000).toISOString()), POLL_AFTER_SECONDS.working, 'an answer time in the future is no flow');
+  const h = atmenet(f, 'hiba', NOW, { hiba: { kod: 'kapu_piros', leletek: 1 } });
+  assert.equal(pollAfterSeconds(h, NOW, null), null);
+  assert.equal(munkaValaszKi(h, 'https://x.pelda.hu', NOW).pollAfterSeconds, null);
+});
+
+test('DP-09 a submit that does not close the answer suggests no get_design_job wait', async () => {
+  const { s } = running();
+  const part = (await designPackSubmit(deps(s.store), { pack: 'skin', file: 'tema.css', content: ':root{}' })) as Record<string, unknown>;
+  assert.equal(part.ok, true);
+  assert.equal(part.done, false);
+  assert.equal('pollAfterSeconds' in part, false);
+});
+
+test('DP-10 the first pack is due: the start answer and a young job ask for a short wait, an older one for the long round', () => {
+  const q = ujMunka({ id: ID, verzio: 1, kerte: 'e1', most: NOW });
+  const at = (s: number) => new Date(NOW.getTime() + s * 1000);
+  // start_design_job: the field is there, and the sentence names the same number
+  const started = inditasValaszKi(q, 'https://x.pelda.hu');
+  assert.equal(started.pollAfterSeconds, POLL_AFTER_SECONDS.firstPack);
+  assert.match(String(started.nextStep), new RegExp(`${POLL_AFTER_SECONDS.firstPack} másodperc múlva`));
+  // just queued: short; the sentence and the number agree
+  const young = munkaValaszKi(q, 'https://x.pelda.hu', at(30));
+  assert.equal(young.pollAfterSeconds, POLL_AFTER_SECONDS.firstPack);
+  assert.match(String(young.nextStep), new RegExp(`${POLL_AFTER_SECONDS.firstPack} másodperc múlva`));
+  // still queued after the window: the worker is not taking jobs, the long round and its sentence
+  const old = munkaValaszKi(q, 'https://x.pelda.hu', at(POLL_AFTER_SECONDS.firstPackWindow));
+  assert.equal(old.pollAfterSeconds, POLL_AFTER_SECONDS.queued);
+  assert.match(String(old.nextStep), /5 perc múlva/);
+  // claimed, no pack answered yet: short from the claim, long after the window
+  const f = atmenet(q, 'fut', at(120));
+  const claimed = munkaValaszKi(f, 'https://x.pelda.hu', at(150));
+  assert.equal(claimed.pollAfterSeconds, POLL_AFTER_SECONDS.firstPack);
+  assert.match(String(claimed.nextStep), /az első lépés hamarosan rád vár/);
+  assert.equal(pollAfterSeconds(f, at(120 + POLL_AFTER_SECONDS.firstPackWindow), null), POLL_AFTER_SECONDS.working);
+  // once a pack was answered the first-pack window is over: the pack flow decides
+  assert.equal(pollAfterSeconds(f, at(150), null, at(140).toISOString()), POLL_AFTER_SECONDS.packFlow);
+  assert.equal(pollAfterSeconds(f, at(150 + POLL_AFTER_SECONDS.packFlowWindow), null, at(140).toISOString()), POLL_AFTER_SECONDS.working);
+  // a waiting pack still wins, a clock that runs behind gives the long round, a go-live request is never the first pack
+  assert.equal(pollAfterSeconds(f, at(150), { pack: 'skin', outputs: 1, received: 0 }), POLL_AFTER_SECONDS.packWaiting);
+  assert.equal(pollAfterSeconds(q, at(-60), null), POLL_AFTER_SECONDS.queued);
+  assert.equal(pollAfterSeconds({ ...q, allapot: 'elesites-kerve' }, at(10), null), POLL_AFTER_SECONDS.queued);
 });

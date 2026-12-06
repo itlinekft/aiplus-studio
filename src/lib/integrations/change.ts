@@ -130,26 +130,41 @@ export function mergeEntry(current: IntegrationEntry, on: unknown, settings: unk
   return { on: typeof on === 'boolean' ? on : current.on, settings: next };
 }
 
+/**
+ * A value equal to its field's default is not stored (`analytics-lead-event` D4): a reader that does not know the field
+ * reads the entry as invalid, which switches the module off, so only a real choice may appear in the document.
+ */
+function dropDefaults(m: IntegrationModule, entry: IntegrationEntry): void {
+  const settings = entry.settings as Record<string, string>;
+  for (const f of m.fields) if (f.default !== undefined && settings[f.key] === f.default) delete settings[f.key];
+}
+
 export function fieldChanges(m: IntegrationModule, before: IntegrationEntry, after: IntegrationEntry): FieldChange[] {
   const out: FieldChange[] = [];
   if (before.on !== after.on) out.push({ module: m.id, field: 'on', from: String(before.on), to: String(after.on) });
   for (const f of m.fields) {
-    const a = Object.hasOwn(before.settings, f.key) ? before.settings[f.key]! : null;
-    const b = Object.hasOwn(after.settings, f.key) ? after.settings[f.key]! : null;
+    const a = Object.hasOwn(before.settings, f.key) ? before.settings[f.key]! : (f.default ?? null);
+    const b = Object.hasOwn(after.settings, f.key) ? after.settings[f.key]! : (f.default ?? null);
     if (a !== b) out.push({ module: m.id, field: f.key, from: a, to: b });
   }
   return out;
 }
 
 /** The yes-question the agent asks, naming the module and the new id (security review: the person sees the value). */
-function question(m: IntegrationModule, next: IntegrationEntry): string {
+function question(m: IntegrationModule, next: IntegrationEntry, changes: readonly FieldChange[]): string {
   if (m.kind === 'server') {
     const listId = Object.hasOwn(next.settings, 'listId') ? next.settings.listId! : '–';
     return next.on ? resolveCopy('studio.integrations.newsletter.questionOn', { listId }) : resolveCopy('studio.integrations.newsletter.questionOff');
   }
   const id = Object.hasOwn(next.settings, 'measurementId') ? next.settings.measurementId : null;
+  const noEvents = next.settings.leadEvents === 'off';
+  // `analytics-lead-event`: a change of the events alone is not asked as switching the measurement, and a mix names it
+  const eventsChanged = changes.some((c) => c.field === 'leadEvents');
+  if (eventsChanged && changes.length === 1) {
+    return `„${noEvents ? 'Kikapcsoljam' : 'Bekapcsoljam'} az űrlap- és feliratkozás-eseményt a(z) ${m.label} mérésben? Írd: igen”`;
+  }
   return next.on
-    ? `„Bekapcsoljam a(z) ${m.label} mérést${id ? ` a ${id} azonosítóval` : ''}? Írd: igen”`
+    ? `„Bekapcsoljam a(z) ${m.label} mérést${id ? ` a ${id} azonosítóval` : ''}${noEvents ? ', űrlap- és feliratkozás-esemény nélkül' : eventsChanged ? ', űrlap- és feliratkozás-eseménnyel' : ''}? Írd: igen”`
     : `„Kikapcsoljam a(z) ${m.label} mérést? Írd: igen”`;
 }
 
@@ -182,6 +197,7 @@ export async function integrationChange(d: IntegrationChangeDeps, req: Integrati
   if (next === null) return refuse('rossz_argumentum', faultSentence(m, [{ kind: 'bad_shape' }]));
   const faults = validateEntry(m, next);
   if (faults.length > 0) return refuse('rossz_argumentum', faultSentence(m, faults));
+  dropDefaults(m, next);
 
   const changes = fieldChanges(m, current, next);
   const turnsOn = next.on && !current.on;
@@ -235,7 +251,7 @@ export async function integrationChange(d: IntegrationChangeDeps, req: Integrati
       tervAzonosito: r.terv.id,
       changes,
       reminder: reminderFor(m, next, d.env) + unreadableNote,
-      kovetkezoLepes: `Mutasd meg a változást és a reminder mondatot a szerkesztőnek változatlanul, és kérdezd meg: ${question(m, next)}. Csak kifejezett igen után hívd újra ugyanígy, tervAzonosito="${r.terv.id}" mezővel.`,
+      kovetkezoLepes: `Mutasd meg a változást és a reminder mondatot a szerkesztőnek változatlanul, és kérdezd meg: ${question(m, next, changes)}. Csak kifejezett igen után hívd újra ugyanígy, tervAzonosito="${r.terv.id}" mezővel.`,
     };
   }
   if (r.fazis === 'elavult') {

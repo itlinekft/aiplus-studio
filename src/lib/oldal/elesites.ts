@@ -12,6 +12,7 @@ import { FILL_IN_RE } from '../studio/placeholder-gate.ts';
 import { contactEntriesOnTop, type ContactCheckEntry } from './kapcsolat-cel.ts';
 
 import type { RenderedFrameValue } from './article-frame-values.ts';
+import { LEGAL_PAGE_PATHS } from '../legal-pages/paths.ts';
 
 /**
  * A finding as the check returns it: a code and its variables, no sentence (`studio-i18n-en` D3). The edge resolves
@@ -54,6 +55,16 @@ export type ElesitesBemenet = {
   readonly renderedFrame: readonly RenderedFrameValue[];
   /** The own line (`sajatVonalon()`): decides the frame finding's way out, the file or the operator. */
   readonly ownLine: boolean;
+  /**
+   * The published pages that carry a contact form, and whether the PUBLIC site can mail it (`null`: it did not say).
+   * Absent: no published form, or not collected (the operator script, older callers' tests).
+   */
+  readonly forms?: { readonly pages: readonly string[]; readonly mail: boolean | null };
+  /**
+   * The internal paths the PUBLISHED frame's footer links in the default locale (`/impresszum`), the anchor dropped.
+   * Absent: not collected (the operator script, older callers' tests).
+   */
+  readonly publishedFooterLinks?: readonly string[];
 };
 
 export type ElesitesKodok = {
@@ -144,6 +155,22 @@ export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
   if (!b.ceg?.telefon && !b.ceg?.email) {
     blokkolo.push({ kod: 'nincs_elerhetoseg' });
   }
+  // `legal-pages-and-registration-number` D5: the Impresszum (Ekertv. § 4) published in the default locale, and the
+  // privacy notice when a published page carries a form (its text describes the form). `jogi` is the older combined
+  // legal page and counts for both; a hidden page is missing.
+  const publishedHere = (paths: readonly string[]) => b.lapok.some((l) => paths.includes(l.path) && l.locale === b.alapNyelv && l.publikalt !== null);
+  if (!publishedHere(LEGAL_PAGE_PATHS.imprint)) blokkolo.push({ kod: 'no_imprint' });
+  const hasForm = b.lapok.some((l) => l.publikalt !== null && /"urlap"\s*:/.test(l.publikalt));
+  if (hasForm && !publishedHere(LEGAL_PAGE_PATHS.privacy)) blokkolo.push({ kod: 'no_privacy_notice' });
+  // a published legal page the visitor cannot reach from every page: the footer link may still sit in the frame DRAFT
+  // (`create_legal_page` writes it there), which go-live does not publish. Advice, since a site's own footer code may link it.
+  if (b.publishedFooterLinks) {
+    const menuText = b.menu.filter((m) => m.locale === b.alapNyelv).map((m) => m.szoveg).join('\n');
+    const unlinked = [...LEGAL_PAGE_PATHS.imprint, ...LEGAL_PAGE_PATHS.privacy]
+      .filter((p, i, all) => all.indexOf(p) === i && publishedHere([p]))
+      .filter((p) => !b.publishedFooterLinks!.includes(`/${p}`) && !menuText.includes(`"/${p}"`));
+    if (unlinked.length) tanacs.push({ kod: 'legal_page_not_in_footer', hol: unlinked.map((p) => `/${p}`) });
+  }
   const mintasCeg = [...new Set(b.renderelt.filter((r) => MINTA_RE.test(r.ertek)).map((r) => r.hol))];
   if (mintasCeg.length) {
     blokkolo.push({
@@ -158,6 +185,11 @@ export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
     // (`src/tenant/cikk-keret.ts`) or Claude, on the hosted line the operator. The sentence is the catalogue's.
     blokkolo.push({ kod: 'minta_cikk_keretben', vars: { line: b.ownLine ? 'own' : 'hosted' }, hol: mintasKeret });
   }
+
+  // A published form the public site cannot mail answers every visitor „not sent”. The person clears it:
+  // the three mail settings, or the form comes off the page. Unknown is advice: it must not hold a site back.
+  if (b.forms?.mail === false) blokkolo.push({ kod: 'form_without_mail', vars: { line: b.ownLine ? 'own' : 'hosted' }, hol: b.forms.pages });
+  if (b.forms?.mail === null) tanacs.push({ kod: 'form_mail_unknown', hol: b.forms.pages });
 
   const csakPiszkozat = b.lapok.filter((l) => l.piszkozat && l.publikalt === null).map(hely);
   if (csakPiszkozat.length) tanacs.push({ kod: 'csak_piszkozat', hol: csakPiszkozat });

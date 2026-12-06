@@ -19,6 +19,7 @@
  * ⚠ Relatív érték-importok (`./x.ts`): a node-tesztek így töltik be (memória: node-24-for-tests).
  */
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { REFRESH_TOKEN_TTL_SECONDS } from './oauth.ts';
 import type { OAuthClient } from './oauth-clients.ts';
 
 export type AuthorizeParams = {
@@ -116,7 +117,9 @@ export function hozzajarulasLap(
   const title = sentence(setup === undefined ? 'title' : 'setupTitle', lang);
   const body =
     setup === undefined
-      ? `<p>${sentence('asks', lang, { client: `<code>${esc(client.displayName ?? client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>` })}</p>`
+      ? // The page states how long the grant really lasts: the idle window comes from the refresh token's lifetime, so
+        // the sentence cannot drift from what the token endpoint issues.
+        `<p>${sentence('asks', lang, { client: `<code>${esc(client.displayName ?? client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>`, days: String(Math.floor(REFRESH_TOKEN_TTL_SECONDS / 86400)) })}</p>`
       : `<p>${sentence('setupAsks', lang, { client: `<code>${esc(client.displayName ?? client.clientId)}</code>`, editor: `<strong>${esc(szerkeszto)}</strong>`, site: `<code>${esc(setup.site)}</code>` })}</p>` +
         `<p id="studio-oauth-setup-replaces">${sentence('setupReplaces', lang)}</p>` +
         `<p id="studio-oauth-setup-warn"><strong>${sentence('setupWarn', lang)}</strong></p>`;

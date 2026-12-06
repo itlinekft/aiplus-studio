@@ -26,11 +26,11 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
 - **Ami hibának látszik**: B-1, B-2, B-3, B-4
 - **A Studio szerkesztő-ajtaja (hibakódok)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40
+- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
 - **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **A mag frissítése és a v0.14-es átnevezés**: F-1, F-2
-- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11
+- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16
 
 ## A parancs és a válaszok (exit 2)
 
@@ -1060,7 +1060,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** A `connect` lépés ellenőrzése.
 - **Ok.** A Studio az első MCP-kapcsolatkor jegyzi fel, hogy a Claude csatlakozott. Ez még nem történt meg: a connector nincs felvéve, vagy még nem használták.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Claude-ban a Customize › Connectors listában ott van a Studio connectora, a Studio címével és `/api/studio/mcp/` végződéssel.
-- **Javítás.** Vedd fel a connectort (Customize › Connectors › Add custom connector, „Your own OAuth client”, client id `aiplus-studio-claude`), jelentkezz be a claude.ai-ra, aztán a Studióba, használd egyszer, és futtasd újra a `connect` lépést. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel (Organization settings › Connectors, a menük nevét 2026-11-30-án néztük meg), te pedig a saját Connectors oldaladon csatlakozol. Ha a connector fel van véve, de a kapcsolata hibát ad, lásd az M-1 bejegyzést.
+- **Javítás.** Vedd fel a connectort a telepítési útmutató szerint: Add › Add custom connector, a Server URL a Studio címe `/api/studio/mcp/` végződéssel. A Sign-in method OAuth, az OAuth client pedig magától „Claude's OAuth client (CIMD)”: ezen ne változtass, Client ID-t nem kell megadni. Utána Connect, lépj be a Studio belépő lapján, a végén nyomd meg a „Connect and open desktop app” gombot, használd egyszer a connectort, és futtasd újra a `connect` lépést. Team- vagy Enterprise-csomagon, ha nem tudsz egyéni connectort felvenni, a szervezet tulajdonosa veszi fel (Organization settings › Connectors, a menük nevét 2026-11-30-án néztük meg), te pedig a saját Connectors oldaladon csatlakozol. Ha a connector fel van véve, de a kapcsolata hibát ad, lásd az M-1 bejegyzést.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -1076,7 +1076,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Hol.** A `golive` lépés ellenőrzése.
 - **Ok.** Az oldal akkor élő, ha a Studióban élesítették (L-csoport: az élesítés minden hibát megnevez), és a nyilvános címe 200-zal, az oldal nevét viselő címmel válaszol. Az élesítés még nem történt meg, vagy a nyilvános cím más tartalmat mutat (a kód az üzenetben van).
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje (mit jelez még), és a nyilvános cím a böngészőben.
-- **Javítás.** A Studióban töltsd ki a cégadatokat, készítsd el az első lapot, javítsd a jelzett hibákat (L-1–L-10), és élesítsd. Ha élesítés után a cím nem az oldalt mutatja, várj egy percet, és futtasd újra.
+- **Javítás.** A Studióban töltsd ki a cégadatokat, készítsd el az első lapot, javítsd a jelzett hibákat (L-1–L-16), és élesítsd. Ha élesítés után a cím nem az oldalt mutatja, várj egy percet, és futtasd újra.
 - **Ki.** a gépnél ülő személy, Claude segítségével
 - **Mióta / javítva.** v0.11.0 (a saját telepítés első kiadása)
 
@@ -2385,6 +2385,20 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a hírlevél óta
 
+### M-41 · Nincs hibaüzenet · egy jogi lap nem készül el
+
+- **Tünet.**
+
+  Claude azt válaszolja, hogy az Impresszumot vagy az adatkezelési tájékoztatót nem tudja elkészíteni, és megnevezi az okát.
+
+- **Hibakód.** `legal_page_exists`, `company_details_missing`, `no_explainer_page`, `legal_page_too_long`, `page_set_refused`
+- **Hol.** Claude jogi lap eszköze (`create_legal_page`).
+- **Ok.** `legal_page_exists`: a lap már megvan az oldalon (`impresszum`, `adatkezeles`, vagy a régebbi, közös `jogi` lap). `company_details_missing`: a cégadatokból hiányzik a székhely vagy az e-mail cím. `no_explainer_page`: az oldalon még egyetlen lap sincs, amelyre a jogi lap épülhetne. `legal_page_too_long`: a szöveg egyik mondata nem fér el a dizájn mezőkeretében. `page_set_refused`: a tartalom-tár nem fogadta el az új lapot. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz megnevezi az okot. A cégadatokat a get_company_details mutatja, a lapokat a get_site_structure.
+- **Javítás.** Meglévő lapnál nézd át azt a lapot a Studióban. Hiányzó cégadatnál add meg a székhelyet és egy e-mail címet (set_company_details), és kérd újra. Lap nélkül előbb hozd létre az oldal első lapját a Studióban, és kérd újra. Túl hosszú szövegnél vagy a tár elutasításánál szólj a Studio csapatának.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a jogi lapok óta
+
 ## A Studio paneljének műveletei (hibakódok)
 
 ### U-1 · Nincs hibaüzenet · az élesítést egy ellenőrzés blokkolja
@@ -2578,7 +2592,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A megadott adatokkal nem tudunk beléptetni.
+  > A megadott adatokkal nem tudunk beléptetni. Nézd meg a címet és a jelszót, vagy kérj lent belépési linket.
 
 - **Üzenetkulcs.** `studio.signIn.error.nincs-belepes`
 - **Hibakód.** `nincs-belepes`
@@ -2805,13 +2819,13 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Tünet.**
 
-  > A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószámot csak cég vagy vállalkozás esetén kell megadni; magánszemélynek vagy adószám nélküli oldalnak nem.
+  > A cégadatok között még mintaszöveg van. Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs nyilvános telefonszám, Claude üresen menti el, és az oldalon nem lesz telefon. Az adószámot csak cég vagy vállalkozás esetén kell megadni. Ha nincs adószám, jelöld be a Cégadatok fülön a „Nincs adószám” négyzetet, vagy mondd meg Claude-nak.
 
 - **Üzenetkulcs.** `studio.golive.findings.minta_cegadatban`
 - **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
 - **Ok.** A cégadatok egy mezője még a minta értékét viseli. Egy üres Studio-mező az oldal saját fájljának (`src/tenant/org.ts`) értékére esik vissza, ezért ha ott „MINTA:” áll (például a telefonszámnál vagy az adószámnál), a Studióban hiába törlöd.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
-- **Javítás.** Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha a mező a Studióban üres, és a találat mégis marad: saját telepítésnél írd át vagy ürítsd ki a mezőt az `src/tenant/org.ts` fájlban (vagy futtasd újra a setup `site` lépését a helyes adatokkal), commitold, és töltsd fel a main és a dev ágat; szolgáltatónál futó oldalnál szólj az üzemeltetőnek.
+- **Javítás.** Add meg a megnevezett mezőket a Cégadatok fülön, vagy kérd meg rá Claude-ot. Ha nincs adószám, jelöld be ott a „Nincs adószám” négyzetet. Ha a mező a Studióban üres, és a találat mégis marad: saját telepítésnél írd át vagy ürítsd ki a mezőt az `src/tenant/org.ts` fájlban (vagy futtasd újra a setup `site` lépését a helyes adatokkal), commitold, és töltsd fel a main és a dev ágat; szolgáltatónál futó oldalnál szólj az üzemeltetőnek.
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a Studio élesítési ellenőrzése óta (v0.11.0 előtt)
 
@@ -2825,7 +2839,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 
 - **Üzenetkulcs.** `studio.golive.findings.minta_cikk_keretben`
 - **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
-- **Ok.** A cikkek kerete (a cikkoldal szerzői és kapcsolódó részei) a minta-oldal „MINTA:” szövegét viseli. Saját telepítésnél ez a `src/tenant/cikk-keret.ts` fájlban van, amit a Studio nem ír; szolgáltatónál futó oldalnál az üzemeltető cseréli.
+- **Ok.** A cikkek kerete (a cikkoldal szerzői és kapcsolódó részei) a minta-oldal „MINTA:” szövegét viseli. Saját telepítésnél ez a `src/tenant/cikk-keret.ts` fájlban van, amit a Studio nem ír; szolgáltatónál futó oldalnál az üzemeltető cseréli. Az érintetlen mintájú kapcsolódó doboz és cégsor nem jelenik meg a cikken, és nem is blokkol.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
 - **Javítás.** Saját telepítésnél: írd át a megnevezett mezőket az `src/tenant/cikk-keret.ts` fájlban (vagy kérd meg rá Claude-ot), commitold, és töltsd fel a main és a dev ágat; aztán élesíts. Szolgáltatónál: szólj az üzemeltetőnek.
 - **Ki.** a Studio szerkesztője, Claude segítségével
@@ -2873,6 +2887,78 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** v0.14.1
 
+### L-12 · Blokkolja az élesítést · kapcsolati űrlap levélküldés nélkül
+
+- **Tünet.**
+
+  > Egy közzétett lapon kapcsolati űrlap van, de az oldal még nem tud levelet küldeni, ezért a látogató azt látná, hogy az üzenet nem ment el. Kérd meg Claude-ot: „állítsuk be az űrlap levélküldését”, vagy vedd le az űrlapot a megnevezett lapokról, és tedd közzé újra.
+  >
+  > Egy közzétett lapon kapcsolati űrlap van, de az oldal még nem tud levelet küldeni. Szólj az üzemeltetőnek, vagy vedd le az űrlapot a megnevezett lapokról, és tedd közzé újra.
+
+- **Üzenetkulcs.** `studio.golive.findings.form_without_mail`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy közzétett lapon kapcsolati űrlap van, de a nyilvános oldalon hiányzik a `STUDIO_URLAP_RESEND_KEY`, a `STUDIO_URLAP_CIMZETT` vagy a `STUDIO_URLAP_FELADO` beállítás, ezért az űrlap minden kitöltőnek azt írja, hogy az üzenet nem ment el.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Saját telepítésnél: kérd meg Claude-ot: „állítsuk be az űrlap levélküldését” (a három sor a Vercel Production környezetébe, saját szerveren a `public.env` fájlba kerül), telepítsd újra, aztán élesíts. Vagy vedd le az űrlapot a lapról, és tedd közzé újra. Szolgáltatónál futó oldalnál szólj az üzemeltetőnek.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.17
+
+### L-13 · Tanács · nem tudni, tud-e levelet küldeni az űrlap (tanács)
+
+- **Tünet.**
+
+  > Egy közzétett lapon kapcsolati űrlap van, de nem sikerült megkérdezni az oldaltól, hogy tud-e levelet küldeni. Élesítés után küldj magadnak egy próbaüzenetet az űrlapon.
+
+- **Üzenetkulcs.** `studio.golive.findings.form_mail_unknown`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy közzétett lapon kapcsolati űrlap van, de a Studio nem kapott választ a nyilvános oldaltól (hálózati hiba, vagy a nyilvános oldalon még régebbi kiadás fut). Ez nem akadályozza az élesítést.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Telepítsd újra a nyilvános oldalt, és élesítés után küldj magadnak egy próbaüzenetet az űrlapon.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.17
+
+### L-14 · Blokkolja az élesítést · nincs közzétett Impresszum
+
+- **Tünet.**
+
+  > Nincs közzétett Impresszum. Ha a lap már megvan, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el a cégadatokból.
+
+- **Üzenetkulcs.** `studio.golive.findings.no_imprint`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Az oldalon nincs közzétett `impresszum` (vagy `jogi`) lap. Az elektronikus kereskedelemről szóló törvény (Ekertv. 4. §) szerint egy üzleti oldalnak mutatnia kell az üzemeltető nevét, székhelyét, elérhetőségét és a tárhely-szolgáltatóját.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Ha az Impresszum lap már megvan rejtetten, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el a cégadatokból (`create_legal_page`). Ha hiányzik egy cégadat, Claude megnevezi. A lábléc linkjét Claude a keret piszkozatába írja: a keretet is tedd közzé, épülő oldalon az élesítés előtt, élő oldalon a lap előtt.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.17
+
+### L-15 · Blokkolja az élesítést · űrlap van, adatkezelési tájékoztató nincs
+
+- **Tünet.**
+
+  > Az oldalon űrlap van, de nincs közzétett adatkezelési tájékoztató. Ha a lap már megvan, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el.
+
+- **Üzenetkulcs.** `studio.golive.findings.no_privacy_notice`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Egy közzétett lapon kapcsolati űrlap van, de az oldalon nincs közzétett adatkezelési tájékoztató (`adatkezeles`, `adatkezelesi-tajekoztato`, `adatvedelem` vagy `jogi`).
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Ha a tájékoztató lap már megvan rejtetten, nézd át, és tedd közzé. Ha nincs, kérd meg Claude-ot, hogy készítse el (`create_legal_page`). A keretet is tedd közzé, mert a lábléc linkje abban van, épülő oldalon az élesítés előtt, élő oldalon a lap előtt.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.17
+
+### L-16 · Tanács · a jogi lap nincs a közzétett láblécben (tanács)
+
+- **Tünet.**
+
+  > Ezek a jogi lapok közzé vannak téve, de a közzétett lábléc nem linkel rájuk, ezért a látogató nem éri el őket minden lapról. A link valószínűleg még a keret piszkozatában van: tedd közzé a keretet a Studióban.
+
+- **Üzenetkulcs.** `studio.golive.findings.legal_page_not_in_footer`
+- **Hol.** A Studio Élesítés panelje és gombja; a Claude `request_go_live` eszközének válasza is.
+- **Ok.** Az Impresszum vagy az adatkezelési tájékoztató közzé van téve, de a közzétett lábléc nem linkel rá, és a menüben sincs. A `create_legal_page` a linket a keret piszkozatába írja, az élesítés pedig a keretet nem teszi közzé. Ez nem akadályozza az élesítést, mert egy oldal saját lábléce kódból is linkelhet.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Élesítés panelje felsorolja a megtalált helyeket.
+- **Javítás.** Tedd közzé a keretet a Studióban. Ha a lábléc linkje hiányzik a piszkozatból is, kérd meg Claude-ot, hogy tegye be (`set_site_frame_field`, lablec.linkek).
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** v0.14.17
+
 ---
 
 # Troubleshooting (English)
@@ -2903,11 +2989,11 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
 - **What looks like a fault**: B-1, B-2, B-3, B-4
 - **The Studio editor door (error codes)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40
+- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
 - **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **Updating the core and the v0.14 rename**: F-1, F-2
-- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11
+- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16
 
 ## The command and the answers (exit 2)
 
@@ -3937,7 +4023,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `connect` check.
 - **Cause.** The Studio records Claude's first MCP connection. It has not happened: the connector is not added, or it has not been used yet.
 - **Check (read-only, never prints a secret).** Claude's Customize › Connectors lists the Studio's connector, at the Studio's address ending in `/api/studio/mcp/`.
-- **Fix.** Add the connector (Customize › Connectors › Add custom connector, "Your own OAuth client", client id `aiplus-studio-claude`), sign in to claude.ai, then to the Studio, use it once, and run `connect` again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it (Organization settings › Connectors; labels last checked on 2026-11-30), and you connect on your own Connectors page. If the connector is added but its connection fails, see M-1.
+- **Fix.** Add the connector as the install guide says: Add › Add custom connector, the Server URL is the Studio address ending in `/api/studio/mcp/`. The Sign-in method is OAuth, and the OAuth client is "Claude's OAuth client (CIMD)" by default: leave it as it is, no Client ID is needed. Then Connect, sign in on the Studio sign-in page, press "Connect and open desktop app" at the end, use the connector once, and run `connect` again. On a Team or Enterprise plan, if you cannot add a custom connector, the organisation's owner adds it (Organization settings › Connectors; labels last checked on 2026-11-30), and you connect on your own Connectors page. If the connector is added but its connection fails, see M-1.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -3953,7 +4039,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Where.** The `golive` check.
 - **Cause.** The site is live once it went live in the Studio (group L: the go-live check names every finding) and its public address answers 200 with a title holding the site's name. Go-live has not happened, or the public address shows something else (the message carries the code).
 - **Check (read-only, never prints a secret).** The Studio's Go live panel (what it still lists), and the public address in a browser.
-- **Fix.** In the Studio, fill in the company details, make the first page, fix the findings (L-1 to L-10), and go live. If the address does not show the site afterwards, wait a minute and run again.
+- **Fix.** In the Studio, fill in the company details, make the first page, fix the findings (L-1 to L-16), and go live. If the address does not show the site afterwards, wait a minute and run again.
 - **Who.** the person at the machine, with Claude
 - **Since / fixed in.** v0.11.0 (the first release with self-install)
 
@@ -5262,6 +5348,20 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since the newsletter
 
+### M-41 · No error message · a legal page is not created
+
+- **Symptom.**
+
+  Claude answers that it cannot create the legal notice (Impresszum) or the privacy notice, and names the reason.
+
+- **Error code.** `legal_page_exists`, `company_details_missing`, `no_explainer_page`, `legal_page_too_long`, `page_set_refused`
+- **Where.** Claude's legal page tool (`create_legal_page`).
+- **Cause.** `legal_page_exists`: the site already has the page (`impresszum`, `adatkezeles`, or the older combined `jogi` page). `company_details_missing`: the company details lack the registered seat or the email address. `no_explainer_page`: the site has no page yet to build the legal page on. `legal_page_too_long`: a sentence of the text does not fit the design's field limit. `page_set_refused`: the content store did not accept the new page. Nothing was written.
+- **Check (read-only, never prints a secret).** The answer names the reason. get_company_details shows the company details, get_site_structure the pages.
+- **Fix.** For an existing page, review that page in the Studio. For missing company details, add the registered seat and an email address (set_company_details), and ask again. Without any page, create the site's first page in the Studio first, and ask again. For a text that is too long, or a refusal of the store, tell the Studio team.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since the legal pages
+
 ## The Studio pane's actions (error codes)
 
 ### U-1 · No error message · a check blocks the go-live
@@ -5455,7 +5555,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > We cannot sign you in with these details.
+  > We cannot sign you in with these details. Check the address and the password, or request a sign-in link below.
 
 - **Message key.** `studio.signIn.error.nincs-belepes`
 - **Error code.** `nincs-belepes`
@@ -5682,13 +5782,13 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Symptom.**
 
-  > The company details still contain sample text. Fill in the named fields on the Company details tab, or ask Claude to do it. If there is no public phone number, Claude saves it empty and the site shows no phone. The tax number is needed only for a company or business, not for a private person or a site with none.
+  > The company details still contain sample text. Fill in the named fields on the Company details tab, or ask Claude to do it. If there is no public phone number, Claude saves it empty and the site shows no phone. The tax number is needed only for a company or business. If there is none, tick "No tax number" on the Company details tab, or tell Claude.
 
 - **Message key.** `studio.golive.findings.minta_cegadatban`
 - **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
 - **Cause.** A company details field still carries the sample's value. An empty Studio field falls back to the site's own file (`src/tenant/org.ts`), so when that holds "MINTA:" (the phone or the tax number, for example), clearing it in the Studio does not help.
 - **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
-- **Fix.** Fill in the named fields on the Company details tab, or ask Claude to. If the field is empty in the Studio and the finding stays: on a self-installed site rewrite or empty the field in `src/tenant/org.ts` (or run the setup's `site` step again with the right details), commit, and push `main` and `dev`; on a provider-run site tell the operator.
+- **Fix.** Fill in the named fields on the Company details tab, or ask Claude to. If there is no tax number, tick "No tax number" there. If the field is empty in the Studio and the finding stays: on a self-installed site rewrite or empty the field in `src/tenant/org.ts` (or run the setup's `site` step again with the right details), commit, and push `main` and `dev`; on a provider-run site tell the operator.
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since the Studio's go-live check (before v0.11.0)
 
@@ -5702,7 +5802,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 
 - **Message key.** `studio.golive.findings.minta_cikk_keretben`
 - **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
-- **Cause.** The article frame (the article page's author and related parts) carries the sample site's "MINTA:" text. On a self-installed site it lives in `src/tenant/cikk-keret.ts`, which the Studio does not write; on a provider-run site the operator replaces it.
+- **Cause.** The article frame (the article page's author and related parts) carries the sample site's "MINTA:" text. On a self-installed site it lives in `src/tenant/cikk-keret.ts`, which the Studio does not write; on a provider-run site the operator replaces it. An untouched sample related box or company line is not shown on an article and does not block.
 - **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
 - **Fix.** Self-installed: rewrite the named fields in `src/tenant/cikk-keret.ts` (or ask Claude to), commit, push `main` and `dev`, then go live. Provider-run: tell the operator.
 - **Who.** the Studio's editor, with Claude
@@ -5749,3 +5849,75 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** Take the entry off the top level on the Menu tab, or ask Claude to. The finding names the menu file and the entry's address.
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** v0.14.1
+
+### L-12 · Blocks go-live · a contact form without mail
+
+- **Symptom.**
+
+  > A published page has a contact form, but the site cannot send mail yet, so a visitor would be told the message was not sent. Ask Claude: "set up the contact form's mail", or remove the form from the named pages and publish them again.
+  >
+  > A published page has a contact form, but the site cannot send mail yet. Tell your operator, or remove the form from the named pages and publish them again.
+
+- **Message key.** `studio.golive.findings.form_without_mail`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A published page has a contact form, but the public site lacks `STUDIO_URLAP_RESEND_KEY`, `STUDIO_URLAP_CIMZETT` or `STUDIO_URLAP_FELADO`, so the form tells every visitor that the message was not sent.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Self-installed: ask Claude to "set up the contact form's mail" (the three rows go to Vercel's Production environment, on your own server to `public.env`), redeploy, then go live. Or remove the form from the page and publish it again. Provider-run: tell the operator.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.17
+
+### L-13 · Advice · unknown whether the form can send mail (advice)
+
+- **Symptom.**
+
+  > A published page has a contact form, but the site did not say whether it can send mail. After go-live, send yourself a test message through the form.
+
+- **Message key.** `studio.golive.findings.form_mail_unknown`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A published page has a contact form, but the Studio got no answer from the public site (a network error, or the public site still runs an older release). It does not stop go-live.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Redeploy the public site, and after go-live send yourself a test message through the form.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.17
+
+### L-14 · Blocks go-live · no published legal notice (Impresszum)
+
+- **Symptom.**
+
+  > No Impresszum (legal notice) is published. If the page exists, check it and publish it. If not, ask Claude to make it from the company details.
+
+- **Message key.** `studio.golive.findings.no_imprint`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The site has no published `impresszum` (or `jogi`) page. Under the Hungarian e-commerce act (Ekertv. § 4) a business site must show its operator's name, seat, contact details and hosting provider.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** If the Impresszum page already exists, hidden, check it and publish it. If not, ask Claude to make it from the company details (`create_legal_page`). If a company detail is missing, Claude names it. Claude writes the footer link into the frame draft: publish the frame too, on a site being built before go-live, on a live site before the page.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.17
+
+### L-15 · Blocks go-live · a form but no privacy notice
+
+- **Symptom.**
+
+  > The site has a form but no published privacy notice. If the page exists, check it and publish it. If not, ask Claude to make it.
+
+- **Message key.** `studio.golive.findings.no_privacy_notice`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** A published page carries a contact form, but the site has no published privacy notice (`adatkezeles`, `adatkezelesi-tajekoztato`, `adatvedelem` or `jogi`).
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** If the notice page already exists, hidden, check it and publish it. If not, ask Claude to make it (`create_legal_page`). Publish the frame too, because the footer link is in it, on a site being built before go-live, on a live site before the page.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.17
+
+### L-16 · Advice · a legal page missing from the published footer (advice)
+
+- **Symptom.**
+
+  > These legal pages are published, but the published footer does not link them, so visitors cannot reach them from every page. The link is probably still in the frame draft: publish the frame in the Studio.
+
+- **Message key.** `studio.golive.findings.legal_page_not_in_footer`
+- **Where.** The Studio's Go live panel and button; also the answer of Claude's `request_go_live` tool.
+- **Cause.** The Impresszum or the privacy notice is published, but the published footer does not link it, and neither does the menu. `create_legal_page` writes the link into the frame draft, and go-live does not publish the frame. It does not stop go-live, since a site's own footer code may link the page.
+- **Check (read-only, never prints a secret).** The Studio's go-live panel lists the places it found.
+- **Fix.** Publish the frame in the Studio. If the footer link is missing from the draft as well, ask Claude to add it (`set_site_frame_field`, lablec.linkek).
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** v0.14.17

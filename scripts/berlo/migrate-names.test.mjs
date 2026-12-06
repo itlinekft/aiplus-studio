@@ -191,7 +191,9 @@ const NEW_HOME_LINE = (p) => `${p.replace(/[[\]]/g, '\\$&')}/** merge=ours`;
  * paths only, the old `.gitattributes`).
  */
 function tenantTree(after) {
-  const base = mkdtempSync(join(tmpdir(), 'migrate-names-'));
+  // the real path: the command's main guard compares `argv[1]` with its resolved module URL, so under a symlinked
+  // temp folder it would run nothing and exit 0 (measured 2026-12-06: MN-12 red in a tree built under such a folder)
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'migrate-names-')));
   const tree = join(base, 'tree');
   const outside = join(base, 'outside');
   mkdirSync(outside);

@@ -1,0 +1,16 @@
+{
+  "type": "tenant-text",
+  "id": "latogatasmeres",
+  "props": {
+    "title": "Látogatásmérés",
+    "paragraphs": [
+      "Azt, hogy hányan nézik meg az oldalt és melyik lapjait, a Vercel Web Analytics szolgáltatással mérjük.",
+      "Ez a mérés nem tesz sütit a böngésződbe, ezért nem kérünk hozzá külön beleegyezést.",
+      "Minden megnyitott lapnál rögzítjük az időpontot, a lap webcímét a szűrt paramétereivel, és azt az oldalt, ahonnan érkeztél.",
+      "Rögzítjük az országot, a régiót és a várost is, valamint azt, milyen a böngésződ, az operációs rendszered és az eszközöd.",
+      "A látogatókat a szolgáltató egy azonosítóval különbözteti meg, amelyet a böngésző kéréséből számol ki, és 24 óra után eldob.",
+      "Az adatokból csak összesített számokat látunk, egy-egy látogatót nem. A mérést a tárhelyszolgáltatónk, a Vercel Inc. végzi.",
+      "A jogalap a jogos érdekünk, hogy lássuk, mire van szüksége az oldal látogatóinak (GDPR 6. cikk (1) bekezdés f) pont)."
+    ]
+  }
+}

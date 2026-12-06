@@ -108,6 +108,19 @@ test('null removes a field; an empty request is refused; the same value again wr
   }
 });
 
+test('„no tax number” is saved as "" and a later null removes it', async () => {
+  const k = kornyezet('epul');
+  try {
+    const e = await csendben(() => cegBeallit(k.f, { adoszam: '' }, EREDET));
+    assert.deepEqual(e.ok && [e.irva, e.mezok], [true, ['adoszam']]);
+    assert.deepEqual(k.ceg(), { v: 1, adoszam: '' });
+    await csendben(() => cegBeallit(k.f, { adoszam: null }, EREDET));
+    assert.deepEqual(k.ceg(), { v: 1 });
+  } finally {
+    k.done();
+  }
+});
+
 test('a reader may not write', async () => {
   const k = kornyezet('epul', 'olvaso');
   try {

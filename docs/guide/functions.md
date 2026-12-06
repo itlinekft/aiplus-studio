@@ -40,9 +40,9 @@ Topic page: [content.md](content.md).
 | Function | Live | MCP tools (registered in) | Door operations | Editor skills |
 |---|---|---|---|---|
 | `site-overview`: What is on the site | nothing changes | `get_site_structure` (`src/lib/studio/mcp-register/pages.ts`)<br>`studio_allapot` (`src/lib/studio/mcp-register/studio-core.ts`)<br>`get_page_layout` (`src/lib/studio/mcp-register/pages.ts`)<br>`plugin_verzio` (`src/lib/studio/mcp-register/studio-core.ts`) | `verzio`, `sugo`, `allapot`, `lapSzerkezet`, `mezoMutat`, `archivum` | `studio-navigacio`, `studio-ajto` |
-| `page-text`: Rewriting text on a page | writes a draft | — | `mezoIr`, `seoIr`, `fejIr`, `elemFelvesz`, `elemTorol`, `elemMozgat`, `ment`, `reloadDraft` | `lap-szerkesztes`, `studio-ajto` |
+| `page-text`: Rewriting text on a page | writes a draft | `studio_set_page_fields` (`src/lib/studio/mcp-register/pages.ts`) | `mezoIr`, `seoIr`, `fejIr`, `elemFelvesz`, `elemTorol`, `elemMozgat`, `ment`, `reloadDraft` | `lap-szerkesztes`, `studio-ajto` |
 | `page-blocks`: Adding, moving or removing a block | writes a draft | — | `blokkFelvesz`, `blokkTorol`, `blokkMozgat` | `lap-szerkesztes`, `studio-ajto` |
-| `new-page`: A new page | writes a draft | `create_page` (`src/lib/studio/mcp-register/pages.ts`)<br>`create_page_template` (`src/lib/studio/mcp-register/pages.ts`) | `lapLetrehoz`, `sablonLetrehoz`, `lapKlonoz` | `uj-layout` |
+| `new-page`: A new page | writes a draft | `create_page` (`src/lib/studio/mcp-register/pages.ts`)<br>`create_page_template` (`src/lib/studio/mcp-register/pages.ts`)<br>`create_legal_page` (`src/lib/studio/mcp-register/pages.ts`) | `lapLetrehoz`, `sablonLetrehoz`, `lapKlonoz` | `uj-layout` |
 | `language-version`: A new language version | the person's button or yes | `create_language_variant` (`src/lib/studio/mcp-register/pages.ts`) | `nyelviValtozat` | `uj-layout` |
 | `menu`: Menu | the person's button or yes | `edit_menu` (`src/lib/studio/mcp-register/menu.ts`) | `menuSzerkeszt`, `menuKivetel`, `menuKivetelVissza` | `studio-navigacio`, `studio-ajto` |
 | `page-history`: Bringing back an earlier version | writes a draft | `studio_get_page_history` (`src/lib/studio/mcp-register/history.ts`)<br>`studio_restore_page_version` (`src/lib/studio/mcp-register/history.ts`) | — | `lap-szerkesztes` |

@@ -1,7 +1,12 @@
 import { redirect } from 'next/navigation';
 
+import SignInSentTo from '@/components/studio/sign-in-sent-to';
+import SignInContinue from '@/components/studio/sign-in-continue';
+import SignInSubmit from '@/components/studio/sign-in-submit';
 import StudioHatter from '@/components/studio/studio-hatter';
 import { belepesHibaKod } from '@/lib/studio/belepes-hiba';
+import { MAGIC_LINK_TTL_SECONDS } from '@/lib/studio/login';
+import { lifetimeMinutes, signedInLanding, signInNotice } from '@/lib/studio/sign-in-feedback';
 import { currentSubject } from '@/lib/studio/server';
 import { biztonsagosVisszaut } from '@/lib/studio/visszaut';
 import { resolveCopy } from '@/lib/copy-resolver';
@@ -33,13 +38,20 @@ import { azonossag } from '@/tenant/identity';
  * A jelszavas űrlap a magic link MELLÉ került, nem helyette: a magic link sorsa külön
  * tulajdonosi döntés. A két űrlap szándékosan KÜLÖN `<form>`: más a céljuk (server action
  * kontra API route), és egy közös űrlapban az egyik gomb a másik mezőit is elküldené.
- * ⚠ Egyik sem kíván kliens-JavaScriptet.
+ * ⚠ Egyik sem kíván kliens-JavaScriptet: a gomb visszajelzése (`SignInSubmit`) csak ráépül.
  *
  * ## The code form and the landing hop — `studio-sign-in-code` D2, D3
  *
  * A third form signs in with the address and the code from the sign-in mail, for a link that opened in another browser.
  * The link route and the code action land here with `hiba=session-not-kept&vissza=…`: a browser that kept the session
  * goes straight on to the whitelisted `vissza`, one that did not sees the message, never a silent loop.
+ *
+ * ## Feedback on every path (`sign-in-feedback.ts`)
+ *
+ * Each button shows a pending state the moment it is pressed (`SignInSubmit`): signing in, sending the link, checking
+ * the code. One notice sits above the forms: an error with its way out, "link sent" (the address typed in this tab,
+ * the spam folder, how long the link and the code are valid), or "sign in again" when a Studio page or the connector
+ * sent the person here with a return path, which is also what an expired session looks like.
  */
 
 export default async function StudioLogin({
@@ -50,7 +62,24 @@ export default async function StudioLogin({
   const { token, hiba, kuldve, vissza } = await searchParams;
   const subject = await currentSubject();
   // ⚠ A signed-in browser goes on to the WHITELISTED return path (`studio-sign-in-code` D2), else to `/studio/`.
-  if (subject !== null) redirect(biztonsagosVisszaut(vissza) ?? '/studio/');
+  if (subject !== null) {
+    const target = biztonsagosVisszaut(vissza) ?? '/studio/';
+    if (signedInLanding(hiba) === 'redirect') redirect(target);
+    // The link route's landing hop: say so at once; the Studio behind it can take seconds to render.
+    const uiLang = await studioUiLang();
+    return (
+      <StudioHatter>
+        <main id={`studio-signin-${azonossag.id}`} className="mx-auto max-w-md">
+          <h1 className="text-2xl font-semibold text-neutral-100">{resolveCopy('studio.signIn.title', {}, uiLang)}</h1>
+          <SignInContinue
+            href={target}
+            text={resolveCopy('studio.signIn.continuing.text', {}, uiLang)}
+            linkText={resolveCopy('studio.signIn.continuing.link', {}, uiLang)}
+          />
+        </main>
+      </StudioHatter>
+    );
+  }
 
   if (typeof token === 'string' && token !== '') {
     redirect(`/api/studio/belepes/valto/?token=${encodeURIComponent(token)}`);
@@ -62,23 +91,32 @@ export default async function StudioLogin({
   const lang = await studioUiLang();
   const hibaSzoveg = belepesHibaKod(hiba);
   const visszaut = biztonsagosVisszaut(vissza);
+  const notice = signInNotice({ hasError: hibaSzoveg !== undefined, linkSent: kuldve !== undefined, returnPath: visszaut });
+  const minutes = lifetimeMinutes(MAGIC_LINK_TTL_SECONDS);
 
   return (
     // `id` names this tenant's sign-in page (from the code-fixed tenant id, never an env value), so an
     // owner-approved test sign-in (devauth) can tell it from another tenant's page before it sets anything.
     <StudioHatter><main id={`studio-signin-${azonossag.id}`} className="mx-auto max-w-md">
-      <h1 className="text-2xl font-semibold">{resolveCopy('studio.signIn.title', {}, lang)}</h1>
+      <h1 className="text-2xl font-semibold text-neutral-100">{resolveCopy('studio.signIn.title', {}, lang)}</h1>
 
-      {hibaSzoveg !== undefined && (
+      {notice === 'error' && hibaSzoveg !== undefined && (
         // ⚠ A hibajel NEM piros: a piros a márkaszín. A figyelmeztetés `#FBBF24`.
         <p role="alert" className="mt-4 rounded border border-amber-400 px-3 py-2 text-sm text-amber-300">
           {resolveCopy(hibaSzoveg, {}, lang)}
         </p>
       )}
 
-      {kuldve !== undefined && (
+      {notice === 'link-sent' && (
         <p role="status" className="mt-4 rounded border border-neutral-700 px-3 py-2 text-sm text-neutral-300">
-          {resolveCopy('studio.signIn.linkSent', {}, lang)}
+          {resolveCopy('studio.signIn.linkSent', { minutes }, lang)}
+          <SignInSentTo label={resolveCopy('studio.signIn.sentToLabel', {}, lang)} />
+        </p>
+      )}
+
+      {notice === 'sign-in-again' && (
+        <p role="status" className="mt-4 rounded border border-neutral-700 px-3 py-2 text-sm text-neutral-300">
+          {resolveCopy('studio.signIn.signInAgain', {}, lang)}
         </p>
       )}
 
@@ -106,9 +144,11 @@ export default async function StudioLogin({
           autoComplete="current-password"
           className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
         />
-        <button type="submit" className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900">
-          {resolveCopy('studio.signIn.signIn', {}, lang)}
-        </button>
+        <SignInSubmit
+          label={resolveCopy('studio.signIn.signIn', {}, lang)}
+          pendingLabel={resolveCopy('studio.signIn.pending.password', {}, lang)}
+          slowLabel={resolveCopy('studio.signIn.pending.slow', {}, lang)}
+        />
       </form>
 
       <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.magicLinkIntro', {}, lang)}</p>
@@ -129,9 +169,12 @@ export default async function StudioLogin({
           autoComplete="email"
           className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
         />
-        <button type="submit" className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900">
-          {resolveCopy('studio.signIn.requestLink', {}, lang)}
-        </button>
+        <SignInSubmit
+          label={resolveCopy('studio.signIn.requestLink', {}, lang)}
+          pendingLabel={resolveCopy('studio.signIn.pending.link', {}, lang)}
+          nativePost
+          rememberAddress
+        />
       </form>
 
       <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.codeIntro', {}, lang)}</p>
@@ -165,9 +208,11 @@ export default async function StudioLogin({
           placeholder="XXXX-XXXX"
           className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm tracking-widest"
         />
-        <button type="submit" className="rounded bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900">
-          {resolveCopy('studio.signIn.signInWithCode', {}, lang)}
-        </button>
+        <SignInSubmit
+          label={resolveCopy('studio.signIn.signInWithCode', {}, lang)}
+          pendingLabel={resolveCopy('studio.signIn.pending.code', {}, lang)}
+          slowLabel={resolveCopy('studio.signIn.pending.slow', {}, lang)}
+        />
       </form>
 
       <p className="mt-6 text-sm text-neutral-500">

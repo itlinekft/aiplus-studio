@@ -29,6 +29,8 @@ function tar(o: { kesz?: boolean; oldal?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'elesit-'));
   mkdirSync(join(dir, 'pages'));
   writeFileSync(join(dir, 'pages', 'landing.hu.json'), JSON.stringify({ path: 'landing', template: 'l1-landing', blocks: [] }));
+  // the go-live check asks for a published Impresszum (`legal-pages-and-registration-number` D5)
+  writeFileSync(join(dir, 'pages', 'impresszum.hu.json'), JSON.stringify({ path: 'impresszum', template: 'l5-explainer', blocks: [] }));
   writeFileSync(join(dir, 'oldal.json'), o.oldal ?? '{"v":1,"allapot":"epul","elsoKapcsolat":"2026-10-27T20:00:00.000Z"}\n');
   if (o.kesz !== false) writeFileSync(join(dir, 'ceg.json'), JSON.stringify({ v: 1, email: 'info@kavezo.example' }));
   const backend = createMemoryAuditBackend();

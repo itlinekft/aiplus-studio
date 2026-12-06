@@ -60,7 +60,9 @@ export type GateField =
   | 'imageText'
   | 'imageAlt'
   | 'youtubeTitle'
-  | 'youtubeTags';
+  | 'youtubeTags'
+  // `page-text-fields-tool` D7: a page's block, header or SEO text written from the connector.
+  | 'pageField';
 
 /** The refusal codes (`error-codes.ts`, `API_HIBA_KODOK`). */
 export type GateRefusalCode =

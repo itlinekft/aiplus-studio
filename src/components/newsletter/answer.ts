@@ -8,6 +8,7 @@
  *
  * ⚠ RELATIVE imports with extensions: Node tests load it.
  */
+import { sendLeadEvent, type LeadEvent } from '../../lib/suti-hozzajarulas.ts';
 import { sentPagePath } from '../urlap/bekuldes.ts';
 
 export const NEWSLETTER_ENDPOINT = '/api/newsletter/';
@@ -79,15 +80,17 @@ export async function submitNewsletter(
   v: NewsletterValues,
   fetchFn: typeof fetch = fetch,
   pathname: string | undefined = typeof window === 'undefined' ? undefined : window.location.pathname,
+  countLead: (e: LeadEvent) => void = sendLeadEvent,
 ): Promise<NewsletterAnswer> {
   let status: number;
   let body: unknown = {};
+  const pagePath = sentPagePath(data.page, pathname, data.locale);
   try {
     const r = await fetchFn(NEWSLETTER_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        page: sentPagePath(data.page, pathname, data.locale),
+        page: pagePath,
         locale: data.locale,
         block: data.block,
         email: v.email,
@@ -102,5 +105,13 @@ export async function submitNewsletter(
   } catch {
     return { kind: 'error', text: data.texts.unavailable };
   }
-  return newsletterAnswer(status, body, data.texts);
+  const answer = newsletterAnswer(status, body, data.texts);
+  if (answer.kind === 'success') {
+    try {
+      countLead({ name: 'sign_up', formId: data.block, pagePath });
+    } catch {
+      // measurement only
+    }
+  }
+  return answer;
 }

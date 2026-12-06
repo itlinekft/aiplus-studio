@@ -32,7 +32,7 @@ export const FEATURES: readonly FeatureDeclaration[] = [
   {
     id: 'core',
     title: 'Studio core: access, site structure, pages, go-live',
-    tools: ['studio_allapot', 'plugin_verzio', 'szabalyok', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'get_site_structure', 'get_page_layout', 'create_page', 'create_language_variant', 'create_page_template', 'request_go_live', 'studio_list_editors', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect'],
+    tools: ['studio_allapot', 'plugin_verzio', 'szabalyok', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'get_site_structure', 'get_page_layout', 'studio_set_page_fields', 'create_page', 'create_language_variant', 'create_page_template', 'create_legal_page', 'request_go_live', 'studio_list_editors', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect'],
     screens: ['src/components/studio/indulas-panel.tsx', 'src/components/studio/editors-panel.tsx', 'src/components/studio/lap-keszlet-panel.tsx'],
     contentKeys: ['editors.json', 'studio/auto-connect.json'],
     settings: ['STUDIO_ENABLED', 'STUDIO_SESSION_SECRET', 'STUDIO_OAUTH_SIGNING_SECRET', 'STUDIO_PUBLIC_ORIGIN', 'STUDIO_SITE_URL', 'STUDIO_CONTENT_BACKEND', 'STUDIO_EDITORS_ADMIN', 'STUDIO_PLUGIN_GIT_URL'],

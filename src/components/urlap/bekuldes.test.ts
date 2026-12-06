@@ -75,3 +75,17 @@ test('SENT-PATH-02: the send body carries the corrected page path', async () => 
   await bekuld({ ...ADAT, oldal: '/' }, {}, '', f, '/teli-faultetes/');
   assert.equal(JSON.parse(body).oldal, '/teli-faultetes');
 });
+
+test('UB-LEAD one event on success only, with the sent page path; a throwing sender changes nothing', async () => {
+  const seen: unknown[] = [];
+  const count = (e: unknown) => void seen.push(e);
+  await bekuld({ ...ADAT, oldal: '/' }, { nev: 'Anna' }, '', valasz(200, { ok: true }), '/kapcsolat/', count);
+  assert.deepEqual(seen, [{ name: 'generate_lead', formId: ADAT.blokk, pagePath: '/kapcsolat' }]);
+  await bekuld(ADAT, {}, '', valasz(503, { kod: 'nem_kuldheto' }), '/', count);
+  await bekuld(ADAT, {}, '', valasz(200, {}), '/', count);
+  assert.equal(seen.length, 1);
+  const r = await bekuld(ADAT, {}, '', valasz(200, { ok: true }), '/', () => {
+    throw new Error('x');
+  });
+  assert.equal(r.fajta, 'siker');
+});

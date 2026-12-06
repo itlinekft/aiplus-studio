@@ -129,6 +129,31 @@ szerkesztőket pedig a Studióban hívod meg. A Claude Code felügyelt beállít
 (`extraKnownMarketplaces`, `enabledPlugins`) a marketplace és a bővítmény mindenkinek felvehető
 ([leírás](https://code.claude.com/docs/en/plugins/org)).
 
+<!-- install-guide:start (generated from studio.installGuide.desktop; edit the catalogue) -->
+## A Studio Claude Desktopban
+
+1. Nyisd meg a Claude Desktopban a Plugins oldalt. A Microsoft Store-ból telepített Windows alkalmazásban ez a bal oldali sávban Customize › Plugins, és a telepített pluginokat a Yours fül mutatja, mert az oldal a Discover fülön nyílik. A többi buildben Settings › Plugins. Az Add gombot azon az oldalon keresd; ha nincs ott, próbáld a másik útvonalat.
+2. A Plugins oldalon nyomd meg az Add gombot, és válaszd az Add marketplace pontot. Régebbi buildekben ez Add from a repository néven szerepel. A „Select a repository” mezőbe ezt írd: <kiadó>/aiplus-plugins, ahol a <kiadó> az a GitHub-fiók, ahonnan ezt a repót klónoztad. Nyomd meg a Sync gombot.
+3. A marketplace listájában több plugin is van: aiplus, aiplus-office, aiplus-kereso, aiplus-desktape és aiplus-studio. A Studióhoz ez kell:
+   **aiplus-studio**
+   Kattints rá, és nyomd meg az Add gombot. A többi a Studióhoz nem kell.
+4. **Lépj ki teljesen a Claude Desktopból, és indítsd újra.** Windowson File › Exit. Ezt a bal felső sarokban a ≡ gomb menüje tartalmazza, vagy a menüsor, ha az ablak mutat ilyet. Macen Claude › Quit. ⚠ Az ablak bezárása ehhez nem elég: a plugin csak a teljes újraindítás után töltődik be.
+5. Vedd fel a Studiódat connectorként: a Customize oldal Connectors fülén Add › Add custom connector. Két képernyő jön. Az elsőn a Server URL a Studiód címe /api/studio/mcp/ végződéssel, utána Continue. Ha ezt írja: „Your organization already has a connector with this URL”, a szervezetednek már van ilyen connectora: ne vedd fel újra, a Connectors listában azt használd. A másodikon a Name mezőbe írd be a Studiód nevét. Az előre kitöltött név a címből jön, ezért minden Studiónál ugyanaz, és két connectort nem tudnál megkülönböztetni. A Sign-in method OAuth, az OAuth client pedig magától „Claude's OAuth client (CIMD)”. Ezen ne változtass, Client ID-t nem kell megadni. Nyomd meg az Add gombot.
+6. Nyomd meg a Connect gombot. A böngészőben megnyílik a Studiód belépő lapja, ott lépj be a szerkesztői címeddel: jelszóval, belépési linkkel vagy a levélben kapott kóddal. Ha nem nyílik meg böngésző, nyisd meg kézzel a Studiód címét /studio/belepes/ végződéssel.
+7. A belépés után a Studio saját lapja kér engedélyt: azt írja, hogy a Claude a te nevedben szeretne hozzáférni a Studióhoz. Ha te kezdted a csatlakozást, nyomd meg az Engedélyezem gombot.
+8. Ezután a böngésző a „Connect and open desktop app” gombot mutatja. Nyomd meg, és visszakerülsz a Claude Desktopba.
+9. Nyiss egy új beszélgetést, és kérdezd meg: „Melyik Studióhoz kapcsolódsz, és friss-e a pluginom?” Az első kérdéseknél a Claude engedélyt kér, akár többször egymás után, a kártyán ez áll: „Claude wants to use …”. Az olvasó eszközöknél nyugodtan választhatod az Always allow gombot. Ha nem akarsz egyenként kattintani, nyisd meg a Studio connectorának oldalát a Customize › Connectors alatt, és a Tool permissions panelben állítsd a Read-only tools csoportot Always allow-ra. A panel az eszközöket a címükön sorolja fel, nem a nevükön. Az írás így is két lépésben megy: a Claude előbb megmutatja a tervet, és csak a kifejezett igened után ír.
+
+### A plugin frissítése
+
+1. Nyisd meg a plugin oldalát. A Microsoft Store-ból telepített Windows alkalmazásban ez a bal oldali sávban Customize › Plugins › Yours, mert az oldal a Discover fülön nyílik. A többi buildben Settings › Plugins › Your plugins. Kattints az AI+ Studio pluginra, és nyomd meg az Update gombot. Ha az Update szürke, nyisd meg mellette a „…” menüt, nyomd meg a Check for updates pontot, és várj nagyjából tíz másodpercet: a gomb magától aktív lesz. Ez a menü ugyanezt nézi meg akkor is, ha az Update aktív. Ha nincs újabb verzió, ezt írja: „No changes since the last release.” A válasz is tíz másodperc körül késik, és csak néhány másodpercig látszik.
+2. **Lépj ki teljesen a Claude Desktopból, és indítsd újra.** Windowson File › Exit. Ezt a bal felső sarokban a ≡ gomb menüje tartalmazza, vagy a menüsor, ha az ablak mutat ilyet. Macen Claude › Quit. ⚠ Az ablak bezárása ehhez nem elég.
+3. Az újraindítás után a telepített verziót a plugin oldalán a Contents fülön, a többi buildben a Files fülön, a .claude-plugin/plugin.json fájlban látod. A kilépés előtt ez még a régi verziót mutatja, és a plugin leírása is a régit mutathatja egy ideig, mert a Desktop a régit tárolja.
+4. Nyiss egy új beszélgetést, és kérdezd meg: „Melyik Studióhoz kapcsolódsz, és friss-e a pluginom?” A Claude a plugin_verzio válaszából mondja meg, melyik verzió fut. Ezt nézd, ne a plugin leírását.
+
+A bal oldali sáv alján megjelenő „Update available” a Claude Desktop saját frissítése, a pluginhoz nincs köze.
+<!-- install-guide:end -->
+
 ## Set up your own site with Claude
 
 ### 0. Before you start

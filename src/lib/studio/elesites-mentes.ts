@@ -51,6 +51,8 @@ export async function elesit(
     /** The article frame's rendered values (studio-self-host-setup D5); required, so no go-live path skips the check. */
     readonly renderedFrame: ElesitesBemenet['renderedFrame'];
     readonly ownLine: boolean;
+    /** The public site's form-mail answer; the operator script has none. */
+    readonly formMail?: () => Promise<boolean | null>;
   },
 ): Promise<ElesitesValasz> {
   requireCapability(f.subject, 'content.publish');

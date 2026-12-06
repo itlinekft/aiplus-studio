@@ -9,6 +9,7 @@ import type { ContentStore } from '../content-store/contract.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { vonalSzoveg } from './sajat-vonal.ts';
+import { desktopUpdateSteps, hostedInstallGuideSteps } from './install-guide.ts';
 import { PLUGIN_VERZIO_UT } from './plugin-marker.ts';
 import pin from './shared-plugin-pin.json' with { type: 'json' };
 import { SHARED_PLUGIN_MIN, parsePluginPath } from './tenant-kit.ts';
@@ -70,7 +71,8 @@ export const FRISSITES_UTJA = {
 export function megosztottFrissitesUtja(lang: CopyLang) {
   return {
     claudeCode: resolveCopy('studio.pluginVersion.sharedCodeMode', null, lang),
-    desktop: resolveCopy('studio.pluginVersion.sharedDesktopMode', null, lang),
+    // The install steps come from their one source (`install-guide.ts`), the same text the README carries.
+    desktop: resolveCopy('studio.pluginVersion.sharedDesktopMode', { steps: hostedInstallGuideSteps(lang) }, lang),
     hibaEseten: resolveCopy('studio.pluginVersion.sharedOnError', null, lang),
   };
 }
@@ -95,6 +97,8 @@ export function pluginVerzioValasz(v: PluginVerzio | null, lang?: CopyLang) {
       stamp: released ? `v${v.verzio} · ${released}` : `v${v.verzio}`,
       frissitve: v.frissitve,
       frissites: megosztottFrissitesUtja(l),
+      // the update of the shared plugin already installed (the move walk above is for a tenant still on its own plugin)
+      updateSteps: desktopUpdateSteps(l),
       path: 'shared' as const,
       min: SHARED_PLUGIN_MIN,
     };

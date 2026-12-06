@@ -37,8 +37,41 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { requireCapability } from './authz.ts';
+import { SESSION_COOKIE } from './session.ts';
 import type { Capability, Editor, Subject } from './types.ts';
 import type { EditorStore } from './editors/store.ts';
+
+/**
+ * Why no subject was found: a closed list, written to the log by `kapuHibaValasz` and never put into an answer.
+ * With it one log query tells an expired access token (the client refreshes and goes on) from a sign-in that really
+ * ended, and from a call that brought nothing.
+ *
+ * - `no_credentials`: neither a bearer token nor a session cookie.
+ * - `session_invalid`: a session cookie was sent, but it is expired, forged or malformed (one code for all three).
+ * - `unrecognised_bearer`: a bearer token no sign-in path knows.
+ * - `access_expired`: an OAuth access token past its lifetime; the client renews it with its refresh token.
+ * - `secret_expired` / `secret_revoked`: an editor's agent secret past its date, or one that was revoked.
+ * - `unknown_subject`: the token is ours, the editor it names is not in the store.
+ * - `revoked`: the editor's access was revoked (status `revoked`).
+ * - `inactive`: the editor is in another non-active status (an invitation not yet accepted).
+ * - `stale_token_version`: an active editor whose `tokenVersion` was stepped after the token was issued, which is a
+ *   password change or a restore after a revocation. The person signs in again.
+ * - `other`: a caller that gave no code.
+ */
+export const AUTH_REFUSALS = [
+  'no_credentials',
+  'session_invalid',
+  'unrecognised_bearer',
+  'access_expired',
+  'secret_expired',
+  'secret_revoked',
+  'unknown_subject',
+  'revoked',
+  'inactive',
+  'stale_token_version',
+  'other',
+] as const;
+export type AuthRefusal = (typeof AUTH_REFUSALS)[number];
 
 /** 401 — NINCS alany. Megkülönböztetve a 403-tól (van alany, nincs képessége). */
 export class UnauthenticatedError extends Error {
@@ -49,11 +82,14 @@ export class UnauthenticatedError extends Error {
    * alany" különbségtétel a támadónak megmondja, hogy eltalált-e egy létező titkot.
    */
   readonly reason: string;
+  /** The same cause as a closed code, for the log line (`AUTH_REFUSALS`). */
+  readonly refusal: AuthRefusal;
 
-  constructor(reason: string) {
+  constructor(reason: string, refusal: AuthRefusal = 'other') {
     super('[studio] unauthenticated request');
     this.name = 'UnauthenticatedError';
     this.reason = reason;
+    this.refusal = refusal;
   }
 }
 
@@ -118,6 +154,13 @@ export function hashSecret(presented: string): string {
   return createHash('sha256').update(presented, 'utf8').digest('hex');
 }
 
+/** Whether the request carries the Studio's session cookie at all, valid or not. */
+function hasSessionCookie(request: Request): boolean {
+  const header = request.headers.get('cookie');
+  if (header === null) return false;
+  return header.split(';').some((part) => part.slice(0, Math.max(0, part.indexOf('='))).trim() === SESSION_COOKIE);
+}
+
 function bearerOf(request: Request): string | null {
   const header = request.headers.get('authorization');
   if (header === null) return null;
@@ -133,11 +176,11 @@ function bearerOf(request: Request): string | null {
  * védelem, ami egy helyen él, egy refaktorálásnyira van a megszűnéstől.
  */
 function assertUsable(editor: Editor | null, tokenVersion: number | null, what: string): Editor {
-  if (editor === null) throw new UnauthenticatedError(`${what}: ismeretlen alany`);
-  if (editor.status !== 'active') throw new UnauthenticatedError(`${what}: the editor's status is ${editor.status}`);
+  if (editor === null) throw new UnauthenticatedError(`${what}: ismeretlen alany`, 'unknown_subject');
+  if (editor.status !== 'active') throw new UnauthenticatedError(`${what}: the editor's status is ${editor.status}`, editor.status === 'revoked' ? 'revoked' : 'inactive');
   // A visszavonás MECHANIZMUSA — külön visszavonási lista nélkül (7.4).
   if (tokenVersion !== null && tokenVersion !== editor.tokenVersion) {
-    throw new UnauthenticatedError(`${what}: stale tokenVersion (access was revoked)`);
+    throw new UnauthenticatedError(`${what}: stale tokenVersion (access was revoked)`, 'stale_token_version');
   }
   return editor;
 }
@@ -167,7 +210,7 @@ export async function resolveSubject(request: Request, deps: AuthDeps): Promise<
       const claims = await deps.verifyOAuth(bearer);
       if (claims !== null) {
         if (claims.expiresAt * 1000 <= now.getTime()) {
-          throw new UnauthenticatedError('oauth: expired access token');
+          throw new UnauthenticatedError('oauth: expired access token', 'access_expired');
         }
         const editor = assertUsable(await deps.editors.get(claims.editorId), claims.tokenVersion, 'oauth');
         return { editor, origin: 'machine' };
@@ -178,18 +221,24 @@ export async function resolveSubject(request: Request, deps: AuthDeps): Promise<
     //
     // ⚠ Végig kell nézni MINDEN aktív szerkesztő titkait — a titok maga hordozza, kié.
     // A lejárt és a visszavont titok NEM ír (7.2).
+    let revokedSecret = false;
     for (const editor of await deps.editors.list()) {
       for (const secret of editor.secrets) {
-        if (secret.revokedAt !== undefined) continue;
+        if (secret.revokedAt !== undefined) {
+          // Still refused; remembered only so the log can tell a revoked key in use from an unknown one.
+          if (secretMatches(bearer, secret.hash)) revokedSecret = true;
+          continue;
+        }
         if (!secretMatches(bearer, secret.hash)) continue;
         if (Date.parse(secret.expiresAt) <= now.getTime()) {
-          throw new UnauthenticatedError('agent-secret: expired');
+          throw new UnauthenticatedError('agent-secret: expired', 'secret_expired');
         }
         return { editor: assertUsable(editor, null, 'agent-titok'), origin: 'machine' };
       }
     }
 
-    throw new UnauthenticatedError('bearer: no sign-in path recognised it');
+    if (revokedSecret) throw new UnauthenticatedError('agent-secret: revoked', 'secret_revoked');
+    throw new UnauthenticatedError('bearer: no sign-in path recognised it', 'unrecognised_bearer');
   }
 
   // ── 2. SESSION COOKIE ⇒ `human`. ────────────────────────────────────────────
@@ -200,7 +249,10 @@ export async function resolveSubject(request: Request, deps: AuthDeps): Promise<
   }
 
   // ── 3. Se bearer, se session ⇒ NINCS alany. ─────────────────────────────────
-  throw new UnauthenticatedError('sem bearer, sem session');
+  // A session cookie that was sent but did not verify is its own code. Presence only: expired, forged and malformed
+  // stay one code, as `readSessionCookie` keeps them one `null`.
+  if (hasSessionCookie(request)) throw new UnauthenticatedError('session: the cookie is not valid', 'session_invalid');
+  throw new UnauthenticatedError('sem bearer, sem session', 'no_credentials');
 }
 
 /**

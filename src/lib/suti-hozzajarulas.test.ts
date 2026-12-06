@@ -11,6 +11,7 @@ import {
   meresBetoltheto,
   meresKore,
   olvasValasz,
+  sendLeadEvent,
   sutiSavKell,
   sutiSzovegKulcs,
   valaszSor,
@@ -89,4 +90,44 @@ test('SH9 per tenant: no GA id → no bar; the scope picks the wording and defau
   assert.equal(meresKore({ meresKore: 'statisztika-hirdetes' }), 'statisztika-hirdetes');
   assert.equal(sutiSzovegKulcs('statisztika'), 'text');
   assert.equal(sutiSzovegKulcs('statisztika-hirdetes'), 'textAds');
+});
+
+const LEAD = { name: 'generate_lead', formId: 'b1', pagePath: '/kapcsolat' } as const;
+
+/** Run `sendLeadEvent` in a fake page; returns the gtag calls. */
+function sendIn(page: { flag?: boolean; cookie?: string; gtag?: boolean; throws?: boolean }, e: Parameters<typeof sendLeadEvent>[0] = LEAD): unknown[][] {
+  const calls: unknown[][] = [];
+  const g = globalThis as Record<string, unknown>;
+  const gtag = (...a: unknown[]) => {
+    if (page.throws) throw new Error('blocked');
+    calls.push(a);
+  };
+  g.window = { ...(page.flag ? { studioLeadEvents: true } : {}), ...(page.gtag === false ? {} : { gtag }) };
+  g.document = { cookie: page.cookie ?? 'suti_hozzajarulas=elfogad' };
+  try {
+    sendLeadEvent(e);
+  } finally {
+    delete g.window;
+    delete g.document;
+  }
+  return calls;
+}
+
+test('LE1 accepted and switched on: one event with the block id and page path; a signup names its method', () => {
+  assert.deepEqual(sendIn({ flag: true }), [['event', 'generate_lead', { form_id: 'b1', page_path: '/kapcsolat' }]]);
+  assert.deepEqual(sendIn({ flag: true }, { ...LEAD, name: 'sign_up' }), [['event', 'sign_up', { form_id: 'b1', page_path: '/kapcsolat', method: 'newsletter' }]]);
+});
+
+test('LE2 declined, undecided, no GA, switched off, or no browser: nothing; a throwing gtag is swallowed', () => {
+  assert.deepEqual(sendIn({ flag: true, cookie: 'suti_hozzajarulas=elutasit' }), []);
+  assert.deepEqual(sendIn({ flag: true, cookie: '' }), []);
+  assert.deepEqual(sendIn({ flag: true, gtag: false }), []);
+  assert.deepEqual(sendIn({ flag: false }), []);
+  assert.doesNotThrow(() => sendIn({ flag: true, throws: true }));
+  assert.doesNotThrow(() => sendLeadEvent(LEAD));
+});
+
+test('LE3 the start script sets the flag only with lead events on', () => {
+  assert.match(gtagIndito('G-TEST', 'statisztika', true), /window\.studioLeadEvents = true;/);
+  assert.doesNotMatch(gtagIndito('G-TEST'), /studioLeadEvents/);
 });

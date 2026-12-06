@@ -45,8 +45,9 @@ test('the skill walks the steps in the scripts order', () => {
 
 test('every flag the skill passes is one check-step.mjs takes', () => {
   // `--web` belongs to the gh login the person runs; `--version` to the shell check and the winget flags to the runtime
-  // install before the walk (selfhost-install-path D2); none of them is the setup script's
-  const notOurs = new Set(['--web', '--version', '--id', '--source', '--accept-package-agreements', '--accept-source-agreements']);
+  // install before the walk (selfhost-install-path D2); `--propose-accept` and `--accept` belong to the visual-diff tool of
+  // the skill's site-switch step (`scripts/operator/visual-diff.mjs`); none of them is the setup script's
+  const notOurs = new Set(['--web', '--version', '--id', '--source', '--accept-package-agreements', '--accept-source-agreements', '--propose-accept', '--accept']);
   // the fenced block holds the Linux install lines the person runs (apt, wget, dpkg flags), never the script's
   const prose = SKILL.replace(/```[\s\S]*?```/g, '');
   const flags = [...new Set([...prose.matchAll(/(?<![\w-])(--[a-z][a-z-]*)/g)].map((m) => m[1]))].filter((f) => !notOurs.has(f));

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  AUTH_REFUSALS,
   UnauthenticatedError,
   hashSecret,
   requireStudioGate,
@@ -10,6 +11,16 @@ import {
   type SessionClaims,
 } from './api-auth.ts';
 import { MissingCapabilityError } from './authz.ts';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_SECONDS,
+  deriveChallenge,
+  exchangeAuthorizationCode,
+  exchangeRefreshToken,
+  issueAuthorizationCode,
+  OAuthError,
+  verifyAccessToken,
+} from './oauth.ts';
 import type { Editor, EditorSecret } from './types.ts';
 import type { EditorStore } from './editors/store.ts';
 
@@ -227,4 +238,113 @@ test('⚠ a kapu a SZERKESZTŐ szerepet továbbra is elutasítja publikálásra 
 test('a hibás hash-alakú titok nem borít, csak nem illeszkedik', async () => {
   const e = editor({ secrets: [secret({ hash: 'nem-hex-zzz' })] });
   await assert.rejects(() => resolveSubject(req({ bearer: 'barmi' }), deps([e])), UnauthenticatedError);
+});
+
+// ── The connector across a long job ──────────────────────────────────────────────────────────────────────────────
+//
+// What a person's Claude does while a design job runs past the access token's hour: the gate refuses the expired token
+// with the closed code `access_expired`, the client renews it with its refresh token, and the same gate accepts the
+// new one. Real tokens, a moved clock, no network. Every id and secret is invented.
+
+const OAUTH_SECRET = 'invented-oauth-signing-secret-0123456789';
+const CLIENT = { clientId: 'invented-client', redirectUri: 'https://client.example/cb' };
+const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+const refusalOf = (p: Promise<unknown>) =>
+  p.then(
+    () => 'accepted',
+    (err: unknown) => (err instanceof UnauthenticatedError ? err.refusal : `unexpected: ${String(err)}`),
+  );
+
+async function connect(e: Editor) {
+  const verifier = 'v'.repeat(64);
+  const code = await issueAuthorizationCode(
+    { editorId: e.id, tokenVersion: e.tokenVersion, ...CLIENT, codeChallenge: await deriveChallenge(verifier), codeChallengeMethod: 'S256' },
+    OAUTH_SECRET,
+    NOW,
+  );
+  return exchangeAuthorizationCode(code, { ...CLIENT, codeVerifier: verifier }, OAUTH_SECRET, NOW);
+}
+
+const oauthDeps = (editors: readonly Editor[], when: Date, sessionReads: { n: number } = { n: 0 }) =>
+  deps(editors, {
+    now: () => when,
+    verifyOAuth: (t) => verifyAccessToken(t, OAUTH_SECRET),
+    readSession: async () => {
+      sessionReads.n += 1;
+      return null;
+    },
+  });
+
+test('a job that runs past the access token’s hour: expired → renewed with the refresh token → accepted again, three times over', async () => {
+  const e = editor();
+  const lookup = async (id: string) => (id === e.id ? e : null);
+  let pair = await connect(e);
+  let issued = 0;
+  const renewedAt: number[] = [];
+  const sessionReads = { n: 0 };
+
+  // Signed in 50 minutes before the job starts; the job then runs for hours, a call every few minutes.
+  for (const minute of [50, 59, 61, 85, 125, 190]) {
+    const when = at(minute * 60);
+    let seen = await refusalOf(resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([e], when, sessionReads)));
+    if (minute * 60 >= issued + ACCESS_TOKEN_TTL_SECONDS) {
+      assert.equal(seen, 'access_expired', `minute ${minute}: the old access token is refused as expired, nothing else`);
+      pair = await exchangeRefreshToken(pair.refreshToken, { clientId: CLIENT.clientId }, lookup, OAUTH_SECRET, when);
+      issued = minute * 60;
+      renewedAt.push(minute);
+      seen = await refusalOf(resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([e], when, sessionReads)));
+    }
+    assert.equal(seen, 'accepted', `minute ${minute}: the call goes through`);
+  }
+  assert.deepEqual(renewedAt, [61, 125, 190], 'three renewals carried the job, each with the refresh token the one before returned');
+  // The Studio's browser session (12 hours, its own cookie) plays no part: a bearer call never reads it.
+  assert.equal(sessionReads.n, 0);
+});
+
+test('where a new sign-in really is needed, the code says which case it is: idle past the refresh window, or revoked', async () => {
+  const e = editor();
+  const lookup = async (id: string) => (id === e.id ? e : null);
+  const pair = await connect(e);
+
+  // Not used for the whole refresh window: the access token is expired and the refresh token is refused.
+  const idle = at(REFRESH_TOKEN_TTL_SECONDS + 1);
+  assert.equal(await refusalOf(resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([e], idle))), 'access_expired');
+  await assert.rejects(
+    () => exchangeRefreshToken(pair.refreshToken, { clientId: CLIENT.clientId }, lookup, OAUTH_SECRET, idle),
+    (err: unknown) => err instanceof OAuthError && err.code === 'invalid_grant' && err.reason === 'expired',
+  );
+
+  // A password change steps `tokenVersion`: the live access token stops at once, and so does the refresh.
+  const stepped = editor({ tokenVersion: e.tokenVersion + 1 });
+  const soon = at(600);
+  assert.equal(await refusalOf(resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([stepped], soon))), 'stale_token_version');
+  await assert.rejects(
+    () => exchangeRefreshToken(pair.refreshToken, { clientId: CLIENT.clientId }, async () => stepped, OAUTH_SECRET, soon),
+    (err: unknown) => err instanceof OAuthError && err.reason === 'revoked',
+  );
+});
+
+test('every 401 carries one closed code for the log', async () => {
+  const e = editor({ secrets: [secret({ expiresAt: later(-1000) }), secret({ id: 's2', hash: hashSecret('revoked-key'), revokedAt: NOW.toISOString() })] });
+  const pair = await connect(e);
+  const cookie = (value: string) => new Request('https://pelda.hu/api/studio/x', { headers: { cookie: `other=1; __Host-itstudio_session=${value}` } });
+  // Each case starts inside the loop: a promise created ahead of its handler could reject unhandled.
+  const cases: readonly (readonly [string, () => Promise<unknown>])[] = [
+    ['no_credentials', () => resolveSubject(req(), deps([e]))],
+    ['session_invalid', () => resolveSubject(cookie('expired-or-forged'), deps([e]))],
+    ['unrecognised_bearer', () => resolveSubject(req({ bearer: 'nothing-knows-this' }), deps([e]))],
+    ['secret_expired', () => resolveSubject(req({ bearer: 'titok-abc' }), deps([e]))],
+    ['secret_revoked', () => resolveSubject(req({ bearer: 'revoked-key' }), deps([e]))],
+    ['access_expired', () => resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([e], at(ACCESS_TOKEN_TTL_SECONDS)))],
+    ['unknown_subject', () => resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([], at(60)))],
+    ['revoked', () => resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([editor({ status: 'revoked', tokenVersion: 2 })], at(60)))],
+    ['inactive', () => resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([editor({ status: 'invited' })], at(60)))],
+    ['stale_token_version', () => resolveSubject(req({ bearer: pair.accessToken }), oauthDeps([editor({ tokenVersion: 9 })], at(60)))],
+  ];
+  const seen: string[] = [];
+  for (const [code, attempt] of cases) {
+    assert.equal(await refusalOf(attempt()), code);
+    seen.push(code);
+  }
+  assert.deepEqual([...seen, 'other'].sort(), [...AUTH_REFUSALS].sort(), 'every code of the closed list has a case, `other` being the default');
 });

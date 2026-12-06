@@ -28,9 +28,10 @@ test('PV-01 a tár verziója és a két frissítési út', async () => {
   const d = (val as { frissites: { desktop: string } }).frissites.desktop;
   assert.match(d, /^Chat és Cowork módban: előbb futtasd újra a telepítőt/);
   // D9 (2026-10-25): nothing refreshes the ZIP in the background, and an upload loads only after a restart
-  assert.match(d, /Customize › Plugins › Add plugin › Upload plugin/);
+  assert.match(d, /nyisd meg a Plugins oldalt: a Microsoft Store-ból telepített Windows alkalmazásban a bal oldali sávban Customize › Plugins, a többi buildben Settings › Plugins\. Ott Add › Upload plugin/);
+  assert.match(d, /Customize › Plugins.*Settings › Plugins/); // both builds' routes, the Windows Store build named
   assert.doesNotMatch(d, /naponta/);
-  assert.match(d, /lépj ki a Claude Desktopból teljesen, és indítsd újra/);
+  assert.match(d, /lépj ki teljesen a Claude Desktopból, és indítsd újra\. Windowson a bal felső ≡ gombbal nyitott menüben File › Exit, Macen Claude › Quit\. ⚠ Az ablak bezárása ehhez nem elég/);
   assert.match(d, /Replace existing plugin\?” kérdésre Replace/);
   assert.match(d, /%LOCALAPPDATA%\\aiplus\\aiplus-studio/);
   assert.match(d, /Code módban: .*Check for updates/);
@@ -65,7 +66,8 @@ test('PV-SH-01 a shared marker answers the pinned generic version with every old
   assert.equal(val.min, SHARED_PLUGIN_MIN);
   assert.deepEqual(Object.keys(val.frissites).sort(), ['claudeCode', 'desktop', 'hibaEseten']);
   for (const k of ['claudeCode', 'desktop', 'hibaEseten']) assert.ok(val.frissites[k]!.length > 20, k);
-  assert.match(val.frissites.desktop!, /AI\+ marketplace-t/);
+  assert.match(val.frissites.desktop!, /AI\+ marketplace/);
+  assert.match(val.frissites.desktop!, /Add from a repository/);
   assert.match(val.frissites.desktop!, /aiplus-studio/);
   // the old per-tenant update skill compares X.Y.Z: the pin is above every per-tenant version
   assert.ok(Number(String(val.verzio).split('.')[0]) >= 1);

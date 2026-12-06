@@ -8,7 +8,7 @@ import { createFileStore } from '../content-store/store-file.ts';
 import { createMemoryAuditBackend } from '../studio/audit/index.ts';
 import type { Subject } from '../studio/types.ts';
 import { integrationChange } from './change.ts';
-import { effectiveGa, parseIntegrations, readIntegrations, validateEntry } from './document.ts';
+import { effectiveGa, leadEventsOn, parseIntegrations, readIntegrations, validateEntry } from './document.ts';
 import { privacyNoticePage, privacyNoticePath, PRIVACY_NOTICE_PAGES } from './privacy-page.ts';
 import { GA4, GA4_ID, MODULES, registryCsp } from './registry.ts';
 
@@ -594,4 +594,33 @@ test('NL-05 the newsletter refuses without a privacy notice, naming the newslett
   } finally {
     f.done();
   }
+});
+
+test('IN-LE leadEvents: on unless off; only off is stored; the yes-question names the change; GA off with it', async () => {
+  const e = env({ file: ON() });
+  const stored = async () => (await readIntegrations(e.d.store)) as { doc: { items: Record<string, { settings: Record<string, string> }> } };
+  assert.equal(leadEventsOn({ state: 'absent' }), true);
+  assert.equal(leadEventsOn({ state: 'unreadable', reason: 'json' }), false);
+  assert.equal(leadEventsOn(await readIntegrations(e.d.store)), true);
+  const apply = async (value: string) => {
+    const req = { module: 'ga4', settings: { leadEvents: value } };
+    const plan = await quiet(() => integrationChange(e.d, req));
+    assert.ok(plan.ok && plan.fazis === 'terv');
+    await quiet(() => integrationChange(e.d, { ...req, tervAzonosito: plan.tervAzonosito }));
+    return plan;
+  };
+  const off = await apply('off');
+  assert.match(off.kovetkezoLepes, /Kikapcsoljam az űrlap- és feliratkozás-eseményt/);
+  assert.equal(leadEventsOn(await readIntegrations(e.d.store)), false);
+  const back = await apply('on');
+  assert.match(back.kovetkezoLepes, /Bekapcsoljam az űrlap- és feliratkozás-eseményt/);
+  assert.deepEqual(back.changes, [{ module: 'ga4', field: 'leadEvents', from: 'off', to: 'on' }]);
+  assert.deepEqual((await stored()).doc.items.ga4!.settings, { measurementId: ID });
+  await apply('off');
+  const mixed = await quiet(() => integrationChange(e.d, { module: 'ga4', settings: { leadEvents: 'on', measurementId: ALT } }));
+  assert.ok(mixed.ok && mixed.fazis === 'terv');
+  assert.match(mixed.kovetkezoLepes, /űrlap- és feliratkozás-eseménnyel/);
+  const rows = integrationRows({ state: 'absent' }, { gaMeasurementId: ID, vercelWebAnalytics: false }, {});
+  assert.equal(rows.rows.find((r) => r.module === 'ga4')!.fields.find((f) => f.key === 'leadEvents')!.value, 'on');
+  e.done();
 });

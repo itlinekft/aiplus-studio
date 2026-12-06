@@ -11,6 +11,8 @@ import { clientMessages } from '@/i18n/clientMessages';
 import { SITE_URL, pageMetadata, verificationMetadata } from '@/lib/seo';
 import { berlo } from '@/tenant';
 import { MotionMode } from '@/tenant/layout/gyoker';
+// The core's own base rules (pointer cursor on controls) load after the tenant's styles, in the `base` layer.
+import '@/components/oldal-keret/core-base.css';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import DemoCegSav from '@/components/DemoCegSav';
 import { organizationJsonLd, jsonLdScript, websiteJsonLd } from '@/lib/jsonLd';

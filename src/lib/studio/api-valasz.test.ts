@@ -121,3 +121,49 @@ test('AV-EN api-response messages speak EN when lang is "en" (studio-i18n-en 5.1
   assert.doesNotMatch(b.message, HU_ACCENT, 'missingCapability not EN');
   assert.match(b.message, /content\.write/, 'capability name in EN message');
 });
+
+test('an expired or missing sign-in says "sign in again" and names the way back in, in both languages', async () => {
+  const hu = await torzs(hitelesitetlenValasz('https://x.hu/.well-known/oauth-protected-resource', 'hu'));
+  assert.match(String(hu.message), /Studio-belépésed már nem érvényes/);
+  assert.match(String(hu.nextStep), /Lépj be újra/);
+  assert.match(String(hu.nextStep), /Connect/);
+  assert.match(String(hu.nextStep), /\/studio\/belepes\//);
+  assert.match(String(hu.nextStep), /Authorization: Bearer <token>/, 'a script caller still gets the Bearer route');
+  const en = await torzs(hitelesitetlenValasz(undefined, 'en'));
+  assert.match(String(en.message), /no longer valid/);
+});
+
+test('a 401 leaves one log line with the closed code, and nothing of the free-text reason', () => {
+  const lines: string[] = [];
+  const original = console.info;
+  console.info = (...args: unknown[]) => void lines.push(args.join(' '));
+  try {
+    const r = kapuHibaValasz(new UnauthenticatedError('oauth: expired access token for editor e1', 'access_expired'), 'content.write');
+    assert.equal(r.status, 401);
+    kapuHibaValasz(new UnauthenticatedError('no code given'), 'content.write');
+  } finally {
+    console.info = original;
+  }
+  assert.deepEqual(lines, ['[studio/auth] 401 reason=access_expired', '[studio/auth] 401 reason=other']);
+});
+
+test('the 401 answer is the same for every cause: status, headers and body carry nothing of the code', async () => {
+  const original = console.info;
+  const lines: string[] = [];
+  console.info = (...args: unknown[]) => void lines.push(args.join(' '));
+  try {
+    const shape = async (r: Response) => JSON.stringify([r.status, [...r.headers.entries()].sort(), await r.text()]);
+    const url = 'https://site.example/.well-known/oauth-protected-resource';
+    const expired = await shape(kapuHibaValasz(new UnauthenticatedError('a', 'access_expired'), 'content.write', url, 'en'));
+    const revoked = await shape(kapuHibaValasz(new UnauthenticatedError('b', 'revoked'), 'content.write', url, 'en'));
+    const nothing = await shape(kapuHibaValasz(new UnauthenticatedError('c', 'no_credentials'), 'content.write', url, 'en'));
+    assert.equal(expired, revoked);
+    assert.equal(expired, nothing);
+    for (const word of ['access_expired', 'revoked', 'no_credentials']) assert.ok(!expired.includes(word));
+    // A code that is not on the list (an untyped caller) is logged as `other`, never as the text it carried.
+    kapuHibaValasz(new UnauthenticatedError('d', 'free text\ninjected' as never), 'content.write');
+    assert.equal(lines.at(-1), '[studio/auth] 401 reason=other');
+  } finally {
+    console.info = original;
+  }
+});

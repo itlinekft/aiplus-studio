@@ -1,5 +1,179 @@
 # CHANGELOG
 
+## v0.14.17
+
+Patch release on v0.14.16.
+
+### Going live: two new blocking checks
+
+- **No published Impresszum** (troubleshooting L-14): go-live (`request_go_live` and the Studio's Indulás tab) is
+  refused while the site's default language has no published `impresszum` page (the older combined `jogi` page counts
+  too). The Hungarian e-commerce act asks a business site to name its operator, seat, contact details and hosting
+  provider.
+- **A form but no privacy notice** (L-15): when a published page carries a contact form, go-live is refused while the
+  site has no published privacy notice (`adatkezeles`, `adatkezelesi-tajekoztato`, `adatvedelem` or `jogi`).
+- Each finding names the way out: ask Claude to make the page from the company details (`create_legal_page`, below),
+  check it, and publish it together with the frame, which holds the footer link.
+- New advice, not a block (L-16): a published legal page that neither the footer nor the menu links to.
+- **A site that is already live is not affected.** These checks run only when a site that is still being built asks to
+  go live. Publishing a page, an update of the core and a live site's own pages do not run them.
+
+### Legal pages from the company details
+
+- New tool `create_legal_page` (`kind`: `imprint` or `privacy`): Claude creates the Impresszum or the privacy notice
+  as a hidden page, its text filled from the company details, in every language of the site. A missing required detail
+  (seat, contact) is refused and named with the tool that fills it; a detail that is not required (tax number,
+  registration number, on an own server the hosting provider) comes back as advice. Publishing stays yours.
+- The company details get a **registration number** (`registrationNumber`): a cégjegyzékszám (`cc-ff-nnnnnn`) or a
+  sole trader's registration number (8 digits), checked by its shape. Claude reads and writes it
+  (`get_company_details`, `set_company_details`), the Company details tab shows and saves it, and the Impresszum
+  prints it. A site's footer is the site's own file: it shows the number only where the footer prints it.
+
+### Company details and go-live findings the person can clear
+
+- **No tax number:** the Company details tab has a „Nincs adószám” box, and `set_company_details` takes an empty tax
+  number. It means the site has none, and it wins over the value the site was built with.
+- **The article frame's untouched sample** (the related box, the company line) is treated as empty: no article shows
+  it, and it no longer blocks go-live.
+- **A contact form the site cannot mail** blocks go-live, with the way out (the three mail settings, or the form comes
+  off the page). When the site cannot tell, it is advice. The public site answers `GET /api/urlap/` with
+  `{"mail": true}` or `{"mail": false}` and nothing else.
+- The Company details tab edits the services list, and on a two-language site the English services and description.
+- A landing-template page without a hero block renders its blocks in document order.
+
+### Page text in one call
+
+- New tool `studio_set_page_fields`: Claude writes the text fields of an existing page (block fields, the header's
+  fields, the SEO title and description), in one language, into the page's draft, with the same checks as the Studio
+  editor's own save. A field the page does not have is refused, and then nothing is written. Publishing stays yours.
+
+### Form and newsletter submits in Google Analytics
+
+- Where Google Analytics 4 is set up and the visitor accepted measurement, a sent contact form now counts as a
+  `generate_lead` event and a newsletter signup as a `sign_up` event, with the form's block id and the page's path.
+  No form value, name or address goes into the event, and a failure of the measurement never changes the form's
+  answer. Without consent, or without Google Analytics, nothing is sent.
+- **This is on by default, also on sites where Google Analytics is already live.** To switch it off, ask Claude
+  (`set_integration`, the `ga4` field `leadEvents: "off"`). The Studio's measurement panel shows whether it is on.
+
+### Design jobs
+
+- `analyze_design` keeps a site's own block types: a section of the uploaded design that names one of them is bound to
+  it (listed as kept), never swapped for a generic block, and the answer's next step says that a design job restyles
+  them with no developer work. The design's own declared colours and fonts come before the values guessed from the
+  rendered page.
+- A design job that ends red says that no repair ran.
+- A design job that ends red hands over what went wrong: `get_design_job` returns the findings (which check, on which
+  page and section, the cause as the design, the steps or the Studio, and what to do), and the Studio's Kinézet panel
+  lists the same. When the findings cannot be read, the answer says to start the job again.
+- No design-job text sends the person to a team, an operator or a developer: the job states, the error codes, the
+  next-step sentences and the tool descriptions name a step the person or their Claude can take.
+- The job answers say how long to wait before asking again: `start_design_job`, `get_design_job` and a closing
+  `submit_design_pack` carry `pollAfterSeconds` (0 while a pack waits, 20 to 30 seconds between packs, 180 while the
+  theme, the checks or the preview build run, 300 in the queue, and no value once nothing comes without the person).
+  The next-step sentence says the same wait. An older editor plugin reads the answer as before.
+- The design worker of the hosted service (not part of this package) asks for fewer and smaller repair rounds. A
+  component that draws nothing of its own is kept when the answer leaves it out. A section gets the interactive pack
+  only when its markup shows the interactive part's controls. A repair pack carries the finding and the file to fix
+  instead of the whole pack. A card section keeps the design's height (rows for label and value pairs, the design's
+  column count).
+- A design job no longer makes the person's Claude wait between steps. `submit_design_pack` (after a closed answer)
+  and `get_design_job` are held on the server until the worker's next step is ready, and then answer with that step
+  (`next`) or the job's state. The hold lasts 50 seconds at most, so a call ends under a client limit of 60 seconds. The
+  tool descriptions say that a step that came in `next` is not fetched again. **New setting:**
+  `STUDIO_DESIGN_HOLD_SECONDS` (`0` switches the hold off and gives the earlier answers field for field; any whole
+  number from 15 to 100 sets it; unset means 50). An older plugin reads the answers as before.
+- Design pictures are stored from the archive's own PNG file at natural size (the element screenshot is the fallback),
+  and the page's body text colour and surface colour come from the element that carries the main text, so a muted
+  caption colour no longer becomes the body colour.
+- A boundary finding of the red end names its file and says whose write it was: a file only the steps can write gets
+  its own advice, and a label file that the run's own merge also writes names both cases.
+- One rule about files an answer leaves out, in the skin instruction and in the tool texts: a component that draws
+  nothing of its own, and `ContactForm.tsx`, may be left out and are kept as they are; any other file must be written.
+- The height check accepts the labels the job itself adds for a new interactive section (in `messages/tenant`) and
+  refuses any other change there, so a design with a new interactive part no longer ends red on that gate.
+- The worker also asks for an editor label, Hungarian and English, for every field of a new interactive section, so
+  the job no longer ends red on a field without a label. Its height check pairs the design's sections with the built
+  ones by role first, then by position, and reports a section with no pair as a warning instead of measuring it.
+- The design's own palette and fonts win over a tenant's brand kit; the kit applies only where the design gives
+  nothing, and the mismatch is a note, not a finding, so a design with its own colours no longer ends in a question
+  to the person about the kit.
+- When the layout-match check is red (for example 7 of 9 sections paired), the finding names every unmatched section
+  (its role, height and position, and whether the theme has it out of order, under another role, or not at all), the
+  number of sections still needed, and one step per named section, Hungarian and English.
+
+### MCP requests that never ended
+
+- A client on the newer protocol version opens an event stream (`subscriptions/listen`) that stays open until the
+  client closes it. On the function host nothing closed it, so each one held a function for 300 seconds until the
+  host's time limit, and a person watching a call saw it hang. Both MCP routes now announce that the tool list does not
+  change, so the request is answered at once, and both state a 120 second limit.
+- Each MCP request leaves one line in the site's log when it ends (method, tool name, protocol version, status,
+  duration class), and one more when it still runs after 60 seconds. Every value comes from a closed list; no content,
+  token or address is logged.
+
+### Studio sign-in
+
+- The sign-in buttons show that they are working, and the "link sent" notice shows the address the person typed (kept
+  only in their own browser tab; the server still answers the same for every address).
+- Signing in with the code goes straight to the Studio, without a blank page at an error address in between. The
+  password button says after 3 seconds that the Studio is still loading and asks not to press again. The Studio's
+  heading no longer turns dark on the dark frame when a site's own style sets a colour for headings.
+- Arriving from a Studio page or the connector, the sign-in page says that the sign-in expired or has not happened in
+  this browser yet, and leads back afterwards. Claude's answer to an expired sign-in names the steps to sign in again.
+- The connector's consent page states how long the connection really lasts: it renews itself while it is in use, and
+  a new sign-in is needed after 30 days without use, a password change or a revocation. No lifetime changed; the page
+  used to say "for one hour".
+- Each refused sign-in leaves one code from a closed list in the site's log, and the token endpoint logs each code
+  exchange and renewal. The answer to the client is unchanged, and no token, editor or address is logged.
+- The README has one Claude Desktop install section („A Studio Claude Desktopban”), and the Studio's plugin answers
+  point to it.
+- The install and update steps follow the Windows Store build of Claude Desktop as well as the other builds, naming
+  both routes where they differ: Customize › Plugins › Yours (the page opens on Discover) or Settings › Plugins; the
+  way out of a grey Update button (the "…" menu, Check for updates, about ten seconds); Add marketplace, then Sync;
+  `plugin.json` on the Contents tab after the full quit (File › Exit under the ≡ button on Windows); the connector as
+  two screens; the Studio's own consent page between the sign-in and the connection; and the Tool permissions panel's
+  Read-only tools group.
+- That section ends with how an installed plugin is updated (Settings › Plugins › Your plugins › AI+ Studio › Update,
+  a full quit, then `plugin_verzio` in a new conversation as the check). `plugin_verzio` returns the same steps as
+  `updateSteps` when the site uses the shared plugin.
+
+### Editor plugin and tools
+
+- The shared editor plugin this core expects is `aiplus-studio` 1.0.22 (the plugin version check compares against it).
+  Its design skill follows `pollAfterSeconds`, takes the next pack from the answer without waiting between calls, asks
+  for the labels of a new interactive section, and solves a red end from its findings. Its update skill carries the
+  update steps above, as they hold on the Windows Store build of Claude Desktop.
+- New operator tool `scripts/operator/visual-diff.mjs`: it screenshots every sitemap page of two origins at 1440 and
+  390 pixels and compares them, for checking a site before its domain moves. The `studio-setup` skill's site-switch
+  step runs it; a difference is fixed or accepted by name, never silently.
+- Troubleshooting follows the current Claude Desktop install path and its plugin update steps.
+
+### Known limits
+
+- The go-live check counts only Studio pages as the Impresszum and the privacy notice. A site whose legal texts are
+  its own code pages (for example under `/jogi/`) is refused with L-14 or L-15 although the texts exist. Until the
+  check learns them, such a site is set live by the operator's site-state step, which does not run the checks.
+- The README now carries the Claude Desktop install section „A Studio Claude Desktopban”. Its older bullets under
+  „A szerkesztő-bővítmény” and „The editor plugin” still say Customize › Plugins › Add marketplace: follow the new
+  section (the left sidebar's Plugins page).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+- **A site with its own README** passes the install-section test: the test runs only where the README is this
+  package's own or carries the install block, and is skipped with its reason elsewhere.
+
+- **Google Analytics:** the form and newsletter events start on sites that already measure. Switch them off with
+  `leadEvents: "off"` if you do not want them. Before rolling a site back below this version after switching them off,
+  set `leadEvents` back to `"on"`: an older core reads the whole Google Analytics entry as off.
+- **Design jobs:** the new hold needs no action; set `STUDIO_DESIGN_HOLD_SECONDS=0` on a site where the answers
+  must stay as they were.
+- **A site not yet live** needs a published Impresszum, and a privacy notice when it has a form, before it can go live.
+- **Do not roll back below this version after saving „Nincs adószám”:** an older core refuses the empty tax number and
+  drops the whole company details file, as it does with an empty phone number.
+
 ## v0.14.16
 
 Patch release on v0.14.15.

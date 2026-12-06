@@ -1,0 +1,49 @@
+{
+  "path": "impresszum",
+  "template": "l5-explainer",
+  "allow": [],
+  "header": {
+    "title": "Legal notice",
+    "lede": "Details of the website's operator and hosting provider."
+  },
+  "seo": {
+    "title": "Legal notice | {{NEV}}",
+    "description": "Who operates the website, how to reach them, and who hosts it."
+  },
+  "lines": {
+    "operator": "This website is operated by {{CEGNEV}}.",
+    "demo": "Demo company: an invented business made for demonstrations, so it has no registered seat and no tax number.",
+    "seat": "Registered seat: {{ERTEK}}.",
+    "seatMissing": "[KITÖLTENDŐ: székhely]",
+    "taxNumber": "Tax number: {{ERTEK}}.",
+    "taxNumberMissing": "[KITÖLTENDŐ: adószám]",
+    "registrationCompany": "Company registration number: {{ERTEK}}.",
+    "registrationSoleTrader": "Sole trader registration number: {{ERTEK}}.",
+    "email": "Email: {{ERTEK}}.",
+    "phone": "Phone: {{ERTEK}}.",
+    "contactMissing": "Contact: [KITÖLTENDŐ: e-mail vagy telefon].",
+    "hostingVercel": "Hosting provider: Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, United States. Email: privacy@vercel.com.",
+    "hostingOther": "Hosting provider: [KITÖLTENDŐ: a tárhely-szolgáltató neve, címe és e-mail címe]."
+  },
+  "blocks": [
+    {
+      "type": "tenant-text",
+      "id": "uzemelteto",
+      "props": {
+        "title": "The operator",
+        "paragraphs": ["{{UZEMELTETO}}"]
+      }
+    },
+    {
+      "type": "tenant-text",
+      "id": "tarhely",
+      "props": {
+        "title": "Hosting",
+        "paragraphs": [
+          "{{TARHELY}}",
+          "{{SZERKESZTO}}"
+        ]
+      }
+    }
+  ]
+}

@@ -45,6 +45,29 @@ test('the frame tenant:init renders (empty list, empty line) shows neither part'
   });
 });
 
+// go-live-person-way-outs: the untouched template sample is never rendered, so it counts as empty.
+const SAMPLE_BOX = { cim: 'SAMPLE: related', linkek: [{ href: '/', cimke: 'MINTA: home' }] };
+const SAMPLE_LINE = 'SAMPLE: one line on what the company does.';
+
+test('an untouched sample box and a sample company line are hidden', () => {
+  const k = { ...KERET, kapcsolodo: SAMPLE_BOX, kolofon: { ...KERET.kolofon, cegLeiras: SAMPLE_LINE } };
+  assert.deepEqual(articleFrameParts(k), { showRelated: false, companySuffix: null });
+});
+
+test('a half-filled box stays shown, so its sample still reaches the go-live check', () => {
+  for (const kapcsolodo of [
+    { cim: 'Kapcsolódó írások', linkek: SAMPLE_BOX.linkek },
+    { cim: 'SAMPLE: related', linkek: [...SAMPLE_BOX.linkek, { href: '/blog', cimke: 'Blog' }] },
+  ]) {
+    assert.equal(articleFrameParts({ ...KERET, kapcsolodo }).showRelated, true);
+  }
+});
+
+test('a real company line that only holds the word stays shown, so the go-live check still sees it', () => {
+  const k = { ...KERET, kolofon: { ...KERET.kolofon, cegLeiras: 'Kávét pörkölünk. SAMPLE: leftover' } };
+  assert.equal(articleFrameParts(k).companySuffix, ' — Kávét pörkölünk. SAMPLE: leftover');
+});
+
 // ⚠ This reads the shells' own source, on purpose (the pattern of `src/lib/studio/panel-nezet.test.ts`): M10 only checks
 // that each copy's layout entry exists, so a copy that renders the frame without the helper would show an empty
 // `<nav>` or a dangling „ — " on a new site, and nothing else would notice. `src/tenant/` is not read (C3.1: the tests
@@ -83,6 +106,8 @@ test('the go-live values follow the same reading: a hidden part yields no value,
     { ...KERET, kapcsolodo: { cim: 'X', linkek: [] } },
     { ...KERET, kolofon: { ...KERET.kolofon, cegLeiras: ' ' } },
     { ...KERET, kapcsolodo: { cim: '', linkek: [] }, kolofon: { ...KERET.kolofon, cegLeiras: '' } },
+    { ...KERET, kapcsolodo: SAMPLE_BOX, kolofon: { ...KERET.kolofon, cegLeiras: SAMPLE_LINE } },
+    { ...KERET, kapcsolodo: { cim: 'Kapcsolódó írások', linkek: SAMPLE_BOX.linkek } },
   ];
   for (const k of cases) {
     const p = articleFrameParts(k);

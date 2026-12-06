@@ -84,7 +84,7 @@
     {
       "nev": "reloadDraft",
       "alairas": "reloadDraft({ discard })",
-      "leiras": "A megnyitott lapot és a mentés horgonyát újraolvassa a szerverről (a draftot, ha van, különben a publikáltat): ez kell, ha a lapot közben MCP-tool írta (`set_block_image`, `set_page_corner_card`), és a `ment()` `konfliktus`-t adott. Mentetlen munkával csak `{ discard: true }`-val fut, és azt a munkát eldobja: utána végezd el újra a módosítást, és ments. A tárba nem ír.",
+      "leiras": "A megnyitott lapot és a mentés horgonyát újraolvassa a szerverről (a draftot, ha van, különben a publikáltat): ez kell, ha a lapot közben MCP-tool írta (`studio_set_page_fields`, `set_block_image`, `set_page_corner_card`), és a `ment()` `konfliktus`-t adott. Mentetlen munkával csak `{ discard: true }`-val fut, és azt a munkát eldobja: utána végezd el újra a módosítást, és ments. A tárba nem ír.",
       "sugoban": true
     },
     {
