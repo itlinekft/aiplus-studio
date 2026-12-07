@@ -1243,6 +1243,9 @@
       "moveDown": "Move {label} down",
       "remove": "Delete {label}",
       "menuAria": "Menu",
+      "planSaved": "The menu plan from your assistant is saved; you are seeing the current menu.",
+      "changedElsewhere": "The menu changed in the meantime; you are seeing the saved menu as it is now.",
+      "changedKeptEdits": "The menu also changed elsewhere in the meantime, so your changes are not saved yet. \"Discard\" loads the current menu.",
       "preparedTitle": "The menu plan from your assistant is loaded and not saved yet.",
       "preparedReview": "Review it below and, if it looks right, press the \"Save menu\" button.",
       "designMenu": "The design''s menu: {items}.",
@@ -2740,6 +2743,13 @@
         "cannot": "It does not publish, and works on contact blocks only. No file upload, multi-select or conditional field. Outside the base language it writes texts only: the kinds, order and required flags come from the base-language page.",
         "next": "Read the current fields with `studio_list_forms` first and send the existing fields back with their `key`, so the other languages keep their texts. Give the whole list, not only the new field. Then the editor checks the preview and publishes as usual. When you bring earlier fields back, do not say there is nothing to publish: the live site keeps the last published fields until then."
       },
+      "studio_set_article_fields": {
+        "title": "Rewrite an article''s title and summary (into the draft)",
+        "returns": "`'{' ok, version, draft: true, changed, title, summary, summaryLength, message, studioUrl '}'`. `summaryLength` is the summary''s length in characters. When neither value changed, nothing is written (`changed: false`).",
+        "when": "Choose it WHEN the editor wants to rewrite the title or the summary of an existing article. The summary is also the description shown in search and on sharing; 110–165 characters is the advised length.",
+        "cannot": "It does not publish: the change goes into the article''s draft, and the live article does not change. It writes no slug, body, tags or images. An empty value is refused.",
+        "next": "For the body''s blocks use `cikk_blokk_ir`, for tags `studio_set_article_tags`. The editor publishes the draft from the article view in the Studio."
+      },
       "studio_set_article_tags": {
         "title": "Set an article''s tags (into the draft)",
         "returns": "`'{' ok, version, tags, draft: true, changed, message '}'`. `tags` is the saved list, in the site''s existing spelling. When the list did not change, nothing is written (`changed: false`).",
@@ -3017,6 +3027,7 @@
         "noPermission": "Your sign-in is valid; the PERMISSION is missing. Writing content needs `content.write`; ask the Studio administrator.",
         "conflict": "Re-read the article and its blocks, see what changed, and only then write. Blindly resending would overwrite the other person''s work.",
         "writeFailed": "The write did not go through; the article is UNCHANGED. If the cause is temporary (network), try again; if not, the details are in the log (`audit`).",
+        "fixFields": "Send the call again with a filled `title` or `summary`.",
         "invalidSlug": "Only lowercase letters, digits and hyphens, WITHOUT an extension (`spec-to-merged-anatomy`, not `spec-to-merged-anatomy.html`). The page route adds the `.html` ending.",
         "exists": "If you meant to edit it, write into it with the block writer (`cikk_blokk_ir`); the creator would replace the whole document. If you need a new article, choose another slug.",
         "unknownArticle": "The slug is meant WITHOUT an extension. If the article does not exist yet, create it first; creating gives a draft.",
@@ -3504,6 +3515,11 @@
         "fieldPlaceholder": "A placeholder on the text-like kinds (at most 80 characters).",
         "button": "The submit button's text; an empty text removes it (then „Küldés”), left out the current one stays."
       },
+      "studio_set_article_fields": {
+        "slug": "The article''s slug, without the extension.",
+        "title": "The new title. Leave it out to keep the title.",
+        "summary": "The new summary, also the search description. Advised length: 110–165 characters. Leave it out to keep it."
+      },
       "studio_set_article_tags": {
         "slug": "The article''s slug, without the extension.",
         "tags": "The article''s whole tag list, at most 8 tags. An empty list clears the tags."
@@ -3625,6 +3641,8 @@
       "conflict": "Someone else changed the article in the meantime ({paths}).",
       "invalidSlug": "The slug format is invalid: {slug}.",
       "articleExists": "An article with this slug already exists: {slug}.",
+      "fieldsEmpty": "Give at least one non-empty value: a title or a summary. Nothing was written.",
+      "fieldsUnchanged": "The title and the summary did not change; nothing was written.",
       "tagsInvalid": "The tags cannot be saved: {reason} Nothing was written.",
       "tagsSaved": "The tags are in the article's draft: {tags}.",
       "tagsCleared": "The article's tags are cleared in the draft.",
@@ -3943,7 +3961,7 @@
       "article": {
         "title": "Writing an article",
         "ask": "“Write an article about …”, “tag the article”, “does it pass the check?”",
-        "steps": "1. Before writing, a source page: the facts with their sources.\n2. cikk_letrehoz creates the article in the draft, cikk_blokk_ir writes its blocks. studio_set_article_tags sets tags, at most eight. add_article_image puts an uploaded image into the article, in the draft.\n3. cikk_audit gives 0–100 points and names what is left in the text.\n4. The article goes out by publishing and going live, like a page, and can be scheduled.",
+        "steps": "1. Before writing, a source page: the facts with their sources.\n2. cikk_letrehoz creates the article in the draft, cikk_blokk_ir writes its blocks. studio_set_article_fields rewrites the title and the summary. studio_set_article_tags sets tags, at most eight. add_article_image puts an uploaded image into the article, in the draft.\n3. cikk_audit gives 0–100 points and names what is left in the text.\n4. The article goes out by publishing and going live, like a page, and can be scheduled.",
         "live": "It writes the draft; visitors see it after it goes live."
       },
       "images": {
@@ -4128,7 +4146,11 @@
     }
   },
   "article": {
-    "tagsLabel": "Tags"
+    "tagsLabel": "Tags",
+    "kicker": "Article",
+    "readTime": "{duration} read",
+    "writtenBy": "Written by",
+    "feedback": "Feedback:"
   },
   "tartalomToken": {
     "lejart": "The content token has lapsed or lost its access, so the site keeps showing its last good state and nothing updates. One step: create a new content token on GitHub and run the renew-token command.",

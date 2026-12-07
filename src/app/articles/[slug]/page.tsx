@@ -3,6 +3,8 @@ import EpulLap, { epulMetadata } from '@/components/EpulLap';
 import { oldalKapu } from '@/lib/oldal/server';
 import { ogKep, ogLocale, pageMetadata } from '@/lib/seo';
 import { CIKK_NYELV } from '@/lib/cms/cikk-nyelv';
+import { articleLang } from '@/lib/cms/article-chrome';
+import { articleShareImage } from '@/lib/cms/article-share-image';
 import { routing, type Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 import { readArticleSlugs, readPublishedArticle } from '@/lib/cms/article-read';
@@ -57,19 +59,21 @@ export async function generateMetadata({
   if (doc === null) return {};
   const meta = { title: doc.title, description: doc.summary, date: (doc.publishAt ?? '').slice(0, 10) };
   const canonical = `/articles/${slug}.html`;
-  const hero = doc.heroImage;
+  // The article's own picture (hero, else the body's first); none leaves the site's share image.
+  const hero = articleShareImage(doc);
+  const lang = articleLang(doc.lang);
   // Articles live outside the [locale] tree at a flat .html URL, so the path is
   // passed through as-is rather than locale-prefixed. Production emitted no
   // metadata at all for these; everything here is an addition.
   return {
     ...pageMetadata({
-      locale: CIKK_NYELV,
+      locale: lang,
       path: '/',
       title: `${meta.title} — ${azonossag.legalName}`,
       description: meta.description,
       type: 'article',
-      image: hero ?? undefined,
-      availableIn: [CIKK_NYELV],
+      image: hero,
+      availableIn: [lang],
       publishedTime: meta.date,
     }),
     alternates: { canonical },
@@ -78,10 +82,10 @@ export async function generateMetadata({
       title: meta.title,
       description: meta.description,
       url: canonical,
-      locale: ogLocale(CIKK_NYELV),
+      locale: ogLocale(lang),
       publishedTime: meta.date,
-      // No hero → the article language's site share image (scripts/og-image.mjs), never none.
-      images: [{ url: hero ?? ogKep(CIKK_NYELV) }],
+      // No picture → the article language's site share image (scripts/og-image.mjs), never none.
+      images: [{ url: hero ?? ogKep(lang) }],
     },
   };
 }

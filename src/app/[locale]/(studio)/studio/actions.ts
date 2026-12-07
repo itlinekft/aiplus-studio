@@ -39,7 +39,7 @@ import type {
   DestruktivValasz,
 } from '@/lib/studio/ajto';
 import { listArchivedPages } from '@/lib/pages/lifecycle';
-import { listArchivedArticles } from '@/lib/cms/article-lifecycle';
+import { listArchivedArticleRows } from '@/lib/cms/article-lifecycle';
 import { cikkDraftElvet, cikkMuvelet, cikkValtozasai, type CikkValtozasValasz } from '@/lib/studio/cikk-eletciklus';
 import { MissingCapabilityError, can, requireCapability } from '@/lib/studio/authz';
 import { assetNevUrlbol } from '@/lib/content-store/asset-nev';
@@ -80,7 +80,8 @@ import {
   type ValtozasValasz,
 } from '@/lib/studio/lap-mentes';
 import { routing, type Locale } from '@/i18n/routing';
-import type { NavDocs } from '@/lib/nav/menu-ops';
+import { LOCALES as NAV_LOCALES, type NavDocs } from '@/lib/nav/menu-ops';
+import { readNavDocument } from '@/lib/nav/nav-read';
 import { mentNavot } from '@/lib/studio/nav-mentes';
 import { elesit, type ElesitesValasz } from '@/lib/studio/elesites-mentes';
 import { elesitesKeret, elesitesLinkKor, rendereltCegertekek } from '@/lib/studio/elesites-mcp';
@@ -346,6 +347,20 @@ export async function elvetDraftAction(page: string, expectedVersion: ContentVer
   }
 }
 
+/** The stored menu and its anchor, for the Menü tab to follow a save made elsewhere. Reads only. */
+export async function menuStateAction(): Promise<AjtoValasz<{ verzio: ContentVersion; docs: NavDocs }>> {
+  try {
+    const subject = await currentSubject();
+    if (subject === null) return nincsAlany(await studioUiLang());
+    // the head first: a write between the two reads leaves an old anchor, which the next tick or the save's CAS catches
+    const verzio = await contentStore().store.head();
+    const docs = Object.fromEntries(await Promise.all(NAV_LOCALES.map(async (l) => [l, await readNavDocument(l)] as const))) as NavDocs;
+    return { ok: true, verzio, docs };
+  } catch (err) {
+    return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /**
  * A MENÜ MENTÉSE — `studio-menu-structure` D4. Egy commit mindkét nyelvre, CAS-sal.
  *
@@ -447,8 +462,8 @@ export async function archivumAction(): Promise<AjtoValasz<{ lapok: AjtoArchival
     if (alanyHiba(f)) return f;
     requireCapability(f.subject, 'content.read');
     // ⚠ A CIKKEK IS (`article-lifecycle` 4.5) — `articles/<szlug>` úttal, ugyanazzal, amivel a
-    // `lapVisszaallit` visszaállítja (`celBol`). Egynyelvűek: a nyelvük a dokumentumé, alapból `en`.
-    const cikkek = (await listArchivedArticles(f.store)).map((slug) => ({ lap: `articles/${slug}`, nyelvek: ['en'] }));
+    // `lapVisszaallit` visszaállítja (`celBol`). Egynyelvűek: a nyelvük a dokumentumé, alapból a bérlő cikk-nyelve.
+    const cikkek = await listArchivedArticleRows(f.store);
     return { ok: true, lapok: [...(await listArchivedPages(f.store)), ...cikkek] };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };

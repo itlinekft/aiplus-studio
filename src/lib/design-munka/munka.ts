@@ -166,6 +166,30 @@ export const MUNKA_HIBAK: Readonly<Record<MunkaHibaKod, { readonly message: stri
   },
 };
 
+/**
+ * A discard the worker's guard REFUSED, as against one that only ran out of time: `elvetes_bukott` with the count of
+ * what blocks it (`leletek`, a field every released core already reads). Asking again cannot succeed until the preview
+ * is put right, so no surface offers it; the worker takes the note off once a dry run of the discard passes.
+ */
+export function discardBlocked(m: Pick<DesignMunka, 'hiba'>): boolean {
+  return m.hiba?.kod === 'elvetes_bukott' && m.hiba.leletek !== undefined;
+}
+
+const DISCARD_BLOCKED_TEXT = {
+  message: 'Az új kinézet most nem vethető el: az előnézet közben olyan állapotba került, amelyet az elvetés nem tud biztonságosan visszaállítani.',
+  nextStep: 'Az élő oldal és a publikált tartalom változatlan, és az elvetés újrakérése most nem segít. Az előnézet rendbetétele a Studio oldalán történik, utána az elvetés gombja visszajön. Ha addig élesítesz, minden kimegy, ami az előnézeten van, ezért előtte nézd meg. Egy új munka előnézete is leválthatja ezt.',
+} as const;
+
+/** The sentences of a job's error, for every surface that shows one. */
+export function jobErrorText(m: { readonly hiba: NonNullable<DesignMunka['hiba']> }): { readonly message: string; readonly nextStep: string } {
+  return discardBlocked(m) ? DISCARD_BLOCKED_TEXT : MUNKA_HIBAK[m.hiba.kod];
+}
+
+/** A request of the person the worker has not answered yet: the Studio re-reads the job while it is so. */
+export function requestPending(state: MunkaAllapot): boolean {
+  return state === 'elesites-kerve' || state === 'elvetes-kerve';
+}
+
 export type MunkaNemAtvitt = {
   readonly lap: string;
   readonly blokk: string | null;

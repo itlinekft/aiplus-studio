@@ -128,7 +128,7 @@ builds the site. Auto-connect also needs the Studio's public address pinned: on 
 
 1. **`prereq`.** Say `setup.paidClaudePlan`. Ask whether the site is for a business, and whether anyone is paid to
    set it up or keep it up. If either answer is yes, say `setup.vercelPlanTerms` and ask whether the Vercel account or
-   team is on the Pro plan. Then rule 4. Flags: `--business yes|no --paid yes|no --plan hobby|pro --downloads yes|no`.
+   team is on the Pro plan. Then rule 4. Flags: `--business yes|no --paid yes|no --downloads yes|no`, and `--plan hobby|pro` only when either answer is yes.
    The step also merges the deny rules into `.claude/settings.local.json` and keeps a backup of the old file in
    `.studio-setup/`, which git ignores.
 2. **`signin`.** Say `setup.ghSigninNotice`, then have the person run `gh auth login -h github.com -p https -s

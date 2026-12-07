@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
+import { CIKK_NYELV } from './cikk-nyelv.ts';
 import { createFileStore } from '../content-store/store-file.ts';
 import { confirm } from '../pages/lifecycle.ts';
 import {
   lathatosagHiany,
   listArchivedArticles,
+  listArchivedArticleRows,
   planArticleArchive,
   planArticleHide,
   planArticlePublish,
@@ -166,4 +168,19 @@ test('scheduled-publish 2.1 ÉLESÍTÉS időponttal: a publishAt a megadott idő
   const later = '2026-09-29T07:00:00.000Z';
   await confirm(store, await planArticleShow(store, 'a', MOST, later));
   assert.equal((await olvas(store, 'articles/a.json')).publishAt, later);
+});
+
+test('the Archive list names each article’s own language, else the tenant article language, never a fixed `en` (q291)', async () => {
+  const store = await tar({
+    'articles-archive/hu.json': cikk('hu', null, { lang: 'hu' }),
+    'articles-archive/en.json': cikk('en', null, { lang: 'en' }),
+    'articles-archive/none.json': cikk('none', null),
+    'articles-archive/broken.json': '{',
+  });
+  assert.deepEqual(await listArchivedArticleRows(store), [
+    { lap: 'articles/broken', nyelvek: [CIKK_NYELV] },
+    { lap: 'articles/en', nyelvek: ['en'] },
+    { lap: 'articles/hu', nyelvek: ['hu'] },
+    { lap: 'articles/none', nyelvek: [CIKK_NYELV] },
+  ]);
 });

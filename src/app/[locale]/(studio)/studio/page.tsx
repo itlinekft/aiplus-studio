@@ -27,7 +27,7 @@ import TartalomJegyzek from '@/components/studio/tartalom-jegyzek';
 import ArchivumLista from '@/components/studio/archivum-lista';
 import { listArchivedPages } from '@/lib/pages/lifecycle';
 import { scheduleSuggestion } from '@/lib/pages/schedule-suggestion';
-import { listArchivedArticles } from '@/lib/cms/article-lifecycle';
+import { listArchivedArticleRows } from '@/lib/cms/article-lifecycle';
 import NavSzerkeszto from '@/components/studio/nav-szerkeszto';
 import { ELHELYEZ_KULCS, LAP_TABOK, MENU_TERV_KULCS, TAB_KULCS, agentBelepok, agentPanelTab, aktivTab, menuTervOlvas } from '@/lib/studio/studio-tab';
 import { menuElokeszites } from '@/lib/studio/menu-muvelet';
@@ -245,7 +245,7 @@ export default async function StudioHome({
   // ⚠ A cikkek is (`article-lifecycle` 4.5) — `articles/<szlug>` úttal, ugyanúgy, ahogy az ajtó `archivum()`-a adja.
   const archivaltLapok = [
     ...(await listArchivedPages(store)),
-    ...(await listArchivedArticles(store)).map((slug) => ({ lap: `articles/${slug}`, nyelvek: ['en'] })),
+    ...(await listArchivedArticleRows(store)),
   ];
   const draftVan = (ut: string, nyelv?: string) => draftok.some((d) => d.path === ut && (nyelv === undefined || d.locale === nyelv));
   const tarKulcsok = await store.list(PAGES_PREFIX);

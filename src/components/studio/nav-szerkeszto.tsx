@@ -14,7 +14,7 @@
  * újratöltést kér.
  */
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ContentVersion } from '@/lib/content-store/contract';
 import type { NavEntry } from '@/lib/nav/nav-model';
@@ -36,9 +36,11 @@ import { partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmezt
 /** F29: az angol oszlop csak annak a bérlőnek, akinek van angol nyelve (a csak magyarnak nincs `nav.en.json`-ja). */
 const VAN_ANGOL = LOCALES.includes('en');
 import type { MentesValasz } from '@/lib/studio/lap-mentes';
-import { lathatovaAction, mentNavAction, menuKivetelAction } from '@/app/[locale]/(studio)/studio/actions';
+import { lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
+import { menuFollow } from '@/lib/studio/menu-pane-follow';
+import { headWatch } from '@/lib/studio/pane-head-watch';
 
 /** After a save: reload from the server, without Claude's menu plan in the link. */
 function ujratoltesTervNelkul() {
@@ -95,7 +97,12 @@ export default function NavSzerkeszto({
   elokeszitett?: { readonly docs: NavDocs; readonly figyelmeztetes: string } | { readonly hiba: string } | null;
 }) {
   const t = useTranslations();
-  const [docs, setDocs] = useState<NavDocs>(elokeszitett !== null && 'docs' in elokeszitett ? elokeszitett.docs : kezdeti);
+  const plan = elokeszitett !== null && 'docs' in elokeszitett ? elokeszitett.docs : null;
+  const [docs, setDocs] = useState<NavDocs>(plan ?? kezdeti);
+  /** The stored menu the editor stands on (its docs and save anchor); moves as saves from elsewhere are followed. */
+  const [stored, setStored] = useState({ docs: kezdeti, verzio: kezdetiVerzio });
+  /** What the follow found, once the stored menu moved: its sentence replaces the plan's banner. */
+  const [followNote, setFollowNote] = useState<'planSaved' | 'changedElsewhere' | 'changedKeptEdits' | null>(null);
   const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string } | null>(null);
   const [fut, setFut] = useState(false);
   /** The editor holds the proposal's menu: the save marks the proposal applied in the same commit. */
@@ -106,14 +113,84 @@ export default function NavSzerkeszto({
   );
   /** A kampány-kivétel kétlépcsős megerősítése — a sávon BELÜL, nem böngésző-párbeszéddel. */
   const [kivetelKerdes, setKivetelKerdes] = useState(false);
-  const mentetlen = JSON.stringify(docs) !== JSON.stringify(kezdeti);
+  const mentetlen = JSON.stringify(docs) !== JSON.stringify(stored.docs);
+
+  /** The newest stored menu read, taken over or not: the watch compares the head with it, and discard goes to it. */
+  const latest = useRef({ docs: kezdeti, verzio: kezdetiVerzio });
+  const now = useRef({ docs, stored: stored.docs, plan, saving: fut, fromProposal: javaslatbol });
+  now.current = { docs, stored: stored.docs, plan, saving: fut, fromProposal: javaslatbol };
+
+  const follow = useCallback((next: { docs: NavDocs; verzio: ContentVersion }) => {
+    latest.current = next;
+    const v = menuFollow({ shown: now.current.docs, base: now.current.stored, plan: now.current.plan, saved: next.docs });
+    if (v.kind === 'keep') {
+      setFollowNote(v.note);
+      return;
+    }
+    // the design's menu taken but not saved: the save marks the proposal applied, so its anchor must not move past a
+    // newer proposal nobody saw
+    if (v.kind === 'same' && now.current.fromProposal) return;
+    setStored(next);
+    // while this editor saves, the moved menu is its own write: no sentence about somebody else's change
+    if (v.kind === 'same' || now.current.saving) return;
+    setDocs(next.docs);
+    setJavaslatbol(false);
+    setFollowNote(v.note);
+  }, []);
+
+  // a server render with a newer store (a save in another panel) is followed the same way
+  useEffect(() => {
+    if (kezdetiVerzio.oid !== latest.current.verzio.oid) follow({ docs: kezdeti, verzio: kezdetiVerzio });
+  }, [kezdetiVerzio.oid, follow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a save from the chat reaches no event here: the head is watched, and only the menu is re-read
+  useEffect(() => {
+    const watch = headWatch({
+      readHead: async () => {
+        const v = await tarFejAction();
+        return v.ok ? v.verzio.oid : null;
+      },
+      paneAnchor: () => latest.current.verzio.oid,
+      follow: async (alive) => {
+        if (now.current.saving) return false;
+        const v = await menuStateAction();
+        if (!v.ok || !alive() || now.current.saving) return false;
+        follow({ docs: v.docs, verzio: v.verzio });
+        return true;
+      },
+      visible: () => document.visibilityState !== 'hidden',
+    });
+    const again = () => watch.kick();
+    window.addEventListener('focus', again);
+    window.addEventListener('blur', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      watch.stop();
+      window.removeEventListener('focus', again);
+      window.removeEventListener('blur', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [follow]);
+
+  /** „Elvetés": back to the menu as it is stored NOW, read again at the press. */
+  const discard = async () => {
+    setFut(true);
+    const v = await menuStateAction().catch(() => null);
+    if (v?.ok) latest.current = { docs: v.docs, verzio: v.verzio };
+    setStored(latest.current);
+    setDocs(latest.current.docs);
+    setJavaslatbol(false);
+    setFollowNote(null);
+    setUzenet(null);
+    setFut(false);
+  };
   /** A célzott lap a mentendő menüben már szerepel — a mentés ekkor élesít is. */
   const celMenuben = celzott && navDoc(docs, 'hu').entries.some((e) => e.href === celLap.href);
 
   /** Mentés és (ha a célzott lap bekerült) élesítés — két lépés, a hiba lépésenként kimondva. */
   const mentes = async () => {
     setFut(true);
-    const v = await ment(docs, kezdetiVerzio, javaslatbol);
+    const v = await ment(docs, stored.verzio, javaslatbol);
     if (!v.ok) {
       setFut(false);
       setUzenet({ ok: false, szoveg: v.uzenet });
@@ -225,7 +302,11 @@ export default function NavSzerkeszto({
 
   return (
     <section aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
-      {elokeszitett === null ? null : 'docs' in elokeszitett ? (
+      {followNote !== null ? (
+        <p role="status" data-menu-follow={followNote} className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
+          {t(`studio.navEditor.${followNote}`)}
+        </p>
+      ) : elokeszitett === null ? null : 'docs' in elokeszitett ? (
         <div data-menu-elokeszitett className="mb-4 rounded border border-emerald-600/60 bg-emerald-500/5 p-3 text-xs text-emerald-100">
           <p className="font-semibold">{t('studio.navEditor.preparedTitle')}</p>
           <pre className="mt-2 whitespace-pre-wrap font-sans">{elokeszitett.figyelmeztetes}</pre>
@@ -355,8 +436,8 @@ export default function NavSzerkeszto({
           {celMenuben ? t('studio.navEditor.saveAndPublish') : t('studio.navEditor.saveMenu')}
         </button>
         {mentetlen ? <span className="rounded border border-amber-500/60 px-1.5 text-xs text-amber-300">{t('studio.navEditor.unsaved')}</span> : null}
-        {mentetlen ? (
-          <button type="button" className="text-xs text-neutral-400 hover:text-neutral-100" onClick={() => setDocs(kezdeti)}>
+        {mentetlen || followNote === 'changedKeptEdits' ? (
+          <button type="button" className="text-xs text-neutral-400 hover:text-neutral-100" disabled={fut} onClick={discard}>
             {t('studio.navEditor.discard')}
           </button>
         ) : null}

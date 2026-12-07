@@ -2323,7 +2323,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
   Claude azt válaszolja, hogy a szabálylisták hiányoznak vagy nem olvashatók, ezért nem ment cikket.
 
 - **Hibakód.** `named_client`, `named_client_warning`, `rule_lists_unreadable`
-- **Hol.** Claude cikkíró eszközei (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_tags`) és a közösségi posztok jóváhagyása.
+- **Hol.** Claude cikkíró eszközei (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_fields`, `studio_set_article_tags`) és a közösségi posztok jóváhagyása.
 - **Ok.** A szöveg olyan ügyfelet nevez meg, aki rajta van a nevesített ügyfelek listáján, a jóváhagyott referenciák között viszont nincs. A közös pluginra áttért oldalon ez elutasítás, a saját plugint használó oldalon figyelmeztetés. Ha a három szabálylista közül valamelyik hiányzik vagy nem olvasható, a közös pluginra áttért oldal semmilyen cikket nem ment. A válasz soha nem írja ki a nevet.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** Kérd meg Claude-ot, hogy mutassa meg a szabályokat és a listákat (`szabalyok`).
 - **Javítás.** Ha a név kiadható, az oldal publikálója vagy adminja felveszi a jóváhagyott referenciák közé (`studio_add_rule_entry`), és Claude újra írja a szöveget. Ha nem, Claude fogalmazza át a név nélkül. Hiányzó vagy olvashatatlan listát az oldal üzemeltetője állít helyre.
@@ -5286,7 +5286,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
   Claude answers that the rules lists are missing or unreadable, so it saves no article.
 
 - **Error code.** `named_client`, `named_client_warning`, `rule_lists_unreadable`
-- **Where.** Claude's article tools (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_tags`) and approving a social post.
+- **Where.** Claude's article tools (`cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_fields`, `studio_set_article_tags`) and approving a social post.
 - **Cause.** The text names a client who is on the named-clients list but not on the approved references. On a site that moved to the shared plugin this is a refusal; on a site with its own plugin it is a warning. If one of the three rules lists is missing or unreadable, a site on the shared plugin saves no article. The answer never repeats the name.
 - **Check (read-only, never prints a secret).** Ask Claude to show the rules and the lists (`szabalyok`).
 - **Fix.** If the name may be published, the site's publisher or admin adds it to the approved references (`studio_add_rule_entry`), and Claude writes the text again. If not, Claude rewrites it without the name. The site's operator restores a missing or unreadable list.

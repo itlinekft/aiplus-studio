@@ -328,6 +328,26 @@ test('DM-13 a refused discard: back on the preview with the note; the answer say
   assert.equal(t.json(munkaKulcs(m.id)).hiba, null);
 });
 
+test('DM-13b a discard the guard refused: no discard plan, no retry offered, the request refused; the sentence says what blocks', async () => {
+  const t = memoriaTar();
+  const m = elonezetes(t);
+  const blocked = atmenet(atmenet(m, 'elvetes-kerve', MOST), 'elonezeten', MOST, { hiba: { kod: 'elvetes_bukott', leletek: 2 } });
+  t.ir(munkaKulcs(m.id), munkaJson(blocked));
+  const a = munkaValaszKi(blocked, 'https://s.pelda.hu', MOST) as { nextStep: string; hiba: { message: string; nextStep: string }; elvetesTerv?: unknown; elesitesTerv?: unknown };
+  assert.equal(a.elvetesTerv, undefined);
+  assert.ok(a.elesitesTerv, 'the go-live stays open');
+  assert.match(a.hiba.message, /nem tud biztonságosan/);
+  assert.match(a.hiba.nextStep, /újrakérése most nem segít/);
+  assert.match(a.hiba.nextStep, /minden kimegy, ami az előnézeten van/);
+  assert.match(a.nextStep, /újrakérése most nem segít/);
+  assert.doesNotMatch(a.nextStep, /újra kérheted|Elvetem az új kinézetet/);
+  const pub = fuggosegek(t.store, { subject: alany('human', 'publikalo') });
+  const v = await designElvetesKeres(pub, { tervAzonosito: elvetesTervAzonosito(blocked) }, '');
+  assert.equal(v.ok, false);
+  assert.match((v as { message: string }).message, /nem tud biztonságosan/);
+  assert.equal(t.json(munkaKulcs(m.id)).allapot, 'elonezeten', 'nothing written');
+});
+
 test('DM-12 get_design_job on the discard states: the sentences, no plan, the live site unchanged', () => {
   const t = memoriaTar();
   const k = atmenet(elonezetes(t), 'elvetes-kerve', MOST);

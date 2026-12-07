@@ -38,6 +38,8 @@ import {
   ujMunka,
   ujMunkaId,
   type DesignMunka,
+  discardBlocked,
+  jobErrorText,
 } from './munka.ts';
 
 const CIMKE = '[design-munka]';
@@ -353,6 +355,11 @@ export async function designElvetesKeres(
         'Az oldal még épül, és ez a kinézet már a menübe és a lapokba is beírta magát, ezért nem vethető el. Semmi nem változott.',
         'Ha másik kinézet kell, tölts fel új design-verziót, és indíts vele új munkát: az előnézetre kerülve leváltja ezt.',
       );
+    // The guard refused it and the preview is not put right yet (`discardBlocked`): a new request would end the same.
+    if (m.hiba && discardBlocked(m)) {
+      const text = jobErrorText({ hiba: m.hiba });
+      return hiba('nincs_elonezeten', `${text.message} Semmi nem változott.`, text.nextStep);
+    }
     // A queued or running sibling installs onto `dev` itself; a reset beside it would take its install off too.
     const busySibling = (await designMunkak(f.store)).find((x) => x.munka.id !== m.id && FOGLALT_ALLAPOTOK.includes(x.munka.allapot));
     if (busySibling)

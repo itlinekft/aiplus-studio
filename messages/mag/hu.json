@@ -1243,6 +1243,9 @@
       "moveDown": "{label} lejjebb",
       "remove": "{label} törlése",
       "menuAria": "Menü",
+      "planSaved": "Claude menü-terve el van mentve, a mostani menüt látod.",
+      "changedElsewhere": "A menü közben megváltozott, a mostani, elmentett menüt látod.",
+      "changedKeptEdits": "A menü közben máshol is megváltozott, ezért a te módosításaid még nincsenek elmentve. Az „Elvetés” a mostani menüt tölti be.",
       "preparedTitle": "Claude menü-terve be van töltve, még nincs elmentve.",
       "preparedReview": "Nézd át lent, és ha jó, nyomd meg a „Menü mentése” gombot.",
       "designMenu": "A design menüje: {items}.",
@@ -2740,6 +2743,13 @@
         "cannot": "Nem publikál, és csak kapcsolati blokkon működik. Fájlfeltöltő, több választást engedő vagy feltételes mező nincs. Az alapnyelven kívül csak a szövegeket írja: a mezők fajtáját, sorrendjét és kötelező voltát az alapnyelvű lap adja.",
         "next": "Előbb olvasd ki a mostani mezőket a `studio_list_forms`-szal, és a meglévő mezőket a `key`-jükkel küldd vissza, így a többi nyelv szövegei megmaradnak. A teljes listát add meg, ne csak az újat. Utána a szerkesztő az előnézetben nézi meg, és a szokásos módon publikál. Ha korábbi mezőket hozol vissza, ne mondd, hogy nincs mit publikálni: az élő oldalon addig a legutóbb publikált mezők maradnak."
       },
+      "studio_set_article_fields": {
+        "title": "Egy cikk címének és összefoglalójának átírása (draftba)",
+        "returns": "`'{' ok, version, draft: true, changed, title, summary, summaryLength, message, studioUrl '}'`. A `summaryLength` az összefoglaló hossza karakterben. Ha egyik érték sem változott, semmi nem íródik (`changed: false`).",
+        "when": "AKKOR válaszd, ha a szerkesztő egy meglévő cikk címét vagy összefoglalóját akarja átírni. Az összefoglaló a cikk keresőben és megosztáskor látszó leírása is; 110–165 karakter az ajánlott hossz.",
+        "cannot": "Nem publikál: a változás a cikk piszkozatába kerül, az élő cikk nem változik. A szlugot, a törzset, a címkéket és a képeket nem írja. Üres értéket nem fogad el.",
+        "next": "A szöveg blokkjaihoz a `cikk_blokk_ir`, a címkékhez a `studio_set_article_tags` való. A piszkozatot a szerkesztő publikálja a Studio cikk-nézetéből."
+      },
       "studio_set_article_tags": {
         "title": "Egy cikk címkéinek beállítása (draftba)",
         "returns": "`'{' ok, version, tags, draft: true, changed, message '}'`. A `tags` a mentett lista, az oldal meglévő írásmódjával. Ha a lista nem változott, semmi nem íródik (`changed: false`).",
@@ -3017,6 +3027,7 @@
         "noPermission": "A belépőd érvényes, a JOG hiányzik. A tartalom-íráshoz `content.write` kell — kérd a Studio adminisztrátorától.",
         "conflict": "Olvasd újra a cikket és a blokkjait, nézd meg, mi változott, és csak utána írj. A vak újraküldés felülírná a másik munkáját.",
         "writeFailed": "Az írás nem ment végbe, a cikk VÁLTOZATLAN. Ha az ok átmeneti (hálózat), próbáld újra; ha nem, a naplóban (`audit`) áll a részlet.",
+        "fixFields": "Küldd újra a hívást a `title` vagy a `summary` kitöltött értékével.",
         "invalidSlug": "Csak kisbetű, szám és kötőjel — kiterjesztés NÉLKÜL (`spec-to-merged-anatomy`, nem `spec-to-merged-anatomy.html`). A `.html` végződést a lap-útvonal adja hozzá.",
         "exists": "Ha ezt akartad szerkeszteni, a blokk-íróval írj bele — a létrehozó az egész dokumentumot cserélné. Ha új cikk kell, válassz másik szlugot.",
         "unknownArticle": "A szlug kiterjesztés NÉLKÜL értendő. Ha a cikk még nem létezik, előbb hozd létre — a létrehozás draftot ad.",
@@ -3504,6 +3515,11 @@
         "fieldPlaceholder": "Helyőrző szöveg a szöveges fajtákon (legfeljebb 80 karakter).",
         "button": "A küldés gomb szövege; üres szöveg törli (akkor „Küldés”), elhagyva marad a mostani."
       },
+      "studio_set_article_fields": {
+        "slug": "A cikk szlugja, kiterjesztés nélkül.",
+        "title": "Az új cím. Hagyd el, ha a cím marad.",
+        "summary": "Az új összefoglaló, amely a keresési leírás is, és ajánlott hossza 110–165 karakter. Ha marad a régi, hagyd el."
+      },
       "studio_set_article_tags": {
         "slug": "A cikk szlugja, kiterjesztés nélkül.",
         "tags": "A cikk teljes címkelistája, legfeljebb 8 címke. Az üres lista törli a címkéket."
@@ -3625,6 +3641,8 @@
       "conflict": "A cikket közben más is módosította ({paths}).",
       "invalidSlug": "A szlug alakja nem megfelelő: {slug}.",
       "articleExists": "Már van ilyen szlugú cikk: {slug}.",
+      "fieldsEmpty": "Adj meg legalább egy nem üres értéket: címet vagy összefoglalót. Semmi nem íródott.",
+      "fieldsUnchanged": "A cím és az összefoglaló nem változott, semmi nem íródott.",
       "tagsInvalid": "A címkék nem menthetők: {reason} Semmi nem íródott.",
       "tagsSaved": "A címkék a cikk piszkozatába kerültek: {tags}.",
       "tagsCleared": "A cikk címkéi törölve a piszkozatban.",
@@ -3943,7 +3961,7 @@
       "article": {
         "title": "Cikk írása",
         "ask": "„Írj egy cikket a …-ról”, „címkézd fel a cikket”, „átmegy az ellenőrzésen?”",
-        "steps": "1. Írás előtt forrás-lap kell: a tények a forrásukkal.\n2. A cikk_letrehoz a piszkozatba hozza létre a cikket, a cikk_blokk_ir a blokkjait írja. Címkét a studio_set_article_tags ad, legfeljebb nyolcat. Egy feltöltött képet az add_article_image tesz a cikkbe, a piszkozatba.\n3. A cikk_audit 0–100 pontot ad, és megnevezi, mi maradt a szövegben.\n4. A cikk a lapokhoz hasonlóan publikálással és élesítéssel kerül ki, és időzíthető is.",
+        "steps": "1. Írás előtt forrás-lap kell: a tények a forrásukkal.\n2. A cikk_letrehoz a piszkozatba hozza létre a cikket, a cikk_blokk_ir a blokkjait írja. A címet és az összefoglalót a studio_set_article_fields írja át. Címkét a studio_set_article_tags ad, legfeljebb nyolcat. Egy feltöltött képet az add_article_image tesz a cikkbe, a piszkozatba.\n3. A cikk_audit 0–100 pontot ad, és megnevezi, mi maradt a szövegben.\n4. A cikk a lapokhoz hasonlóan publikálással és élesítéssel kerül ki, és időzíthető is.",
         "live": "Piszkozatba ír; a látogató az élesítés után látja."
       },
       "images": {
@@ -4128,7 +4146,11 @@
     }
   },
   "article": {
-    "tagsLabel": "Címkék"
+    "tagsLabel": "Címkék",
+    "kicker": "Cikk",
+    "readTime": "{duration} olvasás",
+    "writtenBy": "Írta:",
+    "feedback": "Visszajelzés:"
   },
   "tartalomToken": {
     "lejart": "A tartalom-token lejárt vagy elvesztette a jogát, ezért az oldal az utolsó jó állapotát mutatja, és semmi sem frissül. Egy lépés: csinálj új tartalom-tokent a GitHubon, és futtasd a renew-token parancsot.",

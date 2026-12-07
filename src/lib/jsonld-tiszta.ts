@@ -147,3 +147,31 @@ export function szervezetJsonLd(c: SzervezetAdat, siteUrl: string): Record<strin
     ...(helyi && NYITVATARTAS.length ? { openingHoursSpecification: nyitvatartasJsonLd(NYITVATARTAS) } : {}),
   };
 }
+
+export type ArticleSchemaInput = {
+  title: string;
+  description: string;
+  date: string;
+  url: string;
+  image?: string;
+  /** The article's own `lang`; `articleJsonLd` (`jsonLd.ts`) fills the tenant's article language when it has none. */
+  lang?: string;
+  /** A szerző — a bérlő cikk-keretéből (`kolofon.szerzo`), ugyanaz, amit a kolofón mutat. */
+  author: { nev: string; url: string };
+};
+
+/** The Article node. Headline, date and author are exactly what the masthead and the colophon byline show. */
+export function articleJsonLdNode(a: ArticleSchemaInput & { lang: string }, publisher: Record<string, unknown>): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: a.title,
+    description: a.description,
+    datePublished: a.date,
+    inLanguage: a.lang,
+    mainEntityOfPage: a.url,
+    ...(a.image ? { image: new URL(a.image, a.url).toString() } : {}),
+    author: { '@type': 'Person', name: a.author.nev, url: a.author.url },
+    publisher,
+  };
+}

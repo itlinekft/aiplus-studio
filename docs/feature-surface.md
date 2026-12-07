@@ -67,7 +67,7 @@ Newsletter signup
 
 Articles
 
-- MCP tools: `add_article_image`, `cikk_audit`, `cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_tags`
+- MCP tools: `add_article_image`, `cikk_audit`, `cikk_letrehoz`, `cikk_blokk_ir`, `studio_set_article_fields`, `studio_set_article_tags`
 - Screens: `src/components/studio/cikk-nezet.tsx`
 - Content documents: none
 - Settings (environment): none

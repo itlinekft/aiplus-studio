@@ -9,7 +9,7 @@ import { ContentStoreConflictError, type ContentStore } from '../content-store/c
 import type { ArticleDocument } from '../cms/article-document.ts';
 import { articleDraftKey, articleKey } from '../cms/article-read.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
-import { irCikkBlokkot, setArticleTags, letrehozCikket, siteTags, type CikkFuggosegek } from './cikk-mentes.ts';
+import { irCikkBlokkot, setArticleFields, setArticleTags, letrehozCikket, siteTags, type CikkFuggosegek } from './cikk-mentes.ts';
 import type { EditorRole, Subject, SubjectOrigin } from './types.ts';
 
 /**
@@ -522,6 +522,104 @@ test('AT-6 tags of an unknown article are refused by name; the audit records the
     assert.equal((await setArticleTags(k.f, { slug: 'proba-cikk', tags: ['a'] })).ok, true);
     const actions = new Set((await k.backend.list({})).map((s) => s.action));
     assert.ok(actions.has('article.tags'), 'the tag write left no audit row');
+  } finally {
+    k.takarit();
+  }
+});
+
+// `article-text-fields-tool`: the title and the summary into the draft, never the live article.
+const LIVE = { publishAt: '2026-01-01T00:00:00.000Z' };
+
+test('article fields: a new summary goes into the draft with its length; the live article is untouched', async () => {
+  const k = kornyezet();
+  try {
+    await letezoCikk(k, LIVE);
+    const before = await bajtok(k.store, 'proba-cikk');
+    const v = await setArticleFields(k.f, { slug: 'proba-cikk', summary: '  Rövidebb\nösszefoglaló.  ' });
+    assert.equal(v.ok, true, JSON.stringify(v));
+    if (!v.ok) return;
+    assert.equal(v.changed, true);
+    assert.equal(v.summary, 'Rövidebb összefoglaló.');
+    assert.equal(v.summaryLength, 'Rövidebb összefoglaló.'.length);
+    assert.equal(v.title, 'Próba');
+    assert.match(v.message, /élő cikk változatlan/);
+    assert.match(v.message, /Publikálás…/);
+    assert.equal(await bajtok(k.store, 'proba-cikk'), before, 'the LIVE article changed');
+    const draft = await olvasDraft(k.store, 'proba-cikk');
+    assert.equal(draft?.summary, 'Rövidebb összefoglaló.');
+    assert.equal(draft?.updatedAt, ORA.toISOString());
+    assert.equal(draft?.publishAt, LIVE.publishAt);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('article fields: the write starts from the draft, and the same values again write nothing', async () => {
+  const k = kornyezet();
+  try {
+    await letezoCikk(k, LIVE);
+    assert.equal((await irCikkBlokkot(k.f, { slug: 'proba-cikk', blokkId: 'p2', szoveg: 'Javítás.' })).ok, true);
+    assert.equal((await setArticleFields(k.f, { slug: 'proba-cikk', title: 'Új cím' })).ok, true);
+    const draft = await olvasDraft(k.store, 'proba-cikk');
+    assert.match(draft?.body ?? '', /Javítás\./);
+    assert.equal(draft?.title, 'Új cím');
+    const head = await k.store.head();
+    const again = await setArticleFields(k.f, { slug: 'proba-cikk', title: 'Új cím' });
+    assert.equal(again.ok, true);
+    if (again.ok) assert.equal(again.changed, false);
+    assert.deepEqual(await k.store.head(), head);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('article fields: an empty value, no field, an unknown article and a hidden character write nothing', async () => {
+  const k = kornyezet();
+  try {
+    await letezoCikk(k);
+    const head = await k.store.head();
+    const cases = [
+      [{ slug: 'proba-cikk', summary: ' \n ' }, 'bad_request'],
+      [{ slug: 'proba-cikk' }, 'bad_request'],
+      [{ slug: 'nincs-ilyen', title: 'Cím' }, 'unknown_article'],
+      [{ slug: 'proba-cikk', title: 'Rej​tett' }, 'hidden_character'],
+    ] as const;
+    for (const [input, error] of cases) {
+      const v = await setArticleFields(k.f, input);
+      assert.equal(v.ok, false, JSON.stringify(input));
+      if (!v.ok) assert.equal(v.error, error, JSON.stringify(v));
+    }
+    assert.deepEqual(await k.store.head(), head);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('article fields: no write capability, no write', async () => {
+  const k = kornyezet(alany('machine', 'olvaso' as EditorRole));
+  try {
+    const v = await setArticleFields(k.f, { slug: 'proba-cikk', title: 'Cím' });
+    assert.equal(v.ok, false);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('a slug that climbs out of the draft key writes nothing, in every writer of an existing article', async () => {
+  const k = kornyezet();
+  try {
+    await letezoCikk(k, LIVE);
+    const before = await bajtok(k.store, 'proba-cikk');
+    const slug = '../articles/proba-cikk';
+    for (const v of [
+      await setArticleFields(k.f, { slug, summary: 'Más.' }),
+      await setArticleTags(k.f, { slug, tags: ['papír'] }),
+      await irCikkBlokkot(k.f, { slug, blokkId: 'p2', szoveg: 'Más.' }),
+    ]) {
+      assert.equal(v.ok, false);
+      if (!v.ok) assert.equal(v.error, 'unknown_article');
+    }
+    assert.equal(await bajtok(k.store, 'proba-cikk'), before);
   } finally {
     k.takarit();
   }

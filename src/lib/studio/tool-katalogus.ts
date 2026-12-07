@@ -517,6 +517,13 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     "An article's whole tag list into the article's DRAFT; an empty list clears the tags.",
     iro({ destructive: false, idempotent: true, openWorld: false }),
   ),
+  // `article-text-fields-tool`: an article's title and summary into its draft.
+  spec(
+    'studio_set_article_fields',
+    'Egy cikk címe és összefoglalója a cikk DRAFTJÁBA; az élő cikk nem változik.',
+    "An article's title and summary into the article's DRAFT; the live article does not change.",
+    iro({ destructive: false, idempotent: true, openWorld: false }),
+  ),
   // self-install image slot: one own image into an article's draft — the article's side of `set_block_image`.
   spec(
     'add_article_image',

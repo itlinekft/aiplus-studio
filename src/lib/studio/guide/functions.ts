@@ -59,7 +59,7 @@ export const GUIDE_FUNCTIONS: readonly GuideFunction[] = Object.freeze([
   f('menu', 'content', 'person-step', ['edit_menu'], ['menuSzerkeszt', 'menuKivetel', 'menuKivetelVissza'], ['studio-navigacio', 'studio-ajto']),
   f('page-history', 'content', 'draft', ['studio_get_page_history', 'studio_restore_page_version'], [], ['lap-szerkesztes']),
   f('site-snapshot', 'content', 'person-step', ['studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot'], [], ['lap-szerkesztes']),
-  f('article', 'content', 'draft', ['cikk_letrehoz', 'cikk_blokk_ir', 'cikk_audit', 'studio_set_article_tags', 'add_article_image'], [], ['cikk-iras', 'forras-lap']),
+  f('article', 'content', 'draft', ['cikk_letrehoz', 'cikk_blokk_ir', 'cikk_audit', 'studio_set_article_fields', 'studio_set_article_tags', 'add_article_image'], [], ['cikk-iras', 'forras-lap']),
   f('images', 'content', 'draft', ['studio_list_images', 'studio_set_image_alt', 'create_image_upload', 'set_block_image'], ['kepBeallit'], ['kep']),
   f('corner-card', 'content', 'draft', ['list_corner_cards', 'set_page_corner_card'], ['sarokkartyaBeallit'], ['studio-ajto']),
   f('forms', 'content', 'draft', ['studio_list_forms', 'studio_set_form_fields'], [], ['erdeklodesek']),

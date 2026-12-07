@@ -460,17 +460,26 @@ const fail = (findings, key = findings[0].key, exit = EXIT.FAILED) => ({ ok: fal
 
 // ── the steps ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The Vercel plan the answers stand for: the one named, and Hobby for a personal, unpaid site that named none (the setup
+ * skill asks the plan only when one of the two answers is yes).
+ */
+function planAnswer(flags) {
+  const personal = flags['--business'] === 'no' && flags['--paid'] === 'no';
+  return personal ? (flags['--plan'] ?? 'hobby') : need(flags, '--plan');
+}
+
 const prereq = {
   validate(ctx) {
     const business = need(ctx.flags, '--business');
     const paid = need(ctx.flags, '--paid');
-    const plan = need(ctx.flags, '--plan');
+    const plan = planAnswer(ctx.flags);
     // design D7: a business, or paid set-up or upkeep, needs the person's confirmed Pro plan
     if ((business === 'yes' || paid === 'yes') && plan !== 'pro') throw new StepError('setup.proPlanRequired', EXIT.REFUSED);
   },
   async action(ctx) {
     const d = ctx.deps;
-    ctx.state = { ...ctx.state, answers: { business: ctx.flags['--business'] === 'yes', paid: ctx.flags['--paid'] === 'yes', plan: ctx.flags['--plan'] } };
+    ctx.state = { ...ctx.state, answers: { business: ctx.flags['--business'] === 'yes', paid: ctx.flags['--paid'] === 'yes', plan: planAnswer(ctx.flags) } };
     if (ctx.flags['--downloads'] === 'yes') {
       if ((await d.npm(['ci', '--no-audit', '--no-fund'])).code !== 0) throw new StepError('setup.npmCiFailed');
       if ((await d.npm(['exec', '--', 'playwright', 'install', 'chromium'])).code !== 0) throw new StepError('setup.chromiumInstallFailed');

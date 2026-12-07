@@ -228,3 +228,22 @@ export async function listArchivedArticles(store: ContentStore): Promise<string[
     .filter((s): s is string => s !== undefined && !s.endsWith('.draft'))
     .sort();
 }
+
+/**
+ * The Archive list's article rows: the path `lapVisszaallit` restores, and the article's own language (q291: the list
+ * said „en” for every article). An unreadable document keeps its row, in the tenant's article language.
+ */
+export async function listArchivedArticleRows(store: ContentStore): Promise<{ lap: string; nyelvek: string[] }[]> {
+  return Promise.all(
+    (await listArchivedArticles(store)).map(async (slug) => {
+      let lang: unknown;
+      try {
+        const found = await store.read(articleArchiveKey(slug));
+        if (found !== null) lang = (JSON.parse(new TextDecoder().decode(found.bytes)) as { lang?: unknown }).lang;
+      } catch {
+        lang = undefined;
+      }
+      return { lap: `articles/${slug}`, nyelvek: [typeof lang === 'string' ? lang : CIKK_NYELV] };
+    }),
+  );
+}

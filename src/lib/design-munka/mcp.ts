@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, POLL_AFTER_SECONDS, VARAKOZAS_JELZES_PERC, type DesignMunka } from './munka.ts';
+import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, POLL_AFTER_SECONDS, VARAKOZAS_JELZES_PERC, discardBlocked, jobErrorText, type DesignMunka } from './munka.ts';
 import { elesitesTerv, elvetesTerv, kinezetStudioUrl, type MunkaHiba } from './tar.ts';
 import { nextPackStep, type PackWaiting } from './pack.ts';
 
@@ -134,11 +134,11 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
           : `Készül a kinézet. Az élő oldal és a publikált tartalom nem változik. Nézz vissza ${POLL_AFTER_SECONDS.working / 60} perc múlva a get_design_job hívással.`;
     case 'elonezeten':
       return (
-        (m.hiba?.kod === 'elvetes_bukott' ? `${MUNKA_HIBAK.elvetes_bukott.message} ${MUNKA_HIBAK.elvetes_bukott.nextStep} ` : '') +
+        (m.hiba?.kod === 'elvetes_bukott' ? `${jobErrorText({ hiba: m.hiba }).message} ${jobErrorText({ hiba: m.hiba }).nextStep} ` : '') +
         `Az előnézet kész: ${m.elonezet ?? ''}. Mutasd meg a szerkesztőnek. ` +
         ((m.atvetel?.nemAtvitt.length ?? 0) > 0 ? 'A nemAtvitt listát is mutasd meg neki: ezek a mostani oldal szövegei, amik nem kerültek át. ' : '') +
         `Ha jó, ő élesíti a Studióban, az Indulás fülön az „Élesítem az új kinézetet” gombbal: ${studioUrl}. ` +
-        (m.atvetel !== null
+        (m.atvetel !== null && !discardBlocked(m)
           ? 'Ha nem kéri, ugyanott az „Elvetem az új kinézetet” gombbal elveti: az elvetesTerv mondja meg, mi kerül le és mi marad. ' +
             'MCP-n át sem az élesítés, sem az elvetés nem indítható.'
           : 'MCP-n át az élesítés nem indítható.')
@@ -180,9 +180,9 @@ export function munkaValaszKi(
     ...(hatra ? { eta: { hatraMinPerc: hatra.min, hatraMaxPerc: hatra.max, alap: ETA.alap } } : {}),
     elonezet: m.elonezet,
     atvetel: m.atvetel,
-    ...(m.hiba ? { hiba: { kod: m.hiba.kod, ...(m.hiba.leletek !== undefined ? { leletek: m.hiba.leletek } : {}), ...MUNKA_HIBAK[m.hiba.kod] } } : {}),
+    ...(m.hiba ? { hiba: { kod: m.hiba.kod, ...(m.hiba.leletek !== undefined ? { leletek: m.hiba.leletek } : {}), ...jobErrorText({ hiba: m.hiba }) } } : {}),
     // the discard only on a live site (a site being built has no carry-over: `designElvetesKeres`)
-    ...(m.allapot === 'elonezeten' ? { elesitesTerv: elesitesTerv(m), ...(m.atvetel !== null ? { elvetesTerv: elvetesTerv(m) } : {}) } : {}),
+    ...(m.allapot === 'elonezeten' ? { elesitesTerv: elesitesTerv(m), ...(m.atvetel !== null && !discardBlocked(m) ? { elvetesTerv: elvetesTerv(m) } : {}) } : {}),
     ...(m.elesitve ? { elesitve: m.elesitve } : {}),
     ...(pack ? { pack: { waiting: true, id: pack.pack, outputs: pack.outputs, received: pack.received } } : {}),
     // the waiting pack itself, with its first input batch: the client's Claude needs no get_design_pack call for it

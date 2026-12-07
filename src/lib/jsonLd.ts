@@ -1,7 +1,8 @@
 import { SITE_URL } from '@/lib/seo';
 import { LEGAL_NAME, AREA_SERVED } from '@/lib/ceg';
 import type { CegNezet } from '@/lib/oldal/ceg-nezet';
-import { szervezetJsonLd } from './jsonld-tiszta.ts';
+import { articleJsonLdNode, szervezetJsonLd, type ArticleSchemaInput } from './jsonld-tiszta.ts';
+import { articleLang } from './cms/article-chrome.ts';
 
 // The pure builders live in `jsonld-tiszta.ts` (node-testable); re-exported so the call sites stay as they are.
 export { faqDokumentumbol, faqJsonLd, jsonLdScript, websiteJsonLd } from './jsonld-tiszta.ts';
@@ -30,31 +31,9 @@ function publisher() {
   return { '@type': 'Organization', name: LEGAL_NAME, url: SITE_URL };
 }
 
-/**
- * Article schema for the standalone English articles. Headline, date and author
- * are exactly what the masthead and the colophon byline show.
- */
-export function articleJsonLd(a: {
-  title: string;
-  description: string;
-  date: string;
-  url: string;
-  image?: string;
-  /** A szerző — a bérlő cikk-keretéből (`kolofon.szerzo`), ugyanaz, amit a kolofón mutat. */
-  author: { nev: string; url: string };
-}) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: a.title,
-    description: a.description,
-    datePublished: a.date,
-    inLanguage: 'en',
-    mainEntityOfPage: a.url,
-    ...(a.image ? { image: new URL(a.image, a.url).toString() } : {}),
-    author: { '@type': 'Person', name: a.author.nev, url: a.author.url },
-    publisher: publisher(),
-  };
+/** Article schema for the standalone articles; the node itself is pure (`jsonld-tiszta.ts`). */
+export function articleJsonLd(a: ArticleSchemaInput) {
+  return articleJsonLdNode({ ...a, lang: articleLang(a.lang) }, publisher());
 }
 
 /**

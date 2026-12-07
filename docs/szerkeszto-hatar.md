@@ -76,6 +76,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `studio_set_auto_connect` | **ír** | Az automatikus csatlakozás kikapcsolása, és megbízott Claude-szervezet kivétele a listából — csak admin; bekapcsolni és szervezetet felvenni a Studio panelben lehet. |
 | `studio_get_guide` | olvas | A Studio útmutatója funkciónként: mit kérhet a szerkesztő, a lépések a gombokkal, mi piszkozat és mi élő — csak olvas. |
 | `studio_set_article_tags` | **ír** | Egy cikk teljes címkelistája a cikk DRAFTJÁBA; az üres lista törli a címkéket. |
+| `studio_set_article_fields` | **ír** | Egy cikk címe és összefoglalója a cikk DRAFTJÁBA; az élő cikk nem változik. |
 | `add_article_image` | **ír** | Egy saját kép egy cikk DRAFTJÁBA, önálló blokkként — mért mérettel, alt szöveggel; a cikk elejére, egy blokk mögé vagy egy cikk-kép helyére. |
 | `audit_links` | olvas | Törött belső linkek nyelvenként, ahogy renderelődnek (menü, lap-blokkok, cikkek), okkóddal és javítási vázlattal; kérésre a külső URL-ek is — csak olvas. |
 | `audit_ai_readiness` | olvas | Az oldal gépi felületeinek 0–100 pontszáma (sitemap, llms.txt, metaadat, JSON-LD, robots.txt), ellenőrzésenként indokolva, javítási vázlattal — determinisztikusan, csak olvas. |

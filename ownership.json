@@ -178,6 +178,8 @@
       "src/lib/nav/nav-document.ts",
       "src/lib/urlap/mezok.ts",
       "src/lib/cms/markdown.ts",
+      "src/lib/cms/article-chrome.ts",
+      "src/lib/cms/article-share-image.ts",
       "src/components/glyphs/Glyphs.tsx",
       "src/components/oldal-keret/BlokkHorgony.tsx",
       "src/components/oldal-keret/Savbar.tsx",

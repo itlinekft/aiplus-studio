@@ -48,6 +48,8 @@ module is safe to promise. A module in the second table is promoted by moving it
 | `src/lib/blocks/read.ts` | `allowIgazitas`, `documentKey`, `draftDocumentKey`, `isUnpublishedDocument`, `readArchivedPagePaths`, `readDocument`, `readDocumentSlugs`, `readDraftDocument`, `readPublishedDocument`, `readPublishedDocumentSlugs`, `readPublishedPagePaths`, `readStorePagePaths`, `resolvePage`, `type:ResolvedPage`, `validateStoredDocument` |
 | `src/lib/blocks/solution-blocks.ts` | `CASE_STATUSES`, `type:BlockTitle`, `type:CaseStatus`, `type:Flat`, `type:SolutionBranchCardsProps`, `type:SolutionBuildProps`, `type:SolutionCase`, `type:SolutionCasesProps`, `type:SolutionCtaProps`, `type:SolutionDefinitionProps`, `type:SolutionFaqProps`, `type:SolutionFigureProps`, `type:SolutionModulesProps`, `type:SolutionNotIncludedProps`, `type:SolutionProofProps`, `type:SolutionProseProps`, `type:SolutionSituationProps`, `type:SolutionVideoItem`, `type:SolutionVideoProps`, `type:SolutionWhySeparateProps` |
 | `src/lib/ceg-adatok.ts` | `cegAdatok`, `cegAdatokNyers`, `cegAlap`, `type:CegNezet` |
+| `src/lib/cms/article-chrome.ts` | `articleChrome`, `articleLang`, `type:ArticleChrome` |
+| `src/lib/cms/article-share-image.ts` | `articleShareImage` |
 | `src/lib/cms/markdown.ts` | `imgProps`, `inlineNodes`, `okosIdezojel`, `pandocId`, `renderMarkdown`, `textOf`, `type:Figura`, `type:MarkdownOpts`, `type:MdNode` |
 | `src/lib/jsonLd.ts` | `articleJsonLd`, `faqDokumentumbol`, `faqJsonLd`, `jsonLdScript`, `organizationJsonLd`, `serviceJsonLd`, `websiteJsonLd` |
 | `src/lib/nav/nav-document.ts` | `(all of ./nav-model.ts)`, `loadNavDocument`, `navDocumentFile` |

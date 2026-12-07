@@ -126,6 +126,8 @@ async function iroValasz(
     | { readonly integraciok: Record<string, unknown> }
     // ⚠ `article-tags` D2: `studio_set_article_tags` here too, under `articleTags` (no block list: the body is untouched).
     | { readonly articleTags: Record<string, unknown> }
+    // ⚠ `article-text-fields-tool`: `studio_set_article_fields` here too, under `articleFields`.
+    | { readonly articleFields: Record<string, unknown> }
     // ⚠ self-install image slot: `add_article_image` here too, under `articleImage` (its own fresh block list travels in it).
     | { readonly articleImage: Record<string, unknown> }
     // ⚠ `r2-site-snapshot` 4.1: the snapshot writers here too, under `siteSnapshot`.
@@ -142,7 +144,7 @@ async function iroValasz(
   studioOrigin?: string,
 ) {
   const { store } = contentStore();
-  if ('menu' in valasz || 'lap' in valasz || 'kep' in valasz || 'kartya' in valasz || 'design' in valasz || 'ceg' in valasz || 'keret' in valasz || 'social' in valasz || 'kereso' in valasz || 'marka' in valasz || 'integraciok' in valasz || 'articleTags' in valasz || 'articleImage' in valasz || 'siteSnapshot' in valasz || 'skillSupplement' in valasz || 'ruleEntry' in valasz || 'autoConnect' in valasz || 'newsletter' in valasz) {
+  if ('menu' in valasz || 'lap' in valasz || 'kep' in valasz || 'kartya' in valasz || 'design' in valasz || 'ceg' in valasz || 'keret' in valasz || 'social' in valasz || 'kereso' in valasz || 'marka' in valasz || 'integraciok' in valasz || 'articleTags' in valasz || 'articleFields' in valasz || 'articleImage' in valasz || 'siteSnapshot' in valasz || 'skillSupplement' in valasz || 'ruleEntry' in valasz || 'autoConnect' in valasz || 'newsletter' in valasz) {
     const torzs =
       'newsletter' in valasz
         ? valasz.newsletter
@@ -156,6 +158,8 @@ async function iroValasz(
         ? valasz.siteSnapshot
         : 'articleTags' in valasz
         ? valasz.articleTags
+        : 'articleFields' in valasz
+        ? valasz.articleFields
         : 'articleImage' in valasz
         ? valasz.articleImage
         : 'menu' in valasz

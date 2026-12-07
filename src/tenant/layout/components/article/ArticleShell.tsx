@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import type { ArticleDocument } from '@/lib/cms/article-document';
 import type { MdNode } from '@/lib/cms/markdown';
 import { articleJsonLd, jsonLdScript } from '@/lib/jsonLd';
+import { articleChrome } from '@/lib/cms/article-chrome';
+import { articleShareImage } from '@/lib/cms/article-share-image';
 import { SITE_URL } from '@/lib/seo';
 import ArticleBody from './ArticleBody';
 import FigureZoom from './FigureZoom';
@@ -44,10 +46,12 @@ export default function ArticleShell({
     description: meta.description,
     date: meta.date,
     url,
-    image: article.heroImage,
+    image: articleShareImage(article),
+    lang: article.lang,
     author: k.kolofon.szerzo,
   });
   const frame = articleFrameParts(k);
+  const chrome = articleChrome(article);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(schema) }} />
@@ -70,14 +74,19 @@ export default function ArticleShell({
       <div className="wrap">
         <header className="masthead">
           <p className="brand">
-            Article ·{' '}
+            {chrome.kicker} ·{' '}
             <a href={k.fejlecMarka.url} rel="noopener">
               {k.fejlecMarka.nev}
             </a>
           </p>
-          <p className="meta">
-            <span className="pill">{meta.date}</span> &nbsp; · &nbsp; {meta.duration} read
-          </p>
+          {/* An unpublished article has no date yet and may have no duration: no empty pill, no lone „· read”. */}
+          {meta.date || meta.duration ? (
+            <p className="meta">
+              {meta.date ? <span className="pill">{meta.date}</span> : null}
+              {meta.date && meta.duration ? <> &nbsp; · &nbsp; </> : null}
+              {chrome.readTime}
+            </p>
+          ) : null}
           <h1>{meta.title}</h1>
           <p
             className="lead-summary"
@@ -112,14 +121,14 @@ export default function ArticleShell({
 
         <footer className="colophon">
           <p>
-            Written by{' '}
+            {chrome.writtenBy}{' '}
             <a href={k.kolofon.szerzo.url}>{k.kolofon.szerzo.nev}</a> ·{' '}
             {/* ⚠ EGY szöveg-csomópont, mint az eredeti JSX-szövegben: kettő között a React
                 SSR `<!-- -->`-t szúrna, és a lap bájtra más lenne. */}
             <a href={k.kolofon.ceg.url}>{k.kolofon.ceg.nev}</a>{frame.companySuffix}
           </p>
           <p>
-            Feedback: <a href={`mailto:${k.kolofon.visszajelzes}`}>{k.kolofon.visszajelzes}</a>
+            {chrome.feedback} <a href={`mailto:${k.kolofon.visszajelzes}`}>{k.kolofon.visszajelzes}</a>
           </p>
         </footer>
       </div>

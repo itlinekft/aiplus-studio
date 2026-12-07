@@ -1,5 +1,69 @@
 # CHANGELOG
 
+## v0.14.18
+
+Patch release on v0.14.17.
+
+### Articles in Hungarian
+
+- A Hungarian article is no longer marked as English: the search-engine data names the article's own language, and the
+  Studio's list of archived articles keeps each article's language.
+- The words around an article ("Article", "read", "Written by", "Feedback:") come in the article's language. An article
+  without a date or a reading time no longer shows an empty date label or a lone "read".
+- An article's own picture is its share image: the hero picture, else the first picture of the body. Before, a picture
+  placed from the connector was shared as the site's generic one.
+- **A site with its own article layout file** keeps the old words and the old share data inside that file until the file
+  is renewed from the new preset (see Upgrade).
+
+### Article title and summary in one call
+
+- New tool `studio_set_article_fields`: Claude rewrites an article's title, its summary, or both, into the draft. The
+  summary is also the description shown in search and on sharing, and the answer gives its length. An empty value is
+  refused, and then nothing is written. Publishing stays yours.
+- The tools that write into an existing article refuse an article name that holds a path.
+
+### Design jobs
+
+- Discarding a design no longer stays blocked when the other changes made since cancel each other out (a change and its
+  undoing).
+- When a discard is refused, no surface offers a retry that cannot succeed: each says what blocks it, and the offer
+  comes back once the block is gone. The Kinézet panel re-reads the job while a request waits.
+
+### Menu tab
+
+- The Menü tab follows a menu saved elsewhere, for example one that Claude saved: an untouched view takes the saved
+  menu, and the tab says so. Your unsaved changes stay on screen, and saving them is refused as a conflict instead of
+  writing over the newer menu.
+- „Elvetés” brings back the menu that is stored now, not the one from before the last save.
+
+### Setup
+
+- The prerequisite step of a personal, unpaid site no longer needs the hosting plan to be named. A business or paid
+  site still names it.
+
+### Editor plugin
+
+- The shared editor plugin this core expects is `aiplus-studio` 1.0.25.
+- Since 1.0.22 (editor patches 0214–0221): Claude writes page texts from the connector (`studio_set_page_fields`) and
+  asks before its own wording is written; it asks before it discards a social post; a picture that was generated and
+  saved is never answered as an error; the image approval window on Windows closes itself; a demo site's "not indexed"
+  state is reported in one line; the skill says where discarding a draft is; its article and search skills name
+  `studio_set_article_fields`; Claude looks at a generated picture with you before it is uploaded; and page text is
+  written from the connector in Claude Code too, not only from the Cowork side pane.
+- New release check: before the plugin version is pinned, the published marketplace entry and the plugin's own file
+  must carry that version and description.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+- **A site with its own `src/tenant/layout/components/article/ArticleShell.tsx`** (every site set up from a preset or a
+  theme has one): the update does not rewrite it. The site builds and its articles open as before. With the update
+  alone, the share picture on social networks and the page's sharing language already follow the article, and the
+  search data names the site's article language instead of English. The translated words around the article, the
+  article's own language and body picture in the search data, and the hidden empty date label come only after that file
+  is renewed.
+
 ## v0.14.17
 
 Patch release on v0.14.16.

@@ -11,10 +11,11 @@ import { kontextus } from '@/lib/studio/mcp-kontextus';
 import { resultLang } from '@/lib/studio/ai-surface-language';
 import { resolveCopy } from '@/lib/copy-resolver';
 import { auditArticle } from '@/lib/studio/cikk-audit';
+import { articleViewUrl } from '@/lib/studio/studio-url';
 import { readGateLists } from '@/lib/studio/article-gate';
 import { readVoiceListak } from '@/lib/studio/voice-lista';
 import { readArticleForEdit } from '@/lib/cms/article-read';
-import { addArticleImage, irCikkBlokkot, setArticleTags, letrehozCikket } from '@/lib/studio/cikk-mentes';
+import { addArticleImage, irCikkBlokkot, setArticleFields, setArticleTags, letrehozCikket } from '@/lib/studio/cikk-mentes';
 import { toolFutas } from '@/lib/studio/tool-naplo';
 import { auditNotes } from '@/lib/studio/audit';
 import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
@@ -206,6 +207,32 @@ export function registerArticlesTools(server: McpToolServer): void {
       return toolFutas('studio_set_article_tags', kontextus().subject, { resource: `article/${slug as string}`, notes }, kontextus().audit, async () =>
         iroValasz({ articleTags: await setArticleTags({ ...cikkFuggosegek(), lang: resultLang(AI_NYELV), notes }, { slug: slug as string, tags: tags as string[] }) }),
       );
+    },
+  );
+
+  // ── `article-text-fields-tool` — an article's title and summary into its DRAFT. ──
+  server.registerTool(
+    'studio_set_article_fields',
+    {
+      title: cim('studio_set_article_fields'),
+      description: leirat('studio_set_article_fields').description,
+      inputSchema: z.object({
+        slug: z.string().min(1).describe(mcpParam('studio_set_article_fields', 'slug')),
+        title: z.string().max(300).optional().describe(mcpParam('studio_set_article_fields', 'title')),
+        summary: z.string().max(1000).optional().describe(mcpParam('studio_set_article_fields', 'summary')),
+      }),
+      annotations: leirat('studio_set_article_fields').annotations,
+    },
+    async ({ slug, title, summary }, extra) => {
+      const notes = auditNotes();
+      return toolFutas('studio_set_article_fields', kontextus().subject, { resource: `article/${slug as string}`, notes }, kontextus().audit, async () => {
+        const r = await setArticleFields(
+          { ...cikkFuggosegek(), lang: resultLang(AI_NYELV), notes },
+          { slug: slug as string, title: title as string | undefined, summary: summary as string | undefined },
+        );
+        // The keyed answer branch carries no origin, so the article's view address is added here.
+        return iroValasz({ articleFields: { ...r, ...(r.ok ? { studioUrl: articleViewUrl(studioEredet(extra), slug as string) } : {}) } });
+      });
     },
   );
 

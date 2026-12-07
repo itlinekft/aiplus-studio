@@ -307,7 +307,9 @@ test('a missing answer exits 2 with its own key; the scripts never prompt', asyn
   const cases = [
     [['prereq', '--paid', 'no', '--plan', 'hobby'], 'setup.answerBusinessMissing'],
     [['prereq', '--business', 'no', '--plan', 'hobby'], 'setup.answerPaidMissing'],
-    [['prereq', '--business', 'no', '--paid', 'no'], 'setup.answerPlanMissing'],
+    // a business or a paid site must name its plan; a personal, unpaid one need not (the next test)
+    [['prereq', '--business', 'yes', '--paid', 'no'], 'setup.answerPlanMissing'],
+    [['prereq', '--business', 'no', '--paid', 'yes'], 'setup.answerPlanMissing'],
   ];
   for (const [argv, key] of cases) {
     const r = await step(world(), argv);
@@ -351,6 +353,15 @@ test('the tree stop: the source repo and a set-up tree with no walk in progress 
   assert.equal(sample.exit, EXIT.OK);
   const inProgress = await step(world({ files: { 'berlo.json': '{"id":"pelda-muhely"}' }, state: started() }), [...PREREQ, '--check']);
   assert.notEqual(inProgress.key, 'setup.treeAlreadySetUp');
+});
+
+// q290, walk7: the skill asks the plan only for a business or paid site, so a personal one passes none.
+test('prereq on a personal, unpaid site needs no --plan and records Hobby, which is enough there', async () => {
+  const w = world();
+  const r = await step(w, ['prereq', '--business', 'no', '--paid', 'no', '--downloads', 'no']);
+  assert.notEqual(r.exit, EXIT.USAGE, r.text);
+  assert.notEqual(r.key, 'setup.answerPlanMissing');
+  assert.equal(w.state().answers.plan, 'hobby');
 });
 
 // ── prereq and signin ───────────────────────────────────────────────────────────────────────────────────────────

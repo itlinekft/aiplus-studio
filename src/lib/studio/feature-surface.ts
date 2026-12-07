@@ -86,7 +86,7 @@ export const FEATURES: readonly FeatureDeclaration[] = [
   {
     id: 'articles',
     title: 'Articles',
-    tools: ['add_article_image', 'cikk_audit', 'cikk_letrehoz', 'cikk_blokk_ir', 'studio_set_article_tags'],
+    tools: ['add_article_image', 'cikk_audit', 'cikk_letrehoz', 'cikk_blokk_ir', 'studio_set_article_fields', 'studio_set_article_tags'],
     screens: ['src/components/studio/cikk-nezet.tsx'],
     contentKeys: [],
     settings: [],

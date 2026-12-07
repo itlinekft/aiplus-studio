@@ -266,6 +266,7 @@ test('DF-09 no design-job sentence sends the person to a team, an operator or a 
     job({ kerve: new Date(NOW.getTime() - 45 * 60_000).toISOString() }),
     ...MUNKA_HIBA_KODOK.map((kod) => job({ allapot: 'hiba' as const, hiba: { kod } })),
     job({ allapot: 'elonezeten', ...preview, hiba: { kod: 'elvetes_bukott' } }),
+    job({ allapot: 'elonezeten', ...preview, hiba: { kod: 'elvetes_bukott', leletek: 1 } }),
   ];
   for (const v of variants) texts.push([`answer ${v.allapot}/${v.hiba?.kod ?? '-'}`, JSON.stringify(munkaValaszKi(v, 'https://pelda-studio.example', NOW))]);
   texts.push(['start answer', JSON.stringify(inditasValaszKi(job(), 'https://pelda-studio.example'))]);

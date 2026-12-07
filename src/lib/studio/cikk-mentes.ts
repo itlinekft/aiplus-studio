@@ -120,6 +120,12 @@ const hiba = (error: StudioHiba['error'], message: string, nextStep: string): { 
  */
 const SZLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * A slug of an EXISTING article that could leave its own key: `../articles/x` turns the draft key into the live one.
+ * Looser than `SZLUG` on purpose, so an imported article with an older name stays editable.
+ */
+const escapesKey = (slug: string): boolean => /[/\\]|\.\./u.test(slug);
+
 /** A közös hiba-fordítás — a három művelet UGYANAZOKBA a falakba ütközik. */
 function valaszHibabol(err: unknown, lang?: CopyLang): { ok: false } & StudioHiba {
   if (err instanceof MissingCapabilityError) {
@@ -286,6 +292,9 @@ export async function irCikkBlokkot(
   const most = f.most ?? (() => new Date());
   try {
     requireCapability(f.subject, 'content.write');
+    if (escapesKey(input.slug)) {
+      return hiba('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('article.unknownArticle'));
+    }
 
     const g = await gate(f, [{ field: 'block', text: input.szoveg }]);
     if (g.refusal) return g.refusal;
@@ -395,6 +404,9 @@ export async function setArticleTags(
   const now = f.most ?? (() => new Date());
   try {
     requireCapability(f.subject, 'content.write');
+    if (escapesKey(input.slug)) {
+      return hiba('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('article.unknownArticle'));
+    }
     const g = await gate(f, [{ field: 'tags', text: input.tags.join('\n') }]);
     if (g.refusal) return g.refusal;
     return await withAudit(f.subject, { action: 'article.tags', resource: draftKey }, f.audit, async () => {
@@ -484,6 +496,9 @@ export async function addArticleImage(
   const refuse = (error: StudioHiba['error'], message: string, nextStep: string) => hiba(error, message, nextStep);
   try {
     requireCapability(f.subject, 'content.write');
+    if (escapesKey(input.slug)) {
+      return refuse('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('articleImage.fixRequest'));
+    }
     if (input.after !== undefined && input.replace !== undefined) {
       return refuse('bad_request', resolveCopy('mcp.articleImage.afterOrReplace', {}, f.lang), mcpNext('articleImage.fixRequest'));
     }
@@ -547,6 +562,82 @@ export async function addArticleImage(
           resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
         nextStep: mcpNext('articleImage.saved'),
         ...withWarnings(alt.warnings),
+      };
+    });
+  } catch (err) {
+    return valaszHibabol(err, f.lang);
+  }
+}
+
+export type ArticleFieldsResult = {
+  readonly version: string | null;
+  readonly draft: true;
+  readonly changed: boolean;
+  readonly title: string;
+  readonly summary: string;
+  /** The summary is also the search description: its length, so Claude can hold it to the advised range. */
+  readonly summaryLength: number;
+  readonly message: string;
+  readonly warnings?: readonly GateWarning[];
+};
+
+/** One line: both values stand in the page head. */
+const oneLine = (s: string | undefined): string | undefined => s?.replace(/[\r\n\t]+/gu, ' ').trim();
+
+/**
+ * AN ARTICLE'S TITLE AND SUMMARY INTO ITS DRAFT (`article-text-fields-tool`) — the draft discipline of
+ * `setArticleTags`. An empty value is refused: the publish check needs both. The log carries the field names only.
+ */
+export async function setArticleFields(
+  f: CikkFuggosegek,
+  input: { readonly slug: string; readonly title?: string; readonly summary?: string },
+): Promise<CikkValasz<ArticleFieldsResult>> {
+  const key = articleKey(input.slug);
+  const draftKey = articleDraftKey(input.slug);
+  const now = f.most ?? (() => new Date());
+  try {
+    requireCapability(f.subject, 'content.write');
+    if (escapesKey(input.slug)) {
+      return hiba('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('article.unknownArticle'));
+    }
+    const given = (['title', 'summary'] as const).flatMap((field) => {
+      const text = oneLine(input[field]);
+      return text === undefined ? [] : [{ field, text }];
+    });
+    if (given.length === 0 || given.some((g) => g.text === '')) {
+      return hiba('bad_request', resolveCopy('mcp.articleSave.fieldsEmpty', {}, f.lang), mcpNext('article.fixFields'));
+    }
+    const g = await gate(f, given);
+    if (g.refusal) return g.refusal;
+    return await withAudit(f.subject, { action: 'article.fields', resource: draftKey }, f.audit, async () => {
+      const found = (await f.store.read(draftKey)) ?? (await f.store.read(key));
+      if (found === null) {
+        return hiba('unknown_article', resolveCopy('mcp.articleSave.unknownArticle', { slug: JSON.stringify(input.slug) }, f.lang), mcpNext('article.unknownArticle'));
+      }
+      const doc = validateArticle(JSON.parse(new TextDecoder().decode(found.bytes)) as ArticleDocument);
+      const changes = given.filter((c) => doc[c.field] !== c.text);
+      const answer = (d: ArticleDocument) => ({ ok: true as const, draft: true as const, title: d.title, summary: d.summary, summaryLength: d.summary.length, ...withWarnings(g.warnings) });
+      if (changes.length === 0) {
+        return { ...answer(doc), version: null, changed: false, message: resolveCopy('mcp.articleSave.fieldsUnchanged', {}, f.lang) };
+      }
+      const at = now();
+      const wasLive = isArticlePublished(doc, at) || isArticleScheduled(doc, at);
+      const nextDoc = validateArticle({ ...doc, ...Object.fromEntries(changes.map((c) => [c.field, c.text])), updatedAt: at.toISOString() });
+      assertContentWriteScope([draftKey]);
+      const names = changes.map((c) => c.field).join(',');
+      const commit = await f.store.commit([{ op: 'put', path: draftKey, bytes: sorosit(nextDoc) }], {
+        message: `studio: ${input.slug} — ${names} into the draft`,
+        expectedVersion: found.version,
+      });
+      console.info(`[cikk-mentes] fields set slug=${input.slug} fields=${names} live=${wasLive}`);
+      return {
+        ...answer(nextDoc),
+        version: commit.oid,
+        changed: true,
+        message:
+          resolveCopy('mcp.articleSave.draftSaved', {}, f.lang) +
+          (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+          resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
       };
     });
   } catch (err) {

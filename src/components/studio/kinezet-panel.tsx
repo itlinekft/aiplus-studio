@@ -15,15 +15,17 @@
  */
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 
 import { kinezetElesitesAction, kinezetElvetesAction, kinezetElvetesTervAction, kinezetTervAction } from '@/app/[locale]/(studio)/studio/actions';
-import { ALLAPOT_SZOVEG, MUNKA_HIBAK, type DesignMunka } from '@/lib/design-munka/munka';
+import { ALLAPOT_SZOVEG, discardBlocked, jobErrorText, requestPending, type DesignMunka } from '@/lib/design-munka/munka';
 import type { ElesitesTerv, ElvetesTerv } from '@/lib/design-munka/tar';
 import type { JobFindings } from '@/lib/design-munka/findings';
 
 const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
 const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
+/** How often the panel re-reads a job whose request waits for the worker. */
+const REREAD_MS = 15_000;
 
 const ido = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'hu' ? 'hu-HU' : 'en-GB', { timeZone: 'Europe/Budapest', dateStyle: 'medium', timeStyle: 'short' });
 
@@ -82,6 +84,13 @@ export default function KinezetPanel({
   const [terv, setTerv] = useState<ElesitesTerv | null>(null);
   const [discardPlan, setDiscardPlan] = useState<ElvetesTerv | null>(null);
   const [uzenet, setUzenet] = useState<{ szoveg: string; hiba: boolean } | null>(null);
+  // the worker answers on its own time: the job is re-read while a request waits for it
+  const waiting = munka !== null && requestPending(munka.allapot);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => router.refresh(), REREAD_MS);
+    return () => clearInterval(timer);
+  }, [waiting, router]);
 
   if (!munka) {
     return (
@@ -166,7 +175,7 @@ export default function KinezetPanel({
       ) : null}
       {m.hiba ? (
         <p className="mt-2 text-xs text-amber-200" data-kinezet-hiba={m.hiba.kod}>
-          {MUNKA_HIBAK[m.hiba.kod].message} {MUNKA_HIBAK[m.hiba.kod].nextStep}
+          {jobErrorText({ hiba: m.hiba }).message} {jobErrorText({ hiba: m.hiba }).nextStep}
         </p>
       ) : null}
       {m.hiba?.kod === 'kapu_piros' && findings && findings.findings.length > 0 ? (
@@ -230,7 +239,7 @@ export default function KinezetPanel({
               <button type="button" className={FO_GOMB} disabled={fut || !publikalhat} onClick={tervKer} data-kinezet-elesites>
                 {t('studio.appearance.goLive')}
               </button>
-              {m.atvetel !== null ? (
+              {m.atvetel !== null && !discardBlocked(m) ? (
                 <button type="button" className={GOMB} disabled={fut || !publikalhat} onClick={requestDiscardPlan} data-kinezet-elvetes>
                   {t('studio.appearance.discard')}
                 </button>
@@ -240,7 +249,8 @@ export default function KinezetPanel({
           )}
         </div>
       ) : null}
-      {uzenet ? (
+      {/* a „sent” sentence holds only while the request waits; once the worker answers, the job itself says it */}
+      {uzenet && (uzenet.hiba || waiting) ? (
         <p role="status" className={`mt-2 text-xs ${uzenet.hiba ? 'text-amber-200' : 'text-neutral-200'}`}>
           {uzenet.szoveg}
         </p>
