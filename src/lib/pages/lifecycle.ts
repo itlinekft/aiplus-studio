@@ -18,7 +18,7 @@ import { newsletterPrivacyMissing } from '../newsletter/block.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
 import { NEWSLETTER_PRIVACY_KEY } from '../studio/urlap-kapu.ts';
 import { eloBlokkTipusok, eloTipusHiba } from '../studio/elo-tipusok.ts';
-import { resolveCopy } from '../copy-resolver.ts';
+import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
 import {
   PAGES_ARCHIVE_PREFIX,
@@ -186,12 +186,46 @@ function refuseLanding(page: string, op: string): void {
   }
 }
 
+/** The fixed sentence of a go-live refused because a draft still waits (pages and articles). */
+export const DRAFT_WAITS_KEY = 'studio.save.draftWaits';
+
+/** The refusal sentence when the page has a draft in any of the languages (all of them by default), else `null`. */
+export async function waitingDraftRefusal(
+  store: ContentStore,
+  page: string,
+  locales?: readonly Locale[],
+  lang?: CopyLang,
+): Promise<string | null> {
+  for (const l of locales ?? routing.locales) {
+    if ((await store.read(draftDocumentKey(page, l))) !== null) return resolveCopy(DRAFT_WAITS_KEY, {}, lang);
+  }
+  return null;
+}
+
+/**
+ * What a go-live from the Menu panel would meet. `live`: every language the page has is visible now, so adding it to
+ * the menu changes nothing a visitor sees, and a waiting draft is no reason to refuse. `refusal`: the draft sentence,
+ * only for a page the go-live would make visible.
+ */
+export async function goLiveState(
+  store: ContentStore,
+  page: string,
+  lang?: CopyLang,
+  now: Date = new Date(),
+): Promise<{ readonly live: boolean; readonly refusal: string | null }> {
+  const published = await existingLocales(store, page);
+  let live = published.length > 0;
+  for (const l of published) live = live && (await isLivePage(store, page, l, now));
+  return { live, refusal: live ? null : await waitingDraftRefusal(store, page, undefined, lang) };
+}
+
 async function planPublishState(
   store: ContentStore,
   page: string,
   locales: readonly Locale[] | undefined,
   next: string | null | undefined,
   op: 'publish' | 'withdraw',
+  lang?: CopyLang,
 ): Promise<PagePlan> {
   if (op === 'withdraw') refuseLanding(page, 'vonható vissza');
   const targets = locales ?? (await existingLocales(store, page));
@@ -200,6 +234,12 @@ async function planPublishState(
   const { expectedVersion, menuEntries } = await anchorAndMenu(store, page);
   const writes: ContentWrite[] = [];
   const paths: string[] = [];
+  // `golive-waits-for-draft`: a go-live shows the PUBLISHED document, so a waiting draft would be left behind unseen.
+  // Every language is looked at, one that exists only as a draft included. The draft keys are dependent paths: a draft
+  // written between the plan and its confirm makes the confirm conflict instead of slipping past this refusal.
+  const draftKeys = op === 'publish' ? (locales ?? routing.locales).map((l) => draftDocumentKey(page, l)) : [];
+  const waiting = op === 'publish' ? await waitingDraftRefusal(store, page, locales, lang) : null;
+  if (waiting !== null) throw new PageOpError(`[page] ${waiting}`);
   // `selfhost-design-recipe` D6: while a design waits for its go-live (`design/elo.json`), a page with a block type the
   // live code does not know is not made live and not scheduled, as the draft publish already refuses it. A withdrawal
   // is never gated.
@@ -246,7 +286,7 @@ async function planPublishState(
     menuEntries,
     expectedVersion,
     writes,
-    dependentPaths: [],
+    dependentPaths: draftKeys,
     message:
       op === 'publish'
         ? `studio: lap ${typeof next === 'string' ? `IDŐZÍTVE ${next}-re` : 'KÖZZÉTÉVE'} — ${page} (${targets.join(', ')})`
@@ -260,8 +300,8 @@ async function planPublishState(
  * `scheduled-publish` D1: with `at` (a UTC ISO time already checked by `normaliseScheduleTime`) the field is set to
  * that time instead, and the page is live from then on. The gates are the same: a scheduled page must be fit to show.
  */
-export const planPublish = (store: ContentStore, page: string, locales?: readonly Locale[], at?: string) =>
-  planPublishState(store, page, locales, at, 'publish');
+export const planPublish = (store: ContentStore, page: string, locales?: readonly Locale[], at?: string, lang?: CopyLang) =>
+  planPublishState(store, page, locales, at, 'publish', lang);
 
 /** Visszavonás: `publishAt: null` — draft, nem jelenik meg a nyilvános oldalon. */
 export const planWithdraw = (store: ContentStore, page: string, locales?: readonly Locale[]) =>

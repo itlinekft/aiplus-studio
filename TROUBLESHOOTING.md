@@ -2959,6 +2959,20 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** v0.14.17
 
+### L-17 · Blokkolja az élesítést · látható lapon vagy cikken piszkozat vár
+
+- **Tünet.**
+
+  > A megnevezett, látható lapokon és cikkeken nem publikált piszkozat vár, ezért a látogató a régebbi változatot látná. Nyisd meg őket, és nyomd meg a Publikálás… gombot, vagy jelöld be alul, hogy a piszkozatok nélkül élesíted az oldalt.
+
+- **Üzenetkulcs.** `studio.golive.findings.draft_waiting`
+- **Hol.** A Studio „Indulás” lapja és az „Élesítem az oldalt” gomb.
+- **Ok.** Egy látható lapnak vagy cikknek a közzétettnél újabb piszkozata van, és az élesítés azt nem viszi ki.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az „Indulás” lap felsorolja az érintett lapokat és cikkeket.
+- **Javítás.** Nyisd meg a felsoroltakat, és nyomd meg a Publikálás… gombot. Ha a piszkozat még nem mehet ki, jelöld be alul, hogy a várakozó piszkozatok nélkül élesíted az oldalt.
+- **Ki.** a Studio szerkesztője
+- **Mióta / javítva.** még nem kiadott (a v0.14.21 utáni kiadás)
+
 ---
 
 # Troubleshooting (English)
@@ -5921,3 +5935,17 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** Publish the frame in the Studio. If the footer link is missing from the draft as well, ask Claude to add it (`set_site_frame_field`, lablec.linkek).
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** v0.14.17
+
+### L-17 · Blocks go-live · a draft is waiting on a visible page or article
+
+- **Symptom.**
+
+  > The named visible pages and articles have an unpublished draft waiting, so visitors would see the older version. Open them and press Publish…, or tick below that the site goes live without these drafts.
+
+- **Message key.** `studio.golive.findings.draft_waiting`
+- **Where.** The Studio's Launch tab and its go-live button.
+- **Cause.** A visible page or article has a draft newer than its published version, and the go-live does not publish it.
+- **Check (read-only, never prints a secret).** The Launch tab lists the pages and articles.
+- **Fix.** Open each one and press Publish…. If a draft must not go out yet, tick below that the site goes live without the waiting drafts.
+- **Who.** the Studio's editor
+- **Since / fixed in.** not released yet (the release after v0.14.21)

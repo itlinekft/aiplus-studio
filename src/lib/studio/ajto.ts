@@ -969,7 +969,7 @@ export const SUGO: Record<string, string> = {
     'A MEGNYITOTT lap ÉLESÍTÉSE (a Studióban: Élesítés) — a látogató eléri; kétfázisú, ugyanaz a menet. ⚠ Ez a VALÓDI ' +
     'publikálás: a lap bekerül a sitemapbe és az `llms.txt`-be, és a kereső indexelheti. A `seo.title` ' +
     'és a `seo.description` KÖTELEZŐ hozzá (`seoIr`) — nélkülük nevesített hibát ad. Visszafordítható: ' +
-    'a `visszavonas` (Elrejtés…) elrejti. A szerkesztőnek a GOMB nevét mondd: Élesítés. ' +
+    'a `visszavonas` (Elrejtés…) elrejti. A szerkesztőnek a GOMB nevét mondd: Élesítés. Amíg piszkozat vár, elutasít: előbb `kozzetetel`, vagy egy lépésben `kozzetetelEsElesites`. ' +
     '⚠ 1.16.0 — MENÜ-KAPU: ha a lap nincs a menüben (se fejléc-menüpont, se lap-tábla-szerep, se kivétel), ' +
     'a terv `elhelyezes` mezője NEM null, és a terv így nem alkalmazható (`menu_hely_kell`). Ilyenkor kérdezd ' +
     'meg a szerkesztőt `AskUserQuestion`-nel, hová kerüljön: opciók az `elhelyezes.szulok` közül (legfeljebb 3) ' +
@@ -1014,7 +1014,7 @@ export const SUGO: Record<string, string> = {
     'utana?, mintaUt, mintaBlokkId}]}} — rejtetten, minden nyelven. ÚJ sablon-kulcsot nem nyit (fejlesztői munka): ' +
     '`template_create_failed`; a nem engedett blokktípus `missingBlockTypes`-szal bukik.',
   'lapLathatova(utak, {tervAzonosito?})':
-    'A lapok LÁTHATÓVÁ tétele (Élesítés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
+    'A lapok LÁTHATÓVÁ tétele (Élesítés) KÖTEGBEN (ha bármelyiken piszkozat vár, elutasít: `draftPublikalEsElesit`) — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
     'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',

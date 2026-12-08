@@ -19,9 +19,11 @@
  */
 import type { BlockInstance, PageDocument } from '../blocks/block-model.ts';
 import { documentKey, draftDocumentKey, PAGES_PREFIX } from '../blocks/document-key.ts';
+import { mapLegacyTenantName } from '../blocks/tenant-names.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 import { COPY_LANGS, resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
+import { eloBlokkTipusok } from '../studio/elo-tipusok.ts';
 import { keszletTerv, keszletVegrehajt } from '../studio/lap-keszlet.ts';
 import type { MentesFuggosegek } from '../studio/lap-mentes.ts';
 import { lapUrl } from '../studio/lap-olvasas.ts';
@@ -66,6 +68,15 @@ const t = (key: string, vars: Record<string, string | number>, lang?: CopyLang) 
 /** The kit text block's type in an allow list (`tenant-text`, older trees `berlo-text`), or `null`. */
 export function kitTextType(allow: readonly string[]): string | null {
   return allow.find((x) => x === 'tenant-text' || x === 'berlo-text') ?? null;
+}
+
+/**
+ * The block type the page's text stands in. While a design install is pending (`live` is not `null`), a kit text block
+ * the live layout lacks would be refused at publish (`elo-tipusok.ts`), so the core's section carries the text.
+ */
+export function legalBlockType(sourceAllow: readonly string[], live: ReadonlySet<string> | null): string {
+  const kit = kitTextType(sourceAllow);
+  return kit !== null && (live === null || live.has(mapLegacyTenantName(kit))) ? kit : CORE_SECTION;
 }
 
 /**
@@ -157,7 +168,7 @@ export async function createLegalPage(f: MentesFuggosegek, kind: LegalPageKind, 
   // one block type for the whole page set (spine parity across locales): the source's default-locale allow list; a
   // source that is not an explainer page, or whose explainer allows neither text block, gets the core's section
   const sourceAllow = source.explainer ? [...(source.doc.allow ?? [])] : [];
-  const blockType = kitTextType(sourceAllow) ?? CORE_SECTION;
+  const blockType = legalBlockType(sourceAllow, await eloBlokkTipusok(f.store));
   const allow = sourceAllow.includes(blockType) ? sourceAllow : [CORE_SECTION];
   const titleLimit = ctx.limit(blockType, 'title');
   const paragraphLimit = ctx.limit(blockType, 'paragraphs/*');

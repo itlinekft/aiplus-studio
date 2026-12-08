@@ -130,7 +130,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
     </p>
   ) : valasz !== null && !valasz.ok ? (
     <p role="status" className="mt-2 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
-      {valasz.hiba} — {valasz.uzenet}
+      {valasz.uzenet}
     </p>
   ) : valasz?.ok ? (
     <p role="status" className="mt-2 text-xs text-neutral-300">
@@ -138,7 +138,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
     </p>
   ) : terv !== null && !terv.ok ? (
     <p role="status" className="mt-2 border-l-2 border-amber-500 pl-2 text-xs text-amber-200" data-keszlet-elutasitva={terv.hiba}>
-      {terv.hiba} — {terv.uzenet}
+      {terv.uzenet}
     </p>
   ) : null;
 

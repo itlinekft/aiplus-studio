@@ -13,6 +13,7 @@ import { contactEntriesOnTop, type ContactCheckEntry } from './kapcsolat-cel.ts'
 
 import type { RenderedFrameValue } from './article-frame-values.ts';
 import { LEGAL_PAGE_PATHS } from '../legal-pages/paths.ts';
+import { DRAFT_WAITING_FINDING } from './waiting-drafts.ts';
 
 /**
  * A finding as the check returns it: a code and its variables, no sentence (`studio-i18n-en` D3). The edge resolves
@@ -65,6 +66,8 @@ export type ElesitesBemenet = {
    * Absent: not collected (the operator script, older callers' tests).
    */
   readonly publishedFooterLinks?: readonly string[];
+  /** The visible articles with an unpublished draft, `articles/<slug>`. Absent: not collected (older callers' tests). */
+  readonly articlesWithDraft?: readonly string[];
 };
 
 export type ElesitesKodok = {
@@ -190,6 +193,10 @@ export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
   // the three mail settings, or the form comes off the page. Unknown is advice: it must not hold a site back.
   if (b.forms?.mail === false) blokkolo.push({ kod: 'form_without_mail', vars: { line: b.ownLine ? 'own' : 'hosted' }, hol: b.forms.pages });
   if (b.forms?.mail === null) tanacs.push({ kod: 'form_mail_unknown', hol: b.forms.pages });
+
+  // `golive-waits-for-draft`: the site would go public with the older text. The person publishes, or accepts the list.
+  const waiting = [...(b.articlesWithDraft ?? []), ...b.lapok.filter((l) => l.piszkozat && l.publikalt !== null).map(hely)].sort();
+  if (waiting.length) blokkolo.push({ kod: DRAFT_WAITING_FINDING, hol: waiting });
 
   const csakPiszkozat = b.lapok.filter((l) => l.piszkozat && l.publikalt === null).map(hely);
   if (csakPiszkozat.length) tanacs.push({ kod: 'csak_piszkozat', hol: csakPiszkozat });

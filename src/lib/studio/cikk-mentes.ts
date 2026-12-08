@@ -11,6 +11,7 @@ import { placeImageLine, writeBlock, type ArticleBlock } from '../cms/blocks.ts'
 import { ContentStoreConflictError } from '../content-store/contract.ts';
 import type { AssetStore, ContentStore, ContentVersion } from '../content-store/contract.ts';
 import { assetNevUrlbol, assetUrl } from '../content-store/asset-nev.ts';
+import { noticeAfterWrite } from './schedule-notice.ts';
 import { kepMeret } from './kep-meret.ts';
 import { resolvePlacementAlt } from './kep-elhelyezes.ts';
 
@@ -125,6 +126,22 @@ const SZLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * Looser than `SZLUG` on purpose, so an imported article with an older name stays editable.
  */
 const escapesKey = (slug: string): boolean => /[/\\]|\.\./u.test(slug);
+
+/**
+ * `golive-waits-for-draft`: while the PUBLISHED article waits for its time, a draft write says the time shows the
+ * published version.
+ */
+async function articleScheduleNotice(f: Pick<CikkFuggosegek, 'store' | 'lang'>, slug: string, now: Date): Promise<string> {
+  const notice = await noticeAfterWrite(
+    async () => {
+      const found = await f.store.read(articleKey(slug));
+      return found === null ? [] : [(JSON.parse(new TextDecoder().decode(found.bytes)) as { publishAt?: unknown }).publishAt];
+    },
+    f.lang,
+    now,
+  );
+  return notice === '' ? '' : `${notice} `;
+}
 
 /** A közös hiba-fordítás — a három művelet UGYANAZOKBA a falakba ütközik. */
 function valaszHibabol(err: unknown, lang?: CopyLang): { ok: false } & StudioHiba {
@@ -337,6 +354,8 @@ export async function irCikkBlokkot(
           expectedVersion: talalt.version,
         });
 
+        const notice = await articleScheduleNotice(f, input.slug, nap);
+
         return {
           ok: true as const,
           blocks: ujTorzs.blocks,
@@ -346,6 +365,7 @@ export async function irCikkBlokkot(
           uzenet:
             resolveCopy('mcp.articleSave.draftSaved', {}, f.lang) +
             (eloVolt ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+            notice +
             resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
           ...withWarnings(g.warnings),
         };
@@ -433,6 +453,7 @@ export async function setArticleTags(
         message: `studio: ${input.slug} — tags (${r.tags.length}) into the draft`,
         expectedVersion: found.version,
       });
+      const notice = await articleScheduleNotice(f, input.slug, at);
       console.info(`[cikk-mentes] tags set slug=${input.slug} count=${r.tags.length} live=${wasLive}`);
       return {
         ok: true as const,
@@ -444,6 +465,7 @@ export async function setArticleTags(
           (r.tags.length > 0 ? resolveCopy('mcp.articleSave.tagsSaved', { tags: r.tags.join(', ') }, f.lang) : resolveCopy('mcp.articleSave.tagsCleared', {}, f.lang)) +
           mergedNote +
           (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+          notice +
           resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
         ...merged,
         ...withWarnings(g.warnings),
@@ -537,6 +559,7 @@ export async function addArticleImage(
       }
       const at = now();
       const wasLive = isArticlePublished(doc, at) || isArticleScheduled(doc, at);
+      const notice = await articleScheduleNotice(f, input.slug, at);
       const nextDoc = validateArticle({ ...doc, body: placed.body, updatedAt: at.toISOString() });
       assertContentWriteScope([draftKey]);
       const commit = await f.store.commit([{ op: 'put', path: draftKey, bytes: sorosit(nextDoc) }], {
@@ -559,6 +582,7 @@ export async function addArticleImage(
         message:
           resolveCopy('mcp.articleImage.saved', { block: placed.blockId }, f.lang) +
           (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+          notice +
           resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
         nextStep: mcpNext('articleImage.saved'),
         ...withWarnings(alt.warnings),
@@ -629,6 +653,7 @@ export async function setArticleFields(
         message: `studio: ${input.slug} — ${names} into the draft`,
         expectedVersion: found.version,
       });
+      const notice = await articleScheduleNotice(f, input.slug, at);
       console.info(`[cikk-mentes] fields set slug=${input.slug} fields=${names} live=${wasLive}`);
       return {
         ...answer(nextDoc),
@@ -637,6 +662,7 @@ export async function setArticleFields(
         message:
           resolveCopy('mcp.articleSave.draftSaved', {}, f.lang) +
           (wasLive ? resolveCopy('mcp.articleSave.draftSavedLiveWarning', {}, f.lang) : '') +
+          notice +
           resolveCopy('mcp.articleSave.draftPublishInstructions', {}, f.lang),
       };
     });

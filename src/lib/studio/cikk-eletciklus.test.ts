@@ -129,3 +129,28 @@ test('CE-EN article-lifecycle success messages speak EN when lang is "en" (studi
   assert.ok(typeof d.uzenet === 'string', 'uzenet undefined');
   assert.doesNotMatch(d.uzenet!, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, 'draftDiscarded not EN');
 });
+
+// `golive-waits-for-draft`: Élesítés shows the PUBLISHED document, so with a newer draft waiting it
+// would put a stale article live. Both the immediate and the scheduled go-live are refused until the draft is gone.
+test('GOLIVE-DRAFT-01 a go-live of an article with a waiting draft is refused and names Publikálás…; nothing is written', async () => {
+  const t = tar();
+  t.files.set(`articles/${CIKK}.json`, cikkJson(null));
+  t.files.set(`articles-draft/${CIKK}.json`, cikkJson(null, 'Later title'));
+  for (const idopont of [undefined, new Date(Date.now() + 86_400_000).toISOString()]) {
+    const v = await cikkMuvelet(t.f, { fajta: 'lathatova', slug: CIKK, ...(idopont === undefined ? {} : { idopont }) });
+    assert.equal(v.ok, false, JSON.stringify(v));
+    assert.match(!v.ok ? v.uzenet : '', /Publikálás…/);
+  }
+  assert.equal(t.commitek(), 0);
+  const en = await cikkMuvelet({ ...t.f, lang: 'en' as const }, { fajta: 'lathatova', slug: CIKK });
+  assert.match(!en.ok ? en.uzenet : '', /waiting draft/);
+});
+
+test('GOLIVE-DRAFT-02 after Publikálás… the same go-live puts the later text live', async () => {
+  const t = tar();
+  t.files.set(`articles/${CIKK}.json`, cikkJson(null));
+  t.files.set(`articles-draft/${CIKK}.json`, cikkJson(null, 'Later title'));
+  assert.equal((await cikkMuvelet(t.f, { fajta: 'kozzetetel', slug: CIKK })).ok, true);
+  assert.equal((await cikkMuvelet(t.f, { fajta: 'lathatova', slug: CIKK })).ok, true);
+  assert.match(t.files.get(`articles/${CIKK}.json`) ?? '', /Later title/);
+});

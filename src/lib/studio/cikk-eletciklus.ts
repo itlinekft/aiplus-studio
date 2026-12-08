@@ -37,7 +37,7 @@ export function cikkTervEpito(
   return {
     kozzetetel: planArticlePublish,
     // `scheduled-publish` D1: `at` (already normalised) schedules the go-live; only this kind takes it.
-    lathatova: (store, slug, at) => planArticleShow(store, slug, new Date(), at),
+    lathatova: (store, slug, at) => planArticleShow(store, slug, new Date(), at, lang),
     visszavonas: planArticleHide,
     archivalas: planArticleArchive,
     visszaallitas: planArticleRestore,

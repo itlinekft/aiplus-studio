@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 
+import type { ContentStore } from '../content-store/contract.ts';
 import { mcpNext } from '../studio/mcp-copy.ts';
 import type { VisitorResult } from './client.ts';
-import { GetVisitorNumbersSchema, visitorNumbersAnswer } from './mcp.ts';
+import { GetVisitorNumbersSchema, markArchivedPaths, visitorNumbersAnswer } from './mcp.ts';
 
 const STATES = ['self_host', 'not_configured', 'unavailable', 'binding_unproven', 'analytics_off', 'connected'] as const;
 
@@ -45,4 +46,33 @@ test('VM-03 days: 7, 28 or 90, or left out (the route then asks for 28)', () => 
   for (const d of [7, 28, 90]) assert.ok(schema.safeParse({ days: d }).success);
   assert.ok(schema.safeParse({}).success);
   for (const d of [1, 30, '28']) assert.equal(schema.safeParse({ days: d }).success, false);
+});
+
+// A visit to an article we had archived was explained as a visitor mistyping the
+// address. The row says what the address is, and the next step forbids inventing a reason.
+test('VM-04 a path of an archived page or article is marked; a live one and an unknown one are not', async () => {
+  const files = ['articles-archive/old-post.json', 'pages-archive/szolgaltatasok__minta.hu.json', 'articles-archive/back.json', 'articles/back.json'];
+  const store = {
+    read: async (p: string) => (files.includes(p) ? { bytes: new TextEncoder().encode('{}'), version: { oid: '1' } } : null),
+    list: async (prefix: string) => files.filter((f) => f.startsWith(prefix)),
+  } as unknown as ContentStore;
+  const row = (path: string) => ({ path, visitors: 1, pageviews: 1 });
+  const marked = await markArchivedPaths(
+    {
+      state: 'connected',
+      days: 7,
+      range: { from: '2026-11-21', to: '2026-11-27', days: 7 },
+      totals: { visitors: 5, pageviews: 5 },
+      topPages: ['/articles/old-post.html', '/szolgaltatasok/minta/', '/articles/back.html', '/nope', '/'].map(row),
+      topReferrers: [],
+      daily: [],
+    },
+    store,
+  );
+  assert.deepEqual(
+    marked.state === 'connected' ? marked.topPages.map((p) => (p as { archived?: boolean }).archived ?? false) : null,
+    [true, true, false, false, false],
+  );
+  assert.match(mcpNext('visitors.connected', null, 'hu'), /archived: true/);
+  assert.match(mcpNext('visitors.connected', null, 'en'), /archived: true/);
 });

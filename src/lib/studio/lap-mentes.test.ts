@@ -453,9 +453,10 @@ test('D5 a közzététel a PUBLIKÁLT `publishAt`-ját tartja — a draft nem vo
   const k = kornyezet();
   try {
     // A draft egy VISSZAVONT állapotból készült, azóta a lap láthatóvá vált.
+    // (the go-live comes first: with a draft waiting it is refused, `golive-waits-for-draft`)
     await publikal(k.store, LAP({ publishAt: null }));
-    await mentLapot(k.f, { lap: LAP({ publishAt: null }), locale: 'hu', expectedVersion: await k.store.head() });
     assert.equal((await lathatovaTeszLapot(k.f, { page: 'megoldasok/proba' })).ok, true);
+    await mentLapot(k.f, { lap: LAP({ publishAt: null }), locale: 'hu', expectedVersion: await k.store.head() });
     assert.equal((await kozzeteszDraftot(k.f, { page: 'megoldasok/proba', expectedVersion: await k.store.head() })).ok, true);
     assert.equal('publishAt' in (await olvas(k.store, PUB))!, false, 'a közzététel visszavonta a lapot');
   } finally {
@@ -505,15 +506,18 @@ test('SZÖVEGKAPU a publikált lapon MÁR meglévő hiba hátralék, nem akasztj
   }
 });
 
-test('AC-16 láthatóvá tétel draftos lapon: a publikált íródik, a draft BÁJTRA érintetlen', async () => {
+test('AC-16 visibility of a page with a draft: go-live is refused, withdraw runs; neither writes the draft', async () => {
   const k = kornyezet();
   try {
     await publikal(k.store, LAP({ publishAt: null }));
     await mentLapot(k.f, { lap: szoveg('Draft.'), locale: 'hu', expectedVersion: await k.store.head() });
     const draftElotte = await nyers(k.store, DRAFT);
-    assert.equal((await lathatovaTeszLapot(k.f, { page: 'megoldasok/proba' })).ok, true);
-    assert.equal('publishAt' in (await olvas(k.store, PUB))!, false);
-    assert.equal(await nyers(k.store, DRAFT), draftElotte, 'a láthatóvá tétel a draftot is írta');
+    const pubElotte = await nyers(k.store, PUB);
+    const v = await lathatovaTeszLapot(k.f, { page: 'megoldasok/proba' });
+    assert.equal(v.ok, false);
+    assert.match(!v.ok ? v.uzenet : '', /Publikálás…/);
+    assert.equal(await nyers(k.store, PUB), pubElotte, 'the refused go-live wrote the published document');
+    assert.equal(await nyers(k.store, DRAFT), draftElotte);
     assert.equal((await visszavonLapot(k.f, { page: 'megoldasok/proba' })).ok, true);
     assert.equal(await nyers(k.store, DRAFT), draftElotte, 'a visszavonás a draftot is írta');
   } finally {

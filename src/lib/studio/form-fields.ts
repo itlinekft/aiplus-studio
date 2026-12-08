@@ -63,6 +63,8 @@ export type FormFieldsEredmeny =
       readonly live: false;
       /** How the saved form compares with the published page's form: so Claude can say whether publishing changes it. */
       readonly liveForm: LiveForm;
+      /** `golive-waits-for-draft`: a schedule waits, and it shows the published version, not this draft. */
+      readonly scheduleNotice?: string;
       /** Set on a base-locale save of a multilingual page: the locales whose texts are still to be written. */
       readonly otherLocales?: readonly string[];
     }
@@ -176,6 +178,7 @@ async function mentes(
     savedTo: 'draft',
     live: false,
     liveForm,
+    ...(v.scheduleNotice === undefined ? {} : { scheduleNotice: v.scheduleNotice }),
     ...(tobbi.length > 0 ? { otherLocales: tobbi } : {}),
   };
 }

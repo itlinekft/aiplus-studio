@@ -39,6 +39,8 @@ export type SarokkartyaEredmeny =
       megjelenik: string | null;
       /** Ha a választott kártya mégsem jelenik meg — miért (rejtett cél, saját cél, nincs alap). */
       figyelmeztetes?: string;
+      /** `golive-waits-for-draft`: a schedule waits, and it shows the published version, not this draft. */
+      scheduleNotice?: string;
     }
   | { ok: false; error: ApiHibaKod; message: string; kartyak?: string[] };
 
@@ -118,6 +120,7 @@ export async function sarokkartyaBeallit(f: MentesFuggosegek, k: SarokkartyaKere
     valasztas: kartya === 'none' ? { nincs: true } : kartya === 'default' ? { alapertelmezes: true } : { kulcs: kartya },
     megjelenik: figyelmeztetes === undefined ? tenyleges : null,
     ...(figyelmeztetes ? { figyelmeztetes } : {}),
+    ...(v.scheduleNotice === undefined ? {} : { scheduleNotice: v.scheduleNotice }),
   };
 }
 

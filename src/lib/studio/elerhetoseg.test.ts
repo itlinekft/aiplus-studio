@@ -169,3 +169,16 @@ test('RN-KL a page linked from the published site frame\'s footer is placed; a d
   assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('/masik') }), 'rn-kl-page')), false);
   assert.equal(elhelyezett('rn-kl-page', await menuHelye(tar({ ...alap, 'oldal-keret.hu.json': keret('https://pelda.hu/rn-kl-page') }), 'rn-kl-page')), false);
 });
+
+// The footer's own links live in the page frame (`lablec.linkek`), not in the menu, so
+// an imprint the footer links was reported as reachable from nowhere.
+const frame = (...linkek: unknown[]) => ({ v: 1, lablec: { szoveg: 'x', linkek } });
+const IMPRINT: ElerhetosegCel = { tipus: 'lap', ut: 'impresszum' };
+
+test('FOOTER-LINK-01 a link in the published frame footer is a source; a frame DRAFT link is not', async () => {
+  const link = { key: 'impresszum', cimke: 'Impresszum', href: '/impresszum#top' };
+  const published = await elerhetoseg(tar({ 'oldal-keret.hu.json': frame(link) }), IMPRINT, MOST);
+  assert.deepEqual(published.forrasok.filter((f) => f.fajta === 'lablec'), [{ fajta: 'lablec', hol: 'Impresszum' }]);
+  const draftOnly = await elerhetoseg(tar({ 'oldal-keret-draft.hu.json': frame(link) }), IMPRINT, MOST);
+  assert.deepEqual(draftOnly.forrasok.filter((f) => f.fajta === 'lablec'), []);
+});

@@ -172,7 +172,7 @@ export async function newsletterStatus(d: NewsletterToolDeps): Promise<Newslette
 export type SetSignupRequest = { readonly page: string; readonly locale?: string; readonly block: string; readonly signup: NewsletterSignup | null };
 
 export type SetSignupResult =
-  | { readonly ok: true; readonly page: string; readonly locale: string; readonly block: string; readonly savedTo: 'draft'; readonly live: false; readonly removed: boolean; readonly moduleReady: boolean }
+  | { readonly ok: true; readonly page: string; readonly locale: string; readonly block: string; readonly savedTo: 'draft'; readonly live: false; readonly removed: boolean; readonly moduleReady: boolean; readonly scheduleNotice?: string }
   | Refusal;
 
 export async function setNewsletterSignup(f: MentesFuggosegek & { readonly env: Env }, k: SetSignupRequest): Promise<SetSignupResult> {
@@ -204,7 +204,7 @@ export async function setNewsletterSignup(f: MentesFuggosegek & { readonly env: 
   const v = await mentLapot(f, { lap: { ...lap, blocks }, locale, expectedVersion });
   if (!v.ok) return { ok: false, error: v.hiba as ApiHibaKod, message: v.uzenet, next: 'newsletter.fixRequest' };
   console.info(`${LABEL} signup ${k.signup === null ? 'removed from' : 'set on'} ${path}.${locale}#${k.block}`);
-  return { ok: true, page: path, locale, block: k.block, savedTo: 'draft', live: false, removed: k.signup === null, moduleReady: st.state === 'ready' };
+  return { ok: true, page: path, locale, block: k.block, savedTo: 'draft', live: false, removed: k.signup === null, moduleReady: st.state === 'ready', ...(v.scheduleNotice === undefined ? {} : { scheduleNotice: v.scheduleNotice }) };
 }
 
 // ── removing an address ─────────────────────────────────────────────────────────────────────────────────────────

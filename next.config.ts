@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { hosztFejlecSzabalyok, hosztMinta } from './src/lib/hoszt-csatolas';
@@ -94,7 +96,12 @@ const tenantRedirects = tenantRedirectRows(extensions);
 const tenantRewrites = tenantRewriteRows(extensions);
 const foHosztra = <R extends object>(r: R) => (csakFoHoszt.length ? { ...r, missing: csakFoHoszt } : r);
 
+// An article lives outside the page tree and kept its own dark look under an installed design. The
+// design install writes `tema.css`; where it is there, the article route is built with the site's frame and tokens.
+const articleFrame = existsSync(join(process.cwd(), 'src/tenant/layout/styles/tema.css')) ? 'designed' : 'plain';
+
 const nextConfig: NextConfig = {
+  turbopack: { resolveAlias: { 'studio-article-frame': `./src/components/oldal-keret/article-frame/${articleFrame}.tsx` } },
   // Astro served directory-format URLs and the sitemap advertises only slashed
   // forms — preserve them so no indexed URL 308-redirects (design D10).
   trailingSlash: true,
@@ -140,6 +147,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/sitemap-index.xml', destination: '/sitemap.xml', permanent: true },
       { source: '/sitemap-0.xml', destination: '/sitemap.xml', permanent: true },
+      // The site header's language link on an article builds `/<locale>/articles/…`, and an article has one address.
+      // Only with the site frame: a plain article page has no such link.
+      ...(articleFrame === 'designed' ? [{ source: `/:locale(${locales.join('|')})/articles/:slug`, destination: '/articles/:slug', permanent: false }] : []),
       ...movedRoutes,
       ...tenantRedirects,
     ].map(foHosztra);

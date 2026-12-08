@@ -8,6 +8,7 @@
 import { isPublished, type PageDocument } from '../blocks/block-model.ts';
 import { PAGES_DRAFT_PREFIX, PAGES_PREFIX } from '../blocks/document-key.ts';
 import type { ContentStore } from '../content-store/contract.ts';
+import { isArticlePublished, type ArticleDocument } from '../cms/article-document.ts';
 import type { KodLap, LinkForras, LinkLelet, LinkOk } from '../link-audit/audit.ts';
 import { linkAuditFuttat } from '../link-audit/futtat.ts';
 
@@ -107,6 +108,19 @@ export async function elesitesBemenet(
     const l = lap(key);
     if (l) l.piszkozat = true;
   }
+  const articlesWithDraft: string[] = [];
+  for (const key of await store.list('articles-draft/')) {
+    const slug = /^articles-draft\/([^/]+)\.json$/.exec(key)?.[1];
+    const found = slug === undefined ? null : await store.read(`articles/${slug}.json`);
+    if (!found) continue;
+    try {
+      const doc = JSON.parse(new TextDecoder().decode(found.bytes)) as { publishAt?: string | null };
+      if (isArticlePublished(doc as ArticleDocument, o.most)) articlesWithDraft.push(`articles/${slug}`);
+    } catch {
+      // fail closed: an article that cannot be read may be public, so its draft is named
+      articlesWithDraft.push(`articles/${slug}`);
+    }
+  }
   const menu = [];
   for (const locale of o.nyelvek) {
     const found = await store.read(`nav.${locale}.json`);
@@ -176,6 +190,7 @@ export async function elesitesBemenet(
   return {
     ...(forms ? { forms } : {}),
     publishedFooterLinks,
+    articlesWithDraft,
     lapok: [...lapok.values()].sort((a, b) => `${a.path}.${a.locale}`.localeCompare(`${b.path}.${b.locale}`)),
     menu,
     ceg,

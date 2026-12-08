@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { SITE_URL } from '@/lib/seo';
 import { demoNoindex } from '@/lib/demo-ceg';
+import { crawlRules } from '@/lib/robots-rules';
 import { hosztNev } from '@/lib/hoszt-csatolas';
 import { noindexHoszt, noindexHosztok } from '@/lib/noindex-hosztok';
 import { oldalKapu } from '@/lib/oldal/server';
@@ -40,23 +41,6 @@ import { oldalKapu } from '@/lib/oldal/server';
 //
 // See docs/knowledge/lathatosag-strategia.md §5.
 
-/**
- * Retrieval / live-search crawlers — the ones that can send a human back.
- * Listed explicitly rather than left to the `*` rule so that a future tightening
- * of `*` cannot silently take visibility with it.
- */
-const RETRIEVAL_BOTS = [
-  'Googlebot',
-  'OAI-SearchBot',
-  'ChatGPT-User',
-  'Claude-SearchBot',
-  'Claude-User',
-  'PerplexityBot',
-];
-
-/** Never useful to any crawler: the demo surface (noindex) and the API routes. */
-const NEVER_CRAWL = ['/demo/', '/api/'];
-
 /** internal-tenant 1.5 (D9): the hosts that serve the site but are not its canonical host (`STUDIO_NOINDEX_HOSTS`). */
 const NEM_KANONIKUS = noindexHosztok(process.env, SITE_URL);
 
@@ -78,14 +62,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const nemKanonikus = await nemKanonikusHoszt();
   const sitemapNelkul = nemKanonikus || (await oldalKapu());
   return {
-    rules: [
-      { userAgent: '*', allow: '/', disallow: NEVER_CRAWL },
-      ...RETRIEVAL_BOTS.map((userAgent) => ({
-        userAgent,
-        allow: '/',
-        disallow: NEVER_CRAWL,
-      })),
-    ],
+    rules: crawlRules(),
     // Demó-cég mód: a bejárás nyitva marad, mert a kereső csak így látja a lapok `noindex`-ét
     // (egy `Disallow` mellett az URL linkekből még bekerülhetne). Sitemapot viszont nem hirdetünk.
     ...(demoNoindex() || sitemapNelkul ? {} : { sitemap: `${SITE_URL}/sitemap.xml` }),

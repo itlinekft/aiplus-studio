@@ -18,7 +18,8 @@
  * `articles/`-t sorolják, tehát egyik sem kerülhet ki egy elfelejtett szűrő miatt.
  */
 import type { ContentStore, ContentVersion, ContentWrite } from '../content-store/contract.ts';
-import { PageOpError, type ConfirmablePlan } from '../pages/lifecycle.ts';
+import { DRAFT_WAITS_KEY, PageOpError, type ConfirmablePlan } from '../pages/lifecycle.ts';
+import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import {
   isArticlePublished,
   validateArticle,
@@ -69,11 +70,9 @@ function kapu(doc: ArticleDocument, slug: string): void {
 }
 
 async function alap(store: ContentStore, slug: string) {
-  const [elo, draft, head] = await Promise.all([
-    olvas(store, articleKey(slug)),
-    olvas(store, articleDraftKey(slug)),
-    store.head(),
-  ]);
+  // the head FIRST: a write that lands after it makes the confirm conflict instead of slipping past the plan
+  const head = await store.head();
+  const [elo, draft] = await Promise.all([olvas(store, articleKey(slug)), olvas(store, articleDraftKey(slug))]);
   return { elo, draft, head };
 }
 
@@ -131,14 +130,18 @@ export async function planArticleShow(
   slug: string,
   most: Date = new Date(),
   at?: string,
+  lang?: CopyLang,
 ): Promise<ArticlePlan> {
-  const { elo, head } = await alap(store, slug);
+  const { elo, draft, head } = await alap(store, slug);
   if (elo === null) throw nincs(slug);
   if (isArticlePublished(elo, most)) throw new PageOpError(`[page] a(z) ${slug} cikk már élő.`);
+  // `golive-waits-for-draft`: Élesítés shows the published article, so a waiting draft would be left behind unseen.
+  if (draft !== null) throw new PageOpError(`[page] ${resolveCopy(DRAFT_WAITS_KEY, {}, lang)}`);
   const uj = validateArticle({ ...elo, publishAt: at ?? most.toISOString() });
   kapu(uj, slug);
   const message = at === undefined ? `studio: cikk ÉLESÍTVE — ${slug}` : `studio: cikk IDŐZÍTVE ${at}-re — ${slug}`;
-  return terv('show', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, message);
+  // the draft key is a dependent path: a draft written between this plan and its confirm makes the confirm conflict
+  return { ...terv('show', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, message), dependentPaths: [articleDraftKey(slug)] };
 }
 
 /** ELREJTÉS — `publishAt` := `null`. Nem kapuzott: a hibás cikket mindig le lehessen venni. */
@@ -170,11 +173,8 @@ export async function planArticleArchive(store: ContentStore, slug: string): Pro
  * rossz tartalom lehetett. ⚠ Foglalt szlugra nevesített hiba; az archivált draft NEM jön vissza.
  */
 export async function planArticleRestore(store: ContentStore, slug: string): Promise<ArticlePlan> {
-  const [arch, foglalt, head] = await Promise.all([
-    olvas(store, articleArchiveKey(slug)),
-    store.read(articleKey(slug)),
-    store.head(),
-  ]);
+  const head = await store.head();
+  const [arch, foglalt] = await Promise.all([olvas(store, articleArchiveKey(slug)), store.read(articleKey(slug))]);
   if (arch === null) throw new PageOpError(`[page] nincs archivált cikk ezen a szlugon: ${slug}`);
   if (foglalt !== null) {
     throw new PageOpError(`[page] a(z) ${slug} szlugon már áll cikk — a visszaállítás nem ír felül.`);

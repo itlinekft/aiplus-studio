@@ -25,9 +25,10 @@ import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { LOCALES, keyOf, type Locale } from '../nav/menu-ops.ts';
 import { validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
 import { navDocumentKey } from '../nav/nav-read.ts';
+import { demoCegAktiv } from '../demo-ceg.ts';
 import { siteMap, type NodeRole } from '../site-map.ts';
 import { PUBLIC_CODE_ROUTES } from '../nav/public-code-routes.ts';
-import { eloLapok, kanonikus } from './elerhetoseg.ts';
+import { eloLapok, kanonikus, footerLinks } from './elerhetoseg.ts';
 import { formatScheduleTimeNeutral } from '../pages/schedule-time.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 
@@ -276,7 +277,7 @@ async function olvasMenut(store: ContentStore): Promise<Record<Locale, NavDocume
 
 const sorrend = (a: NavEntry, b: NavEntry) => a.order - b.order;
 
-export async function getSiteStructure(store: ContentStore, most: Date = new Date(), lang: CopyLang = resultLang(aiSurfaceLanguage())): Promise<SiteStructure> {
+export async function getSiteStructure(store: ContentStore, most: Date = new Date(), lang: CopyLang = resultLang(aiSurfaceLanguage()), demo: boolean = demoCegAktiv()): Promise<SiteStructure> {
   /* ── MENÜ ──────────────────────────────────────────────────────────────────────────────── */
   const nav = await olvasMenut(store);
   const enFelirat = new Map(nav.en.entries.map((e) => [keyOf(e), e.label]));
@@ -457,6 +458,7 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
   const navCelok = new Set(nav.hu.entries.flatMap((e) => (e.href !== undefined ? [e.href] : [])));
   const hivatkozott = new Set<string>();
   for (const lap of await eloLapok(store, most)) for (const h of lap.linkek) if (h !== lap.ut) hivatkozott.add(h);
+  for (const x of await footerLinks(store)) hivatkozott.add(x.href);
 
   // (a) Élő lap, amire SEMMI nem mutat — a `reachability-notice` mércéje.
   for (const p of pages) {
@@ -503,6 +505,8 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
     drift,
     notes: [
       resolveCopy('studio.siteStructure.menuStorageNote', {}, lang),
+      // The demo banner is added by the site's layout, never stored in a page, so reading the pages cannot show it.
+      ...(demo ? [resolveCopy('studio.siteStructure.demoBannerNote', {}, lang)] : []),
       resolveCopy('studio.siteStructure.menuPlanNote', {}, lang),
       // `site-search` 5.4: asked for a search, Claude read the structure and offered development; the page exists.
       ...(PUBLIC_CODE_ROUTES.has('/kereses') && !navCelok.has('/kereses') ? [resolveCopy('studio.siteStructure.searchPageNote', { path: '/kereses' }, lang)] : []),

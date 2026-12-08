@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,9 +11,11 @@ import type { Subject } from '../studio/types.ts';
 import type { MentesFuggosegek } from '../studio/lap-mentes.ts';
 import { FILL_IN_RE } from '../studio/placeholder-gate.ts';
 import { assertElhelyezve } from '../studio/elerhetoseg.ts';
+import { eloBlokkTipusok, eloTipusHiba } from '../studio/elo-tipusok.ts';
+import { osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
 import { routing } from '../../i18n/routing.ts';
 
-import { createLegalPage, kitTextType, type LegalContext } from './create.ts';
+import { createLegalPage, kitTextType, legalBlockType, type LegalContext } from './create.ts';
 
 // SELFTEST — `legal-pages-and-registration-number` D4: the content-line route on a throwaway copy of the seed pages.
 
@@ -203,3 +205,42 @@ test('LPC-09 a footer that already links the page is left alone', async () => {
     k.done();
   }
 });
+
+// Measured in a Cowork run: a design install is pending (`design/elo.json` exists) and the Studio
+// branch's explainer already allows the new design's text block. A legal page written with it is refused at publish.
+const NEW_ALLOW = ['explainer-section', 'tenant-text'];
+
+test('LPC-10 a pending design whose text block is not live: the legal page takes the core section', () => {
+  assert.equal(legalBlockType(NEW_ALLOW, new Set()), 'explainer-section');
+  assert.equal(legalBlockType(NEW_ALLOW, new Set(['tenant-hero'])), 'explainer-section');
+  assert.equal(legalBlockType(['tenant-text'], new Set()), 'explainer-section');
+});
+
+test('LPC-11 the kit text block stays when it is live, in either spelling, or when no design install is pending', () => {
+  assert.equal(legalBlockType(NEW_ALLOW, null), 'tenant-text');
+  assert.equal(legalBlockType(NEW_ALLOW, new Set(['tenant-text'])), 'tenant-text');
+  assert.equal(legalBlockType(['berlo-text'], new Set(['tenant-text'])), 'berlo-text');
+});
+
+// The whole route needs a tree that declares `tenant-text` (a tenant tree); the core tree has no tenant block type.
+test(
+  'LPC-12 the created page passes the publish guard of a pending design',
+  { skip: !osszesBlokkTipus().includes('tenant-text') },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'legal-pages-'));
+    try {
+      cpSync('seed/pages', join(root, 'pages'), { recursive: true });
+      const source = JSON.stringify({ path: 'kapcsolat', template: 'l5-explainer', allow: NEW_ALLOW, blocks: [] });
+      for (const l of routing.locales) writeFileSync(join(root, `pages/kapcsolat.${l}.json`), source);
+      mkdirSync(join(root, 'design'), { recursive: true });
+      writeFileSync(join(root, 'design/elo.json'), '{"schema":1,"blokkTipusok":[]}');
+      const store = createFileStore(root);
+      const r = await createLegalPage({ store, subject: ADMIN, audit: { backend: createMemoryAuditBackend() } }, 'imprint', CTX);
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const doc = (await read(store, `pages/impresszum.${routing.defaultLocale}.json`))!;
+      assert.equal(eloTipusHiba(doc, await eloBlokkTipusok(store), 'impresszum', routing.defaultLocale), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

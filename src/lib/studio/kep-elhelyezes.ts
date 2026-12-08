@@ -49,6 +49,8 @@ export type KepElhelyezesEredmeny =
       width: number;
       height: number;
       replaced: boolean;
+      /** `golive-waits-for-draft`: a schedule waits, and it shows the published version, not this draft. */
+      scheduleNotice?: string;
       /** A named client in the alt on a `per-tenant` tenant: counts and the field, never the name. */
       warnings?: readonly GateWarning[];
     }
@@ -194,6 +196,7 @@ export async function kepElhelyez(
     width: meret.szelesseg,
     height: meret.magassag,
     replaced: irt.elozo !== null,
+    ...(v.scheduleNotice === undefined ? {} : { scheduleNotice: v.scheduleNotice }),
     ...(altWarnings.length > 0 ? { warnings: altWarnings } : {}),
   };
 }

@@ -250,6 +250,6 @@ export async function restorePageVersion(
     replacedDraft,
     languages: saved.nyelvek ?? [pageRef.locale],
     message:
-      t('restored', { oid: k.oid.slice(0, 7) }, lang) + (replacedDraft ? ` ${t('replacedDraft', {}, lang)}` : '') + ` ${t('liveUntouched', uiLabelVars(lang ?? 'hu'), lang)}`,
+      t('restored', { oid: k.oid.slice(0, 7) }, lang) + (replacedDraft ? ` ${t('replacedDraft', {}, lang)}` : '') + ` ${t('liveUntouched', uiLabelVars(lang ?? 'hu'), lang)}` + (saved.scheduleNotice === undefined ? '' : ` ${saved.scheduleNotice}`),
   };
 }

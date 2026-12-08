@@ -494,6 +494,8 @@ export default function MuveletSav({
 
 
   const draftVan = draftNyelvek.length > 0;
+  // `golive-waits-for-draft`: while a draft waits, Élesítés and Időzítve… are held and the bar leads to Publikálás….
+  const goLiveTitle = draftVan ? t('studio.actionBar.draftWaitsTitle') : undefined;
   const valtozat = valtozatAllapot({ mentetlen, draftVan });
   /** `studio-agent-view-light` D5: the one recommended step of the agent arrangement (none in the full view). */
   const agent = nezet === 'agent';
@@ -572,6 +574,12 @@ export default function MuveletSav({
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {/* ⚠ A KÉT TENGELY, külön jelzőként (3.2, 3.4). Az élő lap drafttal: „él" ÉS „mentett, nem közzétett". */}
+      {lapAllapot === 'utemezett' && draftVan ? (
+        // `golive-waits-for-draft`: its own line, so it is never cut: the time puts out the published version
+        <p className="px-3 pt-2 text-xs text-amber-200" data-schedule-shows-published="">
+          {t('studio.actionBar.scheduleShowsPublished')}
+        </p>
+      ) : null}
       {/* ⚠ EGY SOR, TÖRÉS NÉLKÜL: a hosszabb állapot-szöveg sem tolhatja le a gombokat — ami nem fér, levágódik. */}
       <p className="flex items-center gap-x-4 overflow-hidden whitespace-nowrap px-3 pt-2 text-xs text-neutral-400" data-muvelet-allapot>
         {/* `studio-agent-view-light` D5: in the agent view each axis is a badge, on the same one row. */}
@@ -905,8 +913,8 @@ export default function MuveletSav({
               ikon={<ElesitesIkon />}
               megjelenes={megjelenes}
               porog={fut && mi === 'goLive'}
-              disabled={fut || jogNelkul}
-              title={jogCim}
+              disabled={fut || jogNelkul || draftVan}
+              title={jogCim ?? goLiveTitle}
               className={agentOsztaly('lathatova')}
               data-elsodleges={elso === 'lathatova' ? '' : undefined}
               onClick={() => futtat(elesit, 'goLive')}
@@ -918,8 +926,8 @@ export default function MuveletSav({
               ikon={<ElesitesIkon />}
               megjelenes={megjelenes}
               porog={fut && mi === 'schedule'}
-              disabled={fut || jogNelkul}
-              title={jogCim}
+              disabled={fut || jogNelkul || draftVan}
+              title={jogCim ?? goLiveTitle}
               className={agentOsztaly('ment')}
               data-idozites=""
               onClick={idozitesNyit}
@@ -1060,8 +1068,8 @@ export default function MuveletSav({
               ikon={<ElesitesIkon />}
               megjelenes={megjelenes}
               porog={fut && mi === 'goLive'}
-              disabled={fut || jogNelkul}
-              title={jogCim}
+              disabled={fut || jogNelkul || draftVan}
+              title={jogCim ?? goLiveTitle}
               className={`${GOMB} border-neutral-600 text-neutral-200`}
               onClick={() => futtat(elesit, 'goLive')}
             />
@@ -1072,8 +1080,8 @@ export default function MuveletSav({
               ikon={<ElesitesIkon />}
               megjelenes={megjelenes}
               porog={fut && mi === 'schedule'}
-              disabled={fut || jogNelkul}
-              title={jogCim}
+              disabled={fut || jogNelkul || draftVan}
+              title={jogCim ?? goLiveTitle}
               className={`${GOMB} border-neutral-600 text-neutral-200`}
               data-idozites=""
               onClick={idozitesNyit}

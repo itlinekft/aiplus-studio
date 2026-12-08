@@ -1,0 +1,151 @@
+/* An article under an installed design. Every colour and font is a PAGE token of the site's theme,
+ * so the article follows whatever the theme sets for its pages; only the link takes the reader palette's link token.
+ * Scoped to `.article-page`: the site's header and footer around it are not touched. */
+
+.article-page,
+.figure-modal {
+  --bg: var(--color-bg-primary);
+  --bg-soft: var(--color-bg-secondary);
+  --fg: var(--color-text-primary);
+  --fg-soft: var(--color-text-secondary);
+  --fg-muted: var(--color-text-muted);
+  --border: var(--color-border);
+  --code-bg: var(--color-bg-secondary);
+  --link: var(--color-article-link, var(--color-text-primary));
+  --accent: var(--link);
+}
+
+.article-page {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+/* the site's header already carries the way back */
+.article-page .cikk-topnav { display: none; }
+
+.article-page .wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  /* the site's header is fixed over the top of every page */
+  padding: 7rem 1.25rem 4rem;
+}
+
+@layer base {
+  .article-page :where(h1, h2, h3) { font-weight: 600; }
+}
+.article-page :where(h1, h2, h3) {
+  font-family: var(--font-display, var(--font-sans));
+  color: var(--fg);
+}
+.article-page :where(h1) { font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1.15; margin: 0 0 1.1rem; }
+.article-page :where(h2) { font-size: 1.5rem; line-height: 1.3; margin: 2.5rem 0 0.75rem; }
+.article-page :where(h3) { font-size: 1.18rem; line-height: 1.35; margin: 1.75rem 0 0.6rem; }
+
+.article-page :where(p) { margin: 0 0 1.1rem; color: var(--fg); }
+.article-page :where(a) { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.article-page :where(a:hover) { text-decoration-thickness: 2px; }
+.article-page :where(strong, b) { font-weight: 700; }
+
+/* the preflight takes the list marks away; an article's lists keep them */
+.article-page :where(ul, ol) { padding-left: 1.5rem; margin: 0 0 1.2rem; }
+.article-page :where(ul) { list-style: disc; }
+.article-page :where(ol) { list-style: decimal; }
+.article-page :where(li) { margin: 0.35rem 0; }
+.article-page :where(li > p) { margin: 0 0 0.5rem; }
+
+.article-page .masthead { border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 2rem; }
+.article-page .masthead .brand {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+  margin: 0 0 0.5rem;
+}
+.article-page .masthead .brand a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--fg-muted); }
+.article-page .masthead .meta { font-size: 0.85rem; color: var(--fg-muted); margin: 0 0 0.9rem; }
+.article-page .masthead .meta .pill {
+  display: inline-block;
+  padding: 0.1em 0.55em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+.article-page .lead { font-size: 1.12rem; color: var(--fg-soft); border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1.5rem 0 2rem; }
+
+.article-page :where(blockquote) { border-left: 3px solid var(--border); padding: 0.3rem 1rem; margin: 1.5rem 0; color: var(--fg-soft); font-style: italic; }
+.article-page :where(code) { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 3px; }
+.article-page :where(pre) { background: var(--code-bg); border-radius: 6px; padding: 1rem; overflow-x: auto; font-size: 0.88rem; line-height: 1.5; margin: 1.2rem 0; }
+.article-page :where(pre code) { background: transparent; padding: 0; }
+.article-page :where(hr) { border: 0; border-top: 1px solid var(--border); margin: 2.5rem 0 1.5rem; }
+.article-page :where(table) { display: block; overflow-x: auto; border-collapse: collapse; width: 100%; margin: 1.2rem 0; font-size: 0.95rem; }
+.article-page :where(th, td) { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+.article-page :where(th) { font-weight: 600; background: var(--bg-soft); }
+.article-page :where(img, video) { max-width: 100%; height: auto; }
+.article-page .hero-image { display: block; width: 100%; margin: 1.5rem 0 2rem; border-radius: var(--radius-l, 8px); }
+.article-page .placeholder-image { border: 1px dashed var(--border); background: var(--bg-soft); color: var(--fg-muted); padding: 1.5rem; text-align: center; font-size: 0.9rem; margin: 1.5rem 0; }
+
+.article-page .related { border-top: 1px solid var(--border); margin-top: 3rem; }
+.article-page .colophon { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--fg-muted); }
+.article-page .colophon :where(p) { color: var(--fg-muted); margin: 0 0 0.4rem; }
+
+.article-page figure.article-figure { margin: 2rem 0; color: var(--fg); position: relative; }
+.article-page figure.article-figure svg { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--bg-soft); }
+.article-page figure.article-figure figcaption { font-size: 0.85rem; color: var(--fg-muted); margin-top: 0.6rem; line-height: 1.45; }
+.article-page .figure-zoom {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg-soft);
+  opacity: 0;
+}
+.article-page figure.article-figure:hover .figure-zoom,
+.article-page .figure-zoom:focus-visible { opacity: 1; }
+@media (hover: none) { .article-page .figure-zoom { opacity: 1; } }
+.article-page .figure-zoom svg { width: 18px; height: 18px; background: transparent; }
+
+.figure-modal {
+  background: var(--bg);
+  color: var(--fg);
+  border: none;
+  border-radius: 8px;
+  padding: 0;
+  margin: auto;
+  width: min(96vw, 1600px);
+  height: 96vh;
+  max-width: 96vw;
+  max-height: 96vh;
+  overflow: hidden;
+}
+.figure-modal::backdrop { background: rgba(0, 0, 0, 0.85); }
+.figure-modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg-soft);
+  z-index: 1;
+}
+.figure-modal-close svg { width: 20px; height: 20px; }
+.figure-modal-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 2.5rem 1.5rem 1.5rem; }
+.figure-modal-content svg { width: 100%; max-height: calc(96vh - 6rem); height: auto; background: var(--bg-soft); border-radius: 6px; }
+.figure-modal-caption { font-size: 0.88rem; color: var(--fg-muted); text-align: center; max-width: 720px; line-height: 1.5; }

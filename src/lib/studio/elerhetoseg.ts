@@ -20,6 +20,7 @@ import { PAGES_PREFIX, documentKey, draftDocumentKey, publicPathOf } from '../bl
 import { validateNavDocument } from '../nav/nav-document.ts';
 import { nodeFor, type NodeRole } from '../site-map.ts';
 import { routing } from '../../i18n/routing.ts';
+import { keretKulcs } from '../oldal-keret/keret.ts';
 import { resolveCopy, type CopyLang, type CopyCode } from '../copy-resolver.ts';
 import { MENU_JAVASLAT_KOD } from './elerhetoseg-szoveg.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
@@ -113,6 +114,30 @@ export async function eloLapok(store: ContentStore, most: Date): Promise<{ ut: s
   return [...lapok].map(([ut, linkek]) => ({ ut, linkek }));
 }
 
+/**
+ * The internal links of the PUBLISHED page frame's footer (`lablec.linkek`), every language, canonical. The footer is
+ * not a menu document, so without this an imprint linked only there was reported as reachable from nowhere
+ *. An unreadable frame counts as no link, with a WARNING: this is information, never a gate.
+ */
+export async function footerLinks(store: ContentStore): Promise<{ href: string; label: string }[]> {
+  const found: { href: string; label: string }[] = [];
+  for (const l of routing.locales) {
+    const key = keretKulcs(l, 'publikalt');
+    const raw = await store.read(key);
+    if (raw === null) continue;
+    try {
+      const frame = JSON.parse(dec.decode(raw.bytes)) as { lablec?: { linkek?: { href?: unknown; cimke?: unknown }[] } };
+      for (const x of frame.lablec?.linkek ?? []) {
+        const href = typeof x.href === 'string' ? kanonikus(x.href) : null;
+        if (href !== null) found.push({ href, label: typeof x.cimke === 'string' ? x.cimke : href });
+      }
+    } catch (err) {
+      console.warn(`[elerhetoseg] WARNING: ${key} is not readable as a link source: ${err instanceof Error ? err.name : 'error'}`);
+    }
+  }
+  return found;
+}
+
 /** Honnan érhető el a cél — és cikknél hová vehető fel (D5). */
 export async function elerhetoseg(
   store: ContentStore,
@@ -143,6 +168,8 @@ export async function elerhetoseg(
       felvesz({ fajta: szerep !== undefined && LABLEC_SZEREP.has(szerep) ? 'lablec' : 'menu', hol: e.label });
     }
   }
+
+  for (const x of await footerLinks(store)) if (x.href === cel_) felvesz({ fajta: 'lablec', hol: x.label });
 
   // Kódbeli bekötés (D3): a lap-tábla nem-`unlisted` csomópontja. Cikkre nincs egyedi csomópont.
   if (cel.tipus === 'lap') {

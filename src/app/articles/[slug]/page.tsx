@@ -10,7 +10,8 @@ import { notFound } from 'next/navigation';
 import { readArticleSlugs, readPublishedArticle } from '@/lib/cms/article-read';
 import { renderMarkdown } from '@/lib/cms/markdown';
 import { articleTagNode, tagLinkLocale } from '@/lib/cms/article-tags';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { ArticleFrame } from 'studio-article-frame';
 import { loadFigures } from '@/lib/cms/figures';
 import { azonossag } from '@/tenant/identity';
 import ArticleShell from '@/tenant/layout/ArticleShell';
@@ -97,6 +98,8 @@ export default async function ArticlePage({
 }) {
   const { slug: param } = await params;
   const slug = slugFromParam(param);
+  // outside the [locale] tree: the site frame's header reads the request locale
+  setRequestLocale(epulNyelv());
   // first-run-in-desktop D2: an article is public content too
   if (await oldalKapu()) return <EpulLap locale={epulNyelv()} sajatStilus />;
   const doc = await readPublishedArticle(slug);
@@ -116,5 +119,9 @@ export default async function ArticlePage({
   const linkLocale = tagLinkLocale(doc.lang ?? CIKK_NYELV, routing.locales, routing.defaultLocale) as Locale;
   const t = await getTranslations({ locale: linkLocale, namespace: 'article' });
   const tagRow = articleTagNode(doc.tags, linkLocale, t('tagsLabel'));
-  return <ArticleShell article={doc} nodes={tagRow ? [...nodes, tagRow] : nodes} />;
+  return (
+    <ArticleFrame locale={epulNyelv()}>
+      <ArticleShell article={doc} nodes={tagRow ? [...nodes, tagRow] : nodes} />
+    </ArticleFrame>
+  );
 }

@@ -38,7 +38,8 @@ import type {
   DestruktivFajta,
   DestruktivValasz,
 } from '@/lib/studio/ajto';
-import { listArchivedPages } from '@/lib/pages/lifecycle';
+import { goLiveState, listArchivedPages } from '@/lib/pages/lifecycle';
+import type { DraftCheckAnswer } from '@/lib/studio/menu-go-live';
 import { listArchivedArticleRows } from '@/lib/cms/article-lifecycle';
 import { articleDraftKey, articleKey } from '@/lib/cms/article-read';
 import { articleStamp } from '@/lib/studio/article-pane-follow';
@@ -280,6 +281,23 @@ export async function lathatovaAction(page: string, locale: Locale, idopont?: st
     const v = await lathatovaTeszLapot(f, { page, ...(typeof idopont === 'string' ? { idopont } : {}) });
     if (v.ok) frissitLapot(page, routing.locales, true, typeof idopont !== 'string');
     return v;
+  } catch (err) {
+    return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * `golive-waits-for-draft`: the Menu panel's question before it saves a menu or records an exception that is followed
+ * by a go-live. A read; the go-live itself refuses again on the server.
+ */
+export async function goLiveDraftAction(page: string): Promise<DraftCheckAnswer> {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return f;
+    requireCapability(f.subject, 'content.read');
+    const { live, refusal } = await goLiveState(f.store, page, f.lang);
+    if (refusal !== null) return { ok: false, hiba: 'nem_tamogatott', uzenet: refusal };
+    return { ok: true, live, uzenet: '', verzio: (await f.store.head()).oid };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
   }
@@ -725,11 +743,14 @@ export async function sablonLetrehozAjtonAction(
 // deployment through the content repo's push webhook (oldal.json → revalidate everything there). Here only the
 // Studio's own tree is refreshed.
 
-export async function elesitAction(): Promise<ElesitesValasz | AjtoHiba | { ok: false; hiba: 'nincs_jogosultsag' | 'mentes_sikertelen'; uzenet: string }> {
+export async function elesitAction(
+  /** `golive-waits-for-draft`: the waiting drafts the person ticked the site goes live without. */
+  withoutDrafts?: readonly string[],
+): Promise<ElesitesValasz | AjtoHiba | { ok: false; hiba: 'nincs_jogosultsag' | 'mentes_sikertelen'; uzenet: string }> {
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return f;
-    const v = await elesit({ ...f, lang: await studioUiLang() }, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret() });
+    const v = await elesit({ ...f, lang: await studioUiLang() }, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret(), ...(Array.isArray(withoutDrafts) ? { withoutDrafts: withoutDrafts.map(String) } : {}) });
     if (v.ok) revalidatePath('/', 'layout');
     return v;
   } catch (err) {

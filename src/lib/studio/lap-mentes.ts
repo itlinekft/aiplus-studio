@@ -57,6 +57,7 @@ import { linkHibaMondat, linkekItelete } from './link-mentes.ts';
 import { embedItelet } from './embed-mentes.ts';
 import { routing, type Locale } from '../../i18n/routing.ts';
 import { PageOpError, confirm, existingLocales, planArchive, planPublish, planWithdraw } from '../pages/lifecycle.ts';
+import { noticeAfterWrite } from './schedule-notice.ts';
 import { ScheduleTimeError, formatScheduleTime, normaliseScheduleTime } from '../pages/schedule-time.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import { applyActorTrace } from './actor-trace.ts';
@@ -131,6 +132,8 @@ export type MentesValasz = AjtoValasz<{
   linkFigyelmeztetes?: { mezo: string; ertek: string; ok: string; uzenet: string }[];
   /** `map-embed` D2: the `embed` fields whose pasted snippet was stored as its canonical map address. */
   embedNormalizalva?: { mezo: string }[];
+  /** `golive-waits-for-draft`: a schedule waits, and it shows the published version, not this draft. */
+  scheduleNotice?: string;
 }> | (AjtoHiba & { overridable: OverridableGate });
 
 const PUBLIKALT_LAP = new RegExp(`^${PAGES_PREFIX}(.+)\\.([a-z]{2})\\.json$`);
@@ -314,6 +317,10 @@ export function valaszHibabol(err: unknown, lang?: CopyLang): MentesValasz {
       resolveCopy('studio.save.conflict', { utak: err.contendedPaths.join(', ') }, lang),
     );
   }
+  // A named refusal of a planner: the person reads its sentence, without the log's `[page]` prefix.
+  if (err instanceof PageOpError) {
+    return hiba('nem_tamogatott', err.message.replace(/^\[page\] /, ''));
+  }
   return hiba('mentes_sikertelen', err instanceof Error ? err.message : String(err));
 }
 
@@ -447,8 +454,14 @@ export async function mentLapot(
           expectedVersion: input.expectedVersion,
         });
 
+        const notice = await noticeAfterWrite(
+          async () => (await Promise.all(routing.locales.map((l) => olvasPublikalt(f.store, input.lap.path, l)))).map((d) => d?.publishAt),
+          f.lang,
+        );
+
         return {
           ok: true as const,
+          ...(notice === '' ? {} : { scheduleNotice: notice }),
           uzenet:
             (igazitott.length > 0
               ? resolveCopy('studio.save.savedToDraftAligned', { nyelvek: igazitott.join(', ') }, f.lang)
@@ -458,7 +471,8 @@ export async function mentLapot(
             // szimulált Cowork-agent 2026-09-27 éjjel ellentmondásként jelezte a skillekkel szemben.
             resolveCopy('studio.save.publishedUntouched', {}, f.lang) +
             linkek.figyelmeztetesek.map((l) => ` ${resolveCopy('studio.save.linkWarning', { mezo: `${l.blockId}/${l.mezo}`, ertek: l.ertek, miert: l.uzenet }, f.lang)}`).join('') +
-            (embedek.normalizalva.length > 0 ? resolveCopy('studio.save.embedNormalized', { mezok: embedek.normalizalva.join(', ') }, f.lang) : ''),
+            (embedek.normalizalva.length > 0 ? resolveCopy('studio.save.embedNormalized', { mezok: embedek.normalizalva.join(', ') }, f.lang) : '') +
+            (notice === '' ? '' : ` ${notice}`),
           ...(linkek.figyelmeztetesek.length > 0
             ? { linkFigyelmeztetes: linkek.figyelmeztetesek.map((l) => ({ mezo: `${l.blockId}/${l.mezo}`, ertek: l.ertek, ok: l.ok, uzenet: l.uzenet })) }
             : {}),
@@ -508,7 +522,7 @@ async function allapotMuvelet(
         if (fajta === 'publish') await assertElhelyezve(f.store, [input.page]);
         const terv =
           fajta === 'publish'
-            ? await planPublish(f.store, input.page, input.locales, at)
+            ? await planPublish(f.store, input.page, input.locales, at, f.lang)
             : await planWithdraw(f.store, input.page, input.locales);
         const verzio = await confirm(f.store, terv);
         // ⚠ A SZERKESZTŐNEK MONDAT JÁR, nem a commit-üzenet (éjszakai E2E, 2026-09-27: a sáv
@@ -684,7 +698,8 @@ export async function kozzetetelElesitesIrasok(store: ContentStore, page: string
   if (draftosak.length === 0) {
     return lapHiba('nincs_draft', resolveCopy('studio.save.noDraftToGolive', { lap: page }, lang));
   }
-  const nyelvek = await existingLocales(store, page);
+  // a language that exists only as a draft is carried too: the one-step path leaves no draft behind
+  const nyelvek = [...new Set([...(await existingLocales(store, page)), ...draftosak])];
   const irasok: ContentWrite[] = [];
   const elo = await eloBlokkTipusok(store);
   for (const l of nyelvek) {
@@ -914,7 +929,7 @@ export async function lapIrasai(store: ContentStore, fajta: KotegesFajta, lap: s
     if (fajta === 'kozzetetel') return await kozzetetelIrasok(store, lap, undefined, [], lang);
     if (fajta === 'kozzetetel-elesites') return await kozzetetelElesitesIrasok(store, lap, lang);
     const terv =
-      fajta === 'lathatova' ? await planPublish(store, lap) : fajta === 'visszavonas' ? await planWithdraw(store, lap) : await planArchive(store, lap);
+      fajta === 'lathatova' ? await planPublish(store, lap, undefined, undefined, lang) : fajta === 'visszavonas' ? await planWithdraw(store, lap) : await planArchive(store, lap);
     return { ok: true, irasok: [...terv.writes], dependentPaths: [...terv.dependentPaths], nyelvek: [...terv.locales], menupontok: [...terv.menuEntries] };
   } catch (err) {
     if (err instanceof PageOpError) return lapHiba('ervenytelen_ut', err.message.replace(/^\[page\] /, ''));

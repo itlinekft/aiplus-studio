@@ -68,7 +68,7 @@ export default function ArchivumLista({ lapok, visszaallithat, elotag, mod }: Ar
         setTerv(v.terv);
         setHiba(null);
       } else {
-        setHiba(v.ok ? t('studio.archive.unexpectedResponse') : `${v.hiba} — ${v.uzenet}`);
+        setHiba(v.ok ? t('studio.archive.unexpectedResponse') : v.uzenet);
       }
     } finally {
       setFut(false);

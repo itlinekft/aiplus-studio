@@ -160,7 +160,14 @@ test('NG-06 a hidden result publishes while off; its go-live (planPublish, the b
   try {
     const r = await kozzetetelIrasok(t.store, PAGE, ['hu']);
     assert.equal(r.ok, true, `a hidden page is not public yet: ${JSON.stringify(r)}`);
-    await t.store.commit([{ op: 'put', path: lapKulcs(PAGE, 'hu'), bytes: bytes(hidden) }], { message: 'hidden page' });
+    // as a real publish does: the draft goes with it (a waiting draft would refuse the go-live, `golive-waits-for-draft`)
+    await t.store.commit(
+      [
+        { op: 'put', path: lapKulcs(PAGE, 'hu'), bytes: bytes(hidden) },
+        { op: 'delete', path: draftKulcs(PAGE, 'hu') },
+      ],
+      { message: 'hidden page' },
+    );
 
     await assert.rejects(planPublish(t.store, PAGE, ['hu']), (e: unknown) => e instanceof PageOpError && e.message.includes(OFF_HU));
     const batch = await lapIrasai(t.store, 'lathatova', PAGE);

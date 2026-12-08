@@ -36,7 +36,8 @@ import { partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmezt
 /** F29: az angol oszlop csak annak a bérlőnek, akinek van angol nyelve (a csak magyarnak nincs `nav.en.json`-ja). */
 const VAN_ANGOL = LOCALES.includes('en');
 import type { MentesValasz } from '@/lib/studio/lap-mentes';
-import { lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
+import { campaignGoLive, saveMenuAndGoLive, type DraftCheckAnswer } from '@/lib/studio/menu-go-live';
+import { goLiveDraftAction, lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
 import { menuFollow } from '@/lib/studio/menu-pane-follow';
@@ -74,6 +75,7 @@ export default function NavSzerkeszto({
   celLap = null,
   elesit = (lap: string) => lathatovaAction(lap, 'hu'),
   kivetel = menuKivetelAction,
+  draftCheck = goLiveDraftAction,
   sehova = [],
   javaslat = null,
   elokeszitett = null,
@@ -86,6 +88,8 @@ export default function NavSzerkeszto({
   celLap?: MenuCelLap | null;
   elesit?: (lap: string) => Promise<MentesValasz>;
   kivetel?: (lap: string) => Promise<MentesValasz>;
+  /** `golive-waits-for-draft`: refuses while the page has a draft; asked before anything is written. */
+  draftCheck?: (lap: string) => Promise<DraftCheckAnswer>;
   /** design-import-complete 3.2: the section entries whose block is not on the published page; marked, left out live. */
   sehova?: readonly string[];
   /** design-import-complete 3.3: the design's menu proposal per locale, and whether it was applied already. */
@@ -190,45 +194,52 @@ export default function NavSzerkeszto({
   /** Mentés és (ha a célzott lap bekerült) élesítés — két lépés, a hiba lépésenként kimondva. */
   const mentes = async () => {
     setFut(true);
-    const v = await ment(docs, stored.verzio, javaslatbol);
-    if (!v.ok) {
-      setFut(false);
-      setUzenet({ ok: false, szoveg: v.uzenet });
+    // `golive-waits-for-draft`: a save that also puts the page live asks about a waiting draft before it writes
+    const r = await saveMenuAndGoLive(
+      {
+        draftCheck: () => draftCheck(celLap!.lap),
+        save: () => ment(docs, stored.verzio, javaslatbol),
+        goLive: () => elesit(celLap!.lap),
+      },
+      celMenuben,
+    );
+    setFut(false);
+    if (r.step === 'refused' || r.step === 'saveFailed') {
+      setUzenet({ ok: false, szoveg: r.message });
       return;
     }
-    if (!celMenuben) {
-      setFut(false);
-      setUzenet({ ok: true, szoveg: v.uzenet ?? t('studio.navEditor.menuSaved') });
+    if (r.step === 'saved') {
+      setUzenet({ ok: true, szoveg: r.message || t('studio.navEditor.menuSaved') });
       // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
       // Claude's applied plan leaves the link, so the reload does not plan it a second time.
       ujratoltesTervNelkul();
       return;
     }
-    const e = await elesit(celLap.lap);
-    setFut(false);
-    if (!e.ok) {
+    if (r.step === 'liveFailed') {
       // ⚠ A menüpont MEGMARADT, a lap rejtett — a fejléc a rejtett lapot nem linkeli, tehát nincs törött pont.
-      setUzenet({ ok: false, szoveg: t('studio.navEditor.savedPublishFailed', { error: e.uzenet ?? '' }) });
+      setUzenet({ ok: false, szoveg: t('studio.navEditor.savedPublishFailed', { error: r.message }) });
       return;
     }
-    setUzenet({ ok: true, szoveg: t('studio.navEditor.savedAndPublished', { detail: e.uzenet ?? '' }).trim() });
-    visszaALapra(celLap.lap);
+    setUzenet({ ok: true, szoveg: t('studio.navEditor.savedAndPublished', { detail: r.message }).trim() });
+    visszaALapra(celLap!.lap);
   };
 
   /** „Menü nélkül élesítem (kampány-lap)" — a megerősítés után: kivétel, majd élesítés. */
   const kampany = async () => {
     if (celLap === null) return;
     setFut(true);
-    const k = await kivetel(celLap.lap);
-    if (!k.ok) {
-      setFut(false);
-      setUzenet({ ok: false, szoveg: k.uzenet });
+    const r = await campaignGoLive({
+      draftCheck: () => draftCheck(celLap.lap),
+      recordException: () => kivetel(celLap.lap),
+      goLive: () => elesit(celLap.lap),
+    });
+    setFut(false);
+    if (r.step === 'refused' || r.step === 'saveFailed') {
+      setUzenet({ ok: false, szoveg: r.message });
       return;
     }
-    const e = await elesit(celLap.lap);
-    setFut(false);
-    if (!e.ok) {
-      setUzenet({ ok: false, szoveg: t('studio.navEditor.exceptionPublishFailed', { error: e.uzenet ?? '' }) });
+    if (r.step === 'liveFailed') {
+      setUzenet({ ok: false, szoveg: t('studio.navEditor.exceptionPublishFailed', { error: r.message }) });
       return;
     }
     visszaALapra(celLap.lap);

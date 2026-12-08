@@ -8,7 +8,8 @@
 import { z } from 'zod';
 import { kontextus } from '@/lib/studio/mcp-kontextus';
 import { toolFutas } from '@/lib/studio/tool-naplo';
-import { GetVisitorNumbersSchema, visitorNumbersAnswer } from '@/lib/visitor-numbers/mcp';
+import { contentStore } from '@/lib/content-store/server';
+import { GetVisitorNumbersSchema, markArchivedPaths, visitorNumbersAnswer } from '@/lib/visitor-numbers/mcp';
 import { siteVisitorNumbers } from '@/lib/visitor-numbers/server';
 import { cim, leirat, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
@@ -24,7 +25,7 @@ export function registerVisitorNumbersTools(server: McpToolServer): void {
     },
     async ({ days }) =>
       toolFutas('studio_get_visitor_numbers', kontextus().subject, { resource: `visitor-numbers/${days ?? 28}` }, kontextus().audit, async () => {
-        const answer = visitorNumbersAnswer(await siteVisitorNumbers(days ?? 28));
+        const answer = visitorNumbersAnswer(await markArchivedPaths(await siteVisitorNumbers(days ?? 28), contentStore().store));
         return { content: [{ type: 'text' as const, text: JSON.stringify(answer, null, 2) }] };
       }),
   );

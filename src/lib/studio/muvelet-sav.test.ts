@@ -308,3 +308,33 @@ test('SAV-PUBLISH-RIGHT: without the publish right every publish-class button is
   const bar = (HU_KATALOGUS as { studio: { actionBar: Record<string, unknown> } }).studio.actionBar;
   assert.equal(typeof bar.needsPublishRight, 'string');
 });
+
+// `golive-waits-for-draft`: Élesítés shows the published document, so with a draft waiting both
+// arrangements hold Élesítés and Időzítve… and say why; Publikálás… is the step the bar leads to.
+test('SAV-GOLIVE-DRAFT: with a waiting draft, Élesítés and Időzítve… are held in both arrangements, with the reason', () => {
+  const src = kod(forras('components/studio/muvelet-sav.tsx'));
+  const gombok = (src.match(/<SavGomb\n[\s\S]*?\n\s*\/>\n/g) ?? []).filter(
+    (g) => g.includes("futtat(elesit, 'goLive')") || g.includes('onClick={idozitesNyit}'),
+  );
+  assert.equal(gombok.length, 4);
+  for (const g of gombok) {
+    assert.match(g, /disabled=\{fut \|\| jogNelkul \|\| draftVan\}/, g.slice(0, 120));
+    assert.match(g, /title=\{jogCim \?\? goLiveTitle\}/, g.slice(0, 120));
+  }
+  assert.match(src, /const goLiveTitle = draftVan \? t\('studio\.actionBar\.draftWaitsTitle'\)/);
+});
+
+// Measured in a Cowork run: the person read „nem_tamogatott — Ez a lap…”. A refusal shows its sentence,
+// which names the way out; the code is for the programs (principle 6).
+test('SAV-NO-CODE: a refusal line on the page and archive surfaces shows the sentence, not the code', () => {
+  for (const lang of ['hu', 'en']) {
+    const studio = (JSON.parse(forras(`../messages/mag/${lang}.json`)) as { studio: Record<string, Record<string, string>> }).studio;
+    for (const [ns, key] of [['actionBar', 'errorLine'], ['actionBar', 'changesFailed'], ['deleteDialog', 'planError']] as const) {
+      assert.ok(studio[ns]![key]!.includes('{message}'), `${lang} ${ns}.${key}`);
+      assert.ok(!studio[ns]![key]!.includes('{error}'), `${lang} ${ns}.${key} prints the code`);
+    }
+  }
+  for (const file of ['components/studio/lap-keszlet-panel.tsx', 'components/studio/archivum-lista.tsx']) {
+    assert.doesNotMatch(kod(forras(file)), /hiba\} — /, file);
+  }
+});

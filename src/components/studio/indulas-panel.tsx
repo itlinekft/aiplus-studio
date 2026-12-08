@@ -13,6 +13,7 @@ import { useState, useTransition } from 'react';
 
 import { elesitAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { ElesitesEredmeny, Ellenorzes } from '@/lib/oldal/elesites';
+import { DRAFT_WAITING_FINDING, blockersLeft, rereadAfterGoLive } from '@/lib/oldal/waiting-drafts';
 import { aiSurfaceLanguageLine, uiDateTime, type StudioTranslate } from '@/lib/studio/ui-format';
 
 export type IndulasAdat = {
@@ -52,17 +53,17 @@ export default function IndulasPanel({ adat }: { adat: IndulasAdat }) {
   const [fut, startTransition] = useTransition();
   const [valasz, setValasz] = useState<string | null>(null);
   const e = adat.ellenorzes;
+  /** `golive-waits-for-draft`: the places the person accepted; a list that changes on a refresh is asked again. */
+  const [accepted, setAccepted] = useState<readonly string[]>([]);
+  const waiting = e.blokkolo.find((b) => b.kod === DRAFT_WAITING_FINDING)?.hol ?? [];
+  const mayGoLive = blockersLeft(e.blokkolo, accepted).length === 0;
 
   function elesit() {
     setValasz(null);
     startTransition(async () => {
-      const v = await elesitAction();
-      if (v.ok) {
-        setValasz(t('studio.launch.nowLive'));
-        router.refresh();
-      } else {
-        setValasz(v.uzenet);
-      }
+      const v = await elesitAction(accepted);
+      setValasz(v.ok ? t('studio.launch.nowLive') : v.uzenet);
+      if (rereadAfterGoLive(v)) router.refresh();
     });
   }
 
@@ -93,13 +94,24 @@ export default function IndulasPanel({ adat }: { adat: IndulasAdat }) {
       {adat.allapot === 'epul' ? (
         <>
           <Pontok cim={t('studio.launch.blockers')} pontok={e.blokkolo} sulyos />
+          {waiting.length > 0 ? (
+            <label className="mt-2 flex items-start gap-2 text-xs text-neutral-200" data-without-drafts>
+              <input
+                type="checkbox"
+                checked={waiting.every((place) => accepted.includes(place))}
+                disabled={!adat.publikalhat || fut}
+                onChange={(ev) => setAccepted(ev.target.checked ? waiting : [])}
+              />
+              <span>{t('studio.launch.withoutDrafts')}</span>
+            </label>
+          ) : null}
           <Pontok cim={t('studio.launch.suggestions')} pontok={e.tanacs} sulyos={false} />
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               type="button"
               /* `studio-elsodleges`: the overview's one primary step in the agent view (agent-tema.css); inert elsewhere */
               className="studio-elsodleges rounded-md border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-950 disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={!e.mehet || !adat.publikalhat || fut}
+              disabled={!mayGoLive || !adat.publikalhat || fut}
               onClick={elesit}
               data-elesites-gomb
             >

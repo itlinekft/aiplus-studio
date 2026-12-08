@@ -123,3 +123,24 @@ test('studio-self-host-setup 2.2: a sample left in the article frame blocks the 
     t.done();
   }
 });
+
+test('GOLIVE-DRAFT-16 the click goes live past a waiting draft only with the places the person accepted', async () => {
+  const t = tar();
+  try {
+    const { store } = t.f();
+    await store.commit([{ op: 'put', path: 'pages-draft/impresszum.hu.json', bytes: new TextEncoder().encode('{"path":"impresszum","template":"l5-explainer","blocks":[]}') }], {
+      message: 'draft',
+      expectedVersion: await store.head(),
+    });
+    for (const withoutDrafts of [undefined, ['landing (hu)']]) {
+      const refused = await csendben(() => elesit(t.f(), { ...BEMENET, withoutDrafts }));
+      assert.deepEqual(!refused.ok && refused.hiba === 'blokkolva' && refused.ellenorzes.blokkolo.map((b) => [b.kod, b.hol]), [['draft_waiting', ['impresszum (hu)']]]);
+      assert.equal(t.oldal().allapot, 'epul');
+    }
+    const v = await csendben(() => elesit(t.f(), { ...BEMENET, withoutDrafts: ['impresszum (hu)'] }));
+    assert.equal(v.ok, true, JSON.stringify(v));
+    assert.equal(t.oldal().allapot, 'elo');
+  } finally {
+    t.done();
+  }
+});

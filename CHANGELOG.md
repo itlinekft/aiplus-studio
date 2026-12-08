@@ -1,5 +1,61 @@
 # CHANGELOG
 
+## v0.14.22
+
+### Changed behaviour, for every editor: publish first, then go live
+
+A page or an article cannot go live while a newer draft of it waits. Before this version „Élesítés” showed the older,
+published version and left the draft behind. Now it is refused with a sentence that says to press „Publikálás…” first.
+This holds on every path, the Menü tab included.
+
+- The one-step publish-and-go-live names every language it will show.
+- The first go-live of the whole site names the visible pages and articles that have a waiting draft. The person
+  publishes them, or ticks that the site goes live without exactly those.
+- An item that is already scheduled still goes live with its published version. A draft written after that says so, in
+  the answer and on the item's bar.
+
+Still open: two operator scripts can still publish or replace an editor's draft. A waiting draft of the site frame is
+not named at the first go-live.
+
+### Article pages take the installed design
+
+Where a design is installed, an article page now has the site's header and footer and the design's colours and fonts,
+instead of its own dark look. The build picks this by itself. A site with a design already installed gets it with this
+upgrade, with no new design run. A site with no installed design is built as before.
+
+- `/<locale>/articles/…` redirects to the article's one address.
+- The design checks now render one article page too.
+
+### Smaller fixes
+
+- `robots.txt` lets the stored pictures (`/api/assets/`) be fetched; the rest of `/api/` stays closed.
+- A page linked only from the footer counts as reachable.
+- Each social post's approve button sits in the post's own card and names its channel.
+- The site structure says that a demo site shows its banner on every page.
+- The visitor numbers mark the addresses of archived pages and articles.
+- A legal page can be made and published while a new design is still waiting to go live.
+- A refusal in the Studio shows its sentence, without an internal code.
+
+### Design service
+
+- A lean design job that ends on findings it can repair (a section's background or height) now repairs the stylesheet
+  once and runs the checks again. This is proven by replays; a live design job has not yet used it.
+- The body-text contrast check now runs; until now it never did. A design whose body text is below the AA level ends
+  red. The finding does not yet say what to do: give the design a darker text colour and run it again.
+
+### Editor plugin
+
+- The shared editor plugin this core expects is `aiplus-studio` 1.0.28. It carries the next-step guide's fixes and the
+  publish-before-go-live order.
+
+### Dependencies
+
+`@modelcontextprotocol/server` is pinned at 2.4.0, the version v0.14.21 shipped with.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.21
 
 Patch release on v0.14.20. v0.14.20 was tagged but never published publicly: the public scan refused it, because a test

@@ -43,7 +43,7 @@ import {
 } from '../pages/lifecycle.ts';
 import { keszletVegrehajt } from './lap-keszlet.ts';
 import type { ArticlePlan } from '../cms/article-lifecycle.ts';
-import { CIKK_TERV_EPITO, cikkMuvelet } from './cikk-eletciklus.ts';
+import { cikkMuvelet, cikkTervEpito } from './cikk-eletciklus.ts';
 import {
   kotegesAlkalmaz,
   kozzeteszDraftot,
@@ -393,7 +393,7 @@ export async function destruktivMuvelet(
     // falak (képesség, gép-kapu, audit), mint a lapé. A hatókör a terv írásainak útjai.
     let cikkTerv: ArticlePlan;
     try {
-      cikkTerv = await CIKK_TERV_EPITO[muvelet.fajta](store, lap, at);
+      cikkTerv = await cikkTervEpito(aiLang)[muvelet.fajta](store, lap, at);
     } catch (err) {
       if (err instanceof PageOpError) {
         return { fazis: 'hiba', valasz: { ok: false, hiba: 'ervenytelen_ut', uzenet: err.message.replace(/^\[page\] /, '') } };
@@ -406,10 +406,11 @@ export async function destruktivMuvelet(
   } else if (muvelet.fajta === 'kozzetetel-elesites') {
     // A hatókör: a Publikálás útjai (draft + publikált kulcs) ÉS minden más, már publikált nyelv
     // dokumentuma — az Élesítés mindegyiket láthatóvá teszi (D2).
-    const { utak } = await kozzetetelUtak(store, lap);
-    const nyelvek = await existingLocales(store, lap);
-    const publikaltak = nyelvek.map((l) => documentKey(lap, l));
-    erintettUtak = [...new Set([...utak, ...publikaltak])];
+    const { utak, nyelvek: drafted } = await kozzetetelUtak(store, lap);
+    const published = await existingLocales(store, lap);
+    // a language that exists only as a draft is published and shown too, so the plan names it
+    const nyelvek = [...new Set([...published, ...drafted])];
+    erintettUtak = [...new Set([...utak, ...published.map((l) => documentKey(lap, l))])];
     hatokor = { locales: nyelvek, menuEntries: [] };
     alkalmaz = async (tervId) =>
       kozzeteszEsElesit(f, { page: lap, expectedVersion: await store.head(), tervAzonosito: tervId });
@@ -445,7 +446,7 @@ export async function destruktivMuvelet(
     if (epito === undefined) throw new Error(`[ajto-terv] unknown operation: ${muvelet.fajta}`);
     let lapTerv: PagePlan;
     try {
-      lapTerv = muvelet.fajta === 'lathatova' ? await planPublish(store, lap, undefined, at) : await epito(store, lap);
+      lapTerv = muvelet.fajta === 'lathatova' ? await planPublish(store, lap, undefined, at, aiLang) : await epito(store, lap);
     } catch (err) {
       // ⚠ A terv-építő NEVESÍTETT okkal áll meg (nincs ilyen archivált lap, foglalt az út, nem
       // létező lap) — ez a hívónak `ervenytelen_ut`, nem „a mentés sikertelen". A többi hiba megy tovább.
@@ -575,7 +576,7 @@ export async function kotegesMuvelet(
   const lapok: { ut: string; nyelvek: string[]; menupontok: string[]; elhelyezes: Elhelyezes | null }[] = [];
   const erintett = new Set<string>();
   for (const ut of utak) {
-    const r = await lapIrasai(f.store, keres.fajta, ut);
+    const r = await lapIrasai(f.store, keres.fajta, ut, aiLang);
     if (!r.ok) return { fazis: 'hiba', valasz: { ok: false, hiba: r.hiba, uzenet: `/${ut}: ${r.uzenet}` } };
     lapok.push({
       ut,

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
-import '@/app/articles/article.css';
+import { ArticleFrame } from 'studio-article-frame';
 import { routing, type Locale } from '@/i18n/routing';
 import { articleDraftKey, readArticleForEdit } from '@/lib/cms/article-read';
 import { renderMarkdown } from '@/lib/cms/markdown';
@@ -42,7 +42,9 @@ export default async function CikkElonezet({ params }: Props) {
   return (
     <>
       <ElonezetSav forras={draftVan ? 'draft' : 'published'} />
-      <ArticleShell article={doc} nodes={nodes} />
+      <ArticleFrame locale={locale}>
+        <ArticleShell article={doc} nodes={nodes} />
+      </ArticleFrame>
     </>
   );
 }

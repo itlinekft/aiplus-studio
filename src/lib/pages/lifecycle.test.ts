@@ -620,3 +620,18 @@ test('scheduled-publish 2.1 a scheduled page may be rescheduled, and the plain g
   await confirm(store, await planPublish(store, PAGE));
   assert.ok(!('publishAt' in parse(files.get(documentPath(PAGE, ALAP))!)));
 });
+
+// `golive-waits-for-draft`: the page half of the same hole. A draft in ANY language blocks the go-live,
+// a language that exists only as a draft included, because Élesítés would leave it behind unseen.
+test('GOLIVE-DRAFT-03 planPublish refuses a page with a waiting draft; withdraw does not care', async () => {
+  const doc = JSON.stringify({
+    path: 'proba', template: 'l2-solution', allow: [], blocks: [], publishAt: null, seo: { title: 'T', description: 'D' },
+  });
+  const store = memoryStore({ [documentPath('proba', ALAP)]: doc, [draftDocumentKey('proba', ALAP)]: doc }).store;
+  await assert.rejects(() => planPublish(store, 'proba'), (e: unknown) => e instanceof PageOpError && /Publikálás…/.test(e.message));
+  await assert.rejects(
+    () => planPublish(store, 'proba', undefined, new Date(Date.now() + 86_400_000).toISOString()),
+    PageOpError,
+  );
+  await planWithdraw(store, 'proba');
+});

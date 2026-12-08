@@ -73,6 +73,25 @@ test('SZERK-MINTA a minta-lap a legtöbb blokkos PUBLIKÁLT; publikált nélkül
   }
 });
 
+// The test store's menu fixtures do not ship with the core, so a test that must run everywhere brings its own menu.
+const emptyNav = (): Record<'hu' | 'en', NavDocument> => ({ hu: { entries: [] }, en: { entries: [] } });
+
+// A page only the published frame's footer links is reachable, not drift.
+test('SZERK-DRIFT-FOOTER a page the frame footer links is not reported as unreachable', async () => {
+  const t = tar({ nav: emptyNav() });
+  try {
+    t.lap('proba/impresszum', { template: 'l2-solution', blocks: [] });
+    await t.store.commit(
+      [{ op: 'put', path: 'oldal-keret.hu.json', bytes: new TextEncoder().encode(JSON.stringify({ v: 1, lablec: { linkek: [{ cimke: 'Impresszum', href: '/proba/impresszum' }] } })) }],
+      { message: 'frame', expectedVersion: await t.store.head() },
+    );
+    const s = await getSiteStructure(t.store, MOST);
+    assert.ok(!s.drift.some((d) => d.kind === 'oldal-elerhetetlen' && d.detail.includes('/proba/impresszum')), JSON.stringify(s.drift));
+  } finally {
+    t.takarit();
+  }
+});
+
 test('SZERK-DRIFT elérhetetlen élő lap, rejtett lapra és nem létező lapra mutató menüpont, tervezett pont', async () => {
   const nav = (label: (s: string) => string): NavDocument => ({
     entries: [
@@ -345,6 +364,20 @@ test('an article row says whether a draft waits: false once published with no dr
         ['rewritten', 'published', true],
       ],
     );
+  } finally {
+    t.takarit();
+  }
+});
+
+// The demo banner is added by the site, not stored in a page document, so Claude read
+// the pages and said the „bemutató” mark was missing while the banner was on screen. The structure states the fact.
+test('SZERK-DEMO a demo site says its banner is on every page; an ordinary site says nothing about it', async () => {
+  const t = tar({ nav: emptyNav() });
+  try {
+    const demo = await getSiteStructure(t.store, MOST, 'hu', true);
+    assert.ok(demo.notes.some((n) => n.includes('bemutató-sáv')), JSON.stringify(demo.notes));
+    const ordinary = await getSiteStructure(t.store, MOST, 'hu', false);
+    assert.ok(!ordinary.notes.some((n) => n.includes('bemutató-sáv')));
   } finally {
     t.takarit();
   }

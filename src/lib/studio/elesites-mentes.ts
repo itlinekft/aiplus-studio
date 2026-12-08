@@ -16,6 +16,7 @@ import type { CopyLang } from '../copy-resolver.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { elesitesEllenorzes, type ElesitesBemenet, type ElesitesEredmeny } from '../oldal/elesites.ts';
 import { GOLIVE_RESULT_KEYS, resolveGoLive } from '../oldal/golive-copy.ts';
+import { blockersLeft } from '../oldal/waiting-drafts.ts';
 import { elesitesBemenet, type LinkKor, type Renderelt } from '../oldal/elesites-gyujto.ts';
 import { readOldal } from '../oldal/read.ts';
 
@@ -53,6 +54,8 @@ export async function elesit(
     readonly ownLine: boolean;
     /** The public site's form-mail answer; the operator script has none. */
     readonly formMail?: () => Promise<boolean | null>;
+    /** The waiting drafts the person said the site goes live without: the places the finding showed them. */
+    readonly withoutDrafts?: readonly string[];
   },
 ): Promise<ElesitesValasz> {
   requireCapability(f.subject, 'content.publish');
@@ -64,8 +67,9 @@ export async function elesit(
     }
     const lang = f.lang ?? 'hu';
     const ellenorzes = resolveGoLive(elesitesEllenorzes(await elesitesBemenet(f.store, bemenet)), lang);
-    if (!ellenorzes.mehet) {
-      console.info(`[oldal] élesítés elutasítva: ${ellenorzes.blokkolo.map((b) => b.kod).join(', ')}`);
+    const left = blockersLeft(ellenorzes.blokkolo, bemenet.withoutDrafts ?? []);
+    if (left.length > 0) {
+      console.info(`[oldal] élesítés elutasítva: ${left.map((b) => b.kod).join(', ')}`);
       return { ok: false as const, hiba: 'blokkolva' as const, uzenet: resolveCopy(GOLIVE_RESULT_KEYS.blokkolva, {}, lang), ellenorzes };
     }
     const elesitve = (f.most ?? (() => new Date()))().toISOString();

@@ -386,7 +386,7 @@ function PosztKartya({
   }
 
   return (
-    <article id={poszt.id} className="grid scroll-mt-24 items-start gap-4 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]" data-social-poszt={poszt.id} data-allapot={poszt.allapot}>
+    <article id={poszt.id} className="grid scroll-mt-24 items-start gap-4 rounded-md border border-neutral-700 p-3 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]" data-social-poszt={poszt.id} data-allapot={poszt.allapot}>
       {poszt.platform === 'instagram' ? (
         <InstagramElonezet {...props} />
       ) : poszt.platform === 'facebook' ? (
@@ -493,7 +493,7 @@ function PosztKartya({
         <div className="flex flex-wrap items-center gap-2">
           {poszt.allapot === 'draft' && jovahagyhat && !terv ? (
             <button type="button" className={FO_GOMB} disabled={fut} onClick={tervKer} data-social-jovahagy>
-              {t('studio.socialPost.approve')}
+              {t('studio.socialPost.approveFor', { platform: szabaly.label })}
             </button>
           ) : null}
           {poszt.allapot === 'draft' && !jovahagyhat ? <span className="text-xs text-neutral-400">{t('studio.socialPost.needsPublishRight')}</span> : null}
