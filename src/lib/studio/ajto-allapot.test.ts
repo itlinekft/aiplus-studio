@@ -474,8 +474,8 @@ const FEJES = (): PageDocument => ({
 test('FEJ allapot().fej: a meglévő SZÖVEG-mezőket sorolja, a layout-tokent nem', () => {
   const t = letrehozSzerkesztoTar({ lap: FEJES(), mintaPropsok: MINTAK, ment: async () => ({ ok: true }) });
   assert.deepEqual(t.allapot().fej, [
-    { mezo: 'title', ertek: 'A terv és a gép között kézi munka van' },
-    { mezo: 'lede', ertek: 'Bevezető.' },
+    { mezo: 'title', ertek: 'A terv és a gép között kézi munka van', shownAs: 'headline' },
+    { mezo: 'lede', ertek: 'Bevezető.', shownAs: 'lead' },
   ]);
   // Fejléc nélküli lapon üres — nem dob.
   assert.deepEqual(tar().allapot().fej, []);

@@ -77,6 +77,10 @@ const CIMKEK: ReadonlySet<string> = new Set([
   'columns',
   // the block kit's card grid: how many cards the design draws side by side
   'perRow',
+  // `design-hero-and-photo-fidelity` D1: the kit's layout words, read from the design (read-only, `mezo-fa.ts`)
+  'pictureLayout',
+  'pictureSpan',
+  'pictureCaption',
   'what',
 
   // `landing-page-blocks` 1.3 — a főoldal szakaszainak mezői

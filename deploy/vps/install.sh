@@ -1,11 +1,12 @@
 #!/bin/sh
 # One-time setup of the AI+ Studio on a VPS (studio-vps-mode D4–D6). The PERSON runs this, as root (principle 9: the
-# privileged step is theirs; their Claude prints the command). Safe to re-run: it never overwrites an env file.
+# privileged step is theirs; their Claude prints the command). Safe to re-run: it never overwrites an env file, and
+# never takes the certificate out of the Nginx site.
 #
 #   sudo sh deploy/vps/install.sh --public-name example.com --studio-name studio.example.com \
 #        [--cert /path/fullchain.pem --cert-key /path/privkey.pem]
 #
-# Without --cert it writes an HTTP-only site and prints the certbot line that adds TLS.
+# Without --cert it writes an HTTP-only site and prints the certbot line that adds TLS (a site with a certificate is kept).
 # Needs: Linux with systemd, Node.js 24+, npm, git, curl, Nginx, sudo, openssl.
 set -eu
 
@@ -94,40 +95,11 @@ systemctl try-restart aiplus-studio@public aiplus-studio@studio
 # 6. Nginx.
 if [ -d /etc/nginx/sites-available ]; then SITE=/etc/nginx/sites-available/aiplus-studio.conf; LINK=/etc/nginx/sites-enabled/aiplus-studio.conf
 else SITE=/etc/nginx/conf.d/aiplus-studio.conf; LINK=; fi
-if [ -n "$CERT" ]; then
-  sed -e "s|@PUBLIC_NAME@|$PUBLIC_NAME|g" -e "s|@STUDIO_NAME@|$STUDIO_NAME|g" -e "s|@CERT@|$CERT|" -e "s|@CERT_KEY@|$CERT_KEY|" \
-    "$HERE/nginx.conf.template" > "$SITE"
-else
-  # HTTP only, so certbot can answer its challenge and then add TLS and the redirect itself (`--redirect`).
-  cat > "$SITE" <<EOF
-# AI+ Studio (studio-vps-mode D5), HTTP only until certbot adds TLS. Same proxy rules as nginx.conf.template.
-map \$host \$aiplus_studio_upstream {
-    $PUBLIC_NAME 127.0.0.1:48162;
-    $STUDIO_NAME 127.0.0.1:48163;
-}
-server {
-    listen 80;
-    listen [::]:80;
-    server_name $PUBLIC_NAME $STUDIO_NAME;
-    client_max_body_size 25m;
-    location /.well-known/acme-challenge/ { root /var/www/html; }
-    location / {
-        proxy_pass http://\$aiplus_studio_upstream;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_set_header X-Forwarded-Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header Connection "";
-        proxy_buffering off;
-        proxy_read_timeout 300s;
-    }
-}
-EOF
-fi
+# a hand-made file where the link belongs may hold the TLS lines: never replace it with a link
+if [ -n "$LINK" ] && [ -e "$LINK" ] && [ ! -L "$LINK" ]; then die "$LINK is a file, not a link: move it to $SITE, then run install.sh again"; fi
+sh "$HERE/nginx-site.sh" "$SITE" "$PUBLIC_NAME" "$STUDIO_NAME" "$CERT" "$CERT_KEY"
 [ -z "$LINK" ] || ln -sfn "$SITE" "$LINK"
-nginx -t -q || die "nginx -t failed on $SITE"
+nginx -t -q || die "nginx -t failed on $SITE (a kept site whose certificate files are gone: remove it and run install.sh again)"
 systemctl reload nginx 2>/dev/null || systemctl restart nginx
 
 cat <<EOF
@@ -139,7 +111,7 @@ cat <<EOF
      $ETC/studio.env, STUDIO_CONTENT_REPO and the content tokens (read-only for public, read-write for studio).
   3. DNS: $PUBLIC_NAME and $STUDIO_NAME → this server.
 EOF
-[ -n "$CERT" ] || echo "  4. TLS: certbot --nginx -d $PUBLIC_NAME -d $STUDIO_NAME --redirect"
+grep -Eq '^[[:space:]]*(ssl_certificate[[:space:]]|listen[[:space:]].*443)' "$SITE" || echo "  4. TLS: certbot --nginx -d $PUBLIC_NAME -d $STUDIO_NAME --redirect"
 cat <<EOF
   5. Deploy:  sudo -u $USR $BASE/kit/deploy.sh main
   6. GitHub webhook on the CONTENT repo: https://$PUBLIC_NAME/api/cms/revalidate/ (push, JSON), secret =

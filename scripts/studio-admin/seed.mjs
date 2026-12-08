@@ -4,6 +4,9 @@
  *
  * The seed pages for the site's languages, the site state `oldal.json` (`epul`), the rule set and the shared-plugin
  * marker, never an editor list, in one commit anchored on the branch head. Refuses when `oldal.json` exists.
+ *
+ * `ifEmpty` (`--if-empty`, the server's first deploy): a store that holds any document is
+ * left alone without a refusal (`skipped`). A repo with no commit is still refused.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -103,9 +106,11 @@ export async function seedWrites(seedDir, locales, { berloJsonPath } = {}) {
   return writes.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export async function seedContent(store, { seedDir, locales, branch, berloJsonPath }) {
-  const writes = await seedWrites(seedDir, locales, { berloJsonPath });
+export async function seedContent(store, { seedDir, locales, branch, berloJsonPath, ifEmpty = false }) {
   const head = await headOrRefuse(store, branch);
+  // any document at all counts as content (an article, the company details, a rule set of a half-done import)
+  if (ifEmpty && (await store.list('')).some((key) => key !== EDITORS_KEY)) return { skipped: true };
+  const writes = await seedWrites(seedDir, locales, { berloJsonPath });
   if ((await store.read(OLDAL_KULCS)) !== null) throw new AdminError(EXIT.REFUSED, msg('seedExists'));
   try {
     await store.commit(writes, { message: `studio:admin — seed-content (${locales.join(', ')})`, expectedVersion: head });

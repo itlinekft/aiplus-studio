@@ -325,3 +325,27 @@ test('page-last-change: a store without history, or a failing history, gives no 
     t.takarit();
   }
 });
+
+// Claude advised publishing a description published a minute before: an article row gave it no way to ask.
+test('an article row says whether a draft waits: false once published with no draft', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  try {
+    t.cikk('kint', '2026-09-01T00:00:00Z');
+    t.cikk('rewritten', '2026-09-01T00:00:00Z');
+    const draft = { slug: 'rewritten', title: 'New', summary: 'new', body: 'x', publishAt: null, updatedAt: null };
+    await t.store.commit([{ op: 'put', path: 'articles-draft/rewritten.json', bytes: new TextEncoder().encode(JSON.stringify(draft)) }], {
+      message: 'draft',
+      expectedVersion: await t.store.head(),
+    });
+    const s = await getSiteStructure(t.store, MOST);
+    assert.deepEqual(
+      s.articles.map((a) => [a.slug, a.status, a.pendingDraft]),
+      [
+        ['kint', 'published', false],
+        ['rewritten', 'published', true],
+      ],
+    );
+  } finally {
+    t.takarit();
+  }
+});

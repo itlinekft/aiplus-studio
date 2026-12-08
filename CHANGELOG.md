@@ -1,5 +1,63 @@
 # CHANGELOG
 
+## v0.14.19
+
+Patch release on v0.14.18.
+
+### Articles
+
+- The open article view follows what Claude writes. In the side pane it stayed on the old summary, or kept
+  „Publikálás…” off, until a reload; it now refreshes when this article's live document or draft changed.
+- Claude can see that an article has no draft left to publish: `get_site_structure` gives every article row
+  `pendingDraft`, and the answer of an article draft save says to read it before advising publishing again.
+- The article view names the writing tool (`cikk_blokk_ir`) again; the sentence lost the name.
+
+### Page texts
+
+- `get_page_layout` and the Studio's door state say what the visitor sees a page opening's texts as: the headline, the
+  small line above it, or the intro. A request to rewrite a page's title now reaches the headline; on a main page it
+  could change the small line instead.
+
+### Design jobs
+
+The design job runs in a separate service; these changes reach a design when that service runs this version.
+
+- The build keeps the design's picture layout: a full-width photo behind the headline under a veil, cards and gallery
+  pictures at their share of the row, and a picture's caption where the design puts it. Three new picture fields show
+  these in the page editor.
+- A new check reports a lost picture layout as a warning, and a picture that does not load as a finding.
+- A design picture is stored as its own file, not as a screenshot of the page, so a headline laid over a hero picture is
+  no longer baked into it. A picture over the upload limit is made smaller.
+- A design with a gallery no longer stays red on a block type that no page holds.
+- A section with a picture in it (steps, cards, gallery, numbers, questions, quotes, table, callout) has its picture
+  slot, and a steps section stands beside its picture.
+- The hero keeps its background colour when the design writes it in `oklch()`.
+
+### A design from example sites
+
+- The design brief takes one to three example sites, as addresses or screenshots, and takes only a direction from them:
+  mood, palette family, type character, layout. Their texts, pictures, logo and look are not copied. This step reaches
+  the shared editor plugin with a later plugin version.
+
+### Your own server
+
+These fixes are covered by tests; they have not yet been run again on a server.
+
+- The server files keep Unix line endings when cloned on Windows, and the setup steps make the repositories before the
+  server needs them.
+- A second run of the install script keeps the site's TLS certificate and redirect.
+- The first deploy fills an empty content repository before the build. A repository that holds any document is left
+  alone, and an update never writes content.
+- The setup steps put your company's name on the site before the first push.
+
+### Editor plugin
+
+- The shared editor plugin this core expects is still `aiplus-studio` 1.0.25.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.18
 
 Patch release on v0.14.17.
@@ -12,8 +70,8 @@ Patch release on v0.14.17.
   without a date or a reading time no longer shows an empty date label or a lone "read".
 - An article's own picture is its share image: the hero picture, else the first picture of the body. Before, a picture
   placed from the connector was shared as the site's generic one.
-- **A site with its own article layout file** keeps the old words and the old share data inside that file until the file
-  is renewed from the new preset (see Upgrade).
+- **A site that edited its article layout file** keeps the old words and the old share data inside that file until
+  the file is renewed from the new preset (see Upgrade). A site that never edited it gets the new file.
 
 ### Article title and summary in one call
 
@@ -57,12 +115,12 @@ Patch release on v0.14.17.
 
 Roll out as usual. Nothing to set by hand on an existing site.
 
-- **A site with its own `src/tenant/layout/components/article/ArticleShell.tsx`** (every site set up from a preset or a
-  theme has one): the update does not rewrite it. The site builds and its articles open as before. With the update
-  alone, the share picture on social networks and the page's sharing language already follow the article, and the
-  search data names the site's article language instead of English. The translated words around the article, the
-  article's own language and body picture in the search data, and the hidden empty date label come only after that file
-  is renewed.
+- **`src/tenant/layout/components/article/ArticleShell.tsx`:** a site that never edited this file gets the new one
+  with the update. A site that edited it keeps its own: it builds and its articles open as before, with the old words
+  around them. Even then the share picture on social networks and the page's sharing language follow the article, and
+  the search data names the site's article language instead of English. The translated words, the article's own
+  language and body picture in the search data, and the hidden empty date label come when that file is renewed.
+
 
 ## v0.14.17
 

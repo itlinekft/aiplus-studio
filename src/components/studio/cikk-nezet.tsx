@@ -22,13 +22,18 @@ import { useEffect } from 'react';
 
 import {
   archivumAction,
+  articleStateAction,
   cikkElvetAction,
   cikkMuveletAction,
   cikkValtozasokAction,
   destruktivAjtonAction,
   menuSzerkesztAjtonAction,
+  tarFejAction,
 } from '@/app/[locale]/(studio)/studio/actions';
 import { AJTO_KOTEGES, AJTO_LAPOK } from './ajto-lapok';
+import { BODY_NOTE_VALUES } from './article-body-note';
+import { weighArticleFollow } from '@/lib/studio/article-pane-follow';
+import { headWatch } from '@/lib/studio/pane-head-watch';
 import { regisztralAjto, telepitAjto, type AjtoCikk, type AjtoSzoveg } from '@/lib/studio/ajto';
 import { cikkAjtoKezelo } from '@/lib/studio/ajto-kezelo';
 import type { LapAllapot } from '@/lib/studio/lap-allapot';
@@ -38,6 +43,9 @@ import MuveletSav from './muvelet-sav';
 
 export type CikkNezetProps = {
   cikk: AjtoCikk;
+  /** The article's stamp and the content head this render was made from (`article-pane-follow.ts`). */
+  stamp: string;
+  anchor: string;
   elonezetUrl: string;
   /** Agent-nézet (`mod=agent`) — a sáv megjelenése nézetenként külön beállítás. */
   panel: boolean;
@@ -64,7 +72,7 @@ const frissit = (v: MentesValasz): MentesValasz => {
   return v;
 };
 
-export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSzoveg, utemezettIdo = null, idopontAjanlat = null, publikalhat = true }: CikkNezetProps) {
+export default function CikkNezet({ cikk, stamp, anchor, elonezetUrl, panel, studioHref, ajtoSzoveg, utemezettIdo = null, idopontAjanlat = null, publikalhat = true }: CikkNezetProps) {
   const t = useTranslations();
   useEffect(() => {
     const leKezelo = regisztralAjto(
@@ -95,34 +103,41 @@ export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSz
   }, [cikk]);
 
   /*
-   * The view follows a draft written from the chat, like the page editor (`paneFollows`): when the person comes back to
-   * the pane, the article's draft state is read, and only when the draft appeared or went away is the view refreshed (a draft equal
-   * to the live article has no change rows, so the rows are not the test). The
-   * article view holds no unsaved work, so the refresh never throws anything away. Event-driven, no timer.
+   * The view follows a write from the chat (`article-pane-follow.ts`). The head is read while the pane is visible (4 s,
+   * backing off to 32 s, nothing while hidden); the article is re-read only when the head moved. Focus, blur and turning
+   * visible restart it at its fastest pace.
    */
   const router = useRouter();
   useEffect(() => {
-    let fut = false;
-    const kovet = async () => {
-      if (fut || document.visibilityState === 'hidden') return;
-      fut = true;
-      try {
-        const v = await cikkValtozasokAction(cikk.szlug);
-        if (v.ok && v.draftVan !== cikk.draftVan) {
-          router.refresh();
-          window.dispatchEvent(new Event(ELONEZET_FRISSITES));
-        }
-      } finally {
-        fut = false;
-      }
-    };
-    window.addEventListener('focus', kovet);
-    document.addEventListener('visibilitychange', kovet);
+    const watch = headWatch({
+      readHead: async () => {
+        const v = await tarFejAction();
+        return v.ok ? v.verzio.oid : null;
+      },
+      paneAnchor: () => anchor,
+      follow: (alive) =>
+        weighArticleFollow({
+          alive,
+          rendered: stamp,
+          read: () => articleStateAction(cikk.szlug),
+          refresh: () => {
+            router.refresh();
+            window.dispatchEvent(new Event(ELONEZET_FRISSITES));
+          },
+        }),
+      visible: () => document.visibilityState !== 'hidden',
+    });
+    const again = () => watch.kick();
+    window.addEventListener('focus', again);
+    window.addEventListener('blur', again);
+    document.addEventListener('visibilitychange', again);
     return () => {
-      window.removeEventListener('focus', kovet);
-      document.removeEventListener('visibilitychange', kovet);
+      watch.stop();
+      window.removeEventListener('focus', again);
+      window.removeEventListener('blur', again);
+      document.removeEventListener('visibilitychange', again);
     };
-  }, [cikk.szlug, cikk.draftVan, router]);
+  }, [cikk.szlug, stamp, anchor, router]);
 
   const nincsMentes = async (): Promise<MentesValasz> => ({
     ok: false,
@@ -143,7 +158,8 @@ export default function CikkNezet({ cikk, elonezetUrl, panel, studioHref, ajtoSz
         <span className="font-mono text-xs text-neutral-500">{cikk.url}</span>
       </div>
       <p className="mb-3 text-xs text-neutral-400">
-        {t.rich('studio.article.bodyNote', { kod: () => <code className="font-mono">cikk_blokk_ir</code> })}
+        {/* use-intl types `rich` values as ICU arguments or tag functions; an element argument formats too */}
+        {t.rich('studio.article.bodyNote', BODY_NOTE_VALUES as unknown as Record<string, string>)}
       </p>
 
       <Elonezet

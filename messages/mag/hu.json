@@ -1556,6 +1556,9 @@
       "steps": "Lépések",
       "columns": "Oszlop-fejlécek",
       "perRow": "Kártyák egy sorban",
+      "pictureLayout": "Kép elrendezése",
+      "pictureSpan": "Kép szélessége a sorban",
+      "pictureCaption": "Képaláírás helye",
       "what": "Mit csinál",
       "subtitle": "Alcím",
       "beliefs": "Állítások",
@@ -2395,7 +2398,7 @@
       },
       "get_site_structure": {
         "title": "Az oldal szerkezete (csak olvas)",
-        "returns": "A menü-fát (kétnyelvű felirattal, statisztikával és a címezhető szülőkkel: `insertTargets`), a lapokat (`publikalt` / `draft` / `utemezett`, nyelvek, mentett draft, `tar` vagy `kod`), a layout-családokat minta-lappal (`suggestedSource`), a cikkeket, a `drift`-et (elérhetetlen élő lap, törött vagy rejtett lapra mutató menüpont, tervezett pont) és a `notes`-t — ez MINDIG benne van.",
+        "returns": "A menü-fát (kétnyelvű felirattal, statisztikával és a címezhető szülőkkel: `insertTargets`), a lapokat (`publikalt` / `draft` / `utemezett`, nyelvek, mentett draft, `tar` vagy `kod`), a layout-családokat minta-lappal (`suggestedSource`), a cikkeket, a `drift`-et (elérhetetlen élő lap, törött vagy rejtett lapra mutató menüpont, tervezett pont) és a `notes`-t — ez MINDIG benne van. Minden cikk-sorban a `pendingDraft` mondja meg, vár-e még piszkozat a Publikálás… gombra: `false` esetén nincs ilyen. A `status` `draft` értéke ettől független, azt jelenti, hogy a cikk nem látható, és a láthatóvá tételéhez Élesítés kell.",
         "when": "EZZEL KEZDD, mielőtt bármit írnál: „mi van az oldalon\", „mutasd a menüt\", „hová tegyem\", „mi van időzítve?\". ⚠ Menü-kérdésre ezt hívd, NE navigáld a szerkesztő nézetét — a `parts: [\"menu.tree\"]` elég.",
         "cannot": "Nem ír semmit. A lapok TARTALMÁT (blokkok szövegét) nem adja vissza. A `suggestedSource` csak PUBLIKÁLT lap lehet — ha `null`, a `note` megmondja, miért; ne találj ki helyette.",
         "next": "Menü-írás: `edit_menu`, a szülőt az `insertTargets`-ből véve. A `parts` ismeretlen értékére `unknown_part` jön az érvényes listával."
@@ -2409,7 +2412,7 @@
       },
       "get_page_layout": {
         "title": "Egy lap szerkezete (csak olvas, nem navigál)",
-        "returns": "`path` NÉLKÜL a tár lapjainak listája (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjai, a fejléc szöveg-mezői (`fej`), a SEO-cím és -leírás (`seoFields`) és a szerkeszthető mezők (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; a `source` mondja meg, draftot vagy publikáltat látsz. A `guideline` a blokkok mező-keretei (`maxKarakter`, `sortores`, `maxSor`, `stilus`).",
+        "returns": "`path` NÉLKÜL a tár lapjainak listája (`path`, `url`, `blocks`, `source`). `path`-tal a lap blokkjai, a fejléc szöveg-mezői (`fej`), a SEO-cím és -leírás (`seoFields`) és a szerkeszthető mezők (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; a `source` mondja meg, draftot vagy publikáltat látsz. A `guideline` a blokkok mező-keretei (`maxKarakter`, `sortores`, `maxSor`, `stilus`). Egy lapnyitó szövegein (`editableFields`, `fej`) a `shownAs` mondja meg, minek látja a látogató: `headline` a lap címe (rendszerint a nagy sor), `eyebrow` a kis sor fölötte, `lead` a bevezető alatta. Ha a szerkesztő a lap címét kéri átírni, a `headline` mezőket írd (ha több van, együtt adják a címet), ne azt, amelyiket a kulcs neve sugallja; a SEO-cím (`seo/title`) a keresőnek szól.",
         "when": "AKKOR válaszd, ha egy MÁSIK lap szerkezetét kell látnod (minta-lap új laphoz, egy mező pontos útja), és a szerkesztő nézetét nem viheted el. A `field` pontosan az, amit az ajtó `mezoIr`-ja elfogad; a `path` a `create_page` `fields` kulcsa, és a `studio_set_page_fields` kulcsa is.",
         "cannot": "Nem ír és nem navigál. Alapból a blokkok felső szintű mezőit adja, a tömb-elemekét (`items/0/q`) az `include: \"elements\"`; a kihagyottakat az `omittedElementFields` számolja. Kép-helyeket nem sorol.",
         "next": "Új lapot a `create_page` ad (a `fields`-be ezekből a `path`-okból tölts elő); egy meglévő lap mezőit a `studio_set_page_fields` írja a piszkozatba, a megnyitott lapét az ajtó is."
@@ -3651,7 +3654,7 @@
       "unknownArticle": "Nincs ilyen cikk a tárban: {slug}.",
       "draftSaved": "A cikk DRAFTJA mentve. ",
       "draftSavedLiveWarning": "Az élő cikk változatlan — a látogató a régi szöveget látja. ",
-      "draftPublishInstructions": "A draftot a Studio cikk-nézetének Publikálás… gombja (vagy az ajtó kétfázisú `kozzetetel`-je) viszi ki, a szerkesztő igenje után."
+      "draftPublishInstructions": "A draftot a Studio cikk-nézetének Publikálás… gombja (vagy az ajtó kétfázisú `kozzetetel`-je) viszi ki, a szerkesztő igenje után. A szerkesztő a Studióban közben publikálhatta, ezért ha később publikálást javasolnál, előbb nézd meg a get_site_structure cikk-sorában a `pendingDraft` mezőt, és `false` esetén ne javasolj Publikálást."
     },
     "designArtifact": {
       "artifactLayout": "A Design artifact csomagjában minden fájlnak a project/ mappában kell lennie, a canvas.json-nak is.",

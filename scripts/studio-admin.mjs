@@ -6,7 +6,7 @@
  *     npm run studio:admin -- jelszo --env-file <fájl> --email <cím>
  *     npm run studio:admin -- kulcs --env-file <fájl> --email <cím> --nap <1–30>
  *     npm run studio:admin -- kulcs-vissza --env-file <fájl> --email <cím> [--id <kulcs-azonosító>]
- *     npm run studio:admin -- seed-content --env-file <fájl> [--locales hu,en]
+ *     npm run studio:admin -- seed-content --env-file <fájl> [--locales hu,en] [--if-empty]
  *     npm run studio:admin -- first-admin --env-file <fájl> --email <cím> --name <név>
  *     npm run studio:admin -- invite-editor --env-file <fájl> --email <cím> --name <név> --studio-host <gépnév> [--role <szerep>]
  *     npm run studio:admin -- revoke-editor --env-file <fájl> --email <cím>
@@ -125,7 +125,7 @@ const SECRET_FLAGS = ['--jelszo', '--password', '--pass', '--token', '--pat', '-
 /* ───────────────────────────── parancssor ───────────────────────────── */
 
 function kapcsolok(argv) {
-  const ki = { parancs: '', email: '', nap: '', id: '', envFile: '', name: '', locales: '', storeEnv: false, invite: false, studioHost: null, role: null, help: false };
+  const ki = { parancs: '', email: '', nap: '', id: '', envFile: '', name: '', locales: '', ifEmpty: false, storeEnv: false, invite: false, studioHost: null, role: null, help: false };
   // ⚠ FIRST of all a token-shaped value, under any flag or none (C6 rule 7); its position only, never the value.
   const tokenAt = tokenShapedArg(argv);
   if (tokenAt) hiba(msg('tokenOnArgv', { index: tokenAt }));
@@ -146,6 +146,7 @@ function kapcsolok(argv) {
     else if (a === '--name') ki.name = String(argv[++i] ?? '').trim();
     else if (a === '--locales') ki.locales = String(argv[++i] ?? '').trim();
     else if (a === '--store-env') ki.storeEnv = true;
+    else if (a === '--if-empty') ki.ifEmpty = true;
     else if (a === '--invite') ki.invite = true;
     else if (a === '--studio-host') ki.studioHost = String(argv[++i] ?? '');
     else if (a === '--role') ki.role = String(argv[++i] ?? '');
@@ -301,7 +302,8 @@ async function tarHibaval(fn) {
 
 if (opt.parancs === 'seed-content') {
   const locales = await tarHibaval(() => resolveLocales({ option: opt.locales, berloJsonPath: path.join(ROOT, 'berlo.json') }));
-  const r = await tarHibaval(() => seedContent(cel.store, { seedDir: path.join(ROOT, 'seed'), locales, branch: cel.branch, berloJsonPath: path.join(ROOT, 'berlo.json') }));
+  const r = await tarHibaval(() => seedContent(cel.store, { seedDir: path.join(ROOT, 'seed'), locales, branch: cel.branch, berloJsonPath: path.join(ROOT, 'berlo.json'), ifEmpty: opt.ifEmpty }));
+  if (r.skipped) process.exit(EXIT.OK);
   console.log(`\n✓ ${msg('seedDone', { count: r.count, locales: r.locales.join(', ') })}\n  ${tar}\n`);
   process.exit(EXIT.OK);
 }

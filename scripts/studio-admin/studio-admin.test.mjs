@@ -706,3 +706,15 @@ test('storeFromEnv on the App branch mints a contents write token for the conten
     globalThis.fetch = saved;
   }
 });
+
+// The server's first deploy seeds with `--if-empty`.
+test('seed --if-empty: seeds an empty repo, leaves a repo that holds any document alone, refuses one with no commit', async () => {
+  const ask = (t) => seedContent(t.store, { seedDir: SEED, locales: ['hu'], branch: t.branch, ifEmpty: true });
+  assert.ok((await ask(gitStore(fakeGitHub()))).count > 0);
+  for (const path of ['content/oldal.json', 'content/pages/home.hu.json', 'content/articles/a.json', 'content/ceg.json']) {
+    const gh = fakeGitHub({ files: { 'README.md': '#', [path]: '{}' } });
+    assert.deepEqual(await ask(gitStore(gh)), { skipped: true }, path);
+    assert.equal(gh.state.commits, 0);
+  }
+  await assert.rejects(ask(gitStore(fakeGitHub({ empty: true }))), refused(EXIT.REFUSED));
+});

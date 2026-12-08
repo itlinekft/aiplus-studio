@@ -40,6 +40,7 @@ import type { SubjectOrigin } from './types.ts';
 import type { AjtoAllapot, AjtoBlokk, AjtoKezelo, AjtoMezo, AjtoTomb, AjtoValasz, PropUt, SeoMezo } from './ajto.ts';
 import { AJTO_VERZIO, FEJ_SZOVEG_MEZOK, SEO_SZOVEG_MEZOK, utSzoveg } from './ajto.ts';
 import { isTartalomKep, type TartalomKep } from '../blocks/kep.ts';
+import { blockShownAs, headerShownAs } from '../blocks/shown-as.ts';
 import { kepSlotok, type KepMintak } from './lap-kep.ts';
 import { feloldKeszletbol, type KartyaKeszlet } from '../sarokkartya/resolve.ts';
 import { FOGLALT_KULCSOK } from '../sarokkartya/kartya.ts';
@@ -438,7 +439,10 @@ export function letrehozSzerkesztoTar(config: SzerkesztoTarConfig): SzerkesztoTa
       id: b.id,
       tipus: b.type,
       ...(b.name === undefined ? {} : { nev: b.name }),
-      mezok: mezoketGyujt(b.props, b.type),
+      mezok: mezoketGyujt(b.props, b.type).map((m) => {
+        const shownAs = blockShownAs(b.type, m.ut);
+        return shownAs ? { ...m, shownAs } : m;
+      }),
       tombok: tomboketGyujt(b.props, config.szerkezetZar !== undefined, (ut) => mintaSzovegLista(b.type, ut)),
       kepek: slotok
         .filter((s) => s.blokkId === b.id)
@@ -450,9 +454,11 @@ export function letrehozSzerkesztoTar(config: SzerkesztoTarConfig): SzerkesztoTa
       lap: lap.path,
       mentetlen: JSON.stringify(lap) !== kezdeti,
       eredet,
-      fej: FEJ_SZOVEG_MEZOK.flatMap((mezo) =>
-        typeof fejlec[mezo] === 'string' ? [{ mezo, ertek: fejlec[mezo] as string }] : [],
-      ),
+      fej: FEJ_SZOVEG_MEZOK.flatMap((mezo) => {
+        if (typeof fejlec[mezo] !== 'string') return [];
+        const shownAs = headerShownAs(fejlec, mezo);
+        return [{ mezo, ertek: fejlec[mezo] as string, ...(shownAs ? { shownAs } : {}) }];
+      }),
       blokkok,
       felvehetoTipusok: felvehetoTipusok(),
       ...(config.sarokkartyak ? { sarokkartya: sarokkartyaAllapot(lap, config.sarokkartyak) } : {}),

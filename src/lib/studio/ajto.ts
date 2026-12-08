@@ -38,6 +38,7 @@
  *
  * Amit az ajtó megváltoztat, az a KATTINTÁS KÖTELME — ezért naplózzuk az eredetet.
  */
+import type { ShownAs } from '../blocks/shown-as.ts';
 import type { SubjectOrigin } from './types.ts';
 import type { Elerhetoseg, Elhelyezes } from './elerhetoseg.ts';
 import type { MenuEredmeny } from './menu-muvelet.ts';
@@ -298,8 +299,16 @@ import type { AJTO_HIBA_KODOK } from './error-codes.ts';
  *           `menuKivetelVissza` · `menuSzerkeszt` · `mezoIr` · `mezoMutat` · `nyelviValtozat` · `reloadDraft` ·
  *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. The `AjtoHibaKod`
  *           loses `elofizetes_lejart` (1.17.0): the Studio carries no subscription lock, so no write is refused with it.
+ *   1.26.0 — 2026-12-07, `page-opening-roles`: `allapot` · `archivum` · `blokkFelvesz` · `blokkMozgat` · `blokkTorol` ·
+ *           `draftPublikal` · `draftPublikalEsElesit` · `elemFelvesz` · `elemMozgat` · `elemTorol` · `fejIr` · `kepBeallit` ·
+ *           `kozzetetel` · `kozzetetelEsElesites` · `lapArchival` · `lapKlonoz` · `lapLathatova` · `lapLetrehoz` ·
+ *           `lapSzerkezet` · `lapVisszaallit` · `lapVisszavon` · `lapokArchival` · `lathatova` · `ment` · `menuKivetel` ·
+ *           `menuKivetelVissza` · `menuSzerkeszt` · `mezoIr` · `mezoMutat` · `nyelviValtozat` · `reloadDraft` ·
+ *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. ADDED: a page opening's
+ *           texts in the state (block fields and header fields) carry the role the visitor sees them as (shownAs: headline,
+ *           eyebrow or lead), so a request for the page's title reaches the text the visitor sees as the title.
  */
-export const AJTO_VERZIO = '1.25.0';
+export const AJTO_VERZIO = '1.26.0';
 
 /** Minden válasz ilyen: JSON-ra sorosítható, és sosem dob. */
 export type AjtoValasz<T = Record<string, unknown>> = ({ ok: true } & T) | AjtoHiba;
@@ -491,6 +500,8 @@ export type AjtoMezo = {
    * ⚠ Nyelvenként külön mező: a szerkezet-igazítás nem viszi át — MINDEN nyelven írd.
    */
   ertekek?: readonly string[];
+  /** What the visitor sees an opening's text as (`blocks/shown-as.ts`); absent on every other field. */
+  shownAs?: ShownAs;
 };
 
 /**
@@ -533,7 +544,7 @@ export type AjtoAllapot = {
    * A lap fejlécének (hero) szöveg-mezői — CSAK a lapon meglévők. A `title` a lap nagy nyitó
    * sora (a legtöbb lapon a `<h1>`). ⚠ Nem blokk: a `fejIr(mezo, ertek)` írja, nem a `mezoIr`.
    */
-  fej: { mezo: FejMezo; ertek: string }[];
+  fej: { mezo: FejMezo; ertek: string; shownAs?: ShownAs }[];
   blokkok: AjtoBlokk[];
   /** Mely blokktípusok vehetők fel EZEN a lapon: a lap `allow` listája ∩ amihez van minta. */
   felvehetoTipusok: string[];

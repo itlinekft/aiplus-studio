@@ -94,6 +94,11 @@ export type SiteStructure = {
     slug: string;
     title: string;
     status: 'draft' | 'utemezett' | 'published';
+    /**
+     * Whether an unpublished draft waits (`articles-draft/`). `false`: no draft waits for „Publikálás…”. Separate from
+     * `status`, whose `draft` means the article is not visible.
+     */
+    pendingDraft: boolean;
     path: string;
     /** `scheduled-publish` 2.3: only on an `utemezett` article — the go-live time (UTC) and the same in Budapest time. */
     scheduledFor?: string;
@@ -425,6 +430,7 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
 
   /* ── CIKKEK ────────────────────────────────────────────────────────────────────────────── */
   const articles: SiteStructure['articles'] = [];
+  const articleDrafts = new Set(await store.list('articles-draft/'));
   for (const k of await store.list('articles/')) {
     const m = CIKK_KULCS.exec(k);
     if (!m) continue;
@@ -436,6 +442,7 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
       slug: m[1],
       title: doc.title,
       status,
+      pendingDraft: articleDrafts.has(`articles-draft/${m[1]}.json`),
       path: `/articles/${m[1]}.html`,
       ...(status === 'utemezett' && typeof doc.publishAt === 'string' ? idozites(doc.publishAt) : {}),
       ...tagFields(doc, await readDraftTags(store, m[1])),

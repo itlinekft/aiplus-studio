@@ -40,6 +40,8 @@ import type {
 } from '@/lib/studio/ajto';
 import { listArchivedPages } from '@/lib/pages/lifecycle';
 import { listArchivedArticleRows } from '@/lib/cms/article-lifecycle';
+import { articleDraftKey, articleKey } from '@/lib/cms/article-read';
+import { articleStamp } from '@/lib/studio/article-pane-follow';
 import { cikkDraftElvet, cikkMuvelet, cikkValtozasai, type CikkValtozasValasz } from '@/lib/studio/cikk-eletciklus';
 import { MissingCapabilityError, can, requireCapability } from '@/lib/studio/authz';
 import { assetNevUrlbol } from '@/lib/content-store/asset-nev';
@@ -235,6 +237,20 @@ export async function lapUjraolvasAction(
     const d = await olvasSzerkesztoiForrassal(store, path, locale);
     if (d === null) return nincs;
     return { ok: true, lap: d.lap, verzio, forras: d.forras };
+  } catch (err) {
+    return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** The article's stamp, for the article view to follow a write made elsewhere (`article-pane-follow.ts`). Reads only. */
+export async function articleStateAction(slug: string): Promise<AjtoValasz<{ stamp: string }>> {
+  try {
+    const subject = await currentSubject();
+    if (subject === null) return nincsAlany(await studioUiLang());
+    requireCapability(subject, 'content.read');
+    const { store } = contentStore();
+    const [live, draft] = await Promise.all([store.read(articleKey(slug)), store.read(articleDraftKey(slug))]);
+    return { ok: true, stamp: await articleStamp(live?.bytes ?? null, draft?.bytes ?? null) };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
   }

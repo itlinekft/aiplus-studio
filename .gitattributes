@@ -30,3 +30,7 @@ src/data/lastmod.generated.json merge=ours
 src/data/content-sync.generated.json merge=ours
 src/lib/pages/statikus-utak.generated.json merge=ours
 package-lock.json merge=ours
+# LINE ENDINGS. The server kit and every shell script run on Linux: a Windows checkout (Git for Windows,
+# core.autocrlf=true) must not turn them CRLF, or a copy to the server stops install.sh at its `set` line.
+deploy/vps/** text eol=lf
+*.sh text eol=lf

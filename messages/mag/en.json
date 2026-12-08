@@ -1556,6 +1556,9 @@
       "steps": "Steps",
       "columns": "Column headers",
       "perRow": "Cards per row",
+      "pictureLayout": "Picture layout",
+      "pictureSpan": "Picture width in the row",
+      "pictureCaption": "Caption position",
       "what": "What it does",
       "subtitle": "Subtitle",
       "beliefs": "Statements",
@@ -2395,7 +2398,7 @@
       },
       "get_site_structure": {
         "title": "The site structure (read only)",
-        "returns": "The menu tree (with bilingual labels, statistics and the addressable parents: `insertTargets`), the pages (`publikalt` / `draft` / `utemezett`, languages, saved draft, `tar` or `kod`), the layout families with a sample page (`suggestedSource`), the articles, the `drift` (an unreachable live page, a menu item pointing to a broken or hidden page, a planned item) and the `notes` — this is ALWAYS included.",
+        "returns": "The menu tree (with bilingual labels, statistics and the addressable parents: `insertTargets`), the pages (`publikalt` / `draft` / `utemezett`, languages, saved draft, `tar` or `kod`), the layout families with a sample page (`suggestedSource`), the articles, the `drift` (an unreachable live page, a menu item pointing to a broken or hidden page, a planned item) and the `notes` — this is ALWAYS included. In every article row `pendingDraft` says whether a draft still waits for the Publikálás… button: with `false` none does. The `status` value `draft` is independent of this: it means the article is not visible, and making it visible takes Élesítés.",
         "when": "START WITH THIS before you write anything: “mi van az oldalon” (what is on the site), “mutasd a menüt” (show the menu), “hová tegyem” (where should I put it), “mi van időzítve?” (what is scheduled). ⚠ For a menu question call this, do NOT navigate the editor''s view — `parts: [\"menu.tree\"]` is enough.",
         "cannot": "It writes nothing. It does not return the CONTENT of pages (the text of blocks). `suggestedSource` can only be a PUBLISHED page — if it is `null`, the `note` says why; do not invent one instead.",
         "next": "Menu write: `edit_menu`, taking the parent from `insertTargets`. For an unknown value of `parts`, `unknown_part` comes back with the list of valid ones."
@@ -2409,7 +2412,7 @@
       },
       "get_page_layout": {
         "title": "The layout of a page (read only, does not navigate)",
-        "returns": "WITHOUT `path`, the list of the store''s pages (`path`, `url`, `blocks`, `source`). With `path`, the page''s blocks, the header''s text fields (`fej`), the SEO title and description (`seoFields`) and the editable fields (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; `source` says whether you see the draft or the published version. `guideline` gives the blocks'' field frames (`maxKarakter`, `sortores`, `maxSor`, `stilus`).",
+        "returns": "WITHOUT `path`, the list of the store''s pages (`path`, `url`, `blocks`, `source`). With `path`, the page''s blocks, the header''s text fields (`fej`), the SEO title and description (`seoFields`) and the editable fields (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; `source` says whether you see the draft or the published version. `guideline` gives the blocks'' field frames (`maxKarakter`, `sortores`, `maxSor`, `stilus`). On a page opening's texts (`editableFields`, `fej`), `shownAs` says what the visitor sees them as: `headline` is the page's title (usually the large line), `eyebrow` the small line above it, `lead` the intro under it. When the editor asks for the page's title to be rewritten, write the `headline` fields (several together make the title), not the one a key's name suggests; the SEO title (`seo/title`) is for search engines.",
         "when": "Choose it WHEN you need to see the structure of ANOTHER page (a sample page for a new page, the exact path of a field) and you cannot move the editor''s view away. `field` is exactly what the door''s `mezoIr` accepts; `path` is the key of `fields` in `create_page`, and the key `studio_set_page_fields` takes.",
         "cannot": "It does not write or navigate. By default it gives the blocks'' top-level fields; array elements (`items/0/q`) come with `include: \"elements\"`, and `omittedElementFields` counts the omitted ones. It lists no image slots.",
         "next": "A new page comes from `create_page` (prefill `fields` from these `path`s); an existing page''s fields are written into the draft by `studio_set_page_fields`, and on the opened page by the door too."
@@ -3651,7 +3654,7 @@
       "unknownArticle": "No such article in the store: {slug}.",
       "draftSaved": "The article draft was saved. ",
       "draftSavedLiveWarning": "The live article is unchanged — visitors still see the old text. ",
-      "draftPublishInstructions": "The draft goes live from Studio’s Publikálás… button on the article view (or the door’s two-phase `kozzetetel`) with the editor’s confirmation."
+      "draftPublishInstructions": "The draft goes live from Studio’s Publikálás… button on the article view (or the door’s two-phase `kozzetetel`) with the editor’s confirmation. The editor may have published it in Studio since, so before advising publishing later, read `pendingDraft` in the article's row of get_site_structure, and with `false` do not advise Publikálás."
     },
     "designArtifact": {
       "artifactLayout": "Every file in the Design artifact package must be under project/, including canvas.json.",

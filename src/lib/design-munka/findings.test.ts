@@ -72,7 +72,11 @@ test('DF-01 a comparison finding names the design page, the section and the file
   assert.deepEqual([render.page, render.section, render.file, render.cause], ['/kapcsolat', null, null, 'steps']);
   const logo = findingFromGate({ kapu: 'T15', uzenet: 'src/tenant/layout/components/HeaderClient.tsx: saját logót rajzol (<img src=…logo…>) — a logót a <Logo> adja' });
   assert.deepEqual([logo.page, logo.file, logo.cause], [null, 'src/tenant/layout/components/HeaderClient.tsx', 'steps']);
-  for (const gate of ['T7', 'T9', 'T10', 'T11']) assert.equal(findingFromGate({ kapu: gate, uzenet: 'x' }).cause, 'design', gate);
+  for (const gate of ['T7', 'T9', 'T10', 'T11', 'T17']) assert.equal(findingFromGate({ kapu: gate, uzenet: 'x' }).cause, 'design', gate);
+  // T17's broken picture travels in the render gate's form: the page is the route, the cause is the design's
+  const picture = findingFromGate({ kapu: 'T17', uzenet: '/szolgaltatasok @1440: a kép nem töltődik be (/api/assets/kert.jpg) — a fájl hiányzik vagy sérült, vagy a címe hibás' });
+  assert.deepEqual([picture.page, picture.section, picture.file, picture.cause], ['/szolgaltatasok', null, null, 'design']);
+  assert.match(picture.message, /\/api\/assets\/kert\.jpg/, 'the picture\'s address on the site is no machine path and stays readable');
 });
 
 test('DF-02 a core check that fails on the Studio\'s own code: the log lines travel, the cause is the Studio, no machine path', () => {

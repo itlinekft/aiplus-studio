@@ -140,8 +140,11 @@ const ROUTE_RE = /^(\/[\w/.-]*) @\d+:/;
 
 /** The gates whose own line says nothing without their log: the cause is read from the log's failing lines. */
 const BUILD_GATES: ReadonlySet<string> = new Set(['T2', 'T3', 'T4']);
-/** The gates that compare the built theme with the design: its layout, tokens, texts, pictures and choices. */
-const DESIGN_GATES: ReadonlySet<string> = new Set(['T6', 'T7', 'T9', 'T10', 'T11']);
+/**
+ * The gates that compare the built theme with the design: its layout, tokens, texts, pictures and choices, and (T17) a
+ * picture of the built page that does not load.
+ */
+const DESIGN_GATES: ReadonlySet<string> = new Set(['T6', 'T7', 'T9', 'T10', 'T11', 'T17']);
 
 /** T1's line: `határon kívüli módosítás: <file>` (the gate's own, pinned text). */
 const T1_FILE_RE = /^határon kívüli módosítás: (\S.*)$/;

@@ -134,6 +134,14 @@ cleanup_failed() { rm -rf "$REL"; }
 git -C "$BASE/repo.git" archive "$SHA" | tar -x -C "$REL/src"
 START=$(date +%s)
 ( cd "$REL/src" && npm ci --no-audit --no-fund --loglevel=error ) >&2 || { cleanup_failed; die "npm ci FAILED — the live site is unchanged"; }
+# The first deploy: `next build` reads the published home page, so an empty content repo gets its starting content here,
+# from this release (measured on a real VPS, 2026-12-07: there was no release to seed it from). Only while nothing is
+# live, so an update never writes content; a repo that holds any content is left as it is (`--if-empty`).
+if [ "$(commit_of current)" = "none" ]; then
+  say "first deploy: checking the content repo (only an empty one gets the starting content)"
+  ( cd "$REL/src" && node --experimental-strip-types scripts/studio-admin.mjs seed-content --if-empty --env-file "$ETC/studio.env" ) >&2 \
+    || { cleanup_failed; die "the content repo could not be read or seeded (see above; STUDIO_CONTENT_REPO and the read-write token in $ETC/studio.env) — nothing is live yet"; }
+fi
 for r in $ROLES; do
   cp -al "$REL/src" "$REL/$r"
   say "next build ($r)"

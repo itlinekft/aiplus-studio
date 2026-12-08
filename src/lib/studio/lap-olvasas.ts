@@ -15,6 +15,7 @@
 import type { ContentStore } from '../content-store/contract.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { validatePage } from '../blocks/block-model.ts';
+import { blockShownAs, headerShownAs, type ShownAs } from '../blocks/shown-as.ts';
 import { berloKepMintak, osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
 import { PAGES_PREFIX, documentKey, draftDocumentKey, publicPathOf } from '../blocks/document-key.ts';
 import { routing } from '../../i18n/routing.ts';
@@ -42,6 +43,8 @@ export type SzerkeszthetoMezo = {
   baseValue: string;
   /** Választható mező: csak ezek egyike írható. */
   ertekek?: readonly string[];
+  /** What the visitor sees an opening's text as (`shown-as.ts`); absent on every other field. */
+  shownAs?: ShownAs;
 };
 
 export type LapElrendezes = {
@@ -53,7 +56,7 @@ export type LapElrendezes = {
   sablon: string;
   allow: readonly string[];
   /** A fejléc szöveg-mezői (`fejIr`), a `header/<mező>` úttal. */
-  fej: { path: string; field: string; baseValue: string }[];
+  fej: { path: string; field: string; baseValue: string; shownAs?: ShownAs }[];
   /** `page-text-fields-tool` D9: the SEO title and description, keyed as `studio_set_page_fields` takes them; absent reads `""`. */
   seoFields: { path: string; baseValue: string }[];
   blocks: { id: string; type: string; name?: string }[];
@@ -150,12 +153,14 @@ export async function lapSzerkezetOlvas(
         kihagyott++;
         continue;
       }
+      const shownAs = blockShownAs(b.type, m.ut);
       mezok.push({
         path: `${b.id}/${m.ut}`,
         blockId: b.id,
         field: m.ut,
         baseValue: m.ertek,
         ...(m.ertekek ? { ertekek: m.ertekek } : {}),
+        ...(shownAs ? { shownAs } : {}),
       });
     }
   }
@@ -171,9 +176,11 @@ export async function lapSzerkezetOlvas(
       hasDraft: draft !== null,
       sablon: doc.template,
       allow: doc.allow,
-      fej: FEJ_SZOVEG_MEZOK.flatMap((mezo) =>
-        typeof fejlec[mezo] === 'string' ? [{ path: `header/${mezo}`, field: mezo, baseValue: fejlec[mezo] as string }] : [],
-      ),
+      fej: FEJ_SZOVEG_MEZOK.flatMap((mezo) => {
+        if (typeof fejlec[mezo] !== 'string') return [];
+        const shownAs = headerShownAs(fejlec, mezo);
+        return [{ path: `header/${mezo}`, field: mezo, baseValue: fejlec[mezo] as string, ...(shownAs ? { shownAs } : {}) }];
+      }),
       seoFields: SEO_TEXT_KEYS.map((k) => {
         const v = (doc.seo as Record<string, unknown> | undefined)?.[k];
         return { path: `seo/${k}`, baseValue: typeof v === 'string' ? v : '' };

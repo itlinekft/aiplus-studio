@@ -89,6 +89,10 @@ export const NEM_SZERKESZTHETO_MEZOK: ReadonlySet<string> = new Set([
   'tag',
   'date',
   'thumbnail',
+  // `design-hero-and-photo-fidelity` D1: closed values the theme run reads from the design; free text would be ignored.
+  'pictureLayout',
+  'pictureSpan',
+  'pictureCaption',
 ]);
 
 /**

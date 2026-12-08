@@ -35,9 +35,36 @@ proxy that blocks them leaves the ordinary sign-in working and only turns off th
 1. **Person:** rent the VPS, point both DNS names at it, and give you SSH access (their key, a sudo-capable user).
 2. You, over SSH: install what is missing. On Ubuntu/Debian: `sudo apt-get install -y git curl nginx sudo openssl
    certbot python3-certbot-nginx`, and Node.js 24 from https://nodejs.org/en/download. Check `node -v` ≥ 24.
-3. You: clone the person's code repo (their copy of the Studio) anywhere, e.g. `git clone <code repo> ~/studio`.
+3. You, on the person's computer, in their clone of the Studio: put their name on the site, make the two private repos
+   on GitHub, then copy this folder to the server. The **person** signs in first, in their own terminal
+   (`gh auth login -h github.com -p https --web`). Then:
+   - `gh auth setup-git`, so `git push` uses that sign-in;
+   - `git config --local merge.ours.driver true` (without it an update overwrites the person's own files);
+   - **their name on the site**, before anything is pushed (the clone is the sample company „Példa Kft.”, which would
+     otherwise stay in the titles, the footer and the legal pages). `npm ci`, then ask the person and write the answers
+     into `berlo.json`: `id`, `displayName`, `legalName` (the operator named on the legal pages), `wordmark`,
+     `nyelvtan` (the Hungarian forms of the name), `locales`, `org` (`contactEmail`; `phone` and `taxNumber`, or `null`
+     where they have none: a missing line renders the sample's), `firstAdmin`, `domain`, `siteHost` (the public name),
+     `studioHost` (the Studio name) and `github`. Delete `org.foundingYear` and `org.serviceArea` unless they give
+     them. The `vercel` block must stay valid and is not used on a server. Then
+     `node scripts/berlo/init.mjs --leiro berlo.json --cel . --felulir`, and for the icons and share images
+     `node scripts/berlo/arculat.mjs --leiro berlo.json --cel .` (it draws them in Chromium:
+     `npx playwright install chromium` first, after asking about the download). `npm run check:tenant` must pass. If git has no author yet,
+     set `git config user.name` and `git config user.email` as the person wants them. Commit:
+     `git add -- berlo.json docs messages/tenant public src/app src/tenant`, then
+     `git commit -m "Render the site from its descriptor"`;
+   - the **code repo**: `git remote rename origin upstream`, then
+     `gh repo create <owner>/<code repo> --private --source=. --remote=origin --push` (`upstream` stays the source of
+     updates);
+   - the **content repo**: `gh repo create <owner>/<content repo> --private --add-readme`;
+   - the kit, packed from the commit so it arrives with Linux line endings (run it in a Bash shell such as Git Bash;
+     PowerShell damages the pipe):
+     `git archive HEAD deploy/vps | ssh <server> 'mkdir -p studio-kit && tar -xf - -C studio-kit --strip-components=2'`.
+
+   The server never clones the code repo by hand: it cannot read it before the deploy key of steps 4 and 5 exists,
+   and from step 8 on `deploy.sh` fetches it with that key.
 4. **Person** (the one root step; print it for them, do not run sudo on their behalf unless they say so):
-   `sudo sh ~/studio/deploy/vps/install.sh --public-name example.com --studio-name studio.example.com`
+   `sudo sh ~/studio-kit/install.sh --public-name example.com --studio-name studio.example.com`
    It prints a deploy key and what is left.
 5. **Person:** add that key to the code repo as a read-only deploy key (GitHub › repo › Settings › Deploy keys).
 6. You: fill `/etc/aiplus-studio/deploy.env` (`CODE_REMOTE=git@github.com:<owner>/<repo>.git`) and, in `public.env`
@@ -48,11 +75,10 @@ proxy that blocks them leaves the ordinary sign-in working and only turns off th
 7. **Person:** `sudo certbot --nginx -d example.com -d studio.example.com --redirect`.
 8. You: `sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh main`, then `… deploy.sh status`: both roles must say
    health `200`, and `https://example.com/api/health/` must answer `{"ok":true}` (the site uses trailing slashes: without the slash it is a 308).
-   Then, on an empty content repo, write its first content from the live Studio release, with the Studio's own env
-   file (the token is read from it, never typed):
-   `sudo -u aiplus-studio sh -c 'cd /srv/aiplus-studio/current/studio && npm run studio:admin -- seed-content --env-file /etc/aiplus-studio/studio.env'`.
-   The seed holds the sample pages, the site state and the editing rule set (`szabalyok/`), so the editor plugin's first
-   article does not stop on a missing rule set. It refuses a repo that already has content.
+   On the first deploy an empty content repo (only the README commit of step 3) gets its first content before
+   the build: the sample pages, the site state and the editing rule set (`szabalyok/`), so the editor plugin's first
+   article does not stop on a missing rule set. It uses the read-write token of `studio.env`. A repo that already has
+   content is left as it is, and an update never writes content.
    **Person**, in their own SSH session (the password is typed at its silent prompt, never into a chat):
    `sudo -u aiplus-studio sh -c 'cd /srv/aiplus-studio/current/studio && npm run studio:admin -- first-admin --env-file /etc/aiplus-studio/studio.env --email <e-mail> --name "<name>"'`.
 9. You: add the content repo's webhook (GitHub › content repo › Settings › Webhooks): URL
@@ -60,6 +86,8 @@ proxy that blocks them leaves the ordinary sign-in working and only turns off th
    from `public.env`. Without it a Studio save reaches the public site within about 10 s anyway, the webhook makes it
    immediate.
 10. Connect the person's Claude to the Studio: the connector URL is `https://studio.example.com/api/studio/mcp`.
+    The imprint of a server site carries one line to fill by hand, `[KITÖLTENDŐ: …]`, for the hosting provider. Ask the
+    person who they rent the server from and fill it in before you hand them the legal pages to publish.
 
 ## The contact form's mail (optional)
 
@@ -102,10 +130,14 @@ skill).
 
 ## Every update
 
-The person's code repo merges a newer core tag (`git merge <tag>`, their own changes kept), pushes, and you run
-`sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh <tag or commit>`. A wrong release goes back with
+The person's code repo merges a newer core tag (`git fetch upstream --tags`, `git merge <tag>`, their own changes
+kept), pushes, and you run
+`sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh main` (not the tag: it names the core without their changes). A wrong release goes back with
 `deploy.sh rollback`. Only `current` and `previous` are kept. When the deploy prints `NOTE: … changed in this
-release; re-run install.sh`, the **person** re-runs step 4 (it keeps every env file). A re-run restarts both live
+release; re-run install.sh`, you copy the kit of that release to the server again (the last line of step 3) and the
+**person** re-runs step 4. A re-run keeps every env file and leaves an Nginx site that has a certificate exactly as it
+is, so https stays on and certbot is not needed again. (Newer Nginx rules of a release are then not taken over: for
+that, remove `/etc/nginx/sites-available/aiplus-studio.conf`, re-run and run step 7 again; https is off in between.) A re-run restarts both live
 roles once, so the site is down for a few seconds. Run one deploy at a time: two at once interleave `current` and
 `previous`.
 

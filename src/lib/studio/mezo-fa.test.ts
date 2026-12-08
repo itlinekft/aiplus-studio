@@ -64,3 +64,14 @@ test('ürítés: szöveg üres, tiltólistás és nem-string marad, string-lista
     paragraphs: [],
   });
 });
+
+test('the kit\'s layout words are shown, never offered as free text, and a clone keeps them (design-hero-and-photo-fidelity D1)', () => {
+  const props = { pictureLayout: 'cover', pictureCaption: 'below', items: [{ key: 'a', title: 'T', pictureSpan: 'half' }] };
+  const fa = mezoFa(props, 'tenant-cards');
+  const items = fa.find((n) => n.mezo === 'items');
+  assert.ok(items?.fajta === 'kartyak');
+  for (const n of [...fa, ...items.elemek[0].gyerekek].filter((x) => x.mezo.startsWith('picture'))) {
+    assert.ok(n.fajta === 'szoveg' && n.szerkesztheto === false && n.ertekek === undefined, n.mezo);
+  }
+  assert.deepEqual(uritSzovegeket(props), { pictureLayout: 'cover', pictureCaption: 'below', items: [{ key: 'a', title: '', pictureSpan: 'half' }] });
+});

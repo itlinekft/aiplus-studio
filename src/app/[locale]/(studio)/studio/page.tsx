@@ -46,11 +46,13 @@ import {
   ARTICLES_DRAFT_PREFIX,
   articleArchiveKey,
   articleDraftKey,
+  articleKey,
   readArticle,
   readArticleForEdit,
   readArticleSlugs,
 } from '@/lib/cms/article-read';
 import CikkNezet from '@/components/studio/cikk-nezet';
+import { articleStamp } from '@/lib/studio/article-pane-follow';
 import type { AjtoCikk } from '@/lib/studio/ajto';
 import { ajtoSzoveg as mkAjtoSzoveg } from '@/lib/studio/ajto-szoveg';
 import { isArticlePublished, isArticleScheduled } from '@/lib/cms/article-document';
@@ -346,6 +348,12 @@ export default async function StudioHome({
    * A CIKK-NÉZET adatai — DRAFT-FIRST a cím és az összefoglaló, a láthatóság viszont az ÉLŐ
    * dokumentumé (a draft `publishAt`-je nem számít: a Publikálás megtartja az élőét).
    */
+  // The follow's baseline (`article-pane-follow.ts`), read BEFORE what the view shows, as `tarFej` is: a write landing
+  // in between then differs from the baseline and refreshes once more, instead of going unseen.
+  const cikkStamp =
+    cikkSzlug === null
+      ? ''
+      : await articleStamp((await store.read(articleKey(cikkSzlug)))?.bytes ?? null, (await store.read(articleDraftKey(cikkSzlug)))?.bytes ?? null);
   const cikkElo = cikkSzlug === null ? null : await readArticle(cikkSzlug);
   const cikkSzerk = cikkSzlug === null ? null : await readArticleForEdit(cikkSzlug);
   const ajtoCikk: AjtoCikk | null =
@@ -368,6 +376,8 @@ export default async function StudioHome({
     cikkSzlug === null ? null : ajtoCikk !== null ? (
       <CikkNezet
         cikk={ajtoCikk}
+        stamp={cikkStamp}
+        anchor={tarFej.oid}
         elonezetUrl={`${elotagUrl}/studio/elonezet-cikk/${cikkSzlug}/`}
         panel={mod === 'agent'}
         studioHref={modotMegorzo(`${elotagUrl}/studio/`, mod)}
