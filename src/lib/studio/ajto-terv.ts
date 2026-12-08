@@ -58,6 +58,7 @@ import {
   type MentesValasz,
 } from './lap-mentes.ts';
 import { draftDocumentKey, documentKey } from '../blocks/document-key.ts';
+import { nextStepOffersOn } from './skill-supplements.ts';
 import { routing } from '../../i18n/routing.ts';
 import { ketFazisu, type KetFazisuEredmeny, type Terv } from './terv.ts';
 import { ScheduleTimeError, formatScheduleTimeNeutral, normaliseScheduleTime } from '../pages/schedule-time.ts';
@@ -339,8 +340,23 @@ function osszefoglalo(
 export type DestruktivEredmeny =
   | { readonly fazis: 'terv'; readonly terv: DestruktivTerv }
   | { readonly fazis: 'elavult'; readonly ujTerv: DestruktivTerv; readonly uzenet: string }
-  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined }
+  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: string }
   | { readonly fazis: 'hiba'; readonly valasz: MentesValasz };
+
+/**
+ * `next-step-server-hint` D5: an agent publishes through the door, not through an MCP tool, so the applied result
+ * carries the offer itself while the site's offers are on. No `buttonHandoff`: the agent did the publishing.
+ *
+ * ⚠ It runs after the write: a failure here must never turn an applied operation into a failed one (principle 2).
+ */
+async function offerField(store: ContentStore, aiLang: CopyLang): Promise<{ nextStepOffer?: string }> {
+  try {
+    if (!(await nextStepOffersOn(store))) return {};
+    return { nextStepOffer: resolveCopy('mcp.next.step.offerAfterChange', null, aiLang) };
+  } catch {
+    return {};
+  }
+}
 
 /**
  * A KÉTFÁZISÚ VÉGREHAJTÁS.
@@ -512,7 +528,12 @@ export async function destruktivMuvelet(
   // „alkalmazva" válasszá: a hívónak tudnia kell, hogy a megerősítés megvolt, de a művelet nem.
   const v = eredmeny.eredmeny;
   if (!v.ok) return { fazis: 'hiba', valasz: v };
-  return { fazis: 'alkalmazva', uzenet: v.uzenet ?? resolveCopy('studio.door.done', null, f.lang), verzio: v.verzio };
+  return {
+    fazis: 'alkalmazva',
+    uzenet: v.uzenet ?? resolveCopy('studio.door.done', null, f.lang),
+    verzio: v.verzio,
+    ...(await offerField(store, aiLang)),
+  };
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -541,7 +562,7 @@ export type KotegesTerv = {
 export type KotegesEredmeny =
   | { readonly fazis: 'terv'; readonly terv: KotegesTerv }
   | { readonly fazis: 'elavult'; readonly ujTerv: KotegesTerv; readonly uzenet: string }
-  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined }
+  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: string }
   | { readonly fazis: 'hiba'; readonly valasz: MentesValasz };
 
 /**
@@ -627,5 +648,10 @@ export async function kotegesMuvelet(
   }
   const v = eredmeny.eredmeny;
   if (!v.ok) return { fazis: 'hiba', valasz: v };
-  return { fazis: 'alkalmazva', uzenet: v.uzenet ?? resolveCopy('studio.door.batch.done', null, f.lang), verzio: v.verzio };
+  return {
+    fazis: 'alkalmazva',
+    uzenet: v.uzenet ?? resolveCopy('studio.door.batch.done', null, f.lang),
+    verzio: v.verzio,
+    ...(await offerField(f.store, aiLang)),
+  };
 }

@@ -130,7 +130,7 @@ export type MunkaHibaKod = (typeof MUNKA_HIBA_KODOK)[number];
 export const MUNKA_HIBAK: Readonly<Record<MunkaHibaKod, { readonly message: string; readonly nextStep: string }>> = {
   kapu_piros: {
     message: 'A design-ből készült kinézet nem ment át az ellenőrzéseken, ezért nem került az előnézetre.',
-    nextStep: 'Az élő oldal változatlan. A get_design_job válasza felsorolja, melyik ellenőrzés akadt el és mit lehet vele tenni: a Claude-od ebből javít, aztán új munkát indít.',
+    nextStep: 'Az élő oldal változatlan. A get_design_job válasza felsorolja, melyik ellenőrzés akadt el és mit lehet vele tenni: a Claude-od ebből javít egy új munkában. Az egy teljes újabb futás, ezért csak a te igened után indul.',
   },
   telepites_bukott: {
     message: 'A kinézet elkészült, de az előnézetre telepítés nem sikerült.',
@@ -177,7 +177,7 @@ export function discardBlocked(m: Pick<DesignMunka, 'hiba'>): boolean {
 
 const DISCARD_BLOCKED_TEXT = {
   message: 'Az új kinézet most nem vethető el: az előnézet közben olyan állapotba került, amelyet az elvetés nem tud biztonságosan visszaállítani.',
-  nextStep: 'Az élő oldal és a publikált tartalom változatlan, és az elvetés újrakérése most nem segít. Az előnézet rendbetétele a Studio oldalán történik, utána az elvetés gombja visszajön. Ha addig élesítesz, minden kimegy, ami az előnézeten van, ezért előtte nézd meg. Egy új munka előnézete is leválthatja ezt.',
+  nextStep: 'Az élő oldal és a publikált tartalom változatlan, és az elvetés újrakérése most nem segít. Az előnézet rendbetétele a Studio oldalán történik, utána az elvetés gombja visszajön. Ha addig élesítesz, minden kimegy, ami az előnézeten van, ezért előtte nézd meg. Ha ez a kinézet nem kell, addig is kérj a Claude-odtól új kinézetet: az új előnézet leváltja ezt.',
 } as const;
 
 /** The sentences of a job's error, for every surface that shows one. */

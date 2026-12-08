@@ -313,7 +313,7 @@ test('DH-06 the job ends red or reaches the preview during the hold: the answer 
   assert.equal(red.allapot, 'hiba');
   assert.deepEqual([red.hiba.kod, red.hiba.leletek], ['kapu_piros', 3]);
   assert.equal(v.pollAfterSeconds, null, 'nothing more comes without the person');
-  assert.equal(v.nextStep, `A válaszod megérkezett. ${MUNKA_HIBAK.kapu_piros.nextStep}`);
+  assert.equal(v.nextStep, `A válaszod megérkezett. ${MUNKA_HIBAK.kapu_piros.nextStep} Új munkát csak a szerkesztő igenje után indíts: az egy teljes újabb futás.`);
   assert.equal('next' in v, false);
   assert.deepEqual(v.job, munkaValaszKi(atmenet(m, 'hiba', NOW, { hiba: { kod: 'kapu_piros', leletek: 3 } }), ORIGIN, new Date(c.now())), 'the same object get_design_job gives');
 

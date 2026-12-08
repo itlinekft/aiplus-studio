@@ -13,6 +13,7 @@ import {
   sablonIranymutatasai,
   type IranymutatasTabla,
 } from './tartalmi-iranymutatas.ts';
+import { MAX_VALUE_CHARS } from './studio/page-fields.ts';
 
 // A MAG TESZTJE, SEMLEGES TÁBLÁN (`hosted-tenants` 3.1). A blokk-típusok és a sablon kitaláltak
 // (`proba-*`, `l9-proba`): a feloldót mérjük, nem egy bérlő adatát. A bérlő valódi tábláját a
@@ -117,4 +118,23 @@ test('kimenő alak: a `forras` nem megy ki, a sablonra feloldott tábla igen', (
   assert.equal(feloldott['proba-fej'].cim.maxKarakter, 20);
   assert.equal('forras' in feloldott['proba-fej'].cim, false);
   assert.equal(sablonIranymutatasai(TABLA)['proba-fej'].cim.maxKarakter, 10);
+});
+
+// An installed design's table keeps what its run measured (a paragraph limit of 20), so the resolver lifts it.
+test('resolver: a measured limit never caps the text block’s paragraphs below a field value’s cap', () => {
+  const measured = { maxKarakter: 20, forras: 'measured: page /, section 5, 10 graphemes × 1.5, rounded up to 5, min. 20' };
+  const written = { maxKarakter: 40, forras: 'decision: two lines' };
+  const table: IranymutatasTabla = {
+    blokkok: {
+      'tenant-text': { 'paragraphs/*': measured, title: measured },
+      'berlo-text': { 'paragraphs/*': measured },
+      'tenant-faq': { 'paragraphs/*': measured },
+    },
+    sablonFeluliras: { 'l9-proba': { 'tenant-text': { 'paragraphs/*': written } } },
+  };
+  for (const type of ['tenant-text', 'berlo-text']) assert.equal(feloldIranymutatas(table, type, 'paragraphs/3')!.maxKarakter, MAX_VALUE_CHARS, type);
+  assert.equal(feloldIranymutatas(table, 'tenant-text', 'title')!.maxKarakter, 20, 'a title keeps its place in the layout');
+  assert.equal(feloldIranymutatas(table, 'tenant-faq', 'paragraphs/0')!.maxKarakter, 20, 'the text block only');
+  assert.equal(feloldIranymutatas(table, 'tenant-text', 'paragraphs/0', 'l9-proba')!.maxKarakter, 40, 'a limit a person set stays');
+  assert.deepEqual(lapLeletei(table, { blocks: [{ id: 'a', type: 'tenant-text', props: { paragraphs: ['x'.repeat(300)] } }] }).leletek, []);
 });

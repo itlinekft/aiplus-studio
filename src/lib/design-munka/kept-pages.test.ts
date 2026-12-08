@@ -54,6 +54,7 @@ test('KP-05 get_design_job names each kept page, why, and the way to have it red
     const answer = munkaValaszKi(later, 'https://studio.example.test', NOW);
     assert.deepEqual(answer.keptPages, m.keptPages, later.allapot);
     assert.match(String(answer.nextStep), /kapcsolat \(hu\)/, later.allapot);
+    assert.match(String(answer.nextStep), /nem a telepítés.*nem írta felül/, `why it was kept: ${later.allapot}`);
   }
   assert.doesNotMatch(String(munkaValaszKi(atmenet(asked, 'elesitve', NOW), 'https://studio.example.test', NOW).nextStep), /az előnézet/, 'after the go-live no preview is spoken of');
   // no preview left: nothing to name, or the advice would throw the person's draft away for nothing
@@ -78,6 +79,13 @@ for (const locale of ['hu', 'en'] as const) {
     assert.ok(redo.includes(t('studio.actionBar.discardEllipsis')), redo);
   });
 }
+
+test('KP-08 a refused discard tells the person what they can do themselves, in get_design_job', () => {
+  const m = preview({ hiba: { kod: 'elvetes_bukott', leletek: 4 } });
+  const v = munkaValaszKi(m, 'https://studio.example.test', NOW);
+  assert.match(String(v.nextStep), /kérj a Claude-odtól új kinézetet/);
+  assert.match(String((v.hiba as { nextStep: string }).nextStep), /kérj a Claude-odtól új kinézetet/);
+});
 
 test('KP-07 the Kinézet panel lists them', () => {
   const panel = readFileSync(new URL('../../components/studio/kinezet-panel.tsx', import.meta.url), 'utf8');

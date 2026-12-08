@@ -610,7 +610,7 @@ export async function destruktivAjtonAction(
     if (cel.tipus === 'cikk') frissitCikket(cel.ut, ping);
     else frissitLapot(cel.ut, routing.locales, fajta !== 'kozzetetel', ping);
     frissitStudiot();
-    return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio };
+    return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio, nextStepOffer: v.nextStepOffer };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
   }
@@ -639,7 +639,7 @@ export async function kotegesAjtonAction(
     // one IndexNow request for the whole batch, not one per page
     indexNowErtesit(lapok.flatMap((l) => lapUrlok(l, routing.locales)));
     frissitStudiot();
-    return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio };
+    return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio, nextStepOffer: v.nextStepOffer };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
   }

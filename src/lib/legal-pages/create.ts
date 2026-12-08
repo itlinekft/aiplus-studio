@@ -30,7 +30,7 @@ import { lapUrl } from '../studio/lap-olvasas.ts';
 import { keretMezoMentes, keretSzerkesztoi } from '../studio/keret-mentes.ts';
 import { KERET_KORLAT, linkKulcs } from '../oldal-keret/keret.ts';
 
-import { fitParagraphs, legalPageText, type LegalCompany, type LegalField, type LegalInput } from './generate.ts';
+import { fitParagraphs, legalPageText, type LegalCompany, type LegalField, type LegalInput, type LegalSection } from './generate.ts';
 import { LEGAL_PAGE_PATH, LEGAL_PAGE_PATHS, type LegalPageKind } from './paths.ts';
 
 /** The explainer template every legal page stands on; its kit text block or the core's section carries the text. */
@@ -77,6 +77,34 @@ export function kitTextType(allow: readonly string[]): string | null {
 export function legalBlockType(sourceAllow: readonly string[], live: ReadonlySet<string> | null): string {
   const kit = kitTextType(sourceAllow);
   return kit !== null && (live === null || live.has(mapLegacyTenantName(kit))) ? kit : CORE_SECTION;
+}
+
+/**
+ * The page's blocks in every locale, in one block type (spine parity), its paragraphs split to the type's field limit.
+ * A legal text is as long as the law makes it: where the text block's limits (measured on a design's sample) cannot
+ * hold it, the core's section carries it. `over` is the limit even that one cannot hold.
+ */
+export function legalBlocks(
+  preferred: string,
+  texts: ReadonlyMap<string, { readonly sections: readonly LegalSection[] }>,
+  limit: LegalContext['limit'],
+): { readonly type: string; readonly blocks: ReadonlyMap<string, BlockInstance[]> } | { readonly over: number } {
+  const titleLimit = limit(preferred, 'title');
+  const paragraphLimit = limit(preferred, 'paragraphs/*');
+  const refused = (over: number) => (preferred === CORE_SECTION ? { over } : legalBlocks(CORE_SECTION, texts, limit));
+  const out = new Map<string, BlockInstance[]>();
+  for (const [locale, text] of texts) {
+    const blocks: BlockInstance[] = [];
+    for (const s of text.sections) {
+      const paragraphs = fitParagraphs(s.paragraphs, paragraphLimit);
+      if (paragraphs === null) return refused(paragraphLimit ?? 0);
+      if (titleLimit !== undefined && [...s.title].length > titleLimit) return refused(titleLimit);
+      const props: Record<string, unknown> = preferred === CORE_SECTION ? { title: s.title, anchor: s.id, paragraphs } : { title: s.title, paragraphs };
+      blocks.push({ type: preferred, id: s.id, props } as BlockInstance);
+    }
+    out.set(locale, blocks);
+  }
+  return { type: preferred, blocks: out };
 }
 
 /**
@@ -168,28 +196,20 @@ export async function createLegalPage(f: MentesFuggosegek, kind: LegalPageKind, 
   // one block type for the whole page set (spine parity across locales): the source's default-locale allow list; a
   // source that is not an explainer page, or whose explainer allows neither text block, gets the core's section
   const sourceAllow = source.explainer ? [...(source.doc.allow ?? [])] : [];
-  const blockType = legalBlockType(sourceAllow, await eloBlokkTipusok(f.store));
-  const allow = sourceAllow.includes(blockType) ? sourceAllow : [CORE_SECTION];
-  const titleLimit = ctx.limit(blockType, 'title');
-  const paragraphLimit = ctx.limit(blockType, 'paragraphs/*');
+  const preferred = legalBlockType(sourceAllow, await eloBlokkTipusok(f.store));
 
   // every locale's text is built and checked BEFORE the write, so a refusal writes nothing
+  const texts = new Map(routing.locales.map((locale) => [locale as string, gen(locale) ?? base]));
+  const fit = legalBlocks(preferred, texts, ctx.limit);
+  if ('over' in fit) return { ok: false, error: 'legal_page_too_long', message: t('tooLong', { path, limit: fit.over }, lang) };
+  if (fit.type !== preferred) console.info(`[legal-pages] /${path}: over the ${preferred} field limit, written on ${fit.type}`);
   const docs = new Map<string, Pick<PageDocument, 'header' | 'seo' | 'blocks'>>();
-  for (const locale of routing.locales) {
-    const text = gen(locale) ?? base;
-    const blocks: BlockInstance[] = [];
-    for (const s of text.sections) {
-      const paragraphs = fitParagraphs(s.paragraphs, paragraphLimit);
-      if (paragraphs === null || (titleLimit !== undefined && [...s.title].length > titleLimit)) {
-        return { ok: false, error: 'legal_page_too_long', message: t('tooLong', { path, limit: paragraphs === null ? (paragraphLimit ?? 0) : (titleLimit ?? 0) }, lang) };
-      }
-      const props: Record<string, unknown> = blockType === CORE_SECTION ? { title: s.title, anchor: s.id, paragraphs } : { title: s.title, paragraphs };
-      blocks.push({ type: blockType, id: s.id, props } as BlockInstance);
-    }
+  for (const [locale, text] of texts) {
     // A page file holds ONE locale, so its `seo` values are plain strings (as every seed page and `seoRendereleshez`
     // read them); the `PageSeo` type still says `Localized`, hence the cast.
-    docs.set(locale, { header: { ...text.header }, seo: { ...text.seo }, blocks } as unknown as Pick<PageDocument, 'header' | 'seo' | 'blocks'>);
+    docs.set(locale, { header: { ...text.header }, seo: { ...text.seo }, blocks: fit.blocks.get(locale)! } as unknown as Pick<PageDocument, 'header' | 'seo' | 'blocks'>);
   }
+  const allow = sourceAllow.includes(fit.type) ? sourceAllow : [CORE_SECTION];
 
   const alakit = (d: PageDocument, locale: string): PageDocument => {
     const g = docs.get(locale) ?? docs.get(routing.defaultLocale)!;

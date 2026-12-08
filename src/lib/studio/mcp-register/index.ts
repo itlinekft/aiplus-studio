@@ -7,7 +7,10 @@
  */
 import { studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 import { linkHosts, withBrowserHint } from '@/lib/studio/mcp-register/browser-hint';
+import { withStepHint, type StepHintTextKey } from '@/lib/studio/mcp-register/step-hint';
 import { mcpNext } from '@/lib/studio/mcp-copy';
+import { nextStepOffersOn } from '@/lib/studio/skill-supplements';
+import { contentStore } from '@/lib/content-store/server';
 import { SITE_URL } from '@/lib/seo';
 import { registerStudioCoreTools } from '@/lib/studio/mcp-register/studio-core';
 import { registerArticlesTools } from '@/lib/studio/mcp-register/articles';
@@ -27,10 +30,25 @@ import { registerDesignTools } from '@/lib/studio/mcp-register/design';
 import { registerBrandTools } from '@/lib/studio/mcp-register/brand';
 import { registerSocialTools } from '@/lib/studio/mcp-register/social';
 
+/** The catalogue's `readOnlyHint` as the registration passes it; `undefined` when the config carries none. */
+function readOnlyHintOf(config: unknown): boolean | undefined {
+  const hint = (config as { annotations?: { readOnlyHint?: unknown } } | null | undefined)?.annotations?.readOnlyHint;
+  return typeof hint === 'boolean' ? hint : undefined;
+}
+
+/** The site's switch `guide.next_step_offers`, read from this request's store (`next-step-server-hint` D4). */
+const nextStepOffers = (): Promise<boolean> => nextStepOffersOn(contentStore().store);
+const stepHintText = (key: StepHintTextKey): string => mcpNext(`step.${key}`);
+
 /**
  * Every tool registered below answers through `withBrowserHint`, so an answer that names a Studio or site
  * page tells Claude to open it in Claude Desktop's built-in browser (`browser-hint.ts`). The server itself is untouched;
  * only the tool registration of this one call path is wrapped, and the handlers stay as they are.
+ *
+ * The same wrapper applies `withStepHint` (`step-hint.ts`, `next-step-server-hint` D2): a write tool's answer, and the
+ * reads its table lists, carry `buttonHandoff` and, while the site's offers are on, `nextStepOffer`. The switch is read
+ * after the handler, so the write that switches the offers off already answers without the field, and only for an
+ * answer that could carry it.
  */
 function withBrowserHintedTools(server: McpToolServer): McpToolServer {
   const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
@@ -39,7 +57,8 @@ function withBrowserHintedTools(server: McpToolServer): McpToolServer {
       const result = await handler(...args);
       // the handler's last argument is the request's `extra` (the first, when the tool has no input schema)
       const extra = args[args.length - 1] as Parameters<typeof studioEredet>[0];
-      return withBrowserHint(result, linkHosts(studioEredet(extra), SITE_URL), mcpNext('builtInBrowser'));
+      const browserHinted = withBrowserHint(result, linkHosts(studioEredet(extra), SITE_URL), mcpNext('builtInBrowser'));
+      return withStepHint(browserHinted, { name: String(name), readOnlyHint: readOnlyHintOf(config) }, nextStepOffers, stepHintText);
     });
   return new Proxy(server, {
     get(target, prop) {

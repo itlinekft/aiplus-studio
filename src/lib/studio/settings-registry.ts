@@ -51,6 +51,10 @@ const sameForEveryProfile = (value: string): Readonly<Record<CompanyProfile, str
  * Whether the guide offers a next step unasked after a finished change (`guided-next-step` D6).
  * Per site; every connected editor may switch it. Stored as one line in the guide skill's supplement: the line
  * `next-step-offers: off` means `off`, no such line means `on`.
+ *
+ * Two readers. `reader` names the tool that hands the document to the guide skill (`szabalyok`). The server is the
+ * second (`next-step-server-hint` D4): `nextStepOffersOn` in `skill-supplements.ts` reads the same line from
+ * `storagePath` to decide whether a tool answer and a door result carry `nextStepOffer`.
  */
 export const NEXT_STEP_OFFERS_SETTING: SettingDeclaration = {
   module: 'core',

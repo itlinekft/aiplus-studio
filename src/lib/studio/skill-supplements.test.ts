@@ -15,6 +15,7 @@ import {
   SUPPLEMENT_MAX_CHARS,
   SUPPLEMENT_MAX_FILES,
   isGuideDocument,
+  nextStepOffersOn,
   normaliseSupplement,
   readSupplements,
   setSkillSupplement,
@@ -625,5 +626,139 @@ test('KIEG-20 the switch\'s sentences are the ones of design D6, in both languag
     assert.match(mcpNext('skillSupplement.noPermissionNext', null, lang), /content\.publish/, lang);
     assert.match(mcpNext('skillSupplement.noPermissionNext', null, lang), /site-guide/, lang);
     assert.ok(mcpNext('skillSupplement.noPermissionNext', null, lang).includes(GUIDE_SWITCH_LINE), lang);
+  }
+});
+
+// ── The server's read of the switch — `next-step-server-hint` task 1.1 (design D4) ─────────────────────────────────
+
+/** Runs `fn` with `console.warn` captured; returns what it logged. */
+async function captureWarnings(fn: () => Promise<void>): Promise<string[]> {
+  const warn = console.warn;
+  const logged: string[] = [];
+  console.warn = (...parts: unknown[]) => void logged.push(parts.map(String).join(' '));
+  try {
+    await fn();
+  } finally {
+    console.warn = warn;
+  }
+  return logged;
+}
+
+test('KIEG-24 nextStepOffersOn: no guide document means on, and another skill\'s switch line changes nothing', async () => {
+  const k = env();
+  try {
+    assert.equal(await nextStepOffersOn(k.store), true);
+    await seed(k.store, 'kozossegi-poszt', `${GUIDE_SWITCH_LINE}\n`);
+    await seed(k.store, GENERAL_SUPPLEMENT, `${GUIDE_SWITCH_LINE}\n`);
+    assert.equal(await nextStepOffersOn(k.store), true, 'only the guide document holds the switch');
+  } finally {
+    k.cleanup();
+  }
+});
+
+test('KIEG-25 nextStepOffersOn: the switch line means off, in any case, with any surrounding space, among other lines', async () => {
+  const off = [
+    `${GUIDE_SWITCH_LINE}\n`,
+    GUIDE_SWITCH_LINE,
+    'Next-Step-Offers: OFF\n',
+    `  \t${GUIDE_SWITCH_LINE}  \n`,
+    `${GUIDE_RULE}\n${GUIDE_SWITCH_LINE}\n`,
+    `${GUIDE_SWITCH_LINE}\n${GUIDE_RULE}\n`,
+    `${GUIDE_RULE}\r\n  NEXT-STEP-OFFERS: OFF \r\nMásodik.\r\n`,
+  ];
+  for (const text of off) {
+    const k = env();
+    try {
+      await seed(k.store, GUIDE, text);
+      assert.equal(await nextStepOffersOn(k.store), false, JSON.stringify(text));
+    } finally {
+      k.cleanup();
+    }
+  }
+});
+
+test('KIEG-26 nextStepOffersOn: a document with other lines only means on; a near miss of the line is not the switch', async () => {
+  const on = [
+    `${GUIDE_RULE}\n`,
+    '',
+    'next-step-offers: on\n',
+    'next-step-offers:off\n',
+    'next-step-offers: off.\n',
+    `A sor: ${GUIDE_SWITCH_LINE}\n`,
+    `${GUIDE_SWITCH_LINE} kérlek\n`,
+    '- next-step-offers: off\n',
+  ];
+  for (const text of on) {
+    const k = env();
+    try {
+      await seed(k.store, GUIDE, text);
+      assert.equal(await nextStepOffersOn(k.store), true, JSON.stringify(text));
+    } finally {
+      k.cleanup();
+    }
+  }
+});
+
+test('KIEG-27 nextStepOffersOn: a store that throws means off, with one warning that carries the error name and no text', async () => {
+  const SECRET_TEXT = 'A javaslat rejtett szövege';
+  class StoreDownError extends Error {
+    override name = 'StoreDownError';
+  }
+  const broken = {
+    read: async () => {
+      throw new StoreDownError(`${SECRET_TEXT} ${GUIDE_SWITCH_LINE}`);
+    },
+  } as unknown as ContentStore;
+  let value: boolean | undefined;
+  const logged = await captureWarnings(async () => {
+    value = await nextStepOffersOn(broken);
+  });
+  assert.equal(value, false);
+  assert.equal(logged.length, 1, JSON.stringify(logged));
+  assert.match(logged[0]!, /StoreDownError/);
+  assert.ok(!logged[0]!.includes(SECRET_TEXT) && !logged[0]!.includes(GUIDE_SWITCH_LINE), 'the warning carries no message text');
+
+  // A thrown value that is no Error still costs only the offer.
+  const odd = {
+    read: async () => {
+      throw SECRET_TEXT;
+    },
+  } as unknown as ContentStore;
+  const oddLogged = await captureWarnings(async () => {
+    value = await nextStepOffersOn(odd);
+  });
+  assert.equal(value, false);
+  assert.equal(oddLogged.length, 1);
+  assert.ok(!oddLogged[0]!.includes(SECRET_TEXT));
+});
+
+test('KIEG-28 nextStepOffersOn: the stored text is never logged, and the read follows the switch the writer applies', async () => {
+  const k = env();
+  try {
+    await seed(k.store, GUIDE, `${GUIDE_RULE}\n`);
+    let value: boolean | undefined;
+    const info = console.info;
+    const log = console.log;
+    const seen: string[] = [];
+    console.info = console.log = (...parts: unknown[]) => void seen.push(parts.map(String).join(' '));
+    let warned: string[] = [];
+    try {
+      warned = await captureWarnings(async () => {
+        value = await nextStepOffersOn(k.store);
+      });
+    } finally {
+      console.info = info;
+      console.log = log;
+    }
+    assert.equal(value, true);
+    assert.deepEqual([...warned, ...seen], [], 'a readable document logs nothing');
+
+    // Off through the writer (an editor without the publish right), then on again: the server's read follows both.
+    await planAndApply(withRole(k, 'szerkeszto'), GUIDE, `${GUIDE_RULE}\n${GUIDE_SWITCH_LINE}`);
+    assert.equal(await nextStepOffersOn(k.store), false);
+    await planAndApply(withRole(k, 'szerkeszto'), GUIDE, GUIDE_RULE);
+    assert.equal(await nextStepOffersOn(k.store), true);
+  } finally {
+    k.cleanup();
   }
 });

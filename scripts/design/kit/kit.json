@@ -115,7 +115,8 @@
       "pictureSpan",
       "pictureCaption"
     ],
-    "embedMax": 4000
+    "embedMax": 4000,
+    "runningTextMax": 5000
   },
   "schema": "export type KitButton = { key: string; label: string; href: string };\n\n/** One label and value pair of an item, such as a date, a place or a rate. */\nexport type KitRow = { key: string; label: string; value: string };\n\nexport type KitItem = {\n  key: string;\n  title?: string;\n  subtitle?: string;\n  text?: string;\n  /** The label and value pairs the design lists inside an item, one pair per row. Never pack several pairs into `value`, `price` or `text`. */\n  rows?: KitRow[];\n  value?: string;\n  price?: string;\n  href?: string;\n  button?: KitButton;\n  kep?: TartalomKep;\n  alt?: string;\n  /** Set by the theme run from the design, so leave it out. The share of the row that a card or a gallery tile takes on a wide screen. */\n  pictureSpan?: 'full' | 'half' | 'third';\n};\n\nexport type KitSection = {\n  kicker?: string;\n  title?: string;\n  text?: string;\n  paragraphs?: string[];\n  buttons?: KitButton[];\n  kep?: TartalomKep;\n  alt?: string;\n  items?: KitItem[];\n  /** How many cards or quotes the design draws side by side on a wide screen, 1 to 4. Left out, the grid fits as many narrow cards as the width takes. */\n  perRow?: number;\n  columns?: string[];\n  note?: string;\n  noteLink?: KitButton;\n  /** `map-embed` D5: a map's embed address (Google Maps or OpenStreetMap), drawn click-to-load; the site owner pastes it. */\n  embed?: string;\n  /** Set by the theme run from the design, so leave it out. The hero's picture lies behind its text (cover), or a picture block's picture runs as wide as the screen (bleed). */\n  pictureLayout?: 'cover' | 'bleed';\n  /** Set by the theme run from the design, so leave it out. A picture block draws its text under the picture. */\n  pictureCaption?: 'below';\n};"
 }

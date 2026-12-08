@@ -353,6 +353,7 @@ export function jovahagyasValaszKi(v: SocialJovahagyas, eredet: string): Record<
       ok: true,
       fazis: 'alkalmazva',
       ...nezetKi(v, eredet),
+      ...(v.changed === false ? { changed: false } : {}),
       ...(ido && v.poszt.platform !== 'youtube' ? { kovetkezoLepes: emlekeztetoLepes(ido, socialPosztStudioUrl(eredet, v.poszt.id)) } : {}),
     };
   }

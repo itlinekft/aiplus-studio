@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## v0.14.23
+
+### Claude is told the next step by the Studio's own answers (not yet proven in Cowork)
+
+Until now the guide lived only in a skill's text, and it failed its Cowork proof twice. The Studio's tool answers now
+carry it themselves.
+
+- Where an answer sends the editor to a Studio button, it says to end the reply on „Ha megnyomtad, írd: kész.” and to
+  read the change back after „kész”. The connector's server instructions say the same.
+- While the site's next-step offers are on (`guide.next_step_offers`), answers also say to offer one next step. The
+  answer of a publish or go-live through the browser door carries it too (door contract 1.27.0).
+
+This version has **not yet been proven in Cowork**.
+
+### A legal page can be made on a site with an installed design
+
+A design run measured its text limits on the design's own short sample, and that could refuse the legal text.
+
+- A paragraph limit measured from a design's sample no longer refuses running text. A limit a person set stays.
+- Where the design's text block still cannot hold the text, `create_legal_page` writes the page on the core's section.
+
+Proven by replays on a real installed design, not in Cowork.
+
+### A design job that stopped
+
+- After a red design job Claude asks the editor before it starts a new one, because that is a full new run.
+- The answer after the go-live of a new look says why a page was kept.
+- A refused discard ends on what the person can do: ask for a new look.
+
+### Operator side, no site upgrade needed
+
+These live in the provisioner and the design service, which the release does not ship.
+
+- While a design waits on preview, a hidden page that holds one of its new blocks no longer stops a site's upgrade.
+- The upgrade's own commits no longer block discarding a waiting design.
+- A design run's field limits never refuse text the site already holds.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.29. Its skill text also says that a stopped design
+job is started again only after a yes.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.22
 
 ### Changed behaviour, for every editor: publish first, then go live

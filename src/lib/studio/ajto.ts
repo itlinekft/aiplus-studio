@@ -307,8 +307,16 @@ import type { AJTO_HIBA_KODOK } from './error-codes.ts';
  *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. ADDED: a page opening's
  *           texts in the state (block fields and header fields) carry the role the visitor sees them as (shownAs: headline,
  *           eyebrow or lead), so a request for the page's title reaches the text the visitor sees as the title.
+ *   1.27.0 — 2026-12-08, `next-step-server-hint`: `allapot` · `archivum` · `blokkFelvesz` · `blokkMozgat` · `blokkTorol` ·
+ *           `draftPublikal` · `draftPublikalEsElesit` · `elemFelvesz` · `elemMozgat` · `elemTorol` · `fejIr` · `kepBeallit` ·
+ *           `kozzetetel` · `kozzetetelEsElesites` · `lapArchival` · `lapKlonoz` · `lapLathatova` · `lapLetrehoz` ·
+ *           `lapSzerkezet` · `lapVisszaallit` · `lapVisszavon` · `lapokArchival` · `lathatova` · `ment` · `menuKivetel` ·
+ *           `menuKivetelVissza` · `menuSzerkeszt` · `mezoIr` · `mezoMutat` · `nyelviValtozat` · `reloadDraft` ·
+ *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. ADDED: the applied answer of a
+ *           destructive operation, single or batch, may carry nextStepOffer (while the site's next-step offers are on):
+ *           the text that tells the agent to offer one next step.
  */
-export const AJTO_VERZIO = '1.26.0';
+export const AJTO_VERZIO = '1.27.0';
 
 /** Minden válasz ilyen: JSON-ra sorosítható, és sosem dob. */
 export type AjtoValasz<T = Record<string, unknown>> = ({ ok: true } & T) | AjtoHiba;
@@ -391,7 +399,7 @@ export type AjtoArchivaltLap = { lap: string; nyelvek: readonly string[] };
 export type DestruktivValasz = AjtoValasz<
   | { fazis: 'terv'; terv: AjtoTerv }
   | { fazis: 'elavult'; terv: AjtoTerv; uzenet: string }
-  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string }
+  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: string }
 >;
 
 /**
@@ -442,7 +450,7 @@ export type AjtoSablonValasz = (SablonEredmeny & { kovetkezoLepes: string }) | A
 export type AjtoKotegesValasz = AjtoValasz<
   | { fazis: 'terv'; terv: KotegesTerv }
   | { fazis: 'elavult'; terv: KotegesTerv; uzenet: string }
-  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string }
+  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: string }
 >;
 export type AjtoKotegesOpciok = { tervAzonosito?: string };
 

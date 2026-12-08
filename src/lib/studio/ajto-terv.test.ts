@@ -14,6 +14,8 @@ import {
   reszekSzovege,
 } from './ajto-terv.ts';
 import { elhelyezesSzoveg } from './elerhetoseg.ts';
+import { resolveCopy } from '../copy-resolver.ts';
+import { NEXT_STEP_OFFERS_SETTING } from './settings-registry.ts';
 import { planArchive } from '../pages/lifecycle.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import { lathatovaTeszLapot, type MentesFuggosegek } from './lap-mentes.ts';
@@ -671,4 +673,84 @@ test('IDŐZÍTÉS az alkalmazáskor újra mér: az idő után megerősített ter
   if (!v.ok) assert.equal(v.hiba, 'idopont_mult');
   assert.equal(t.commitek(), 0);
   for (const l of NYELVEK) assert.equal(JSON.parse(t.files.get(documentKey(LAP, l))!).publishAt, null);
+});
+
+// ── next-step-server-hint 2.1 — the offer on the door's applied result ─────────────────
+
+const offerText = (lang: 'hu' | 'en') => resolveCopy('mcp.next.step.offerAfterChange', null, lang);
+const switchOffersOff = (t: ReturnType<typeof tar>) => t.files.set(NEXT_STEP_OFFERS_SETTING.storagePath, 'next-step-offers: off\n');
+const archive = { fajta: 'archivalas', cel: { tipus: 'lap', ut: LAP } } as const;
+
+test('next-step offer: every applied result carries it while the offers are on, a plan does not', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  for (const fajta of ['archivalas', 'visszaallitas'] as const) {
+    const planned = await destruktivMuvelet(t.f, { fajta, cel: archive.cel }, undefined);
+    assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
+    assert.equal('nextStepOffer' in planned, false);
+    if (planned.fazis !== 'terv') return;
+    const applied = await destruktivMuvelet(t.f, { fajta, cel: archive.cel }, planned.terv.tervAzonosito);
+    assert.equal(applied.fazis, 'alkalmazva', JSON.stringify(applied));
+    assert.equal(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerText('hu'));
+  }
+});
+
+test('next-step offer: a publish with go-live through the door carries it', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  for (const l of NYELVEK) {
+    const pub = JSON.parse(t.files.get(documentKey(LAP, l))!);
+    t.files.set(documentKey(LAP, l), JSON.stringify({ ...pub, publishAt: null }));
+    t.files.set(draftDocumentKey(LAP, l), JSON.stringify({ ...pub, publishAt: null }));
+  }
+  const { eredmeny } = await ketLepes(t.f, { fajta: 'kozzetetel-elesites', cel: { tipus: 'lap', ut: LAP } });
+  assert.equal(eredmeny.fazis, 'alkalmazva', JSON.stringify(eredmeny));
+  assert.equal(eredmeny.fazis === 'alkalmazva' && eredmeny.nextStepOffer, offerText('hu'));
+});
+
+test('next-step offer: the text follows the AI-surface language', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  const planned = await destruktivMuvelet(t.f, archive, undefined, 'en');
+  assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
+  if (planned.fazis !== 'terv') return;
+  const applied = await destruktivMuvelet(t.f, archive, planned.terv.tervAzonosito, 'en');
+  assert.equal(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerText('en'));
+});
+
+test('next-step offer: switched off, the applied result has no such field', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  switchOffersOff(t);
+  const { eredmeny } = await ketLepes(t.f, archive);
+  assert.equal(eredmeny.fazis, 'alkalmazva', JSON.stringify(eredmeny));
+  assert.equal('nextStepOffer' in eredmeny, false);
+});
+
+test('next-step offer: a guide document that cannot be read leaves the operation applied, without the field', { skip: TEST_STORE_SKIP }, async (c) => {
+  c.mock.method(console, 'warn', () => {});
+  const t = tar();
+  const read = t.store.read.bind(t.store);
+  t.store.read = async (path) => {
+    if (path === NEXT_STEP_OFFERS_SETTING.storagePath) throw new Error('unreadable');
+    return read(path);
+  };
+  const { eredmeny } = await ketLepes(t.f, archive);
+  assert.equal(eredmeny.fazis, 'alkalmazva', JSON.stringify(eredmeny));
+  assert.equal('nextStepOffer' in eredmeny, false);
+});
+
+test('next-step offer: a confirmed operation that fails carries none', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar({ ...ALANY, editor: { ...ALANY.editor, role: 'szerkeszto' } });
+  const { eredmeny } = await ketLepes(t.f, { fajta: 'visszavonas', cel: archive.cel });
+  assert.equal(eredmeny.fazis, 'hiba', JSON.stringify(eredmeny));
+  assert.equal(JSON.stringify(eredmeny).includes('nextStepOffer'), false);
+});
+
+// `actions.ts` is a 'use server' file `node --test` cannot import, and both actions build their answer field by field:
+// without this pin the field would stop at the server and the agent would never see it.
+test('next-step offer: both door actions pass the field into the answer they build (source pin)', () => {
+  const src = readFileSync('src/app/[locale]/(studio)/studio/actions.ts', 'utf8');
+  for (const name of ['destruktivAjtonAction', 'kotegesAjtonAction']) {
+    const start = src.indexOf(`export async function ${name}(`);
+    assert.notEqual(start, -1, `${name} is gone`);
+    const body = src.slice(start, src.indexOf('\n}\n', start));
+    assert.match(body, /return \{ ok: true, fazis: 'alkalmazva', [^}]*nextStepOffer: v\.nextStepOffer \};/, name);
+  }
 });

@@ -11,6 +11,8 @@ import { createMemoryAuditBackend } from './audit/index.ts';
 import type { EditorRole, Subject, SubjectOrigin } from './types.ts';
 import { kotegesAlkalmaz, type MentesFuggosegek } from './lap-mentes.ts';
 import { KOTEG_PLAFON, kotegUtakHibaja, kotegesMuvelet } from './ajto-terv.ts';
+import { resolveCopy } from '../copy-resolver.ts';
+import { NEXT_STEP_OFFERS_SETTING } from './settings-registry.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 
@@ -182,3 +184,33 @@ test('KOTEG-ARG az út-lista őre: üres, plafon fölött, glob, ismétlés, cik
   assert.match(kotegUtakHibaja(['articles/x']) ?? '', /LAPOKRA/);
   assert.equal(kotegUtakHibaja([A, B]), null);
 });
+
+// `next-step-server-hint` 2.1: the batch's applied result carries the offer like the single one.
+for (const offers of ['on', 'off', 'failed'] as const) {
+  const title = {
+    on: 'the applied batch carries the next-step offer, its plan does not',
+    off: 'with the offers switched off the applied batch has no such field',
+    failed: 'a confirmed batch that fails carries no offer',
+  }[offers];
+  test(`KOTEG-OFFER ${title}`, { skip: TEST_STORE_SKIP }, async () => {
+    const k = kornyezet(offers === 'failed' ? alany('human', 'szerkeszto') : alany());
+    try {
+      if (offers === 'off') {
+        const bytes = new TextEncoder().encode('next-step-offers: off\n');
+        await k.store.commit([{ op: 'put', path: NEXT_STEP_OFFERS_SETTING.storagePath, bytes }], { message: 'switch off' });
+      }
+      const planned = await kotegesMuvelet(k.f, { fajta: 'visszavonas', utak: [A, B] }, undefined);
+      assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
+      if (planned.fazis !== 'terv') return;
+      assert.equal('nextStepOffer' in planned, false);
+      const applied = await kotegesMuvelet(k.f, { fajta: 'visszavonas', utak: [A, B] }, planned.terv.tervAzonosito);
+      assert.equal(applied.fazis, offers === 'failed' ? 'hiba' : 'alkalmazva', JSON.stringify(applied));
+      assert.equal(
+        'nextStepOffer' in applied ? applied.nextStepOffer : undefined,
+        offers === 'on' ? resolveCopy('mcp.next.step.offerAfterChange', null, 'hu') : undefined,
+      );
+    } finally {
+      k.takarit();
+    }
+  });
+}

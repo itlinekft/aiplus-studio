@@ -9,9 +9,11 @@
  * ⚠ The text is the person's data (`aiplus-foreign-text.md`, D5): it appears only inside a tool result, never in a
  * description, an error message or a log, and nothing on the server acts on it. A refusal never echoes it.
  *
- * The one thing the server reads in a supplement (`guided-next-step` D6): whether a change of the `site-guide`
- * document flips only the next-step switch line (`switchOnlyChange`). That picks the required right and the
- * sentences, nothing else.
+ * The two things the server reads in a supplement, both in the `site-guide` document and both by the one closed line
+ * test (`isSwitchLine`): whether a change flips only the next-step switch line (`switchOnlyChange`, `guided-next-step`
+ * D6), which picks the required right and the sentences; and whether the stored document switches the next-step
+ * offers off (`nextStepOffersOn`, `next-step-server-hint` D4), which decides whether a tool answer mentions them.
+ * Each yields a yes or no. Nothing else in a supplement changes what a tool does.
  */
 import { z } from 'zod';
 
@@ -110,6 +112,30 @@ async function listSkills(store: ContentStore): Promise<string[]> {
     .map((p) => p.slice(SUPPLEMENT_PREFIX.length, -'.md'.length))
     .filter(isSkillName)
     .sort();
+}
+
+/**
+ * Whether the site's next-step offers are on (`next-step-server-hint` D4): the server's read of the setting
+ * `guide.next_step_offers`, with the same closed line test as `switchOnlyChange`.
+ *
+ * - no guide document: on (the setting's default);
+ * - a switch line anywhere in it, case and surrounding space ignored: off;
+ * - a read that throws: off. The person may have switched the offers off, and a missing offer costs less than one
+ *   they declined (principle 2). The warning names the error's name only.
+ *
+ * ⚠ Only this yes or no leaves the function: the document's text is never returned, echoed or logged
+ * (`aiplus-foreign-text.md`). It never throws, so it cannot fail the answer it is read for.
+ */
+export async function nextStepOffersOn(store: ContentStore): Promise<boolean> {
+  try {
+    const doc = await store.read(NEXT_STEP_OFFERS_SETTING.storagePath);
+    if (doc === null) return true;
+    return !normaliseSupplement(decoder.decode(doc.bytes)).split('\n').some(isSwitchLine);
+  } catch (e) {
+    const name = e instanceof Error ? e.name : 'unknown';
+    console.warn(`[skill-supplements] the next-step switch is unreadable (${name}): offers are off for this answer`);
+    return false;
+  }
 }
 
 const hiddenFlag = (...texts: (string | null)[]): { hiddenCharacters?: true } =>

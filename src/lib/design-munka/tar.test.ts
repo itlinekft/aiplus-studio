@@ -241,7 +241,7 @@ test('DM-08 get_design_job answers: waiting minutes and the 30-minute warning, t
   assert.ok(e.elvetesTerv, 'the discard plan beside the go-live plan');
   const h = munkaValaszKi(atmenet(fut, 'hiba', MOST, { hiba: { kod: 'kapu_piros', leletek: 3 } }), 'https://s.pelda.hu', MOST);
   assert.equal((h.hiba as { leletek: number }).leletek, 3);
-  assert.match(String(h.nextStep), /új munkát/);
+  assert.match(String(h.nextStep), /egy új munkában.*Új munkát csak a szerkesztő igenje után indíts/);
 });
 
 test('DM-09 the record: the discard moves — elonezeten → elvetes-kerve → elvetve | elonezeten | hiba (discard_stuck); elvetve is terminal; elvetes-kerve blocks a start, a stuck one does not', async () => {

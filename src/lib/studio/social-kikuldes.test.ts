@@ -161,7 +161,7 @@ test('SK-05 a sent post takes no edit, image, approval or discard', async () => 
   const id = await jovahagyott(k);
   await csendben(() => kikuldesRogzit(k.gep, jelentes(id)));
   const elotte = JSON.stringify(k.tar.json(id));
-  const lepesek = [
+  const lepesek: (() => Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }>)[] = [
     () => frissitSocialPoszt(k.gep, id, { szoveg: 'Más szöveg.' }),
     () => kepBeallitSocialPoszt(k.gep, id, KEP),
     () => jovahagySocialPoszt(k.ember, { id }, ''),

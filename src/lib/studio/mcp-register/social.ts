@@ -121,7 +121,7 @@ export function registerSocialTools(server: McpToolServer): void {
     async ({ id }, extra) =>
       toolFutas('discard_social_post', kontextus().subject, { resource: `social-posztok/${id}` }, kontextus().audit, async () => {
         const v = await elvetSocialPoszt(socialFuggosegek(), id);
-        return iroValasz({ social: v.ok ? { ok: true, poszt: v.poszt, studioUrl: socialPosztStudioUrl(keresEredet(extra), id) } : hibaKi(v, keresEredet(extra)) });
+        return iroValasz({ social: v.ok ? { ok: true, poszt: v.poszt, ...(v.changed === false ? { changed: false } : {}), studioUrl: socialPosztStudioUrl(keresEredet(extra), id) } : hibaKi(v, keresEredet(extra)) });
       }),
   );
 

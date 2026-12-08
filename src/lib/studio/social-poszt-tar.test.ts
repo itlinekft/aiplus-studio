@@ -127,6 +127,12 @@ test('SPT-04 a HUMAN-origin subject approves with the current plan id; the appro
   assert.equal(d.jovahagyta, 'human-admin');
   assert.equal(d.jovahagyva, '2026-11-07T10:00:00.000Z');
   assert.ok((await k.audit.list()).some((e) => e.action === 'social.jovahagyas' && e.origin === 'human' && e.tervAzonosito === v.tervAzonosito));
+  const head = (await k.tar.store.head()).oid;
+  const nezet = await csendben(() => jovahagySocialPoszt(k.ember, { id: v.poszt.id }, ''));
+  assert.ok(nezet.ok);
+  const again = await csendben(() => jovahagySocialPoszt(k.ember, { id: v.poszt.id, tervAzonosito: nezet.tervAzonosito }, ''));
+  assert.equal(again.ok && again.fazis === 'alkalmazva' && again.changed, false, JSON.stringify(again));
+  assert.equal((await k.tar.store.head()).oid, head, 'a second approval writes nothing');
 });
 
 test('SPT-05 a human without the publish right is refused; nothing is written', async () => {
@@ -194,8 +200,9 @@ test('SPT-09 discard: hidden from the default list, no further edit or approval;
   const a = await csendben(() => jovahagySocialPoszt(k.ember, { id: v.poszt.id, tervAzonosito: v.tervAzonosito }, ''));
   assert.equal(!a.ok && a.error, 'elvetett');
   const fej = (await k.tar.store.head()).oid;
-  await csendben(() => elvetSocialPoszt(k.gep, v.poszt.id));
+  const again = await csendben(() => elvetSocialPoszt(k.gep, v.poszt.id));
   assert.equal((await k.tar.store.head()).oid, fej);
+  assert.equal(again.ok && again.changed, false, 'the answer says nothing changed (next-step-server-hint)');
 });
 
 test('SPT-10 a concurrent write between read and commit is a conflict, not a silent overwrite', async () => {

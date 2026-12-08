@@ -72,6 +72,14 @@ export function mintaMezoUtbol(ut: string): string {
   return mintaBol(per < 0 ? '' : ut.slice(per + 1));
 }
 
+/**
+ * The kit text block's paragraphs are running text: a limit the design run MEASURED on a sample never caps them below
+ * what one field write takes (`MAX_VALUE_CHARS`, `studio/page-fields.ts`; a test keeps them equal). A site with a
+ * design installed keeps the measured row (paragraph 20 once refused every legal page).
+ */
+const RUNNING_TEXT_BLOCKS: readonly string[] = ['tenant-text', 'berlo-text'];
+const RUNNING_TEXT_MAX = 5000;
+
 /* ── a feloldó ─────────────────────────────────────────────────────────────── */
 
 /**
@@ -89,7 +97,10 @@ export function feloldIranymutatas(
   const alap = tabla.blokkok[blokkTipus]?.[minta];
   if (!alap) return null;
   const felul = sablon ? tabla.sablonFeluliras?.[sablon]?.[blokkTipus]?.[minta] : undefined;
-  return felul ? { ...alap, ...felul } : { ...alap };
+  const ir = felul ? { ...alap, ...felul } : { ...alap };
+  const running = minta === 'paragraphs/*' && RUNNING_TEXT_BLOCKS.includes(blokkTipus) && ir.forras.startsWith('measured:');
+  if (running && ir.maxKarakter !== undefined) ir.maxKarakter = Math.max(ir.maxKarakter, RUNNING_TEXT_MAX);
+  return ir;
 }
 
 /** A keret, ahogy kimegy: `forras` nélkül. `null` marad `null`. */

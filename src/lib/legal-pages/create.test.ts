@@ -15,7 +15,7 @@ import { eloBlokkTipusok, eloTipusHiba } from '../studio/elo-tipusok.ts';
 import { osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
 import { routing } from '../../i18n/routing.ts';
 
-import { createLegalPage, kitTextType, legalBlockType, type LegalContext } from './create.ts';
+import { createLegalPage, kitTextType, legalBlocks, legalBlockType, type LegalContext } from './create.ts';
 
 // SELFTEST — `legal-pages-and-registration-number` D4: the content-line route on a throwaway copy of the seed pages.
 
@@ -222,6 +222,28 @@ test('LPC-11 the kit text block stays when it is live, in either spelling, or wh
   assert.equal(legalBlockType(['berlo-text'], new Set(['tenant-text'])), 'berlo-text');
 });
 
+// Measured on a site with an installed design: the run measured its text block's limits on the
+// design's own sample (title 30, paragraph 20), and both legal pages were refused.
+const CASES = [['paragraph', 'paragraphs/*', 10], ['title', 'title', 5]] as const;
+const kitOnly = (field: 'title' | 'paragraphs/*', max: number): LegalContext['limit'] => (type, f) => (type === 'tenant-text' && f === field ? max : undefined);
+
+test('LPC-13 over the text block\'s measured limit the core section carries the text; a fitting text stays', () => {
+  const texts = new Map([['hu', { sections: [{ id: 'a', title: 'Az adatkezelő', paragraphs: ['Egy rövid mondat. És még egy.'] }] }]]);
+  // only the second locale overflows: both move, one block type for the page set
+  const two = legalBlocks('tenant-text', new Map([['en', { sections: [{ id: 'a', title: 'Who', paragraphs: ['Us.'] }] }], ...texts]), kitOnly('paragraphs/*', 10));
+  assert.ok(!('over' in two));
+  assert.deepEqual([...two.blocks.values()].map((b) => b[0].type), ['explainer-section', 'explainer-section']);
+  for (const [name, field, max] of CASES) {
+    const fit = legalBlocks('tenant-text', texts, kitOnly(field, max));
+    assert.ok(!('over' in fit), name);
+    assert.equal(fit.type, 'explainer-section', name);
+    assert.deepEqual(fit.blocks.get('hu')![0].props, { title: 'Az adatkezelő', anchor: 'a', paragraphs: ['Egy rövid mondat. És még egy.'] });
+  }
+  const split = legalBlocks('tenant-text', texts, kitOnly('paragraphs/*', 20));
+  assert.ok(!('over' in split) && split.type === 'tenant-text', 'a text the limit only splits stays in the kit block');
+  assert.deepEqual(split.blocks.get('hu')![0].props, { title: 'Az adatkezelő', paragraphs: ['Egy rövid mondat.', 'És még egy.'] });
+});
+
 // The whole route needs a tree that declares `tenant-text` (a tenant tree); the core tree has no tenant block type.
 test(
   'LPC-12 the created page passes the publish guard of a pending design',
@@ -241,6 +263,37 @@ test(
       assert.equal(eloTipusHiba(doc, await eloBlokkTipusok(store), 'impresszum', routing.defaultLocale), null);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'LPC-14 the whole route over a measured limit: both legal pages are written on the core section',
+  { skip: !osszesBlokkTipus().includes('tenant-text') },
+  async () => {
+    const source = JSON.stringify({ path: 'kapcsolat', template: 'l5-explainer', allow: ['tenant-text'], blocks: [] });
+    // the control: with no limit the kit block is picked, so a core section below is the limit's doing
+    const control = seedStore(Object.fromEntries(routing.locales.map((l) => [`pages/kapcsolat.${l}.json`, source])));
+    try {
+      assert.equal((await createLegalPage(control.f, 'imprint', CTX)).ok, true);
+      assert.equal((await read(control.store, `pages/impresszum.${routing.defaultLocale}.json`))!.blocks[0].type, 'tenant-text');
+    } finally {
+      control.done();
+    }
+    for (const [name, field, max] of CASES) {
+      const k = seedStore(Object.fromEntries(routing.locales.map((l) => [`pages/kapcsolat.${l}.json`, source])));
+      try {
+        for (const [kind, path] of [['imprint', 'impresszum'], ['privacy', 'adatkezeles']] as const) {
+          const r = await createLegalPage(k.f, kind, { ...CTX, limit: kitOnly(field, max) });
+          assert.equal(r.ok, true, `${name} ${JSON.stringify(r)}`);
+          for (const l of routing.locales) {
+            const doc = (await read(k.store, `pages/${path}.${l}.json`))!;
+            assert.ok(doc.blocks.length > 0 && doc.blocks.every((b) => b.type === 'explainer-section'), `${name} ${path} ${l}`);
+          }
+        }
+      } finally {
+        k.done();
+      }
     }
   },
 );

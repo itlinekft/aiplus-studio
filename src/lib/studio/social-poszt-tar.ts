@@ -1234,7 +1234,7 @@ export async function masolSocialPoszt(
   }
 }
 
-export async function elvetSocialPoszt(f: SocialFuggosegek, id: string): Promise<SocialValasz<{ readonly poszt: SocialPosztDraft }>> {
+export async function elvetSocialPoszt(f: SocialFuggosegek, id: string): Promise<SocialValasz<{ readonly poszt: SocialPosztDraft; readonly changed?: false }>> {
   const lang = nyelv(f);
   try {
     requireCapability(f.subject, 'content.write');
@@ -1243,7 +1243,7 @@ export async function elvetSocialPoszt(f: SocialFuggosegek, id: string): Promise
     return await withAudit(f.subject, { action: 'social.elvetes', resource: posztKulcs(id) }, f.audit, async () => {
       const regi = await olvasNyers(f.store, id);
       if (!regi) return nincsIlyen(lang);
-      if (regi.poszt.allapot === 'elvetett') return { ok: true as const, poszt: regi.poszt };
+      if (regi.poszt.allapot === 'elvetett') return { ok: true as const, poszt: regi.poszt, changed: false as const };
       const zart = lezartHiba(regi.poszt, 'elvet', lang);
       if (zart) return zart;
       const poszt: SocialPosztDraft = { ...regi.poszt, allapot: 'elvetett', modositotta: f.subject.editor.id, modositva: ido(f).toISOString() };
@@ -1262,7 +1262,7 @@ export async function elvetSocialPoszt(f: SocialFuggosegek, id: string): Promise
 
 export type SocialJovahagyas =
   | ({ readonly ok: true; readonly fazis: 'terv'; readonly jovahagyhato: boolean; readonly studioUrl: string } & SocialPosztNezet)
-  | ({ readonly ok: true; readonly fazis: 'alkalmazva' } & SocialPosztNezet)
+  | ({ readonly ok: true; readonly fazis: 'alkalmazva'; readonly changed?: false } & SocialPosztNezet)
   | SocialHiba;
 
 /**
@@ -1311,7 +1311,7 @@ export async function jovahagySocialPoszt(
             { terv: friss },
           );
         }
-        if (regi.poszt.allapot === 'jovahagyva') return { ok: true as const, fazis: 'alkalmazva' as const, ...friss };
+        if (regi.poszt.allapot === 'jovahagyva') return { ok: true as const, fazis: 'alkalmazva' as const, ...friss, changed: false as const };
         // `kozossegi-kezi-ut` D2: the approval closes the person's rework request; the spread alone would keep it.
         const { visszajelzes: _vj, ...alap } = regi.poszt;
         const poszt: SocialPosztDraft = {

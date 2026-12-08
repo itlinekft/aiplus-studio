@@ -259,6 +259,26 @@ test('DF-08 the job record keeps its closed shape: a record with a findings fiel
   assert.match(findingsKey(JOB), /^design\/munkak\/dm-20261206-abc123\/findings\.json$/);
 });
 
+test('DF-08b a red job is not retried unasked: every text for Claude asks the person first and says it is a full run', () => {
+  const asks = { hu: [/kérdezd meg/i, /teljes újabb futás/, /igen/], en: [/ask the editor/i, /full new run/, /yes/] } as const;
+  for (const lang of ['hu', 'en'] as const) {
+    const cat = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'messages', 'mag', `${lang}.json`), 'utf8')) as { mcp: { tools: { get_design_job: { next: string } }; next: { designJob: Record<string, string> } } };
+    // the per-finding advice is read with redEnd: it says what to do IN the new job, never to start one
+    const findingTexts = (cat.mcp.next.designJob as unknown as { finding: Record<string, string> }).finding;
+    for (const [key, text] of Object.entries(findingTexts)) assert.doesNotMatch(text, lang === 'hu' ? /(?<!hogy )\b[Ii]ndíts(d)? (újra|új munkát)|, és indíts|aztán indíts/ : /(^|\. |, |and )[Ss]tart a new job/, `${lang} finding.${key}`);
+    for (const [where, text] of [['redEnd', cat.mcp.next.designJob.redEnd!], ['redEndNoFindings', cat.mcp.next.designJob.redEndNoFindings!], ['get_design_job.next', cat.mcp.tools.get_design_job.next]] as const) {
+      for (const re of asks[lang]) assert.match(text, re, `${lang} ${where}`);
+    }
+  }
+  for (const kod of MUNKA_HIBA_KODOK) {
+    const answer = munkaValaszKi(job({ allapot: 'hiba', hiba: { kod } }), 'https://pelda-studio.example', NOW) as { nextStep: string; hiba: { nextStep: string } };
+    const step = String(answer.nextStep);
+    assert.match(answer.hiba.nextStep, /csak a szerkesztő igenje után/, `hiba.nextStep ${kod}`);
+    assert.match(step, /Új munkát csak a szerkesztő igenje után indíts: az egy teljes újabb futás\./, kod);
+  }
+  assert.doesNotMatch(MUNKA_HIBAK.kapu_piros.nextStep, /aztán új munkát indít/);
+});
+
 test('DF-09 no design-job sentence sends the person to a team, an operator or a developer (states, errors, next steps, tool descriptions; hu and en)', () => {
   const texts: [string, string][] = [];
   for (const s of MUNKA_ALLAPOTOK) texts.push([`state ${s}`, ALLAPOT_SZOVEG[s]]);
@@ -299,7 +319,7 @@ test('DF-T1 a boundary finding on a file only the steps can write names it and i
     assert.equal(t, resolveCopy('mcp.next.designJob.finding.boundary', null, lang));
     assert.doesNotMatch(t, SEND_OFF_RE);
   }
-  assert.match(findingOut(f, 'en').whatToDo, /Take the change to the named file out of the output of the steps/);
+  assert.match(findingOut(f, 'en').whatToDo, /In the new job, take the change to the named file out of the output of the steps/);
 });
 
 test('DF-T1b a boundary finding on a label file the run merges into says the gate cannot tell, and names the way out for both cases', () => {

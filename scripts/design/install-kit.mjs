@@ -79,7 +79,8 @@ function textFields(v, skip, path = '') {
 
 /**
  * What the drafts use of the kit: type → `{ templates, limits }`. A limit is the longest text × 1.5, rounded up to 5,
- * at least 20; a map's embed field gets the parser's input limit (the hosted run's rule, compared by the source's test).
+ * at least 20; a map's embed field gets the parser's input limit, and the text block's paragraphs the cap of a field
+ * value, as running text (the hosted run's rule, compared by the source's test).
  *
  * @param {{ name: string, page: { template?: string, blocks?: { type?: string, props?: unknown }[] } }[]} pages
  */
@@ -101,6 +102,7 @@ export function usedByDrafts(pages, kit = readKit()) {
         if (!u.limits[p] || u.limits[p].maxKarakter < max) u.limits[p] = { maxKarakter: max, forras: `measured: ${name}, ${n} graphemes × 1.5, rounded up to 5, min. 20` };
       }
       if (block.props && typeof block.props === 'object' && 'embed' in block.props) u.limits.embed = { maxKarakter: kit.text.embedMax, forras: 'fixed: the embed parser input limit' };
+      if (type === 'tenant-text' && u.limits['paragraphs/*']) u.limits['paragraphs/*'] = { maxKarakter: kit.text.runningTextMax, forras: 'fixed: running text, the cap of a field value' };
     }
   }
   return used;

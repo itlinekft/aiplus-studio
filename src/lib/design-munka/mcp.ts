@@ -108,6 +108,9 @@ export const HELD_AGAIN_STEP =
 /** What a held call adds to `munkaValaszKi`: the answer came from a held call, and the waiting pack's overview. */
 export type HeldAnswer = { readonly held?: boolean; readonly next?: Record<string, unknown> & { readonly batches: number } };
 
+// a job costs a full run, so a red one is never retried unasked
+const ASK_BEFORE_NEW_JOB = 'Új munkát csak a szerkesztő igenje után indíts: az egy teljes újabb futás.';
+
 /** `design-job-names-kept-pages`: which pages the install left on the person's older draft, why, and the way back. */
 function keptStep(m: DesignMunka): string {
   const kept = keptPagesShown(m);
@@ -115,7 +118,7 @@ function keptStep(m: DesignMunka): string {
   const pages = kept.map((p) => `${p.path} (${p.lang})`).join(', ');
   const redo = 'a lapot megnyitva az „Elvetés…” gombbal dobja el a piszkozatot (a benne lévő módosítások elvesznek), aztán indíts új munkát ugyanezzel a design-verzióval. ';
   if (m.allapot === 'elesitve')
-    return `A telepítéskor ezeken a lapokon a korábbi piszkozat maradt meg: ${pages}. A szerkesztő publikálás előtt nézze meg őket. Ha még a régi piszkozat áll ott, és az új változat kell, ${redo}`;
+    return `A telepítéskor ezeken a lapokon a korábbi piszkozat maradt meg: ${pages}. Ezeknek a lapoknak volt olyan piszkozata, amit nem a telepítés írt így, ezért a telepítés nem írta felül. A szerkesztő publikálás előtt nézze meg őket. Ha még a régi piszkozat áll ott, és az új változat kell, ${redo}`;
   return (
     `Mondd meg a szerkesztőnek, hogy ezeken a lapokon nem az új kinézet piszkozata van: ${pages}. ` +
     'Ezeknek a lapoknak volt olyan piszkozata, amit nem a telepítés írt így, ezért a telepítés nem írta felül, és az előnézet a régit mutatja. ' +
@@ -168,7 +171,7 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
     case 'elvetve':
       return 'Az új kinézetet a szerkesztő elvetette, az előnézet újra az élő oldal kinézetét mutatja. Ha mégis új kinézet kell, a start_design_job új munkát indít.';
     case 'hiba':
-      return m.hiba ? MUNKA_HIBAK[m.hiba.kod].nextStep : 'Az élő oldal változatlan. Indíts új munkát a start_design_job hívással.';
+      return `${m.hiba ? MUNKA_HIBAK[m.hiba.kod].nextStep : 'Az élő oldal változatlan. Új munkát a start_design_job indít.'} ${ASK_BEFORE_NEW_JOB}`;
     case 'lecserelve':
       return 'Ezt az előnézetet egy újabb munka váltotta fel. A get_design_job azonosító nélkül a legújabbat adja.';
   }
@@ -197,7 +200,7 @@ export function munkaValaszKi(
     elonezet: m.elonezet,
     atvetel: m.atvetel,
     ...(keptPagesShown(m).length ? { keptPages: keptPagesShown(m) } : {}),
-    ...(m.hiba ? { hiba: { kod: m.hiba.kod, ...(m.hiba.leletek !== undefined ? { leletek: m.hiba.leletek } : {}), ...jobErrorText({ hiba: m.hiba }) } } : {}),
+    ...(m.hiba ? { hiba: { kod: m.hiba.kod, ...(m.hiba.leletek !== undefined ? { leletek: m.hiba.leletek } : {}), ...jobErrorText({ hiba: m.hiba }), ...(m.allapot === 'hiba' ? { nextStep: `${jobErrorText({ hiba: m.hiba }).nextStep} ${ASK_BEFORE_NEW_JOB}` } : {}) } } : {}),
     // the discard only on a live site (a site being built has no carry-over: `designElvetesKeres`)
     ...(m.allapot === 'elonezeten' ? { elesitesTerv: elesitesTerv(m), ...(m.atvetel !== null && !discardBlocked(m) ? { elvetesTerv: elvetesTerv(m) } : {}) } : {}),
     ...(m.elesitve ? { elesitve: m.elesitve } : {}),
