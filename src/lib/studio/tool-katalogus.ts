@@ -243,6 +243,7 @@ export const UI_LABEL_KEYS = {
   scheduleButton: 'studio.actionBar.schedule',
   hideButton: 'studio.actionBar.hideEllipsis',
   archiveButton: 'studio.actionBar.archiveEllipsis',
+  discardButton: 'studio.actionBar.discardEllipsis',
   restoreButton: 'studio.archive.restore',
   saveMenuButton: 'studio.navEditor.saveMenu',
   launchGoLiveButton: 'studio.launch.goLive',

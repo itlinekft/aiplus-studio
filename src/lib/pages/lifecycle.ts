@@ -10,7 +10,8 @@ import {
   validatePage,
   type PageDocument,
 } from '../blocks/block-model.ts';
-import { osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
+import { allowForBerlo, osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
+import { allowIgazitas } from '../blocks/read.ts';
 import { keyOf } from '../nav/menu-ops.ts';
 import { validateNavDocument, type NavDocument } from '../nav/nav-document.ts';
 import { assertContentWriteScope } from '../studio/content-scope.ts';
@@ -437,6 +438,8 @@ export async function planRestore(
   store: ContentStore,
   page: string,
   locales?: readonly Locale[],
+  /** The language of the refusal sentence the person reads. */
+  lang: CopyLang = 'hu',
 ): Promise<PagePlan> {
   const targets = locales ?? (await archivedLocales(store, page));
   if (targets.length === 0) throw new PageOpError(`[page] nincs archivált lap ezen az úton: ${page}`);
@@ -459,11 +462,19 @@ export async function planRestore(
     const doc = await store.read(arch);
     if (doc === null) throw new PageOpError(`[page] a(z) ${page} archivált dokumentuma hiányzik: ${locale}.`);
 
-    const vissza: PageDocument = {
-      ...(parsePageDocument(doc.bytes)),
-      publishAt: null,
-    };
-    validatePage(vissza, osszesBlokkTipus());
+    // The page may have been archived under a design that is gone since. Its ALLOW list then follows today's design,
+    // as every read does (`allowIgazitas`): the list is the template's property, so nothing of the person's is lost.
+    // A BLOCK of a type today's design does not have cannot come back without losing that block, so the restore is
+    // refused with a fixed sentence and the archive stays as it is (measured 2026-12-08: the person was shown the
+    // developer's `[blocks.model]` text here).
+    let vissza: PageDocument;
+    try {
+      const archived: PageDocument = { ...parsePageDocument(doc.bytes), publishAt: null };
+      vissza = validatePage(allowIgazitas(archived, page, locale, allowForBerlo(archived.template)), osszesBlokkTipus());
+    } catch (err) {
+      console.warn(`[page] WARNING: the archived ${arch} cannot be restored: ${err instanceof Error ? err.message : String(err)}`);
+      throw new PageOpError(`[page] ${resolveCopy('studio.archive.restoreBlocked', { lap: page, nyelv: locale }, lang)}`);
+    }
     paths.push(arch);
     writes.push({ op: 'put', path: cel, bytes: serialise(vissza) });
     writes.push({ op: 'delete', path: arch });

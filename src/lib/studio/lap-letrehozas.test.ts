@@ -11,7 +11,7 @@ import type { NavDocument } from '../nav/nav-document.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { EditorRole, Subject, SubjectOrigin } from './types.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { alkalmazMezok, letrehozLapot, szuloBecsles } from './lap-letrehozas.ts';
+import { alkalmazMezok, letrehozLapot, szuloBecsles, uritLapot } from './lap-letrehozas.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { lapSzerkezetOlvas } from './lap-olvasas.ts';
 import { menuSzerkeszt } from './menu-muvelet.ts';
@@ -209,4 +209,34 @@ test('PAGE-CREATE-EN: the field refusals are English, and the Hungarian is pinne
   const doc = { blocks: [], header: {} } as unknown as PageDocument;
   const r = alkalmazMezok(doc, 'hu', { 'nincs/x': 'v', valami: { xx: 'v' } }, 'en');
   assert.deepEqual(r.elutasitott.map((e) => e.ok), ['no block "nincs"', 'unknown language: xx']);
+});
+
+// `intro` and `definition` are the hero's texts in a list and an object; no door writes them, so a copy drops them.
+const HERO_SOURCE = 'kinek-nem-valo';
+
+test('LETR-HERO an emptied page copy keeps none of the hero texts, the subtitle (`header.intro`) included', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    const source = (await doc(k.store, HERO_SOURCE, 'hu'))!.header as Record<string, unknown>;
+    assert.ok(Array.isArray(source.intro), 'the source page has no hero subtitle');
+    const e = await letrehozLapot(k.f, { forras: HERO_SOURCE, ujUt: 'proba-hero' }, MOST);
+    assert.ok(e.ok, JSON.stringify(e));
+    for (const l of NYELVEK) {
+      const header = (await doc(k.store, 'proba-hero', l))!.header as Record<string, unknown>;
+      assert.equal(header.intro, undefined, `${l}: the subtitle was copied`);
+    }
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LETR-HERO-DEF the hero definition is dropped, the layout tokens stay', () => {
+  const emptied = uritLapot({
+    path: 'a',
+    template: 'l3-explainer',
+    allow: [],
+    blocks: [],
+    header: { title: 'T', backdrop: 'lattice', intro: [{ key: 'lede', tone: 'muted-lead', text: 'Sub' }], definition: { serviceName: 'S', text: 'D' } },
+  } as unknown as PageDocument);
+  assert.deepEqual(emptied.header, { title: '', backdrop: 'lattice' });
 });

@@ -462,7 +462,12 @@ export async function destruktivMuvelet(
     if (epito === undefined) throw new Error(`[ajto-terv] unknown operation: ${muvelet.fajta}`);
     let lapTerv: PagePlan;
     try {
-      lapTerv = muvelet.fajta === 'lathatova' ? await planPublish(store, lap, undefined, at, aiLang) : await epito(store, lap);
+      lapTerv =
+        muvelet.fajta === 'lathatova'
+          ? await planPublish(store, lap, undefined, at, aiLang)
+          : muvelet.fajta === 'visszaallitas'
+            ? await planRestore(store, lap, undefined, f.lang ?? aiLang)
+            : await epito(store, lap);
     } catch (err) {
       // ⚠ A terv-építő NEVESÍTETT okkal áll meg (nincs ilyen archivált lap, foglalt az út, nem
       // létező lap) — ez a hívónak `ervenytelen_ut`, nem „a mentés sikertelen". A többi hiba megy tovább.

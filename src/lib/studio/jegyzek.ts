@@ -55,6 +55,8 @@ export type LapForras = {
   allapot?: LapAllapot;
   /** A MÁSIK tengely: van-e ezen a nyelven mentett, nem közzétett draft. */
   draftVan?: boolean;
+  /** A draft is stored and today's design cannot show it (`resolveEditorPage`); the row says so by name. */
+  draftUnreadable?: boolean;
 };
 
 export type CikkForras = {
@@ -80,6 +82,8 @@ export type JegyzekSor =
       /** `page-draft-layer` 3.2 — a két tengely KÜLÖN mező, egyik sem nyeli el a másikat. */
       allapot: LapAllapot;
       draftVan: boolean;
+      /** The page's draft cannot be shown by today's design; the way out is the page's editor. */
+      draftUnreadable: boolean;
     }
   | ({ tipus: 'cikk' } & CikkForras);
 
@@ -96,6 +100,7 @@ export function jegyzekSorok(lapok: readonly LapForras[], cikkek: readonly CikkF
       url: l.url,
       allapot: l.allapot ?? (l.elo ? 'el' : 'nem-el'),
       draftVan: l.draftVan ?? false,
+      draftUnreadable: l.draftUnreadable ?? false,
     }));
   const cikkSorok: JegyzekSor[] = [...cikkek]
     .sort((a, b) => (b.frissitve ?? '').localeCompare(a.frissitve ?? ''))

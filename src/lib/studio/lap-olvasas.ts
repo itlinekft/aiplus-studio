@@ -15,6 +15,7 @@
 import type { ContentStore } from '../content-store/contract.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { validatePage } from '../blocks/block-model.ts';
+import { validateStoredDocument } from '../blocks/read.ts';
 import { blockShownAs, headerShownAs, type ShownAs } from '../blocks/shown-as.ts';
 import { berloKepMintak, osszesBlokkTipus } from '../blocks/berlo-tipusok.ts';
 import { PAGES_PREFIX, documentKey, draftDocumentKey, publicPathOf } from '../blocks/document-key.ts';
@@ -86,6 +87,24 @@ function olvas(bytes: Uint8Array): PageDocument {
   return doc;
 }
 
+/**
+ * What the Studio's own reader can show, this reads too. The strict read first (unchanged for every healthy page); when
+ * it refuses, the Studio's reader decides: it aligns the tenant slots of `allow` to today's design
+ * (`validateStoredDocument`), so a draft with only a removed type left on its allow list is a healthy draft here as well,
+ * and the connector never calls a draft unreadable that the Studio opens.
+ */
+function olvasStudioSzerint(bytes: Uint8Array, path: string, locale: string): PageDocument {
+  try {
+    return olvas(bytes);
+  } catch (strict) {
+    try {
+      return validateStoredDocument(parsePageDocument(bytes), path, locale);
+    } catch {
+      throw strict;
+    }
+  }
+}
+
 /** A tár lapjai (alapnyelven), draft-first — a `get_page_layout` `path` nélküli alakja. */
 export async function lapLista(
   store: ContentStore,
@@ -133,9 +152,20 @@ export async function lapSzerkezetOlvas(
 
   let doc: PageDocument;
   try {
-    doc = olvas(nyers.bytes);
+    doc = olvasStudioSzerint(nyers.bytes, path, locale);
   } catch (err) {
     console.warn(`[lap-olvasas] WARNING: ${path} (${locale}) nem validál: ${String(err)}`);
+    // A DRAFT today's design cannot show (a discarded design left it): a fixed sentence and the way out, which is the
+    // person's discard in the page's editor. The developer's text and the stored type never reach the answer.
+    if (draft !== null) {
+      const elotag = locale === routing.defaultLocale ? '' : `/${locale}`;
+      return {
+        ok: false,
+        error: 'hibas_dokumentum',
+        message: mcpNext('pageRead.unreadableDraft', { path, locale }),
+        nextStep: mcpNext('pageRead.unreadableDraftNext', { href: `${elotag}/studio/?lap=${encodeURIComponent(path)}` }),
+      };
+    }
     return {
       ok: false,
       error: 'hibas_dokumentum',

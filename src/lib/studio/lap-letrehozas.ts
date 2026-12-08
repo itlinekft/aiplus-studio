@@ -146,6 +146,12 @@ export function alkalmazMezok(
   return { doc: ki, irt, elutasitott };
 }
 
+/**
+ * Header fields that hold texts in a list or an object (`/rolunk`'s subtitle is `intro`). No door writes them, so a
+ * copy drops them: an emptied one could never be filled, a kept one goes live as the source page's text.
+ */
+const HEADER_TEXT_GROUPS: ReadonlySet<string> = new Set(['intro', 'definition']);
+
 /** A szövegek ürítése: a blokkok (`uritSzovegeket`) és a fejléc szöveg-mezői. */
 export function uritLapot(doc: PageDocument): PageDocument {
   const fejlec = doc.header as Record<string, unknown> | undefined;
@@ -156,9 +162,9 @@ export function uritLapot(doc: PageDocument): PageDocument {
       ? {}
       : {
           header: Object.fromEntries(
-            Object.entries(fejlec).map(([k, v]) =>
-              (FEJ_SZOVEG_MEZOK as readonly string[]).includes(k) && typeof v === 'string' ? [k, ''] : [k, v],
-            ),
+            Object.entries(fejlec)
+              .filter(([k]) => !HEADER_TEXT_GROUPS.has(k))
+              .map(([k, v]) => ((FEJ_SZOVEG_MEZOK as readonly string[]).includes(k) && typeof v === 'string' ? [k, ''] : [k, v])),
           ),
         }),
   };

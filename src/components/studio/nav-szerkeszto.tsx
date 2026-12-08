@@ -40,7 +40,7 @@ import { campaignGoLive, saveMenuAndGoLive, type DraftCheckAnswer } from '@/lib/
 import { goLiveDraftAction, lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
-import { menuFollow } from '@/lib/studio/menu-pane-follow';
+import { menuFollow, menuUnsaved, savedMenu } from '@/lib/studio/menu-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
 
 /** After a save: reload from the server, without Claude's menu plan in the link. */
@@ -117,7 +117,7 @@ export default function NavSzerkeszto({
   );
   /** A kampány-kivétel kétlépcsős megerősítése — a sávon BELÜL, nem böngésző-párbeszéddel. */
   const [kivetelKerdes, setKivetelKerdes] = useState(false);
-  const mentetlen = JSON.stringify(docs) !== JSON.stringify(stored.docs);
+  const mentetlen = menuUnsaved(docs, stored.docs);
 
   /** The newest stored menu read, taken over or not: the watch compares the head with it, and discard goes to it. */
   const latest = useRef({ docs: kezdeti, verzio: kezdetiVerzio });
@@ -198,7 +198,16 @@ export default function NavSzerkeszto({
     const r = await saveMenuAndGoLive(
       {
         draftCheck: () => draftCheck(celLap!.lap),
-        save: () => ment(docs, stored.verzio, javaslatbol),
+        save: async () => {
+          const answer = await ment(docs, stored.verzio, javaslatbol);
+          if (answer.ok) {
+            latest.current = savedMenu(docs, answer.verzio, stored.verzio);
+            setStored(latest.current);
+            setJavaslatbol(false);
+            setFollowNote(null);
+          }
+          return answer;
+        },
         goLive: () => elesit(celLap!.lap),
       },
       celMenuben,

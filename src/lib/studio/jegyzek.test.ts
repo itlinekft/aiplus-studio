@@ -33,7 +33,7 @@ test('⚠ lapok ELŐBB kulcs szerint (a családok egymás mellett), cikkek UTÁN
 
 test('a lap-sor: típus, cím (vagy kulcs), blokkszám, nyelvi jelenlét, élő-állapot', () => {
   const [a, b] = jegyzekSorok([lap('a', dok('A lap', undefined, 3), false), lap('b', null, false)], []);
-  assert.deepEqual(a, { tipus: 'lap', kulcs: 'a', cim: 'A lap', blokkDb: 3, vanNyelven: true, elo: false, url: '/a/', allapot: 'nem-el', draftVan: false });
+  assert.deepEqual(a, { tipus: 'lap', kulcs: 'a', cim: 'A lap', blokkDb: 3, vanNyelven: true, elo: false, url: '/a/', allapot: 'nem-el', draftVan: false, draftUnreadable: false });
   assert.equal(b.tipus === 'lap' && b.cim, 'b', 'a hiányzó dokumentum a kulcsát mutatja');
   assert.equal(b.tipus === 'lap' && b.vanNyelven, false);
 });

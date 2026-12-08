@@ -54,6 +54,12 @@ function Allapot({ sor, t }: { sor: JegyzekSor; t: JegyzekFordito }) {
           {t('studio.contents.unpublishedChange')}
         </span>
       ) : null}
+      {/* the named state of a draft today's design cannot show; the page's editor carries the way out */}
+      {sor.tipus === 'lap' && sor.draftUnreadable ? (
+        <span className="rounded border border-amber-500/60 px-1.5 text-[11px] text-amber-200" data-jegyzek-draft-unreadable={sor.kulcs}>
+          {t('studio.contents.draftUnreadable')}
+        </span>
+      ) : null}
     </span>
   );
 }

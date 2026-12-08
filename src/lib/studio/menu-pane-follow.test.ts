@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { NavDocs } from '../nav/menu-ops.ts';
-import { menuFollow } from './menu-pane-follow.ts';
+import { menuFollow, menuUnsaved, savedMenu } from './menu-pane-follow.ts';
 
 const docs = (...labels: string[]): NavDocs => ({ hu: { entries: labels.map((label, order) => ({ label, href: `/${label}`, order })) } }) as unknown as NavDocs;
 const before = docs('rolunk', 'teli-metszes');
@@ -42,4 +42,22 @@ test('MPF-05 each note has its sentence in both catalogues, and the tab follows 
   assert.match(tab, /headWatch\(/);
   assert.match(tab, /menuStateAction/);
   assert.doesNotMatch(tab, /setDocs\(kezdeti\)/, '„Elvetés" must not go back to the menu the page was opened with');
+});
+
+// q354, 2026-12-08: „A menü mentve.” stood beside the unsaved badge, the save button enabled. The tab compared the form
+// with the menu from before the save and left that to a reload.
+test('MPF-06 after the save answer the form is not unsaved, with no reload and in any key order', () => {
+  const next = savedMenu(saved, 'new-head', { oid: 'old-head' });
+  assert.deepEqual(next, { docs: saved, verzio: { oid: 'new-head' } });
+  assert.equal(menuUnsaved(saved, next.docs), false);
+  assert.equal(menuUnsaved(docs('sajat'), next.docs), true, 'an edit typed during the save stays unsaved');
+  const reordered = { hu: { entries: saved.hu!.entries.map((e) => Object.fromEntries(Object.entries(e).reverse())) } } as unknown as NavDocs;
+  assert.equal(menuUnsaved(saved, reordered), false);
+  assert.deepEqual(savedMenu(saved, undefined, { oid: 'old-head' }).verzio, { oid: 'old-head' });
+});
+
+test('MPF-07 the tab takes the saved state from the save answer', () => {
+  const tab = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
+  assert.match(tab, /savedMenu\(/);
+  assert.match(tab, /const mentetlen = menuUnsaved\(docs, stored\.docs\)/);
 });

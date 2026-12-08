@@ -4,6 +4,7 @@
  * unsaved, and discard brought back the menu from before the save.
  */
 
+import type { ContentVersion } from '../content-store/contract.ts';
 import type { NavDocs } from '../nav/menu-ops.ts';
 
 export type MenuFollow =
@@ -16,6 +17,18 @@ export type MenuFollow =
 
 const canonical = (v: unknown): string =>
   JSON.stringify(v, (_, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+
+/** The form holds something the stored menu does not; key order is not a change. */
+export const menuUnsaved = (shown: NavDocs, stored: NavDocs): boolean => canonical(shown) !== canonical(stored);
+
+/**
+ * What the tab stands on after its own save: the menu it sent and the head the save answered. Not left to the reload:
+ * until the new page arrives the old one is on screen, and it showed the saved menu as unsaved.
+ */
+export const savedMenu = (sent: NavDocs, version: string | undefined, previous: ContentVersion): { docs: NavDocs; verzio: ContentVersion } => ({
+  docs: sent,
+  verzio: version === undefined ? previous : { oid: version },
+});
 
 export function menuFollow(o: {
   /** The menu the editor shows now. */

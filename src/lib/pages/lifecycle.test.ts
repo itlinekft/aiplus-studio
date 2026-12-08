@@ -635,3 +635,45 @@ test('GOLIVE-DRAFT-03 planPublish refuses a page with a waiting draft; withdraw 
   );
   await planWithdraw(store, 'proba');
 });
+
+// A restore after a design was discarded (measured 2026-12-08 on a demo tenant): the archived page's template still
+// allowed a block type the registry no longer has, and the person was shown the developer's `[blocks.model]` text.
+const GONE_TYPE = 'tenant-left-by-a-discarded-design';
+
+test('ARCH a removed block type on the archived ALLOW list does not block the restore: the list follows today\'s design', { skip: TEST_STORE_SKIP }, async () => {
+  const { store, files } = seeded();
+  await confirm(store, await planArchive(store, ARCH));
+  for (const l of NYELVEK) {
+    const doc = parse(files.get(archiveDocumentKey(ARCH, l))!);
+    files.set(archiveDocumentKey(ARCH, l), JSON.stringify({ ...doc, allow: [...doc.allow, GONE_TYPE] }));
+  }
+  const blocksBefore = parse(files.get(archiveDocumentKey(ARCH, 'hu'))!).blocks;
+
+  await confirm(store, await planRestore(store, ARCH));
+
+  const restored = parse(files.get(documentPath(ARCH, 'hu'))!);
+  assert.equal(restored.publishAt, null);
+  assert.equal(restored.allow.includes(GONE_TYPE), false, 'the removed type stayed on the allow list');
+  // the allow list is the template's property, not content: every block came back
+  assert.deepEqual(restored.blocks, blocksBefore);
+});
+
+test('ARCH a BLOCK of a removed type refuses the restore with a fixed sentence, and the archive is untouched', { skip: TEST_STORE_SKIP }, async () => {
+  const { store, files } = seeded();
+  await confirm(store, await planArchive(store, ARCH));
+  const doc = parse(files.get(archiveDocumentKey(ARCH, 'hu'))!);
+  const archived = JSON.stringify({ ...doc, allow: [...doc.allow, GONE_TYPE], blocks: [...doc.blocks, { id: 'gone', type: GONE_TYPE, props: {} }] });
+  files.set(archiveDocumentKey(ARCH, 'hu'), archived);
+
+  for (const lang of ['hu', 'en'] as const) {
+    await assert.rejects(planRestore(store, ARCH, undefined, lang), (e: unknown) => {
+      assert.ok(e instanceof PageOpError, 'not the named refusal: the caller would show a failed save');
+      const text = (e as Error).message;
+      assert.doesNotMatch(text, /blocks\.model|blocks\.read|registry\.ts|BlockPropsByType|KNOWN_TYPES/, `${lang}: the developer text reached the person`);
+      assert.doesNotMatch(text, new RegExp(GONE_TYPE), `${lang}: the sentence echoes the stored type`);
+      return true;
+    });
+  }
+  assert.equal(files.get(archiveDocumentKey(ARCH, 'hu')), archived, 'the archived document changed');
+  assert.equal(files.has(documentPath(ARCH, 'hu')), false, 'a refused restore wrote the page');
+});

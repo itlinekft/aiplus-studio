@@ -1,5 +1,54 @@
 # CHANGELOG
 
+## v0.14.24
+
+Fixes for the Studio's page tools. The fixes to the Studio screens were checked by tests and have **not yet been seen
+in Cowork**.
+
+### A draft left behind by a discarded design
+
+A page draft could keep a block that a since discarded design had brought. The whole Menü tab and that page's editor
+then answered a server error, and there was no button to drop the draft.
+
+- The page is now listed as having a draft that cannot be shown, and the Menü tab opens.
+- The page area says what happened and offers the Studio's own „Elvetés”, behind the usual confirmation. Without it
+  nothing changes.
+- `get_page_layout` tells Claude the same and where to send the editor. Claude cannot discard the draft itself.
+
+### Restoring an archived page
+
+After a discarded design, restoring an archived page could stop on a developer's error.
+
+- A page that only listed the removed block type as allowed is now restored.
+- A page that holds a block of a removed type is refused with a sentence that says the way out. It stays in the
+  archive, unchanged.
+
+### Page copy and menu
+
+- A page copy now starts empty, the hero subtitle included. Before, the source page's subtitle could go live on the new
+  page.
+- The Menü tab no longer shows the menu as unsaved right after its own save.
+
+### What Claude is told about publishing
+
+- The connector's instructions now say that after the completion report one step is enough to publish, when the editor
+  asks for it and the plan holds exactly the reported pages and languages. The Studio door's help already said so.
+- The English instructions were shortened so that, with the site address at their end, they fit the 2,048 characters
+  that Claude Code versions before 2.1.296 keep.
+
+### Operator side
+
+The release ships neither the provisioner nor the release script. Their changes since v0.14.23 concern where the
+operator's checks run, and need no site upgrade.
+
+### Editor plugin
+
+The shared editor plugin this core expects is still `aiplus-studio` 1.0.29. The door contract stays 1.27.0.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.23
 
 ### Claude is told the next step by the Studio's own answers (not yet proven in Cowork)

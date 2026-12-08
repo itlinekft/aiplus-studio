@@ -190,6 +190,34 @@ test('MCP-SAFETY the instructions carry the two-step yes and that publishing wai
   assert.ok(both.startsWith(hu) && both.endsWith(en), 'both: Hungarian first, then English');
 });
 
+test('MCP-ONE-STEP the instructions state the one-step publish in the door help\'s own sentence, in both languages', () => {
+  // By the owner's decision a publish may go in one step after a kész-jelentés when the plan matches it exactly. The
+  // door's help said so and the always-read instructions did not, so a proof read an allowed publish as a skipped yes.
+  // The sentence is taken from the door help, so the two texts cannot drift apart.
+  const START = { hu: 'Közzétételnél egy lépés is elég:', en: 'For publishing one step is enough:' } as const;
+  const BEFORE = {
+    hu: 'Csak kifejezett igen után hívd újra UGYANAZZAL a tervAzonosito-val. ',
+    en: 'Only after an explicit yes call again with the SAME tervAzonosito. ',
+  } as const;
+  const AFTER_IN_HELP = { hu: ' A Studio gombjai ugyanígy működnek', en: ' The Studio buttons work the same way' } as const;
+  const AFTER_IN_INSTRUCTIONS = { hu: ' A szerver nem ellenőrzi, hogy igent kaptál', en: ' The server does not check that you got a yes' } as const;
+  for (const lang of ['hu', 'en'] as const) {
+    const help = resolveCopy('mcp.door.help.kozzetetel', null, lang);
+    const from = help.indexOf(START[lang]);
+    assert.ok(from > 0, `${lang}: the door help of kozzetetel states the one-step publish`);
+    const sentence = help.slice(from, help.indexOf('.', from) + 1);
+    assert.ok(sentence.length > START[lang].length + 100, `${lang}: the whole sentence was taken, not its start`);
+    const text = studioMcpLeiras('Az Alfa', lang, 'Alfa');
+    assert.equal(text.split(sentence).length - 1, 1, `${lang}: the instructions carry the door help's sentence once`);
+    // Right after the two-step rule it is the exception to.
+    assert.ok(text.includes(BEFORE[lang] + sentence), `${lang}: the sentence follows the two-step rule`);
+    // What follows on both sides is pinned too: a limiting sentence added after it in the help, or a period added
+    // inside it, fails here and is not compared away.
+    assert.ok(help.slice(from + sentence.length).startsWith(AFTER_IN_HELP[lang]), `${lang}: the help goes on with the buttons`);
+    assert.ok(text.includes(sentence + AFTER_IN_INSTRUCTIONS[lang]), `${lang}: the instructions go on with the server's limit`);
+  }
+});
+
 test('MCP-BROWSER a request to see a page opens it in the built-in browser first, in both languages', () => {
   // A request to look at the home page loads no skill (measured on a test machine), so the rule sits in the
   // always-read instructions.
@@ -320,4 +348,16 @@ test('MCP-NEXT-PARAMS nextStep sentences and parameter descriptions: same keys i
   assert.equal(mcpNext(next, null, 'both'), mcpNext(next, null, 'hu'), 'both: tool results in Hungarian');
   assert.equal(mcpNext(next, null, 'en'), resolveCopy(`mcp.${'next'}.${next}`, null, 'en'));
   assert.notEqual(mcpNext(next, null, 'en'), mcpNext(next, null, 'hu'));
+});
+
+test('MCP-LENGTH the instructions with a long site name and address fit what Claude Code keeps', () => {
+  // 2,048 is this repo's note on Claude Code's cut (MCP-HANDOFF); `both` carries two texts and keeps the D6 budget.
+  const name = 'Példafalvi Nyomda és Reklámstúdió Kft.';
+  const url = 'https://www.peldafalvi-nyomda-es-reklamstudio.example.hu/';
+  for (const lang of ['hu', 'en'] as const) {
+    const text = studioMcpLeiras(`A ${name}`, lang, name, url);
+    assert.ok(text.length <= 2048, `${lang}: ${text.length} characters`);
+  }
+  const both = studioMcpLeiras(`A ${name}`, 'both', name, url);
+  assert.ok(both.length <= BOTH_DESCRIPTION_MAX, `both: ${both.length} characters`);
 });

@@ -8,7 +8,7 @@ import { capabilitiesOf } from '@/lib/studio/authz';
 import { contentStore } from '@/lib/content-store/server';
 import { contentTokenCardKey } from '@/lib/studio/sajat-vonal';
 import { kartyaLista } from '@/lib/studio/sarokkartya-beallitas';
-import { documentKey, readArchivedPagePaths, readDocument, resolvePage } from '@/lib/blocks/read';
+import { documentKey, readArchivedPagePaths, readDocument, resolveEditorPage } from '@/lib/blocks/read';
 import { LANDING_PATH, archiveDocumentKey, publicPathOf } from '@/lib/blocks/document-key';
 import { PAGES_DRAFT_PREFIX, draftKeyPath } from '@/lib/blocks/document-key';
 import { lapAllapot } from '@/lib/studio/lap-allapot';
@@ -20,6 +20,8 @@ import { urlFor } from '@/lib/site-map';
 import { routing, type Locale } from '@/i18n/routing';
 import StudioKeret from '@/components/studio/studio-keret';
 import LapSzerkeszto from '@/components/studio/lap-szerkeszto';
+import UnreadableDraftCard from '@/components/studio/unreadable-draft-card';
+import { readPageSource } from '@/lib/studio/page-sources';
 import { berloSablonIranymutatasai } from '@/lib/tartalmi-iranymutatas-berlo';
 import LapKeszletPanel from '@/components/studio/lap-keszlet-panel';
 import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tabok';
@@ -41,7 +43,6 @@ import {
   type JegyzekNezet,
   type LapForras,
 } from '@/lib/studio/jegyzek';
-import { isPublished } from '@/lib/blocks/block-model';
 import {
   ARTICLES_DRAFT_PREFIX,
   articleArchiveKey,
@@ -211,7 +212,12 @@ export default async function StudioHome({
    * ha van — különben a második mentés némán eldobná az elsőt. A lap-állapot tengelye viszont a
    * PUBLIKÁLT fájlé, külön olvasva.
    */
-  const feloldott = lapUt === null ? null : await resolvePage(lapUt, locale, { draft: true });
+  const editorRead = lapUt === null ? null : await resolveEditorPage(lapUt, locale);
+  // A draft today's design cannot show (a discarded design left it): the editor does NOT open the published version
+  // over it, because the next save would overwrite the kept draft. The page area names the state and carries the
+  // person's discard instead; the tab, the list and every other page stay up.
+  const draftUnreadable = editorRead?.draftUnreadable === true;
+  const feloldott = draftUnreadable ? null : (editorRead?.page ?? null);
   const lap = feloldott?.doc ?? null;
   const publikalt = lapUt === null ? null : await readDocument(lapUt, locale);
   const mintaPropok = lap === null ? {} : await olvasMintaPropokat(locale);
@@ -235,7 +241,7 @@ export default async function StudioHome({
    * ⚠ AZ ARCHÍVUM CSAK AKKOR KÉRDÉS, ha a lap nincs meg. Egy feltétlen olvasás minden
    * lap-megnyitásnál egy fölös `list`-et jelentene, és a leggyakoribb úton lassítana.
    */
-  const archivalt = lapUt !== null && lap === null ? (await readArchivedPagePaths()).includes(lapUt) : false;
+  const archivalt = lapUt !== null && lap === null && !draftUnreadable ? (await readArchivedPagePaths()).includes(lapUt) : false;
 
   // A szerkeszthető lapok — a tár tényleges tartalmából, nem kézzel írt listából. ⚠ MINDKÉT nyelv
   // kulcsai: a jegyzék a nem-alapnyelven azt is kimondja, melyik lapnak NINCS ott változata.
@@ -411,6 +417,28 @@ export default async function StudioHome({
       cikkTerulet
     ) : lapUt === null ? (
       lapValaszto
+    ) : draftUnreadable ? (
+      // the named state with its two ways out: drop the draft here, or leave it and go on from the list below
+      <div data-studio-draft-unreadable-area="1">
+        <UnreadableDraftCard
+          page={lapUt}
+          draftLocales={draftok.filter((d) => d.path === lapUt).map((d) => d.locale)}
+          // the discard drops every language's draft, so the page goes only when no language is published
+          hasPublished={routing.locales.some((l) => tarKulcsok.includes(documentKey(lapUt, l)))}
+          canPublish={can(subject, 'content.publish')}
+          expectedVersion={tarFej}
+        />
+        <div className="mt-3">
+          <a
+            className="inline-block rounded border border-neutral-500 px-3 py-1.5 text-sm text-neutral-100 hover:bg-neutral-800"
+            href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
+            data-studio-kiut="fooldal"
+          >
+            {resolveCopy('studio.home.backToStudioHome', {}, uiLang)}
+          </a>
+        </div>
+        <div className="mt-4">{lapValaszto}</div>
+      </div>
     ) : lap === null ? (
       /*
        * ══════════════════════════════════════════════════════════════════════
@@ -600,17 +628,11 @@ export default async function StudioHome({
   /* ── Tartalmak ─────────────────────────────────────────────────────────── */
   const most = new Date();
   const lapForrasok: LapForras[] = await Promise.all(
-    lapKulcsok.map(async (kulcs) => {
-      const dok = await readDocument(kulcs, locale);
-      return {
-        kulcs,
-        dok: dok ?? (await resolvePage(kulcs, locale, { draft: true }))?.doc ?? null,
-        elo: dok !== null && isPublished(dok, most),
-        url: urlFor(publicPathOf(kulcs), locale),
-        allapot: lapAllapot(dok, most),
-        draftVan: draftVan(kulcs, locale),
-      };
-    }),
+    // one page's unreadable draft is that row's named state, never the list's failure (`page-sources.ts`)
+    lapKulcsok.map(async (kulcs) => ({
+      ...(await readPageSource(kulcs, locale, most, draftVan(kulcs, locale))),
+      url: urlFor(publicPathOf(kulcs), locale),
+    })),
   );
   // ⚠ A piszkozat is — a jegyzék a Studióé, nem a látogatóé.
   const cikkDokok = (await Promise.all((await readArticleSlugs()).map((slug) => readArticle(slug)))).filter(
@@ -663,7 +685,8 @@ export default async function StudioHome({
   const szakaszCelok = (
     await Promise.all(
       [...new Set(lapKulcsok)].sort().map(async (k) => {
-        const r = await resolvePage(k, routing.defaultLocale, { draft: true });
+        // a draft the design cannot show contributes no sections: the published blocks stand in, and the tab stays up
+        const r = (await resolveEditorPage(k, routing.defaultLocale)).page;
         const lapCim = k === LANDING_PATH ? resolveCopy('studio.home.homePageName', {}, uiLang) : (cimek.get(`/${k}`) ?? `/${k}`);
         return (r?.doc.blocks ?? []).map((b) => ({ href: `${publicPathOf(k)}#${b.id}`.replace(/^\/\/#/, '/#'), cim: `${lapCim} › ${b.id}` }));
       }),

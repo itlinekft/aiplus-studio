@@ -110,6 +110,39 @@ export async function resolvePage(
   return doc === null ? null : { source: 'published', doc };
 }
 
+/**
+ * What the Studio shows of one page. `draftUnreadable`: a draft is stored and does not validate on today's site. The
+ * usual cause is a draft a discarded design left behind (block types the registry no longer has); a draft that is not
+ * JSON, or one whose core allow list drifted, reads the same, so the person's sentence does not claim one cause.
+ */
+export type EditorPage = { page: ResolvedPage | null; draftUnreadable: boolean };
+
+/**
+ * The Studio's draft-first read for its lists and views: `resolvePage(…, { draft: true })` with a named state where
+ * that one throws on the draft. Measured 2026-12-08: one such draft answered a server error on the whole Menü tab and
+ * on that page's editor, so nobody could reach the button that drops it.
+ *
+ * The draft is never dropped or read around silently: the caller gets `draftUnreadable` and must say so, and an
+ * editor must not open the published version for writing while it is set (the next save would overwrite the draft).
+ * A store failure and an invalid PUBLISHED document still throw, and the save path keeps the strict readers.
+ */
+export async function resolveEditorPage(path: string, locale: string): Promise<EditorPage> {
+  const key = draftDocumentKey(path, locale);
+  const stored = await contentStore().store.read(key);
+  let draftUnreadable = false;
+  if (stored !== null) {
+    try {
+      return { page: { source: 'draft', doc: validateStoredDocument(parseStored(key, stored.bytes), path, locale) }, draftUnreadable };
+    } catch (err) {
+      // the cause stays in the server log: for the person it is one state, whatever made the draft invalid
+      console.warn(`[blocks.read] WARNING: the draft ${key} cannot be shown: ${err instanceof Error ? err.message : String(err)}`);
+      draftUnreadable = true;
+    }
+  }
+  const doc = await readDocument(path, locale);
+  return { page: doc === null ? null : { source: 'published', doc }, draftUnreadable };
+}
+
 function parseStored(key: string, bytes: Uint8Array): PageDocument {
   try {
     return parsePageDocument(bytes);
