@@ -206,6 +206,36 @@ export type MunkaAtvetel = {
   readonly nemAtvitt: readonly MunkaNemAtvitt[];
 };
 
+/** A page whose draft the design install kept, so the preview does not show the run's version of it. */
+export type KeptPage = { readonly path: string; readonly lang: string };
+
+const KEPT_PATH_RE = /^[\w-]+(\/[\w-]+)*$/;
+const KEPT_LANG_RE = /^[a-z]{2}$/;
+
+/** The page behind a content-repo path, or `null` when it is not a page draft (a frame draft, a menu proposal). */
+export function keptPageOf(file: string): KeptPage | null {
+  const found = /^content\/pages-draft\/([^/]+)\.([a-z]{2})\.json$/.exec(file);
+  const path = found?.[1]!.replaceAll('__', '/');
+  return path !== undefined && KEPT_PATH_RE.test(path) ? { path, lang: found![2]! } : null;
+}
+
+/** The checked list, or `undefined` when it is not exactly the closed shape. */
+export function readKeptPages(x: unknown): readonly KeptPage[] | undefined {
+  if (!Array.isArray(x)) return undefined;
+  const ok = x.every(
+    (p) => obj(p) && csakEzek(p, ['path', 'lang']) && typeof p.path === 'string' && KEPT_PATH_RE.test(p.path) && typeof p.lang === 'string' && KEPT_LANG_RE.test(p.lang),
+  );
+  return ok ? (x as KeptPage[]).map((p) => ({ path: p.path, lang: p.lang })) : undefined;
+}
+
+/**
+ * Whether the record reader whose source this is accepts `keptPages`. A reader without it (v0.14.19 and older) treats a
+ * record with the field as absent, so the worker asks the tenant's own `munka.ts` before it writes the field.
+ */
+export function knowsKeptPages(readerSource: string): boolean {
+  return /MUNKA_MEZOK = \[[^\]]*'keptPages'/.test(readerSource);
+}
+
 export type DesignMunka = {
   readonly v: 1;
   readonly id: string;
@@ -224,9 +254,19 @@ export type DesignMunka = {
   readonly atvetel: MunkaAtvetel | null;
   readonly elesites: { readonly kerte: string; readonly kerve: string } | null;
   readonly elesitve: string | null;
+  /** Absent when the install kept no page draft (and on a record from before the field). */
+  readonly keptPages?: readonly KeptPage[];
 };
 
-export const MUNKA_MEZOK = ['v', 'id', 'verzio', 'allapot', 'kerte', 'kerve', 'frissitve', 'lepesek', 'elonezet', 'futas', 'hiba', 'atvetel', 'elesites', 'elesitve'] as const;
+/**
+ * The kept pages a surface names: only while the installed design is still there. After a discard, a replacement or a
+ * failed go-live the advice to discard a draft would lose the person's writing for nothing.
+ */
+export function keptPagesShown(m: Pick<DesignMunka, 'allapot' | 'keptPages'>): readonly KeptPage[] {
+  return m.allapot === 'elonezeten' || m.allapot === 'elesites-kerve' || m.allapot === 'elesitve' ? (m.keptPages ?? []) : [];
+}
+
+export const MUNKA_MEZOK = ['v', 'id', 'verzio', 'allapot', 'kerte', 'kerve', 'frissitve', 'lepesek', 'elonezet', 'futas', 'hiba', 'atvetel', 'elesites', 'elesitve', 'keptPages'] as const;
 
 const iso = (x: unknown): x is string => typeof x === 'string' && !Number.isNaN(Date.parse(x));
 const szam = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0;
@@ -272,6 +312,8 @@ export function munkaOlvas(id: string, x: unknown): DesignMunka | null {
   const e = x.elesites;
   if (!(e === null || (obj(e) && csakEzek(e, ['kerte', 'kerve']) && typeof e.kerte === 'string' && iso(e.kerve)))) return rossz('elesites');
   if (!(x.elesitve === null || iso(x.elesitve))) return rossz('elesitve');
+  const keptPages = x.keptPages === undefined ? [] : readKeptPages(x.keptPages);
+  if (keptPages === undefined) return rossz('keptPages');
   return {
     v: 1,
     id,
@@ -287,6 +329,7 @@ export function munkaOlvas(id: string, x: unknown): DesignMunka | null {
     atvetel,
     elesites: e === null ? null : { kerte: (e as { kerte: string }).kerte, kerve: (e as { kerve: string }).kerve },
     elesitve: x.elesitve as string | null,
+    ...(keptPages.length ? { keptPages } : {}),
   };
 }
 

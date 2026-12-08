@@ -8,6 +8,10 @@
  *
  * ⚠ The text is the person's data (`aiplus-foreign-text.md`, D5): it appears only inside a tool result, never in a
  * description, an error message or a log, and nothing on the server acts on it. A refusal never echoes it.
+ *
+ * The one thing the server reads in a supplement (`guided-next-step` D6): whether a change of the `site-guide`
+ * document flips only the next-step switch line (`switchOnlyChange`). That picks the required right and the
+ * sentences, nothing else.
  */
 import { z } from 'zod';
 
@@ -17,7 +21,8 @@ import { MissingCapabilityError, requireCapability } from './authz.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { mcpNext, mcpParam } from './mcp-copy.ts';
-import { ketFazisu } from './terv.ts';
+import { NEXT_STEP_OFFERS_SETTING } from './settings-registry.ts';
+import { ketFazisu, ujjlenyomat } from './terv.ts';
 
 /** The store prefix of the supplements (D1). */
 export const SUPPLEMENT_PREFIX = 'szabalyok/kiegeszitesek/';
@@ -52,6 +57,41 @@ export const charCount = (s: string): number => [...s].length;
 /** NFC, `\n` line ends, trimmed (D1). */
 export function normaliseSupplement(text: string): string {
   return text.normalize('NFC').replace(/\r\n?/g, '\n').trim();
+}
+
+// ── The guide's switch (`guided-next-step` D6) ─────────────────────────────────────────────────────────────────────
+
+/** The stored form of `off` of the setting `guide.next_step_offers`. No such line means `on`. */
+export const GUIDE_SWITCH_LINE = 'next-step-offers: off';
+
+/** Whether a skill's supplement is the document the settings registry names as the switch's store (`site-guide`). */
+export const isGuideDocument = (skill: string): boolean => supplementPath(skill) === NEXT_STEP_OFFERS_SETTING.storagePath;
+
+/** The closed reading: only that exact line switches off, case and surrounding space ignored. */
+const isSwitchLine = (line: string): boolean => line.trim().toLowerCase() === GUIDE_SWITCH_LINE;
+
+export type SwitchDirection = 'off' | 'on';
+
+/**
+ * Whether a change flips only the guide's switch, and which way (`guided-next-step` D6). Both texts are normalised
+ * (`before` is `null` when no document is stored, `after` is `''` when the new text is empty).
+ *
+ * - `off`: the stored text holds no switch line, and the new text is exactly the stored text followed by the one line
+ *   `next-step-offers: off`.
+ * - `on`: the stored text holds a switch line, and the new text is exactly the stored text with its switch lines
+ *   removed.
+ *
+ * Nothing else counts: a moved, doubled or padded line, or the line with any other edit, is an ordinary change. So the
+ * exception to `content.publish` can add no other text.
+ */
+export function switchOnlyChange(skill: string, before: string | null, after: string): SwitchDirection | null {
+  if (!isGuideDocument(skill)) return null;
+  const stored = before ?? '';
+  const lines = stored.split('\n');
+  if (!lines.some(isSwitchLine)) {
+    return after === (stored === '' ? GUIDE_SWITCH_LINE : `${stored}\n${GUIDE_SWITCH_LINE}`) ? 'off' : null;
+  }
+  return after === normaliseSupplement(lines.filter((l) => !isSwitchLine(l)).join('\n')) ? 'on' : null;
 }
 
 const decoder = new TextDecoder();
@@ -179,29 +219,72 @@ const refuse = (
   ...(extra.tervAzonosito ? { tervAzonosito: extra.tervAzonosito } : {}),
 });
 
-/** `studio_set_skill_supplement` (D3): plan without a plan id, the exact plan in one commit with it. */
-export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSupplementRequest): Promise<SkillSupplementResult> {
-  // An expired subscription gets its own named refusal (renew), not "ask for another role" (D4).
+const lacks = (f: MentesFuggosegek, capability: 'content.write' | 'content.publish'): boolean => {
   try {
-    requireCapability(f.subject, 'content.publish');
+    requireCapability(f.subject, capability);
+    return false;
   } catch (e) {
-    if (e instanceof MissingCapabilityError) return refuse('nincs-jog');
+    if (e instanceof MissingCapabilityError) return true;
     throw e;
   }
+};
+
+/**
+ * `studio_set_skill_supplement` (D3): plan without a plan id, the exact plan in one commit with it.
+ *
+ * Who may write (`skill-supplements` D4, `guided-next-step` D6): `content.write` is required first, before any store
+ * read. Every change then needs `content.publish`, except a switch-only change of the guide's document, which every
+ * connected editor may make. Only the guide's document is read before the publish check: no other skill has a
+ * switch-only change.
+ */
+export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSupplementRequest): Promise<SkillSupplementResult> {
+  if (lacks(f, 'content.write')) return refuse('nincs-jog');
+  const guide = isGuideDocument(req.skill);
+  const mayPublish = !lacks(f, 'content.publish');
+  if (!guide && !mayPublish) return refuse('nincs-jog');
   if (!isSkillName(req.skill)) return refuse('ervenytelen-skill');
   const after = normaliseSupplement(req.text);
-  if (charCount(after) > SUPPLEMENT_MAX_CHARS) return refuse('tul-hosszu', { vars: { max: SUPPLEMENT_MAX_CHARS } });
-  if (HIDDEN_RE.test(after)) return refuse('tiltott-karakter');
+  const afterOrNull = after === '' ? null : after;
 
   const { store } = f;
   const skill = req.skill;
   const path = supplementPath(skill);
   // Shown and compared normalised: the stored text carries the trailing line feed the write adds.
-  const stored = await readText(store, skill);
-  const before = stored === null ? null : normaliseSupplement(stored);
-  const afterOrNull = after === '' ? null : after;
-  if (before === afterOrNull) return refuse('nincs-valtozas');
-  if (before === null) {
+  // The bytes `before` was read from: the apply refuses when the plan was fingerprinted from other bytes, so the right
+  // decided on one text can never overwrite a newer one that landed between the two reads.
+  let beforeBytes: Uint8Array | null = null;
+  const readBefore = async (): Promise<string | null> => {
+    const doc = await store.read(path);
+    beforeBytes = doc === null ? null : doc.bytes;
+    return doc === null ? null : normaliseSupplement(decoder.decode(doc.bytes));
+  };
+
+  let before: string | null = null;
+  let switchOnly: SwitchDirection | null = null;
+  if (guide) {
+    // The guide's document is read before the publish check and the limits: the one place the server reads a
+    // supplement to decide anything. A refusal after it still never echoes either text.
+    before = await readBefore();
+    // The same text again (a repeated apply of the switch) writes nothing, whoever asks: it is not a missing right.
+    if (before === afterOrNull) return refuse('nincs-valtozas');
+    switchOnly = switchOnlyChange(skill, before, after);
+    if (switchOnly === null && !mayPublish) {
+      // With a plan id this is a switch whose document changed since the plan: stale, not a missing right. No plan is
+      // returned, because the text sent is no longer a change this editor may make.
+      return req.tervAzonosito ? { ok: false, kod: 'elavult-terv', nextStep: mcpNext('skillSupplement.guide.staleNext') } : refuse('nincs-jog');
+    }
+  }
+  // A switch-only change passes the length limit: the stored text may already be at the cap.
+  if (switchOnly === null && charCount(after) > SUPPLEMENT_MAX_CHARS) return refuse('tul-hosszu', { vars: { max: SUPPLEMENT_MAX_CHARS } });
+  if (HIDDEN_RE.test(after)) return refuse('tiltott-karakter');
+
+  if (!guide) {
+    before = await readBefore();
+    if (before === afterOrNull) return refuse('nincs-valtozas');
+  }
+  // A switch-only change passes the document cap too: switching off may add the guide's document.
+  const capped = before === null && switchOnly === null;
+  if (capped) {
     const count = (await listSkills(store)).length;
     if (count >= SUPPLEMENT_MAX_FILES) return refuse('tul-sok-kiegeszites', { vars: { max: SUPPLEMENT_MAX_FILES } });
   }
@@ -213,7 +296,7 @@ export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSuppleme
     change,
     before,
     after: afterOrNull,
-    warning: mcpNext(`skillSupplement.warning.${change}`, { skill }),
+    warning: switchOnly ? mcpNext(`skillSupplement.guide.warning.${switchOnly}`) : mcpNext(`skillSupplement.warning.${change}`, { skill }),
     note: supplementsNote(),
   };
 
@@ -224,13 +307,14 @@ export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSuppleme
     { muvelet: { fajta: 'skillSupplement', skill, text: after, before }, erintettUtak: [path], tervAzonosito: req.tervAzonosito },
     async (kesz) =>
       withAudit(f.subject, { action: 'skill.supplement', resource: skill, tervAzonosito: kesz.id }, f.audit, async () => {
+        if (kesz.erintett[0].ujjlenyomat !== ujjlenyomat(beforeBytes)) return { ok: false as const };
         const write: ContentWrite =
           afterOrNull === null ? { op: 'delete', path } : { op: 'put', path, bytes: encoder.encode(`${afterOrNull}\n`) };
         // The name pattern already keeps the path under the prefix; the scope check is the one every content writer runs.
         assertContentWriteScope([write.path]);
         // The count cap again, inside the apply. The head CAS already turns a concurrent add into `utkozes`; this
         // re-check keeps the cap exact without leaning on that.
-        if (before === null && (await listSkills(store)).length >= SUPPLEMENT_MAX_FILES) return { ok: false as const, full: true as const };
+        if (capped && (await listSkills(store)).length >= SUPPLEMENT_MAX_FILES) return { ok: false as const, full: true as const };
         try {
           const v = await store.commit([write], {
             message: `studio: skill supplement ${skill} (${change})`,
@@ -245,9 +329,14 @@ export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSuppleme
   );
 
   if (result.fazis === 'terv') {
-    return { ok: true, fazis: 'terv', terv, tervAzonosito: result.terv.id, nextStep: mcpNext('skillSupplement.planNext', { skill }) };
+    const nextStep = switchOnly ? mcpNext(`skillSupplement.guide.planNext.${switchOnly}`) : mcpNext('skillSupplement.planNext', { skill });
+    return { ok: true, fazis: 'terv', terv, tervAzonosito: result.terv.id, nextStep };
   }
-  if (result.fazis === 'elavult') return refuse('elavult-terv', { terv, tervAzonosito: result.ujTerv.id });
+  if (result.fazis === 'elavult') {
+    const stale = refuse('elavult-terv', { terv, tervAzonosito: result.ujTerv.id });
+    // A switch keeps its own question on the new plan.
+    return switchOnly ? { ...stale, nextStep: mcpNext(`skillSupplement.guide.planNext.${switchOnly}`) } : stale;
+  }
   if (!result.eredmeny.ok) {
     return 'full' in result.eredmeny ? refuse('tul-sok-kiegeszites', { vars: { max: SUPPLEMENT_MAX_FILES } }) : refuse('utkozes');
   }
@@ -257,6 +346,6 @@ export async function setSkillSupplement(f: MentesFuggosegek, req: SkillSuppleme
     terv,
     tervAzonosito: result.terv.id,
     verzio: result.eredmeny.verzio,
-    nextStep: mcpNext(`skillSupplement.done.${change}`, { skill }),
+    nextStep: switchOnly ? mcpNext(`skillSupplement.guide.done.${switchOnly}`) : mcpNext(`skillSupplement.done.${change}`, { skill }),
   };
 }

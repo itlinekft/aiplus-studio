@@ -17,7 +17,7 @@ const NOT_REFUSALS = new Set([
   'resumeAt', 'walkComplete', 'openerOk', 'prereqOk', 'signinOk', 'reposOk', 'authorOk', 'vercelLoginOk', 'vercelLogoutOk', 'regionSet',
   'protectionOff', 'deployReady', 'vercelHostsRead', 'devDeploymentsPruned', 'redeployed', 'vercelOk', 'envRowsWritten',
   'secretRowsOk', 'tokensOk', 'tokenRenewed', 'envOk', 'webhookRotated', 'sessionRotated', 'oauthRotated', 'siteOk',
-  'seedOk', 'inviteOpened', 'adminOk', 'connectOk', 'goliveOk', 'secretRule', 'clipboardClear', 'paidClaudePlan',
+  'seedOk', 'inviteOpened', 'adminOk', 'connectOk', 'goliveOk', 'nextStepAfterGolive', 'secretRule', 'clipboardClear', 'paidClaudePlan',
   'vercelPlanTerms', 'vercelSignOut', 'langNote', 'ownServerOption', 'downloadsNotice', 'ghSigninNotice', 'vercelLoginNotice',
   'sensitiveBox', 'protectionNotice',
   // the contact form's optional step: what it is and how to set it (the missing note has an entry)

@@ -38,6 +38,15 @@ test('every setup key the skill names has its text in hu and en', () => {
   }
 });
 
+test('both paths of the walk end on the sentence that starts the guide', () => {
+  assert.match(section('The steps, in order'), /`setup\.nextStepAfterGolive`/, 'the Vercel ending');
+  assert.match(section('Own server (VPS) instead of Vercel'), /`setup\.nextStepAfterGolive`/, 'the own-server path');
+  for (const lang of ['hu', 'en']) {
+    assert.match(catalogue(lang).nextStepAfterGolive, /„mi jön most\?”/, lang);
+    assert.match(catalogue(lang).nextStepAfterGolive, /Cowork/, lang);
+  }
+});
+
 test('the skill walks the steps in the scripts order', () => {
   const named = [...section('The steps, in order').matchAll(/^\d+\. \*\*`([a-z]+)`\.\*\*/gm)].map((m) => m[1]);
   assert.deepEqual(named, [...STEPS]);

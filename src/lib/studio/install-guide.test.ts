@@ -90,6 +90,18 @@ test('the first-use step names the permission cards and what is safe to always a
   }
 });
 
+test('the steps end on the sentence that starts the guide, in a new Cowork task (guided-next-step)', () => {
+  for (const lang of LANGS) {
+    const s = installGuideSteps(lang, 'x/aiplus-plugins');
+    const last = s.slice(s.lastIndexOf('\n') + 1);
+    assert.match(last, /^10\. /, `${lang}: the hand-over is the last step`);
+    assert.match(last, /„mi jön most\?”/, `${lang}: the sentence the guide skill answers, as the person writes it`);
+    assert.match(last, /Cowork/, lang);
+    assert.match(last, /új feladatot|new task/, `${lang}: a new task, not the conversation of the install`);
+    assert.ok(s.indexOf('Always allow') < s.indexOf('„mi jön most?”'), `${lang}: the hand-over comes after the first-use step`);
+  }
+});
+
 test('the old wording is gone from the steps: no sidebar order that Windows lacks, no Settings-has-no-Add claim', () => {
   for (const lang of LANGS) {
     const s = installGuideSteps(lang, 'x/aiplus-plugins');

@@ -143,6 +143,7 @@ szerkesztőket pedig a Studióban hívod meg. A Claude Code felügyelt beállít
 7. A belépés után a Studio saját lapja kér engedélyt: azt írja, hogy a Claude a te nevedben szeretne hozzáférni a Studióhoz. Ha te kezdted a csatlakozást, nyomd meg az Engedélyezem gombot.
 8. Ezután a böngésző a „Connect and open desktop app” gombot mutatja. Nyomd meg, és visszakerülsz a Claude Desktopba.
 9. Nyiss egy új beszélgetést, és kérdezd meg: „Melyik Studióhoz kapcsolódsz, és friss-e a pluginom?” Az első kérdéseknél a Claude engedélyt kér, akár többször egymás után, a kártyán ez áll: „Claude wants to use …”. Az olvasó eszközöknél nyugodtan választhatod az Always allow gombot. Ha nem akarsz egyenként kattintani, nyisd meg a Studio connectorának oldalát a Customize › Connectors alatt, és a Tool permissions panelben állítsd a Read-only tools csoportot Always allow-ra. A panel az eszközöket a címükön sorolja fel, nem a nevükön. Az írás így is két lépésben megy: a Claude előbb megmutatja a tervet, és csak a kifejezett igened után ír.
+10. Ha a Claude a te Studiódat nevezte meg, nyiss a Cowork fülön egy új feladatot, és írd be: „mi jön most?” A Claude megnézi, hol tart az oldalad, és megmondja a következő lépést.
 
 ### A plugin frissítése
 
@@ -314,6 +315,8 @@ Fejlesztőknek: [START.md](START.md). Változások: [CHANGELOG.md](CHANGELOG.md)
 [NOTICE](NOTICE) leírja, mi tartozik egy kiadáshoz: egy valódi oldalon a minta-oldal helyére kerülő saját fájlok a
 tulajdonosuké, ezekre a kiadás licence nem vonatkozik.
 
+A saját telepítésű Studión a kinézetet a Claude Code építi be. Ezt még nem próbáltuk végig.
+
 ## Frissítés
 
 Ha az oldalt az ITLine üzemelteti, a frissítést is az ITLine végzi.
@@ -343,6 +346,8 @@ ha a `git tag -v` elfogadta az aláírását, és a beolvasztás után telepíts
 
 A `git tag -v` az aláíró kulcsot egy `allowed_signers` fájlból veszi (`git config gpg.ssh.allowedSignersFile
 <fájl>`). A kulcs sora a [SECURITY.md](SECURITY.md) „Verifying a release” részében van (angol nyelvű).
+
+On a self-installed Studio the look is built in by Claude Code. We have not tried this end to end yet.
 
 ## Updating
 

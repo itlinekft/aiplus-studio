@@ -115,7 +115,8 @@ the one root step (`install.sh`), the deploy key on the code repository and the 
 (the App route of the `app` step does not reach a server yet; the guide says so)
 (rules 1–3 hold here too: no secret is printed, read or pasted into the chat). Content stays in the person's git
 content repository, and the images stay on the server's disk. Do not mix the two paths in one site. The
-"Taking the site down" section below is for the Vercel path only.
+"Taking the site down" section below is for the Vercel path only. When the site is live on the server, end on
+`setup.nextStepAfterGolive` too.
 
 **The content repository never starts a deploy, on either path.** Every sign-in through Claude's auto-connect on a Team
 or Enterprise organisation records its use in `editors.json` in the content repository, so a team starting its day is a
@@ -231,7 +232,9 @@ builds the site. Auto-connect also needs the Studio's public address pinned: on 
     sample entry („MINTA:”) in the menu blocks, so delete it.
 
 At the end, say `setup.vercelSignOut`, and that the article frame (`src/tenant/cikk-keret.ts`) can be edited later if
-the person wants one.
+the person wants one. Then, as the last thing you say, say `setup.nextStepAfterGolive`: once `golive` passes, the
+person goes on in a new Cowork task or here in Claude Code. If you offer the contact form's mail (below), that comes
+first and this sentence still closes.
 
 ## The contact form's mail (optional)
 

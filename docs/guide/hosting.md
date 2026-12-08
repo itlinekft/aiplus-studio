@@ -3,8 +3,8 @@
 ## Vercel (the setup walk)
 
 The code repository is imported into one Vercel project. Production (`main`) is the public site and reads the content
-repository with a read-only token; the Studio runs on the `dev` branch's preview deployment and writes it with a
-read-write token. Images go to the project's Blob store.
+repository through a GitHub App that can only read it; the Studio runs on the `dev` branch's preview deployment and
+writes it through a second App. Images go to the project's Blob store.
 
 Mind the plan: Vercel's terms allow the Hobby plan for personal or non-commercial use only
 (<https://vercel.com/legal/terms>, section 4). A company's site, or one set up for pay, needs the Pro plan.
@@ -20,6 +20,7 @@ person's. Do not mix the two paths in one site.
 ## Either way
 
 - Health: `/api/health/` answers `{"ok":true}`.
-- The content tokens expire after a year ([setup.md](setup.md)).
+- On Vercel a GitHub App's key does not expire. A server, and a Vercel site set up earlier with two content tokens,
+  uses fine-grained tokens that do expire: renew them in time ([setup.md](setup.md), "What stays the person's").
 - Nothing in this repository holds a secret: the settings live in the host's environment (Vercel's project settings,
   or `/etc/aiplus-studio/*.env` on the server).

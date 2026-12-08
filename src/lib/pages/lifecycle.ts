@@ -17,6 +17,7 @@ import { assertContentWriteScope } from '../studio/content-scope.ts';
 import { newsletterPrivacyMissing } from '../newsletter/block.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
 import { NEWSLETTER_PRIVACY_KEY } from '../studio/urlap-kapu.ts';
+import { eloBlokkTipusok, eloTipusHiba } from '../studio/elo-tipusok.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
 import {
@@ -199,6 +200,10 @@ async function planPublishState(
   const { expectedVersion, menuEntries } = await anchorAndMenu(store, page);
   const writes: ContentWrite[] = [];
   const paths: string[] = [];
+  // `selfhost-design-recipe` D6: while a design waits for its go-live (`design/elo.json`), a page with a block type the
+  // live code does not know is not made live and not scheduled, as the draft publish already refuses it. A withdrawal
+  // is never gated.
+  const liveTypes = op === 'publish' ? await eloBlokkTipusok(store) : null;
 
   for (const locale of targets) {
     const doc = await readPage(store, page, locale);
@@ -217,6 +222,8 @@ async function planPublishState(
     // és a hiba a legrosszabb helyen jön elő. MÉRVE 2026-09-26 élőn: `megoldasok/becsles`.
     // A visszavonás NEM kapuzott: egy hibás lapot mindig lehessen levenni.
     if (op === 'publish') {
+      const liveTypeRefusal = eloTipusHiba(updated, liveTypes, page, locale);
+      if (liveTypeRefusal !== null) throw new PageOpError(`[page] ${liveTypeRefusal}`);
       const hiany = seoHianyLathatohoz(updated);
       if (hiany !== null) throw new PageOpError(`[page] ${seoHianyUzenet(hiany, page, locale)}`);
       // `studio-newsletter` D6: a signup going live needs its privacy link and a ready newsletter; no override here

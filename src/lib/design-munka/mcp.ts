@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, POLL_AFTER_SECONDS, VARAKOZAS_JELZES_PERC, discardBlocked, jobErrorText, type DesignMunka } from './munka.ts';
+import { ALLAPOT_SZOVEG, ETA, MUNKA_HIBAK, POLL_AFTER_SECONDS, VARAKOZAS_JELZES_PERC, discardBlocked, jobErrorText, keptPagesShown, type DesignMunka } from './munka.ts';
 import { elesitesTerv, elvetesTerv, kinezetStudioUrl, type MunkaHiba } from './tar.ts';
 import { nextPackStep, type PackWaiting } from './pack.ts';
 
@@ -108,6 +108,21 @@ export const HELD_AGAIN_STEP =
 /** What a held call adds to `munkaValaszKi`: the answer came from a held call, and the waiting pack's overview. */
 export type HeldAnswer = { readonly held?: boolean; readonly next?: Record<string, unknown> & { readonly batches: number } };
 
+/** `design-job-names-kept-pages`: which pages the install left on the person's older draft, why, and the way back. */
+function keptStep(m: DesignMunka): string {
+  const kept = keptPagesShown(m);
+  if (!kept.length) return '';
+  const pages = kept.map((p) => `${p.path} (${p.lang})`).join(', ');
+  const redo = 'a lapot megnyitva az „Elvetés…” gombbal dobja el a piszkozatot (a benne lévő módosítások elvesznek), aztán indíts új munkát ugyanezzel a design-verzióval. ';
+  if (m.allapot === 'elesitve')
+    return `A telepítéskor ezeken a lapokon a korábbi piszkozat maradt meg: ${pages}. A szerkesztő publikálás előtt nézze meg őket. Ha még a régi piszkozat áll ott, és az új változat kell, ${redo}`;
+  return (
+    `Mondd meg a szerkesztőnek, hogy ezeken a lapokon nem az új kinézet piszkozata van: ${pages}. ` +
+    'Ezeknek a lapoknak volt olyan piszkozata, amit nem a telepítés írt így, ezért a telepítés nem írta felül, és az előnézet a régit mutatja. ' +
+    `Ha az új változat kell, ${redo}`
+  );
+}
+
 function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWaiting | null, answeredAt: string | null, o: HeldAnswer = {}): string {
   if (pack && o.next) return `A kinézet egyik lépése rád vár: a modell-munkát a te Claude-od végzi. ${nextPackStep(o.next.batches)}`;
   if (pack)
@@ -136,6 +151,7 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
       return (
         (m.hiba?.kod === 'elvetes_bukott' ? `${jobErrorText({ hiba: m.hiba }).message} ${jobErrorText({ hiba: m.hiba }).nextStep} ` : '') +
         `Az előnézet kész: ${m.elonezet ?? ''}. Mutasd meg a szerkesztőnek. ` +
+        keptStep(m) +
         ((m.atvetel?.nemAtvitt.length ?? 0) > 0 ? 'A nemAtvitt listát is mutasd meg neki: ezek a mostani oldal szövegei, amik nem kerültek át. ' : '') +
         `Ha jó, ő élesíti a Studióban, az Indulás fülön az „Élesítem az új kinézetet” gombbal: ${studioUrl}. ` +
         (m.atvetel !== null && !discardBlocked(m)
@@ -144,9 +160,9 @@ function kovetkezo(m: DesignMunka, most: Date, studioUrl: string, pack: PackWait
           : 'MCP-n át az élesítés nem indítható.')
       );
     case 'elesites-kerve':
-      return 'A szerkesztő kérte az élesítést, a munkás néhány percen belül elvégzi. Nézz vissza 5 perc múlva.';
+      return `${keptStep(m)}A szerkesztő kérte az élesítést, a munkás néhány percen belül elvégzi. Nézz vissza 5 perc múlva.`;
     case 'elesitve':
-      return 'Az új kinézet él. A lapok piszkozatait a szerkesztő publikálja a Studióban, addig az élő oldal a mostani szövegeket mutatja az új kinézetben.';
+      return `${keptStep(m)}Az új kinézet él. A lapok piszkozatait a szerkesztő publikálja a Studióban, addig az élő oldal a mostani szövegeket mutatja az új kinézetben.`;
     case 'elvetes-kerve':
       return 'A szerkesztő kérte az elvetést, a munkás néhány percen belül leveszi az előnézetről. Az élő oldal nem változik. Nézz vissza 5 perc múlva.';
     case 'elvetve':
@@ -180,6 +196,7 @@ export function munkaValaszKi(
     ...(hatra ? { eta: { hatraMinPerc: hatra.min, hatraMaxPerc: hatra.max, alap: ETA.alap } } : {}),
     elonezet: m.elonezet,
     atvetel: m.atvetel,
+    ...(keptPagesShown(m).length ? { keptPages: keptPagesShown(m) } : {}),
     ...(m.hiba ? { hiba: { kod: m.hiba.kod, ...(m.hiba.leletek !== undefined ? { leletek: m.hiba.leletek } : {}), ...jobErrorText({ hiba: m.hiba }) } } : {}),
     // the discard only on a live site (a site being built has no carry-over: `designElvetesKeres`)
     ...(m.allapot === 'elonezeten' ? { elesitesTerv: elesitesTerv(m), ...(m.atvetel !== null && !discardBlocked(m) ? { elvetesTerv: elvetesTerv(m) } : {}) } : {}),

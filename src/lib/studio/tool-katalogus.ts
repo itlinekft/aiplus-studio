@@ -606,6 +606,9 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     // Two-phase: not idempotent (a second apply is a stale plan or unchanged). Destructive: the old text
     // stays in the store's history, but the writer trusts the `content.publish` capability, not the chat, for the yes; the
     // hint lets a client that prompts only on destructive tools ask the person. The guide already marks it person-step.
+    // The one exception to `content.publish` (`guided-next-step` D6): a change of the `site-guide` supplement that only
+    // adds or removes the line `next-step-offers: off` needs `content.write`, so every connected editor may switch the
+    // next-step offers. The description's `cannot` and `next` parts and `noPermissionNext` say the same.
     iro({ destructive: true, idempotent: false, openWorld: false }),
   ),
   // ── `shared-studio-plugin` D9 — one entry on a rules list, two-phase ──

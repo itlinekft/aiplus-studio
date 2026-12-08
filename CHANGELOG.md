@@ -1,5 +1,72 @@
 # CHANGELOG
 
+## v0.14.21
+
+Patch release on v0.14.20. v0.14.20 was tagged but never published publicly: the public scan refused it, because a test
+file named one of our own demo sites. The test now uses an invented host name. Nothing else in the core changed.
+
+So for a site coming from v0.14.19 or older, this release carries everything described under v0.14.20: the next-step
+setting `guide.next_step_offers`, a new design on a self-installed Studio through the person's own Claude Code, the
+naming of pages whose draft a design install kept, the amended example-site rule and the design service's fixes.
+
+### Editor plugin
+
+- The shared editor plugin this core expects is `aiplus-studio` 1.0.26. The `site-guide` skill arrives with 1.0.27.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+## v0.14.20
+
+Patch release on v0.14.19.
+
+### The next step
+
+- A new per-site setting, `guide.next_step_offers` (`on` by default), says whether Claude offers the next step after a
+  finished change. Any connected editor may switch it off and on again: a change that only flips the switch needs
+  `content.write`; every other change of that guide text still needs the publishing right.
+- The switch has its own warning, question and done sentences („ne ajánlj következő lépést”, „ajánlj megint”).
+- The install guide and the self-install walk now end on „mi jön most?”.
+- The `site-guide` skill that answers that sentence arrives with editor plugin 1.0.27, not with this core. Until a site
+  has that plugin, the sentence has no skill of its own behind it.
+
+### A new design on a self-installed Studio
+
+- A self-installed Studio can take a Claude Design export in the person's own Claude Code: the public clone ships a
+  `studio-design` skill, a copy of the design block kit under `scripts/design/kit/` with an installer that only adds to
+  the site's own types, a script that writes content as drafts and proposals only, a local preview, and a comparison
+  against the live site and the design that the person then judges page by page.
+- The run keeps a record, so it can be resumed or undone; the push goes only after the person's yes.
+- On such a site the Studio's answer to a design request now says how to do it in Claude Code, instead of saying the
+  design service is not set up.
+- While such a design waits for its go-live, a page that holds a block type the live code does not know cannot be made
+  live or scheduled.
+- This route is covered by tests. It has not yet been run end to end on a self-installed site. Its last fixes to the
+  undo and to its sentences were not reviewed again.
+
+### Design jobs
+
+- A page whose older draft the design install kept is now named: the job record carries `keptPages`, and
+  `get_design_job` and the „Kinézet” panel say which page it is, why it was kept and how to have it redone. A site rolled
+  back below this version after such a record was written would not show that job.
+- The design brief still takes only a direction from an example site. Only when the person asks in so many words for an
+  example's layout does Claude ask once, naming the example, and then follow that layout closely. Logo, texts, pictures
+  and other signature elements stay refused. This step reaches the shared editor plugin with a plugin version.
+- The design service's build follows the design more closely, and a design reaches these changes when that service runs
+  this version: section colours, button tones, cards, call-out bands, picture captions and corners, the opening of
+  subpages and of the contact page, the contact block (no repeated rows, no company table under the form), step numbers,
+  headings revealed on scroll and the header on a phone; a header that leaves the screen is now a finding. A finished or
+  unreadable install no longer leaves its job running.
+
+### Editor plugin
+
+- The shared editor plugin this core expects is `aiplus-studio` 1.0.26.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.19
 
 Patch release on v0.14.18.

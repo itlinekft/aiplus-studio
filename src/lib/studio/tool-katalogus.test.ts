@@ -219,6 +219,28 @@ test('studio-i18n-en D6 — every row has its four parts in the catalogue, and t
   assert.ok(!/visszaad:\s*['"`][^'"`]*[áéíóöőúüű]/.test(forras), 'a description part is written inline again instead of in the catalogue');
 });
 
+test('the supplement writer\'s description names the one exception to the publish right: the guide\'s switch (guided-next-step D6)', () => {
+  for (const nyelv of ['hu', 'en']) {
+    const kat = JSON.parse(readFileSync(new URL(`../../../messages/mag/${nyelv}.json`, import.meta.url), 'utf8')) as {
+      mcp: { tools: Record<string, Record<string, string>> };
+    };
+    const r = kat.mcp.tools.studio_set_skill_supplement!;
+    assert.match(r.cannot!, /Publikálói jog kell|publisher right/, `${nyelv}: the rule itself stays`);
+    assert.match(r.cannot!, /kivéve|except/, `${nyelv}: cannot names the exception`);
+    assert.match(r.cannot!, /`site-guide`/, nyelv);
+    assert.match(r.cannot!, /`next-step-offers: off`/, nyelv);
+    assert.match(r.cannot!, /bármelyik szerkesztő|any editor/, nyelv);
+    assert.match(r.next!, /következő lépés ajánlását|next-step offers/, `${nyelv}: next says how a switch-only plan is shown`);
+    assert.match(r.next!, /`warning`/, nyelv);
+    assert.match(r.next!, /`nextStep`/, nyelv);
+  }
+  const t = STUDIO_TOOLS.find((x) => x.name === 'studio_set_skill_supplement');
+  assert.ok(t?.description.includes('`next-step-offers: off`'), 'the built description carries the exception');
+  // `kod()` strips comments, so the raw file is read: the comment beside the row must not go on saying "publisher only".
+  const raw = readFileSync(new URL('./tool-katalogus.ts', import.meta.url), 'utf8');
+  assert.match(raw, /guided-next-step` D6\): a change of the `site-guide` supplement/, 'the comment beside the row names the exception');
+});
+
 test('the two rule writers are destructive, so a client that prompts only on destructive tools asks the person', () => {
   for (const name of ['studio_set_skill_supplement', 'studio_add_rule_entry']) {
     const t = STUDIO_TOOLS.find((x) => x.name === name);

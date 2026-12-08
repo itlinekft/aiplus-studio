@@ -293,7 +293,7 @@ export async function compareImages(sharp, before, after, threshold) {
   return { ratio: total / (width * height), worstTile: worst / (TILE * TILE), band, oldHeight: a.info.height, newHeight: b.info.height, diff: png };
 }
 
-async function openContext(browser, side, base, width) {
+export async function openContext(browser, side, base, width) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     deviceScaleFactor: 1,
@@ -315,7 +315,13 @@ async function openContext(browser, side, base, width) {
   return context;
 }
 
-async function capture(context, base, path, options, foreignHost) {
+/**
+ * One page of one origin: the screenshot and what the page says. `options.extract`, when given, is the extraction hook:
+ * an async `(page) => value` called with the Playwright page after the screenshot, on the page as it was pictured
+ * (lazy parts loaded, scrolled back to the top). Its value comes back as `extracted`; when it throws, the capture is
+ * an error, never a page with a part of its reading missing. This file's own gate does not use it.
+ */
+export async function capture(context, base, path, options, foreignHost) {
   const page = await context.newPage();
   const foreign = new Set();
   if (foreignHost) page.on("request", (request) => { if (/^https?:/.test(request.url()) && hostOf(request.url()) === foreignHost) foreign.add(request.url()); });
@@ -378,11 +384,12 @@ async function capture(context, base, path, options, foreignHost) {
           .map((img) => img.getAttribute("src")),
       };
     }, hostOf(options.oldOrigin));
+    const extracted = options.extract ? { extracted: await options.extract(page) } : {};
     // A script may navigate after load: the address is judged again once everything is read.
     await page.waitForTimeout(100);
     if (left()) return { status, error: left() };
     const final = new URL(page.url());
-    return { status, finalPath: final.pathname + final.search, png, dismissed, foreign: [...foreign], ...read };
+    return { status, finalPath: final.pathname + final.search, png, dismissed, foreign: [...foreign], ...read, ...extracted };
   } catch (error) {
     return { status: 0, error: firstLine(error) };
   } finally {

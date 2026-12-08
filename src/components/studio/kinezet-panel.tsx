@@ -18,7 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
 import { kinezetElesitesAction, kinezetElvetesAction, kinezetElvetesTervAction, kinezetTervAction } from '@/app/[locale]/(studio)/studio/actions';
-import { ALLAPOT_SZOVEG, discardBlocked, jobErrorText, requestPending, type DesignMunka } from '@/lib/design-munka/munka';
+import { ALLAPOT_SZOVEG, discardBlocked, jobErrorText, keptPagesShown, requestPending, type DesignMunka } from '@/lib/design-munka/munka';
 import type { ElesitesTerv, ElvetesTerv } from '@/lib/design-munka/tar';
 import type { JobFindings } from '@/lib/design-munka/findings';
 
@@ -60,6 +60,26 @@ function Atvetel({ m }: { m: DesignMunka }) {
           </ul>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** The pages the install left on an older draft (`design-job-names-kept-pages`), with the way to have them redone. */
+function KeptPages({ m }: { m: DesignMunka }) {
+  const t = useTranslations();
+  const kept = keptPagesShown(m);
+  if (!kept.length) return null;
+  return (
+    <div className="mt-3 text-xs" data-kinezet-kept>
+      <p className="text-amber-200">{t('studio.appearance.keptTitle')}</p>
+      <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 font-mono text-[11px] text-amber-100">
+        {kept.map((p) => (
+          <li key={`${p.path}.${p.lang}`}>
+            {p.path} ({p.lang})
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-neutral-300">{t('studio.appearance.keptRedo')}</p>
     </div>
   );
 }
@@ -199,7 +219,12 @@ export default function KinezetPanel({
           {t('studio.appearance.textsStillOld')}
         </p>
       ) : null}
-      {m.allapot !== 'lecserelve' && m.allapot !== 'elvetve' ? <Atvetel m={m} /> : null}
+      {m.allapot !== 'lecserelve' && m.allapot !== 'elvetve' ? (
+        <>
+          <KeptPages m={m} />
+          <Atvetel m={m} />
+        </>
+      ) : null}
       {m.allapot === 'elonezeten' ? (
         <div className="mt-4">
           {terv ? (

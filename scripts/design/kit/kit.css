@@ -1,0 +1,199 @@
+/*
+ * The block kit's base look — `tema-karcsu` D8. Neutral and token-based: every colour and font is a theme token, so a
+ * theme's `tema.css` (imported after this file) restyles the kit by overriding tokens or these `kit-*` classes.
+ * No content here: texts, links and pictures are all block fields.
+ */
+
+.kit-container { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: 1rem; }
+@media (min-width: 640px) { .kit-container { padding-inline: 1.5rem; } }
+.kit-narrow { max-width: 760px; }
+.kit-section { padding-block: 3.5rem; }
+@media (min-width: 768px) { .kit-section { padding-block: 5rem; } }
+.kit-band { background: var(--color-bg-secondary); }
+
+/*
+ * The core's dark contact section: its signature heading (`.lm__word`, inside `LineMark`) takes the section's ink; a
+ * skin's `h1, h2, h3` colour would otherwise print the page's dark text on it.
+ */
+:where(#kapcsolat) :is(h1, h2, h3).lm__word { color: inherit; }
+
+.kit-kicker { margin: 0 0 0.75rem; font-family: var(--font-mono); font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent); }
+.kit-title { margin: 0 0 1rem; font-family: var(--font-heading, var(--font-display, var(--font-sans))); font-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem); line-height: 1.15; font-weight: 700; color: var(--color-text-primary); text-wrap: balance; }
+.kit-title--page { font-size: clamp(2.25rem, 1.4rem + 3.5vw, 3.75rem); line-height: 1.05; }
+.kit-lead { margin: 0 0 1.25rem; max-width: 62ch; font-size: 1.125rem; line-height: 1.6; color: var(--color-text-secondary); }
+.kit-paragraph { margin: 0 0 1rem; max-width: 68ch; line-height: 1.7; color: var(--color-text-primary); }
+.kit-note { margin: 2rem 0 0; color: var(--color-text-secondary); }
+
+.kit-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+.kit-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0.625rem 1.25rem; border-radius: 6px; background: var(--color-accent); color: var(--color-bg-primary); font-weight: 600; text-decoration: none; }
+.kit-button:hover { background: var(--color-accent-hover, var(--color-accent)); }
+.kit-button--secondary { background: transparent; color: var(--color-text-primary); box-shadow: inset 0 0 0 1.5px var(--color-border); }
+.kit-button--secondary:hover { background: var(--color-bg-secondary); }
+.kit-link { color: var(--color-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.kit-item__button { align-self: flex-start; justify-self: start; margin-top: 0.5rem; }
+.kit-button:focus-visible, .kit-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.kit-image { position: relative; overflow: hidden; border-radius: 8px; background: var(--color-bg-secondary); }
+.kit-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kit-image--empty { display: flex; align-items: flex-end; padding: 1rem; background: repeating-linear-gradient(135deg, var(--color-bg-secondary) 0 12px, var(--color-bg-card, var(--color-bg-primary)) 12px 24px); box-shadow: inset 0 0 0 1px var(--color-border); }
+.kit-image__caption { font-family: var(--font-mono); font-size: 0.75rem; color: var(--color-text-secondary); background: var(--color-bg-primary); padding: 0.25rem 0.5rem; border-radius: 3px; }
+
+.kit-hero__grid { display: grid; gap: 2.5rem; align-items: center; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.kit-hero__points { margin: 0 0 0.5rem; padding-left: 1.25rem; line-height: 1.7; color: var(--color-text-secondary); }
+.kit-split { display: grid; gap: 2.5rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+
+/*
+ * The cover hero (`design-hero-and-photo-fidelity` D3): on a wide screen the picture lies behind the text, under a veil
+ * in the design's surface colour; on a phone it stands above the text, with no veil. The theme run writes the colours as
+ * `--kit-hero-*` variables; the fallback pair is #111111 with white ink. Every selector starts with
+ * `section.kit-hero.kit-hero--cover`, so it outranks a theme's `:is(.kit-hero, section:has(.kit-hero__grid)) …` rules.
+ */
+section.kit-hero.kit-hero--cover { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 0; background: var(--kit-hero-surface, #111111); color: var(--kit-hero-ink, #ffffff); }
+section.kit-hero.kit-hero--cover .kit-image { flex: none; width: 100%; height: auto; min-height: 0; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; transform: none; }
+section.kit-hero.kit-hero--cover .kit-image img { width: 100%; height: 100%; max-width: none; border-radius: 0; object-fit: cover; }
+section.kit-hero.kit-hero--cover .kit-hero__grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible; padding-block: 2.5rem; background: transparent; }
+section.kit-hero.kit-hero--cover .kit-hero__text { position: relative; grid-column: 1 / -1; justify-self: start; width: 100%; max-width: 36rem; overflow: visible; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
+@media (min-width: 768px) {
+  section.kit-hero.kit-hero--cover { min-height: 36rem; }
+  section.kit-hero.kit-hero--cover .kit-image { position: absolute; inset: 0; z-index: 0; height: 100%; }
+  section.kit-hero.kit-hero--cover .kit-image--empty { justify-content: flex-end; }
+  section.kit-hero.kit-hero--cover .kit-hero__grid { padding-block: 5rem; }
+  /* The veil belongs to the text column: solid from the section's left edge to the column's right edge, then fading. The section clips it. */
+  section.kit-hero.kit-hero--cover .kit-hero__text::before { content: ''; display: block; width: auto; height: auto; min-width: 0; min-height: 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; opacity: 1; transform: none; filter: none; position: absolute; z-index: -1; top: -100vmax; bottom: -100vmax; left: -100vmax; right: -12rem; pointer-events: none; background: linear-gradient(to right, color-mix(in srgb, var(--kit-hero-surface, #111111) var(--kit-hero-veil, 90%), transparent) calc(100% - 12rem), transparent); }
+}
+section.kit-hero.kit-hero--cover :is(.kit-title, .kit-lead, .kit-paragraph, .kit-note, .kit-link, .kit-hero__points, .kit-hero__points li, .kit-item__title, .kit-item__title a, .kit-item__subtitle, .kit-item__text, .kit-item__value, .kit-item__price, .kit-row__label, .kit-row__value) { color: var(--kit-hero-ink, #ffffff); }
+section.kit-hero.kit-hero--cover .kit-hero__points { background: transparent; }
+/* A wide screen gives the title more room (a web font can run wider than the design's); the running text stays narrower. */
+@media (min-width: 1100px) {
+  section.kit-hero.kit-hero--cover .kit-hero__text { max-width: 47rem; }
+}
+section.kit-hero.kit-hero--cover :is(.kit-lead, .kit-paragraph, .kit-hero__points) { max-width: 40rem; }
+/* The core's header is fixed over the page's top: the cover that opens a page starts below it. */
+section.kit-hero.kit-hero--cover:first-of-type { padding-top: 4rem; }
+/* A page head the kit draws itself has no rule down the page, as the design's subpage head has none. */
+main:has(.kit-page-head) :is(.spine-host, .spine-tick) { display: none; }
+/* The core draws its page header section even when the header is empty. */
+main > section:has(> div > .measure:empty):has(+ span + .kit-page-head) { display: none; }
+section.kit-hero.kit-hero--cover .kit-kicker { color: var(--kit-hero-kicker, var(--kit-hero-ink, #ffffff)); }
+section.kit-hero.kit-hero--cover .kit-button { background: var(--kit-hero-button, var(--kit-hero-ink, #ffffff)); color: var(--kit-hero-surface, #111111); }
+section.kit-hero.kit-hero--cover .kit-button--secondary { background: transparent; color: var(--kit-hero-ink, #ffffff); box-shadow: inset 0 0 0 1.5px var(--kit-hero-ink, #ffffff); }
+
+/* A picture block's band (D1) is as wide as its section. A caption stands under its picture. */
+section.kit-bleed .kit-image { width: 100%; max-width: none; margin-inline: 0; border-radius: 0; }
+section.kit-bleed .kit-image img { border-radius: 0; }
+.kit-figure { margin: 0; }
+.kit-caption { margin-block: 0.75rem 0; line-height: 1.6; color: var(--color-text-secondary); }
+
+.kit-grid { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+/* The design's own column count (the section's `perRow`): one column on a phone, the named count from a tablet up. */
+.kit-grid--1 { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .kit-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .kit-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kit-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.kit-card { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; border-radius: 10px; background: var(--color-bg-card, var(--color-bg-primary)); box-shadow: inset 0 0 0 1px var(--color-border); }
+.kit-card .kit-image { margin-bottom: 0.5rem; }
+.kit-item__subtitle { margin: 0; font-size: 0.875rem; color: var(--color-text-muted, var(--color-text-secondary)); }
+.kit-item__title { margin: 0; font-family: var(--font-heading, var(--font-sans)); font-size: 1.125rem; font-weight: 650; color: var(--color-text-primary); }
+.kit-item__title a { color: inherit; text-decoration: none; }
+.kit-item__title a:hover { color: var(--color-accent); }
+.kit-item__text { margin: 0; line-height: 1.6; color: var(--color-text-secondary); }
+.kit-item__value, .kit-item__price { margin: 0; font-weight: 700; color: var(--color-text-primary); }
+/* An item's label and value pairs (`rows`): two columns in a wide card, one in a narrow one. */
+.kit-item__rows { margin: 0.25rem 0 0; display: grid; gap: 0.625rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.kit-row { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.kit-row__label { font-size: 0.8125rem; color: var(--color-text-muted, var(--color-text-secondary)); }
+.kit-row__value { margin: 0; line-height: 1.4; font-weight: 600; color: var(--color-text-primary); overflow-wrap: anywhere; }
+
+.kit-steps { list-style: none; counter-reset: kit-step; margin: 2rem 0 0; padding: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.kit-steps-split .kit-steps { grid-template-columns: minmax(0, 1fr); }
+.kit-step { counter-increment: kit-step; display: flex; flex-direction: column; gap: 0.5rem; }
+.kit-step::before { content: counter(kit-step, decimal-leading-zero); font-family: var(--font-mono); font-size: 0.875rem; color: var(--color-accent); }
+/* A step with its own number: the number in a circle beside the step's title and text, and no counter. */
+.kit-step.kit-step--numbered { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; row-gap: 0; align-content: start; }
+.kit-step.kit-step--numbered::before { content: none; }
+.kit-step--numbered > * { grid-column: 2; }
+/* No row gap, so the number's spanned rows add no space; the step's own parts are spaced from the second on. */
+.kit-step--numbered > .kit-step__number ~ * ~ * { margin-top: 0.5rem; }
+.kit-step--numbered > .kit-step__number { grid-column: 1; grid-row: 1 / span 6; align-self: start; display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; height: 2.25rem; border-radius: 999px; background: var(--color-accent); color: var(--color-accent-text, var(--color-bg-primary)); font-weight: 700; line-height: 1; }
+
+.kit-stats { margin: 2rem 0 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.kit-stat__value { font-family: var(--font-heading, var(--font-sans)); font-size: 2.25rem; font-weight: 700; line-height: 1; color: var(--color-text-primary); }
+.kit-stat__label { margin: 0.5rem 0 0; color: var(--color-text-secondary); }
+
+.kit-faq { margin-top: 1.5rem; border-top: 1px solid var(--color-border); }
+.kit-faq__item { border-bottom: 1px solid var(--color-border); }
+.kit-faq__question { cursor: pointer; padding: 1rem 0; font-weight: 600; color: var(--color-text-primary); }
+.kit-faq__answer { margin: 0 0 1rem; line-height: 1.65; color: var(--color-text-secondary); }
+
+/* A band is lower than a section; the double class outranks a theme's `.kit-section` padding. */
+.kit-callout { background: var(--color-accent); }
+.kit-section.kit-callout { padding-block: 2rem; }
+@media (min-width: 768px) { .kit-section.kit-callout { padding-block: 2.5rem; } }
+.kit-callout .kit-title, .kit-callout .kit-lead, .kit-callout .kit-paragraph { color: var(--color-bg-primary); }
+.kit-callout .kit-button { background: var(--color-bg-primary); color: var(--color-text-primary); }
+.kit-callout__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; }
+
+.kit-quote { padding: 1.25rem; border-radius: 10px; background: var(--color-bg-secondary); }
+.kit-quote__text { margin: 0 0 0.75rem; font-size: 1.0625rem; line-height: 1.6; color: var(--color-text-primary); }
+.kit-quote__name { margin: 0; font-weight: 600; color: var(--color-text-secondary); }
+
+.kit-gallery { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.kit-list { margin: 1rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+
+/*
+ * Cards and gallery tiles with the design's spans (`design-hero-and-photo-fidelity` D1): from 1024 px an item takes the
+ * full row, a half or a third; from 768 px a full stays full and the others are halves; below that every item is full
+ * width. The selectors outrank a theme's own column and picture size rules.
+ */
+section.kit-section ul.kit-spans { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+section.kit-section ul.kit-spans > li { grid-column: 1 / -1; min-width: 0; }
+/* `auto`, not 100%: a theme may pull a card's picture out to the card's edges with a negative margin. */
+section.kit-section ul.kit-spans .kit-image { align-self: stretch; width: auto; height: auto; max-width: none; max-height: none; }
+@media (min-width: 768px) { section.kit-section ul.kit-spans > :is(.kit-span--half, .kit-span--third) { grid-column: span 3; } }
+@media (min-width: 1024px) { section.kit-section ul.kit-spans > li.kit-span--third { grid-column: span 2; } }
+
+.kit-table { width: 100%; margin-top: 1.5rem; border-collapse: collapse; }
+.kit-table th, .kit-table td { padding: 0.75rem 0.5rem; text-align: left; border-bottom: 1px solid var(--color-border); }
+.kit-table thead th { font-size: 0.875rem; color: var(--color-text-secondary); }
+.kit-table tbody th { font-weight: 600; color: var(--color-text-primary); }
+.kit-table td { color: var(--color-text-secondary); }
+.kit-table th, .kit-table td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  /* A phone stacks each row: the label, then its values, so a many-column table never widens the page. */
+  .kit-table, .kit-table tbody, .kit-table tr, .kit-table th, .kit-table td { display: block; width: 100%; }
+  .kit-table thead { display: none; }
+  .kit-table tr { padding-block: 0.75rem; border-bottom: 1px solid var(--color-border); }
+  .kit-table th, .kit-table td { padding: 0.125rem 0; border-bottom: 0; }
+}
+
+/*
+ * The design's look of one section, carried by its block id (`--tinted`, `--split`, `--ruled`): the page
+ * draws an anchor with that id right before the section. Old content ids hold no `--`, so nothing old matches.
+ */
+span[id*='--tinted'] + .kit-section { background: var(--color-bg-secondary); }
+/* the kit bands its steps by itself; a design that does not keeps the page colour */
+span[id*='--plain'] + .kit-section.kit-band { background: transparent; }
+span[id*='--tinted'] + .kit-section.kit-callout :is(.kit-title, .kit-lead, .kit-paragraph) { color: var(--color-text-primary); }
+/* the band's words take what the button leaves, so a long heading wraps beside it instead of pushing it under */
+span[id*='--tinted'] + .kit-section.kit-callout .kit-callout__inner > div:first-child { flex: 1 1 30rem; min-width: 0; max-width: 52rem; }
+/* a light band is a section of its own, not the thin accent strip: the same room whichever skin was written */
+span[id*='--tinted'] + .kit-section.kit-callout { padding-block: 3.5rem; }
+@media (min-width: 768px) { span[id*='--tinted'] + .kit-section.kit-callout { padding-block: 5rem; } }
+span[id*='--ruled'] + .kit-section .kit-grid > .kit-card { padding: 1.5rem 0 0; border-radius: 0; border-top: 2px solid var(--color-text-primary); background: transparent; box-shadow: none; }
+span[id*='--ruled'] + .kit-section .kit-grid > .kit-card > * { margin-inline: 0; }
+/* the design's cards with no surface of their own: the picture, its texts under it, on the section's colour */
+span[id*='--bare'] + .kit-section .kit-grid > .kit-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+span[id*='--bare'] + .kit-section .kit-grid > .kit-card > * { margin-inline: 0; }
+/* a skin may pull the picture to the card's edges with negative margins: there are no edges now */
+/* no radius token here: a skin's `--radius-m` may be a pill's 999px. The design's own corners come from the theme run. */
+span[id*='--bare'] + .kit-section .kit-grid > .kit-card .kit-image { margin-top: 0; width: auto; border-radius: 8px; }
+@media (min-width: 900px) {
+  /* The heading in the left column, everything else of the section in the right one: floats, so no row of the one column sets the height of the other. */
+  span[id*='--split'] + .kit-section[data-blokk] > .kit-container.kit-narrow { max-width: var(--max-width, 1120px); }
+  span[id*='--split'] + .kit-section:is([data-blokk$='-faq']) > .kit-container,
+  span[id*='--split'] + .kit-section:is([data-blokk$='-text']) > .kit-container.kit-narrow > div { display: flow-root; }
+  span[id*='--split'] + .kit-section:is([data-blokk$='-faq'], [data-blokk$='-text']) > .kit-narrow :is(.kit-kicker, .kit-title) { float: left; clear: left; width: calc(50% - 2.5rem); }
+  span[id*='--split'] + .kit-section:is([data-blokk$='-faq'], [data-blokk$='-text']) > .kit-narrow :is(.kit-lead, .kit-paragraph, .kit-faq, .kit-list, .kit-buttons, .kit-note, .kit-top-image) { margin-left: calc(50% + 2.5rem); margin-top: 0; }
+}

@@ -1,0 +1,121 @@
+{
+  "files": [
+    {
+      "template": "kitBlocks.tsx.tpl",
+      "target": "src/tenant/layout/components/blocks/kitBlocks.tsx"
+    },
+    {
+      "template": "kit.css",
+      "target": "src/tenant/layout/styles/kit.css"
+    }
+  ],
+  "types": {
+    "tenant-hero": {
+      "label": "Nyitó szakasz",
+      "component": "KitHeroBlock",
+      "images": [
+        "kep"
+      ],
+      "placed": true,
+      "purpose": "the opening of the front page: kicker, title, lead, short points as items, up to two buttons, one picture"
+    },
+    "tenant-cards": {
+      "label": "Kártyák",
+      "component": "KitCardsBlock",
+      "images": [
+        "items/*/kep",
+        "kep"
+      ],
+      "purpose": "a grid of cards (services, products with price, people, packages): items with title/text/price/link/picture; a card's label + value pairs (date, place, rate, conditions) go in the item's rows, one pair per row, never packed into value, price or text; perRow = how many cards the design draws side by side on a wide screen; a section link as noteLink"
+    },
+    "tenant-steps": {
+      "label": "Lépések",
+      "component": "KitStepsBlock",
+      "images": [
+        "kep"
+      ],
+      "placed": true,
+      "purpose": "numbered steps or a timeline: items with title and text"
+    },
+    "tenant-stats": {
+      "label": "Számok",
+      "component": "KitStatsBlock",
+      "images": [
+        "kep"
+      ],
+      "purpose": "numbers with labels: items with value and title"
+    },
+    "tenant-faq": {
+      "label": "Gyakori kérdések",
+      "component": "KitFaqBlock",
+      "images": [
+        "kep"
+      ],
+      "purpose": "questions (item title) and answers (item text); a closing line as note + noteLink"
+    },
+    "tenant-callout": {
+      "label": "Felhívás-sáv",
+      "component": "KitCalloutBlock",
+      "images": [
+        "kep"
+      ],
+      "purpose": "a band with a title, one sentence and a button"
+    },
+    "tenant-quotes": {
+      "label": "Vélemények",
+      "component": "KitQuotesBlock",
+      "images": [
+        "kep"
+      ],
+      "purpose": "testimonials: item text = the quote, title = the name, subtitle = place or role; perRow = how many quotes the design draws side by side"
+    },
+    "tenant-gallery": {
+      "label": "Képgaléria",
+      "component": "KitGalleryBlock",
+      "images": [
+        "items/*/kep",
+        "kep"
+      ],
+      "purpose": "pictures: items with a picture slot and an optional title"
+    },
+    "tenant-text": {
+      "label": "Szöveges szakasz",
+      "component": "KitTextBlock",
+      "images": [
+        "kep"
+      ],
+      "placed": true,
+      "purpose": "a title, a lead and paragraphs, at most one picture, an optional list as items; also a page opening (kicker/title/text)"
+    },
+    "tenant-image": {
+      "label": "Kép",
+      "component": "KitImageBlock",
+      "images": [
+        "kep"
+      ],
+      "placed": true,
+      "purpose": "one wide picture slot with an optional title: a map, a video cover, an embed placeholder"
+    },
+    "tenant-table": {
+      "label": "Táblázat",
+      "component": "KitTableBlock",
+      "images": [
+        "kep"
+      ],
+      "purpose": "rows of label + value (opening hours, a programme, a price list): item title + value, optional columns"
+    }
+  },
+  "text": {
+    "skipKeys": [
+      "kep",
+      "key",
+      "href",
+      "embed",
+      "pictureLayout",
+      "pictureSpan",
+      "pictureCaption"
+    ],
+    "embedMax": 4000
+  },
+  "schema": "export type KitButton = { key: string; label: string; href: string };\n\n/** One label and value pair of an item, such as a date, a place or a rate. */\nexport type KitRow = { key: string; label: string; value: string };\n\nexport type KitItem = {\n  key: string;\n  title?: string;\n  subtitle?: string;\n  text?: string;\n  /** The label and value pairs the design lists inside an item, one pair per row. Never pack several pairs into `value`, `price` or `text`. */\n  rows?: KitRow[];\n  value?: string;\n  price?: string;\n  href?: string;\n  button?: KitButton;\n  kep?: TartalomKep;\n  alt?: string;\n  /** Set by the theme run from the design, so leave it out. The share of the row that a card or a gallery tile takes on a wide screen. */\n  pictureSpan?: 'full' | 'half' | 'third';\n};\n\nexport type KitSection = {\n  kicker?: string;\n  title?: string;\n  text?: string;\n  paragraphs?: string[];\n  buttons?: KitButton[];\n  kep?: TartalomKep;\n  alt?: string;\n  items?: KitItem[];\n  /** How many cards or quotes the design draws side by side on a wide screen, 1 to 4. Left out, the grid fits as many narrow cards as the width takes. */\n  perRow?: number;\n  columns?: string[];\n  note?: string;\n  noteLink?: KitButton;\n  /** `map-embed` D5: a map's embed address (Google Maps or OpenStreetMap), drawn click-to-load; the site owner pastes it. */\n  embed?: string;\n  /** Set by the theme run from the design, so leave it out. The hero's picture lies behind its text (cover), or a picture block's picture runs as wide as the screen (bleed). */\n  pictureLayout?: 'cover' | 'bleed';\n  /** Set by the theme run from the design, so leave it out. A picture block draws its text under the picture. */\n  pictureCaption?: 'below';\n};"
+}
