@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { NavDocs } from '../nav/menu-ops.ts';
-import { menuFollow, menuUnsaved, savedMenu } from './menu-pane-follow.ts';
+import { keepSavedNote, menuFollow, menuUnsaved, savedMenu, takeSavedNote } from './menu-pane-follow.ts';
 
 const docs = (...labels: string[]): NavDocs => ({ hu: { entries: labels.map((label, order) => ({ label, href: `/${label}`, order })) } }) as unknown as NavDocs;
 const before = docs('rolunk', 'teli-metszes');
@@ -60,4 +60,26 @@ test('MPF-07 the tab takes the saved state from the save answer', () => {
   const tab = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
   assert.match(tab, /savedMenu\(/);
   assert.match(tab, /const mentetlen = menuUnsaved\(docs, stored\.docs\)/);
+});
+
+test('MPF-08 the save\'s confirmation survives the reload and shows once', () => {
+  const kept = new Map<string, string>();
+  const store = () => ({
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  });
+  keepSavedNote(store, 'A menü mentve.');
+  assert.equal(takeSavedNote(store), 'A menü mentve.');
+  assert.equal(takeSavedNote(store), null);
+  // storage refused (private mode, a sandboxed pane): no throw, no sentence
+  const refused = () => {
+    throw new Error('denied');
+  };
+  assert.doesNotThrow(() => keepSavedNote(refused, 'x'));
+  assert.equal(takeSavedNote(refused), null);
+
+  const source = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
+  assert.ok(source.indexOf('keepSavedNote(') < source.indexOf('ujratoltesTervNelkul();'), 'the note is kept before the reload');
+  assert.match(source, /takeSavedNote\(/);
 });

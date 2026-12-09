@@ -48,6 +48,8 @@ import { MissingCapabilityError, can, requireCapability } from '@/lib/studio/aut
 import { assetNevUrlbol } from '@/lib/content-store/asset-nev';
 import { kepMeret } from '@/lib/studio/kep-meret';
 import { ajtoTervbol, celBol, destruktivMuvelet, kotegesMuvelet } from '@/lib/studio/ajto-terv';
+import { readAttachedStep } from '@/lib/studio/next-step/server';
+import { feltoltesEredet } from '@/lib/studio/upload-ticket';
 import { oldalJsonLd } from '@/lib/ai-keszultseg/szerver';
 import type { KotegesFajta } from '@/lib/studio/lap-mentes';
 import type { ContentVersion } from '@/lib/content-store/contract';
@@ -87,7 +89,7 @@ import { LOCALES as NAV_LOCALES, type NavDocs } from '@/lib/nav/menu-ops';
 import { readNavDocument } from '@/lib/nav/nav-read';
 import { mentNavot } from '@/lib/studio/nav-mentes';
 import { elesit, type ElesitesValasz } from '@/lib/studio/elesites-mentes';
-import { elesitesKeret, elesitesLinkKor, rendereltCegertekek } from '@/lib/studio/elesites-mcp';
+import { goLiveOptions } from '@/lib/studio/elesites-mcp';
 import { cegBeallit, type CegEredmeny, type CegKeres } from '@/lib/studio/ceg-beallitas';
 import { cegJavaslatElvet, type CegJavaslatElvetEredmeny } from '@/lib/studio/ceg-javaslat';
 import { keretKozzetesz, keretMezoMentes, type KeretValasz } from '@/lib/studio/keret-mentes';
@@ -579,6 +581,30 @@ export async function menuSzerkesztAjtonAction(muveletek: unknown, tervAzonosito
   }
 }
 
+/**
+ * The next step for the door's applied answer (`studio-computed-next-step` D5), with links to this Studio's host. The
+ * pane's own buttons use these actions too, so `refresh` runs before the step is computed: a computation cut off by the
+ * function's time limit must not leave an applied publish unrevalidated.
+ */
+async function stepReader(store: Parameters<typeof readAttachedStep>[0], refresh: () => void) {
+  const origin = feltoltesEredet(Object.fromEntries((await headers()).entries()), SITE_URL);
+  return () => {
+    refresh();
+    return readAttachedStep(store, origin);
+  };
+}
+
+/** Runs `work` once, whoever asks first: the step reader after the write, or the action after the answer. */
+function once(work: () => void): () => void {
+  let done = false;
+  return () => {
+    if (done) return;
+    work();
+    // only after it succeeded: a throw inside the step reader is swallowed there, and the action tries again
+    done = true;
+  };
+}
+
 export async function destruktivAjtonAction(
   fajta: DestruktivFajta,
   lap: string,
@@ -591,7 +617,18 @@ export async function destruktivAjtonAction(
     if (alanyHiba(f)) return f;
     const cel = celBol(lap);
     const idopont = typeof opciok?.idopont === 'string' ? opciok.idopont : undefined;
-    const v = await destruktivMuvelet(f, { fajta, cel, ...(idopont === undefined ? {} : { idopont }) }, tervAzonosito, resultLang(aiSurfaceLanguage()));
+    // ⚠ Az archiválás és a visszavonás egy LÁTHATÓ lapot vehet el, a láthatóvá tétel hozzáad —
+    // mindhárom a leltárakat (sitemap, llms.txt) is érinti. A közzététel csak a szöveget cseréli,
+    // de a lap útját akkor is újra kell olvastatni.
+    // `scheduled-publish` D7: a scheduled item is still 404 now, so the search engines are not pinged; the paths are
+    // still revalidated, and the sitemap names the item from its time on.
+    const ping = idopont === undefined;
+    const refresh = once(() => {
+      if (cel.tipus === 'cikk') frissitCikket(cel.ut, ping);
+      else frissitLapot(cel.ut, routing.locales, fajta !== 'kozzetetel', ping);
+      frissitStudiot();
+    });
+    const v = await destruktivMuvelet(f, { fajta, cel, ...(idopont === undefined ? {} : { idopont }) }, tervAzonosito, resultLang(aiSurfaceLanguage()), await stepReader(f.store, refresh));
     if (v.fazis === 'terv') return { ok: true, fazis: 'terv', terv: ajtoTerv(v.terv) };
     if (v.fazis === 'elavult') {
       return { ok: true, fazis: 'elavult', terv: ajtoTerv(v.ujTerv), uzenet: v.uzenet };
@@ -601,15 +638,7 @@ export async function destruktivAjtonAction(
       // megerősítés megvolt, a művelet mégsem futott le (SEO-hiány, jogosultság, ütközés).
       return v.valasz as AjtoHiba;
     }
-    // ⚠ Az archiválás és a visszavonás egy LÁTHATÓ lapot vehet el, a láthatóvá tétel hozzáad —
-    // mindhárom a leltárakat (sitemap, llms.txt) is érinti. A közzététel csak a szöveget cseréli,
-    // de a lap útját akkor is újra kell olvastatni.
-    // `scheduled-publish` D7: a scheduled item is still 404 now, so the search engines are not pinged; the paths are
-    // still revalidated, and the sitemap names the item from its time on.
-    const ping = idopont === undefined;
-    if (cel.tipus === 'cikk') frissitCikket(cel.ut, ping);
-    else frissitLapot(cel.ut, routing.locales, fajta !== 'kozzetetel', ping);
-    frissitStudiot();
+    refresh();
     return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio, nextStepOffer: v.nextStepOffer };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
@@ -629,16 +658,19 @@ export async function kotegesAjtonAction(
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return f;
-    const v = await kotegesMuvelet(f, { fajta, utak }, tervAzonosito, resultLang(aiSurfaceLanguage()));
+    // Minden érintett lap MINDEN nyelve újraolvasandó; a közzététel kivételével a leltárak is.
+    const refresh = once(() => {
+      const lapok = utak.map((l) => l.trim().replace(/^\/+|\/+$/g, ''));
+      for (const l of lapok) frissitLapot(l, routing.locales, fajta !== 'kozzetetel', false);
+      // one IndexNow request for the whole batch, not one per page
+      indexNowErtesit(lapok.flatMap((l) => lapUrlok(l, routing.locales)));
+      frissitStudiot();
+    });
+    const v = await kotegesMuvelet(f, { fajta, utak }, tervAzonosito, resultLang(aiSurfaceLanguage()), await stepReader(f.store, refresh));
     if (v.fazis === 'terv') return { ok: true, fazis: 'terv', terv: v.terv };
     if (v.fazis === 'elavult') return { ok: true, fazis: 'elavult', terv: v.ujTerv, uzenet: v.uzenet };
     if (v.fazis === 'hiba') return v.valasz as AjtoHiba;
-    // Minden érintett lap MINDEN nyelve újraolvasandó; a közzététel kivételével a leltárak is.
-    const lapok = utak.map((l) => l.trim().replace(/^\/+|\/+$/g, ''));
-    for (const l of lapok) frissitLapot(l, routing.locales, fajta !== 'kozzetetel', false);
-    // one IndexNow request for the whole batch, not one per page
-    indexNowErtesit(lapok.flatMap((l) => lapUrlok(l, routing.locales)));
-    frissitStudiot();
+    refresh();
     return { ok: true, fazis: 'alkalmazva', uzenet: v.uzenet, verzio: v.verzio, nextStepOffer: v.nextStepOffer };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
@@ -750,7 +782,7 @@ export async function elesitAction(
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return f;
-    const v = await elesit({ ...f, lang: await studioUiLang() }, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret(), ...(Array.isArray(withoutDrafts) ? { withoutDrafts: withoutDrafts.map(String) } : {}) });
+    const v = await elesit({ ...f, lang: await studioUiLang() }, { ...(await goLiveOptions()), ...(Array.isArray(withoutDrafts) ? { withoutDrafts: withoutDrafts.map(String) } : {}) });
     if (v.ok) revalidatePath('/', 'layout');
     return v;
   } catch (err) {

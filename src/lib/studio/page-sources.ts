@@ -30,3 +30,16 @@ export async function readPageSource(key: string, locale: string, now: Date, dra
     draftUnreadable: editor?.draftUnreadable ?? false,
   };
 }
+
+/** One row of the page picker, the list the agent view's overview shows (and the dead-end states under their message). */
+export type PickerRow = { key: string; draftUnreadable: boolean };
+
+/** The picker's rows in key order, with the Tartalmak index's own named state; only a waiting draft is read. */
+export async function readPickerRows(keys: readonly string[], locale: string, draftWaits: (key: string) => boolean): Promise<PickerRow[]> {
+  return Promise.all(
+    [...keys].sort().map(async (key) => ({
+      key,
+      draftUnreadable: draftWaits(key) && (await resolveEditorPage(key, locale)).draftUnreadable,
+    })),
+  );
+}

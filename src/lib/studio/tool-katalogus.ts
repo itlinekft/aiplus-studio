@@ -511,6 +511,14 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     "The Studio's guide by function: what the editor can ask, the steps with the buttons, what is draft and what is live — read-only.",
     olvaso(),
   ),
+  // `studio-computed-next-step` D4: what waits for a button and the next step, computed from the site's state.
+  spec(
+    'studio_get_next_step',
+    'Mi vár a Studio gombjára, mi rejtett, és mi a következő lépés az oldal állapota szerint — a „kész” és a „mi jön most?” olvasása, csak olvas.',
+    'What waits for a Studio button, what is hidden and the next step from the site\'s state — the read after a pressed button and when the editor asks what comes next, read-only.',
+    // Read-only, but on a live site it can ask Google about Search Console, like `get_search_console_status`.
+    { ...olvaso(), openWorldHint: true },
+  ),
   // `article-tags` D2: an article's whole tag list into its draft; the same list again writes nothing.
   spec(
     'studio_set_article_tags',

@@ -22,6 +22,7 @@ Topic page: [setup.md](setup.md).
 | `editors`: Editors and invitations | nothing changes | `studio_list_editors` (`src/lib/studio/mcp-register/studio-core.ts`) | — | `studio-navigacio` |
 | `auto-connect`: Auto-connect from Claude | the person's button or yes | `studio_get_auto_connect` (`src/lib/studio/mcp-register/studio-core.ts`)<br>`studio_set_auto_connect` (`src/lib/studio/mcp-register/studio-core.ts`) | — | `studio-navigacio` |
 | `guide`: Guide | nothing changes | `studio_get_guide` (`src/lib/studio/mcp-register/studio-core.ts`) | — | `studio-utmutato`, `segitseg` |
+| `next-step`: What comes next | nothing changes | `studio_get_next_step` (`src/lib/studio/mcp-register/studio-core.ts`) | — | `segitseg` |
 
 ## publish
 

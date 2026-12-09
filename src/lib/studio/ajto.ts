@@ -38,6 +38,7 @@
  *
  * Amit az ajtó megváltoztat, az a KATTINTÁS KÖTELME — ezért naplózzuk az eredetet.
  */
+import type { NextStepOffer } from './mcp-register/step-hint.ts';
 import type { ShownAs } from '../blocks/shown-as.ts';
 import type { SubjectOrigin } from './types.ts';
 import type { Elerhetoseg, Elhelyezes } from './elerhetoseg.ts';
@@ -315,8 +316,17 @@ import type { AJTO_HIBA_KODOK } from './error-codes.ts';
  *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. ADDED: the applied answer of a
  *           destructive operation, single or batch, may carry nextStepOffer (while the site's next-step offers are on):
  *           the text that tells the agent to offer one next step.
+ *   1.28.0 — 2026-12-09, `studio-computed-next-step`: `allapot` · `archivum` · `blokkFelvesz` · `blokkMozgat` · `blokkTorol` ·
+ *           `draftPublikal` · `draftPublikalEsElesit` · `elemFelvesz` · `elemMozgat` · `elemTorol` · `fejIr` · `kepBeallit` ·
+ *           `kozzetetel` · `kozzetetelEsElesites` · `lapArchival` · `lapKlonoz` · `lapLathatova` · `lapLetrehoz` ·
+ *           `lapSzerkezet` · `lapVisszaallit` · `lapVisszavon` · `lapokArchival` · `lathatova` · `ment` · `menuKivetel` ·
+ *           `menuKivetelVissza` · `menuSzerkeszt` · `mezoIr` · `mezoMutat` · `nyelviValtozat` · `reloadDraft` ·
+ *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. CHANGED: the
+ *           nextStepOffer of a destructive operation's applied answer is an object, no longer a text: the rule, with the
+ *           computed step, the one after it and the opt-out sentence, or with the name of the tool to call. Absent when
+ *           no step applies.
  */
-export const AJTO_VERZIO = '1.27.0';
+export const AJTO_VERZIO = '1.28.0';
 
 /** Minden válasz ilyen: JSON-ra sorosítható, és sosem dob. */
 export type AjtoValasz<T = Record<string, unknown>> = ({ ok: true } & T) | AjtoHiba;
@@ -399,7 +409,7 @@ export type AjtoArchivaltLap = { lap: string; nyelvek: readonly string[] };
 export type DestruktivValasz = AjtoValasz<
   | { fazis: 'terv'; terv: AjtoTerv }
   | { fazis: 'elavult'; terv: AjtoTerv; uzenet: string }
-  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: string }
+  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: NextStepOffer }
 >;
 
 /**
@@ -450,7 +460,7 @@ export type AjtoSablonValasz = (SablonEredmeny & { kovetkezoLepes: string }) | A
 export type AjtoKotegesValasz = AjtoValasz<
   | { fazis: 'terv'; terv: KotegesTerv }
   | { fazis: 'elavult'; terv: KotegesTerv; uzenet: string }
-  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: string }
+  | { fazis: 'alkalmazva'; uzenet: string; verzio?: string; nextStepOffer?: NextStepOffer }
 >;
 export type AjtoKotegesOpciok = { tervAzonosito?: string };
 

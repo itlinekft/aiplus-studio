@@ -38,7 +38,7 @@ const SNAPSHOT = JSON.parse(readFileSync(new URL('./tool-katalogus.hu-snapshot.j
  * The tools registered after the move (2026-11-20): the snapshot is the pre-move text, so they are not in it, and each
  * is named here instead. A new tool is added to this list, never to the snapshot.
  */
-const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image', 'studio_set_page_fields', 'create_legal_page', 'studio_set_article_fields'];
+const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image', 'studio_set_page_fields', 'create_legal_page', 'studio_set_article_fields', 'studio_get_next_step'];
 
 test('MCP-ROUNDTRIP resolveCopy with hu equals the pre-move description byte for byte, all 48', () => {
   const nevek = Object.keys(SNAPSHOT.descriptions);
@@ -234,9 +234,9 @@ test('MCP-INSTRUCTIONS-HU the Hungarian instructions equal the pinned snapshot b
 
 test('MCP-HANDOFF the instructions carry the hand-off sentence and the read-back after „kész”, near their start (next-step-server-hint D3)', () => {
   const HU =
-    'Ha a szerkesztőt a Studio egyik gombjához küldöd, a válaszod utolsó mondata: „Ha megnyomtad, írd: kész.” A „kész” után a Studio eszközeivel olvasd vissza, amit a gomb változtatott, és kövesd a válasz `nextStepOffer` mezőjét, ha van benne.';
+    'Ha a szerkesztőt a Studio egyik gombjához küldöd, a válaszod utolsó mondata: „Ha megnyomtad, írd: kész.” A „kész” után és a „mi jön most?” kérdésre hívd a studio_get_next_step eszközt; előtte ne mondd, hogy semmi nem vár. A gomb változtatását a Studio eszközeivel olvasd vissza.';
   const EN =
-    'When you send the editor to one of the Studio\'s buttons, the last sentence of your reply is: „Ha megnyomtad, írd: kész.” After „kész”, read back what the button changed with the Studio\'s tools, and follow the answer\'s `nextStepOffer` field when it has one.';
+    'When you send the editor to one of the Studio\'s buttons, the last sentence of your reply is: „Ha megnyomtad, írd: kész.” On „kész” or „mi jön most?” call studio_get_next_step; before that never say nothing waits. Read the change back with the Studio\'s tools.';
   const count = (text: string, part: string) => text.split(part).length - 1;
   const hu = studioMcpLeiras('Az Alfa', 'hu', 'Alfa');
   const en = studioMcpLeiras('Az Alfa', 'en', 'Alfa');
@@ -256,14 +256,15 @@ test('MCP-HANDOFF the instructions carry the hand-off sentence and the read-back
 });
 
 test('MCP-NO-OFFER no instructions sentence offers a next step: they are built once and cannot follow the site\'s switch', () => {
-  // The offer travels on the tool answers, where the server reads the switch (`step-hint.ts`). The instructions may
-  // name the answer's `nextStepOffer` field, and nothing more about offers.
+  // The offer travels on the tool answers, where the server reads the switch (`step-hint.ts`). The instructions name
+  // only the read after „kész” (`studio_get_next_step`, which is no offer), and no offer field.
   const OFFER_WORDS = /következő lépés|ajánl|javasol|javaslat|next step|offer|suggest|recommend|site-guide/i;
   const url = 'https://alfa.example.hu/';
   for (const lang of ['hu', 'en', 'both'] as const) {
     const text = studioMcpLeiras('Az Alfa', lang, 'Alfa', url);
-    assert.equal(text.split('nextStepOffer').length - 1, lang === 'both' ? 2 : 1, `${lang}: the field is named once per language`);
-    const sentences = text.replaceAll('`nextStepOffer`', '').split(/(?<=[.!?”])\s+/);
+    assert.equal(text.includes('nextStepOffer'), false, `${lang}: the field is not named`);
+    assert.equal(text.split('studio_get_next_step').length - 1, lang === 'both' ? 2 : 1, `${lang}: the read is named once per language`);
+    const sentences = text.split(/(?<=[.!?”])\s+/);
     assert.ok(sentences.length > 8, lang);
     for (const sentence of sentences) assert.doesNotMatch(sentence, OFFER_WORDS, `${lang}: ${sentence}`);
   }

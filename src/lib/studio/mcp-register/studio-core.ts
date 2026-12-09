@@ -6,7 +6,8 @@
  * `check:mcp-leltar` measures every registration here against `tool-katalogus.ts`.
  */
 import { z } from 'zod';
-import { mcpNext } from '@/lib/studio/mcp-copy';
+import { mcpNext, mcpParam } from '@/lib/studio/mcp-copy';
+import { getNextStep } from '@/lib/studio/next-step/server';
 import { getAutoConnect, setAutoConnect, SetAutoConnectSchema } from '@/lib/studio/auto-connect';
 import { listEditorsAnswer } from '@/lib/studio/editors/colleague-invite';
 import { createEditorStore } from '@/lib/studio/editors/store';
@@ -20,7 +21,7 @@ import { toolFutas } from '@/lib/studio/tool-naplo';
 import { SzabalyokSchema, berloSzabalyokValasz, hangBemenet } from '@/lib/studio/szabalyok-mcp';
 import { AddRuleEntrySchema, addRuleEntry } from '@/lib/studio/rule-list-writer';
 import { SetSkillSupplementSchema, readSupplements, setSkillSupplement } from '@/lib/studio/skill-supplements';
-import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, type McpToolServer } from '@/lib/studio/mcp-register/shared';
+import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 import { studioStatusFromRequest } from '@/lib/studio/site-identity';
 import { SITE_URL } from '@/lib/seo';
 import { berlo } from '@/tenant';
@@ -154,6 +155,24 @@ export function registerStudioCoreTools(server: McpToolServer): void {
       toolFutas('studio_get_guide', kontextus().subject, { resource: 'guide' }, kontextus().audit, async () => ({
         content: [{ type: 'text' as const, text: JSON.stringify(guideAnswer(topic, resultLang(AI_NYELV)), null, 2) }],
       })),
+  );
+
+  // ── `studio-computed-next-step` D4 — what waits for a button and the next step. Read-only; always loaded, because the
+  // call after „kész” must not depend on Claude searching for a deferred tool. ──
+  server.registerTool(
+    'studio_get_next_step',
+    {
+      title: cim('studio_get_next_step'),
+      description: leirat('studio_get_next_step').description,
+      inputSchema: z.object({ asked: z.boolean().optional().describe(mcpParam('studio_get_next_step', 'asked')) }),
+      annotations: leirat('studio_get_next_step').annotations,
+      _meta: { 'anthropic/alwaysLoad': true },
+    },
+    async ({ asked }, extra) =>
+      toolFutas('studio_get_next_step', kontextus().subject, { resource: 'next-step' }, kontextus().audit, async () => {
+        const answer = await getNextStep(contentStore().store, studioEredet(extra), asked === true);
+        return { content: [{ type: 'text' as const, text: JSON.stringify(answer, null, 2) }] };
+      }),
   );
 
   // ── `skill-supplements` D3 — a tenant's skill supplement, two-phase; the yes is the agent's duty (rule 1) ──

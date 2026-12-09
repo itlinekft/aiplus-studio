@@ -194,6 +194,9 @@ for (const offers of ['on', 'off', 'failed'] as const) {
   }[offers];
   test(`KOTEG-OFFER ${title}`, { skip: TEST_STORE_SKIP }, async () => {
     const k = kornyezet(offers === 'failed' ? alany('human', 'szerkeszto') : alany());
+    // With the offers on, the batch is given a step reader, as the action does.
+    const computed = { step: { id: 'menu', key: 'menu' }, then: null, optOut: 'o' };
+    const readStep = offers === 'on' ? async () => computed : undefined;
     try {
       if (offers === 'off') {
         const bytes = new TextEncoder().encode('next-step-offers: off\n');
@@ -203,11 +206,11 @@ for (const offers of ['on', 'off', 'failed'] as const) {
       assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
       if (planned.fazis !== 'terv') return;
       assert.equal('nextStepOffer' in planned, false);
-      const applied = await kotegesMuvelet(k.f, { fajta: 'visszavonas', utak: [A, B] }, planned.terv.tervAzonosito);
+      const applied = await kotegesMuvelet(k.f, { fajta: 'visszavonas', utak: [A, B] }, planned.terv.tervAzonosito, 'hu', readStep);
       assert.equal(applied.fazis, offers === 'failed' ? 'hiba' : 'alkalmazva', JSON.stringify(applied));
-      assert.equal(
+      assert.deepEqual(
         'nextStepOffer' in applied ? applied.nextStepOffer : undefined,
-        offers === 'on' ? resolveCopy('mcp.next.step.offerAfterChange', null, 'hu') : undefined,
+        offers === 'on' ? { rule: resolveCopy('mcp.next.step.offerAfterChange', null, 'hu'), ...computed } : undefined,
       );
     } finally {
       k.takarit();

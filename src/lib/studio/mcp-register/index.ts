@@ -10,6 +10,7 @@ import { linkHosts, withBrowserHint } from '@/lib/studio/mcp-register/browser-hi
 import { withStepHint, type StepHintTextKey } from '@/lib/studio/mcp-register/step-hint';
 import { mcpNext } from '@/lib/studio/mcp-copy';
 import { nextStepOffersOn } from '@/lib/studio/skill-supplements';
+import { readAttachedStep } from '@/lib/studio/next-step/server';
 import { contentStore } from '@/lib/content-store/server';
 import { SITE_URL } from '@/lib/seo';
 import { registerStudioCoreTools } from '@/lib/studio/mcp-register/studio-core';
@@ -58,7 +59,8 @@ function withBrowserHintedTools(server: McpToolServer): McpToolServer {
       // the handler's last argument is the request's `extra` (the first, when the tool has no input schema)
       const extra = args[args.length - 1] as Parameters<typeof studioEredet>[0];
       const browserHinted = withBrowserHint(result, linkHosts(studioEredet(extra), SITE_URL), mcpNext('builtInBrowser'));
-      return withStepHint(browserHinted, { name: String(name), readOnlyHint: readOnlyHintOf(config) }, nextStepOffers, stepHintText);
+      const readStep = (tool?: string) => readAttachedStep(contentStore().store, studioEredet(extra), tool);
+      return withStepHint(browserHinted, { name: String(name), readOnlyHint: readOnlyHintOf(config) }, nextStepOffers, stepHintText, readStep);
     });
   return new Proxy(server, {
     get(target, prop) {

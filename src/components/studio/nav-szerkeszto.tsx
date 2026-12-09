@@ -40,7 +40,7 @@ import { campaignGoLive, saveMenuAndGoLive, type DraftCheckAnswer } from '@/lib/
 import { goLiveDraftAction, lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
-import { menuFollow, menuUnsaved, savedMenu } from '@/lib/studio/menu-pane-follow';
+import { keepSavedNote, menuFollow, menuUnsaved, savedMenu, takeSavedNote } from '@/lib/studio/menu-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
 
 /** After a save: reload from the server, without Claude's menu plan in the link. */
@@ -118,6 +118,12 @@ export default function NavSzerkeszto({
   /** A kampány-kivétel kétlépcsős megerősítése — a sávon BELÜL, nem böngésző-párbeszéddel. */
   const [kivetelKerdes, setKivetelKerdes] = useState(false);
   const mentetlen = menuUnsaved(docs, stored.docs);
+
+  // the sentence of the save that reloaded this page (`keepSavedNote`)
+  useEffect(() => {
+    const kept = takeSavedNote(() => window.sessionStorage);
+    if (kept !== null) setUzenet({ ok: true, szoveg: kept });
+  }, []);
 
   /** The newest stored menu read, taken over or not: the watch compares the head with it, and discard goes to it. */
   const latest = useRef({ docs: kezdeti, verzio: kezdetiVerzio });
@@ -218,7 +224,9 @@ export default function NavSzerkeszto({
       return;
     }
     if (r.step === 'saved') {
-      setUzenet({ ok: true, szoveg: r.message || t('studio.navEditor.menuSaved') });
+      const note = r.message || t('studio.navEditor.menuSaved');
+      setUzenet({ ok: true, szoveg: note });
+      keepSavedNote(() => window.sessionStorage, note);
       // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
       // Claude's applied plan leaves the link, so the reload does not plan it a second time.
       ujratoltesTervNelkul();

@@ -80,6 +80,8 @@ export const GUIDE_FUNCTIONS: readonly GuideFunction[] = Object.freeze([
   f('brand', 'design', 'person-step', ['create_brand_upload', 'set_brand_kit', 'get_brand_kit'], [], ['marka']),
   f('social-post', 'modules', 'person-step', ['create_social_post', 'update_social_post', 'get_social_post', 'list_social_posts', 'discard_social_post', 'duplicate_social_post', 'set_social_post_image', 'render_social_post_image', 'approve_social_post', 'record_social_post_sent'], [], ['kozossegi-poszt']),
   f('guide', 'setup', 'read-only', ['studio_get_guide'], [], ['studio-utmutato', 'segitseg']),
+  // `studio-computed-next-step` D4: the order lives in the core; `segitseg` routes the person's question to it.
+  f('next-step', 'setup', 'read-only', ['studio_get_next_step'], [], ['segitseg']),
 ]);
 
 /** The parts of a function's guide text in the catalogue: `mcp.guide.<id>.<part>`. */

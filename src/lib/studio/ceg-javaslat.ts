@@ -102,29 +102,52 @@ export function cegJavaslatHibai(raw: unknown): string[] {
   return h;
 }
 
-/** The stored proposal, or `null`. An unreadable or unusable file is `null` with a WARNING: it only offers. */
-export async function readCegJavaslat(store: ContentStore): Promise<CegJavaslat | null> {
+/** Why a stored proposal could not be read: the fault and the error's name or the fault codes, never a value. */
+export class ProposalFault extends Error {
+  readonly fault: 'read' | 'json' | 'shape';
+  readonly detail: string;
+  constructor(fault: 'read' | 'json' | 'shape', detail: string) {
+    super(`proposal ${fault}`);
+    this.name = 'ProposalFault';
+    this.fault = fault;
+    this.detail = detail;
+  }
+}
+
+/**
+ * The stored proposal, or `null` when there is none. A read that fails and an unusable file THROW, for a caller that
+ * must not take „could not read” for „nothing waits” (`next-step/read.ts`). The message names a fault, never a value.
+ */
+export async function readCegJavaslatStrict(store: ContentStore): Promise<CegJavaslat | null> {
   let found;
   try {
     found = await store.read(CEG_JAVASLAT_KULCS);
   } catch (err) {
-    console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} nem olvasható (${(err as Error).name}) — a Cégadatok fül nem kínálja fel`);
-    return null;
+    throw new ProposalFault('read', (err as Error).name);
   }
   if (found === null) return null;
   let raw: unknown;
   try {
     raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(found.bytes));
   } catch {
-    console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} nem értelmezhető JSON — a Cégadatok fül nem kínálja fel`);
-    return null;
+    throw new ProposalFault('json', '');
   }
   const h = cegJavaslatHibai(raw);
-  if (h.length > 0) {
-    console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} használhatatlan (${h.join(', ')}) — a Cégadatok fül nem kínálja fel`);
+  if (h.length > 0) throw new ProposalFault('shape', h.join(', '));
+  return raw as CegJavaslat;
+}
+
+/** The stored proposal, or `null`. An unreadable or unusable file is `null` with a WARNING: it only offers. */
+export async function readCegJavaslat(store: ContentStore): Promise<CegJavaslat | null> {
+  try {
+    return await readCegJavaslatStrict(store);
+  } catch (err) {
+    const { fault, detail } = err as ProposalFault;
+    if (fault === 'read') console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} nem olvasható (${detail}) — a Cégadatok fül nem kínálja fel`);
+    else if (fault === 'json') console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} nem értelmezhető JSON — a Cégadatok fül nem kínálja fel`);
+    else console.warn(`${TAG} WARNING ${CEG_JAVASLAT_KULCS} használhatatlan (${detail}) — a Cégadatok fül nem kínálja fel`);
     return null;
   }
-  return raw as CegJavaslat;
 }
 
 /**

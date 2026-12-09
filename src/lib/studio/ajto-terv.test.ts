@@ -678,6 +678,8 @@ test('IDŐZÍTÉS az alkalmazáskor újra mér: az idő után megerősített ter
 // ── next-step-server-hint 2.1 — the offer on the door's applied result ─────────────────
 
 const offerText = (lang: 'hu' | 'en') => resolveCopy('mcp.next.step.offerAfterChange', null, lang);
+/** Without a step reader the field names the tool to call (`studio-computed-next-step` D5). */
+const offerCall = (lang: 'hu' | 'en') => ({ rule: offerText(lang), call: 'studio_get_next_step' });
 const switchOffersOff = (t: ReturnType<typeof tar>) => t.files.set(NEXT_STEP_OFFERS_SETTING.storagePath, 'next-step-offers: off\n');
 const archive = { fajta: 'archivalas', cel: { tipus: 'lap', ut: LAP } } as const;
 
@@ -690,7 +692,7 @@ test('next-step offer: every applied result carries it while the offers are on, 
     if (planned.fazis !== 'terv') return;
     const applied = await destruktivMuvelet(t.f, { fajta, cel: archive.cel }, planned.terv.tervAzonosito);
     assert.equal(applied.fazis, 'alkalmazva', JSON.stringify(applied));
-    assert.equal(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerText('hu'));
+    assert.deepEqual(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerCall('hu'));
   }
 });
 
@@ -703,7 +705,7 @@ test('next-step offer: a publish with go-live through the door carries it', { sk
   }
   const { eredmeny } = await ketLepes(t.f, { fajta: 'kozzetetel-elesites', cel: { tipus: 'lap', ut: LAP } });
   assert.equal(eredmeny.fazis, 'alkalmazva', JSON.stringify(eredmeny));
-  assert.equal(eredmeny.fazis === 'alkalmazva' && eredmeny.nextStepOffer, offerText('hu'));
+  assert.deepEqual(eredmeny.fazis === 'alkalmazva' && eredmeny.nextStepOffer, offerCall('hu'));
 });
 
 test('next-step offer: the text follows the AI-surface language', { skip: TEST_STORE_SKIP }, async () => {
@@ -712,7 +714,7 @@ test('next-step offer: the text follows the AI-surface language', { skip: TEST_S
   assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
   if (planned.fazis !== 'terv') return;
   const applied = await destruktivMuvelet(t.f, archive, planned.terv.tervAzonosito, 'en');
-  assert.equal(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerText('en'));
+  assert.deepEqual(applied.fazis === 'alkalmazva' && applied.nextStepOffer, offerCall('en'));
 });
 
 test('next-step offer: switched off, the applied result has no such field', { skip: TEST_STORE_SKIP }, async () => {
@@ -743,6 +745,41 @@ test('next-step offer: a confirmed operation that fails carries none', { skip: T
   assert.equal(JSON.stringify(eredmeny).includes('nextStepOffer'), false);
 });
 
+test('next-step offer: with a step reader the applied result carries the computed step, read after the write', { skip: TEST_STORE_SKIP }, async () => {
+  const t = tar();
+  const computed = { step: { id: 'menu', key: 'menu', say: 's' }, then: null, optOut: 'o' };
+  const seen: boolean[] = [];
+  const readStep = async () => {
+    seen.push(t.files.has(documentKey(LAP, NYELVEK[0]!)));
+    return computed;
+  };
+  const planned = await destruktivMuvelet(t.f, archive, undefined, 'hu', readStep);
+  assert.equal(planned.fazis, 'terv', JSON.stringify(planned));
+  assert.equal(seen.length, 0, 'a plan computes nothing');
+  if (planned.fazis !== 'terv') return;
+  const applied = await destruktivMuvelet(t.f, archive, planned.terv.tervAzonosito, 'hu', readStep);
+  assert.deepEqual(applied.fazis === 'alkalmazva' && applied.nextStepOffer, { rule: offerText('hu'), ...computed });
+  assert.deepEqual(seen, [false], 'the state is read once, after the page was archived');
+});
+
+test('next-step offer: no applicable step leaves the field out; a reader that throws leaves the call, the operation applied', { skip: TEST_STORE_SKIP }, async (c) => {
+  c.mock.method(console, 'warn', () => {});
+  const none = tar();
+  const planned = await destruktivMuvelet(none.f, archive, undefined, 'hu', async () => null);
+  if (planned.fazis !== 'terv') return assert.fail(JSON.stringify(planned));
+  const applied = await destruktivMuvelet(none.f, archive, planned.terv.tervAzonosito, 'hu', async () => null);
+  assert.equal(applied.fazis, 'alkalmazva', JSON.stringify(applied));
+  assert.equal('nextStepOffer' in applied, false);
+  const broken = tar();
+  const failing = async () => {
+    throw new Error('down');
+  };
+  const again = await destruktivMuvelet(broken.f, archive, undefined, 'hu', failing);
+  if (again.fazis !== 'terv') return assert.fail(JSON.stringify(again));
+  const done = await destruktivMuvelet(broken.f, archive, again.terv.tervAzonosito, 'hu', failing);
+  assert.deepEqual(done.fazis === 'alkalmazva' && done.nextStepOffer, offerCall('hu'));
+});
+
 // `actions.ts` is a 'use server' file `node --test` cannot import, and both actions build their answer field by field:
 // without this pin the field would stop at the server and the agent would never see it.
 test('next-step offer: both door actions pass the field into the answer they build (source pin)', () => {
@@ -752,5 +789,9 @@ test('next-step offer: both door actions pass the field into the answer they bui
     assert.notEqual(start, -1, `${name} is gone`);
     const body = src.slice(start, src.indexOf('\n}\n', start));
     assert.match(body, /return \{ ok: true, fazis: 'alkalmazva', [^}]*nextStepOffer: v\.nextStepOffer \};/, name);
+    // and hands the door the step reader, so the field can carry the computed step
+    assert.match(body, /resultLang\(aiSurfaceLanguage\(\)\), await stepReader\(f\.store, refresh\)\)/, name);
+    // the pages are refreshed after the answer as well, when the offers are off and no step was read
+    assert.match(body, /const refresh = once\([\s\S]*\n {4}refresh\(\);\n {4}return \{ ok: true, fazis: 'alkalmazva'/, name);
   }
 });

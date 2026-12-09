@@ -10,7 +10,8 @@ const GYOKER = join(import.meta.dirname, '..', '..', '..');
 const FAJLOK = [
   'src/lib/ai-keszultseg/pontozas.ts',
   'src/lib/studio/keret-mcp.ts',
-  'src/lib/studio/elesites-mcp.ts',
+  // The „Indulás” and frame tab links of the go-live tool and the computed next step are built here.
+  'src/lib/studio/studio-url.ts',
   'src/lib/studio/szemely-eles.ts',
   'src/lib/studio/ceg-beallitas.ts',
 ];

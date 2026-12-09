@@ -24,6 +24,7 @@
 import { useTranslations } from 'next-intl';
 import type { AjtoTerv, DestruktivValasz } from '@/lib/studio/ajto';
 import { paneWarning, partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmeztetes';
+import { planFailedVars } from '@/lib/studio/plan-failed';
 
 export type TorlesParbeszedProps = {
   lap: string;
@@ -107,7 +108,7 @@ export default function TorlesParbeszed({
         /* ⚠ Terv nélkül NINCS megerősítő gomb: egy „Igen”, ami nem tudja, mit erősít meg, rosszabb
            a semminél. A hiba NÉV SZERINT látszik — ugyanaz az elv, mint a változáslistánál. */
         <p className="mt-2 border-l-2 border-amber-500 pl-2 text-amber-200" data-torles-hiba>
-          {t('studio.deleteDialog.planFailed', { error: hiba, action: nev })}
+          {t('studio.deleteDialog.planFailed', planFailedVars(hiba, nev))}
         </p>
       ) : terv === null ? (
         <p className="mt-2 text-red-200/80">{t('studio.deleteDialog.planLoading')}</p>

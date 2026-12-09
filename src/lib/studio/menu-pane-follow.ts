@@ -47,3 +47,30 @@ export function menuFollow(o: {
   if (!untouched) return { kind: 'keep', note: 'changedKeptEdits' };
   return { kind: 'adopt', note: o.plan !== null && canonical(o.plan) === saved ? 'planSaved' : 'changedElsewhere' };
 }
+
+const SAVED_NOTE = 'studio.menu.savedNote';
+type NoteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * The save's own confirmation, carried over the reload that follows it: set only in the page, it was gone with that page
+ * before anybody read it. A browser that refuses storage keeps the old behaviour, never a failed save.
+ */
+export function keepSavedNote(store: () => NoteStore, text: string): void {
+  try {
+    store().setItem(SAVED_NOTE, text);
+  } catch {
+    // no storage: the reload shows no sentence
+  }
+}
+
+/** The kept confirmation, once. */
+export function takeSavedNote(store: () => NoteStore): string | null {
+  try {
+    const kept = store();
+    const text = kept.getItem(SAVED_NOTE);
+    if (text !== null) kept.removeItem(SAVED_NOTE);
+    return text;
+  } catch {
+    return null;
+  }
+}

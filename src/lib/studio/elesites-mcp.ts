@@ -23,7 +23,7 @@ import * as tenantLanding from '@/tenant/layout/LandingPage';
 import { resultLang } from './ai-surface-language';
 import { mcpNext } from './mcp-copy';
 import { sajatVonalon } from './sajat-vonal';
-import { TAB_KULCS } from './studio-tab';
+import { studioTabUrl } from './studio-url';
 import { uiLabelVars } from './tool-katalogus';
 
 /**
@@ -52,8 +52,20 @@ export function elesitesKeret(): { renderedFrame: ElesitesBemenet['renderedFrame
   return { renderedFrame: articleFrameValues(cikkKeret), ownLine: sajatVonalon(), formMail: () => publicFormMail(SITE_URL) };
 }
 
+/**
+ * The go-live check's collection options, ONE assembly for the MCP tool, the next step's reader, the „Indulás” tab and
+ * its button (`studio-computed-next-step` D1), so none of them can disagree.
+ */
+export async function goLiveOptions(): Promise<Parameters<typeof elesitesBemenet>[1]> {
+  return { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret() };
+}
+
+export async function goLiveInput(store: ContentStore): Promise<ElesitesBemenet> {
+  return elesitesBemenet(store, await goLiveOptions());
+}
+
 export function studioIndulasUrl(eredet: string): string {
-  return `${eredet.replace(/\/+$/, '')}/studio?${TAB_KULCS}=indulas&mod=agent`;
+  return studioTabUrl(eredet, 'indulas');
 }
 
 /**
@@ -62,7 +74,7 @@ export function studioIndulasUrl(eredet: string): string {
  */
 export async function requestGoLive(store: ContentStore, eredet: string, aiLang: 'hu' | 'en' | 'both' = 'hu'): Promise<Record<string, unknown>> {
   const oldal = await readOldal(store);
-  const kodok = elesitesEllenorzes(await elesitesBemenet(store, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret() }));
+  const kodok = elesitesEllenorzes(await goLiveInput(store));
   const e = goLiveToolFindings(kodok, aiLang);
   const studioUrl = studioIndulasUrl(eredet);
   console.info(`[oldal] request_go_live: ${oldal.allapot}, ${e.blokkolo.length} blokkoló, ${e.tanacs.length} tanács`);

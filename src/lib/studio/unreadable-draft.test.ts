@@ -12,7 +12,7 @@ import { createMemoryAuditBackend } from './audit/index.ts';
 import { jegyzekSorok } from './jegyzek.ts';
 import { elvetDraftot, type MentesFuggosegek } from './lap-mentes.ts';
 import { lapSzerkezetOlvas } from './lap-olvasas.ts';
-import { readPageSource } from './page-sources.ts';
+import { readPageSource, readPickerRows } from './page-sources.ts';
 import type { Subject } from './types.ts';
 
 // A draft a discarded design left behind: its block type is gone from the registry, so the draft no longer validates.
@@ -163,4 +163,20 @@ test('UD-06 the Studio page and the draft preview read drafts only through the t
     assert.doesNotMatch(source, /resolvePage\(/, `${file} calls the throwing draft-first reader`);
     assert.match(source, /resolveEditorPage\(/, `${file} does not use the tolerant reader`);
   }
+});
+
+test('UD-07 the page picker (the agent overview list) names the same state, in key order', async () => {
+  await seededStore();
+  const drafted = new Set(['kapcsolat', 'rolunk', 'uj-lap']);
+  const rows = await readPickerRows(['uj-lap', 'rolunk', 'kapcsolat', 'arak'], 'hu', (key) => drafted.has(key));
+  assert.deepEqual(rows, [
+    { key: 'arak', draftUnreadable: false },
+    { key: 'kapcsolat', draftUnreadable: true },
+    { key: 'rolunk', draftUnreadable: false },
+    { key: 'uj-lap', draftUnreadable: true },
+  ]);
+  // the pane draws these rows and the full list's own mark
+  const source = readFileSync(join(import.meta.dirname, '..', '..', 'app', '[locale]', '(studio)', 'studio', 'page.tsx'), 'utf8');
+  assert.match(source, /readPickerRows\(/);
+  assert.match(source, /studio\.contents\.draftUnreadable/);
 });

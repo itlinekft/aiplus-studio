@@ -40,7 +40,7 @@ import {
   OFFER_AFTER_DONE_READS,
   changedSomething,
   stepHintRule,
-  withStepHint,
+  withStepHint, COMPUTED_STEP_WRITES, STEP_TIMEOUT_MS, type ComputedStep,
   type StepHintTextKey,
   type StepHintTool,
 } from './step-hint.ts';
@@ -76,6 +76,9 @@ function offers(value: boolean) {
   };
 }
 const ON = () => true;
+/** The field of an answer that computes nothing: the rule and the tool to call. */
+const call = (rule: string) => ({ rule, call: 'studio_get_next_step' });
+const ruleOf = (v: Body): string => (v[NEXT_STEP_OFFER_FIELD] as { rule: string }).rule;
 const OFF = () => false;
 
 /** Runs `fn` with `console.warn` captured; returns what it logged. */
@@ -174,7 +177,7 @@ test('STEP-12 a new write tool is covered by its readOnlyHint alone, with no tab
   assert.ok(!catalogue.has('studio_some_future_write'));
   const v = await hintedWrite('studio_some_future_write', { ok: true, saved: 'x' });
   assert.equal(v[BUTTON_HANDOFF_FIELD], '<handoff>');
-  assert.equal(v[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>');
+  assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'));
   // The same name as a read tool, or with no annotation, is outside the table: the same object comes back.
   for (const readOnlyHint of [true, undefined]) {
     const before = answer({ ok: true });
@@ -205,7 +208,7 @@ test('STEP-14 a mixed answer: only the JSON-object part gets the fields, the oth
   const r = await withStepHint(before, writeTool('set_block_image'), ON, TEXT);
   assert.equal(r.content[0], text);
   assert.equal(r.content[2], image);
-  assert.deepEqual(JSON.parse(String((r.content[1] as { text?: unknown }).text)), { ok: true, [BUTTON_HANDOFF_FIELD]: '<handoff>', [NEXT_STEP_OFFER_FIELD]: '<offerAfterChange>' });
+  assert.deepEqual(JSON.parse(String((r.content[1] as { text?: unknown }).text)), { ok: true, [BUTTON_HANDOFF_FIELD]: '<handoff>', [NEXT_STEP_OFFER_FIELD]: call('<offerAfterChange>') });
 });
 
 test('STEP-15 buttonHandoff is on every outcome of a write tool: a plan, a refusal, an unchanged answer, a tool error', async () => {
@@ -241,7 +244,7 @@ const MENU_PLAN = { path: 'menu', muveletek: [{ fajta: 'hozzaad', cimke: 'Árak'
 test('STEP-20 a change applied on a chat yes: edit_menu applies a plan and the answer carries nextStepOffer', async () => {
   const applied: MenuEredmeny = { ok: true, fazis: 'alkalmazva', terv: MENU_PLAN, tervAzonosito: 't-1', verzio: 'abc123', uzenet: 'A menü mentve.' };
   const v = await hintedWrite('edit_menu', { ...applied, kovetkezoLepes: 'Mondd el, mi változott.' });
-  assert.equal(v[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>');
+  assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'));
   assert.equal(v[BUTTON_HANDOFF_FIELD], '<handoff>');
   assert.ok(!(NEXT_STEP_OFFER_FIELD in (await hintedWrite('edit_menu', { ...applied }, false))), 'offers off');
 });
@@ -289,16 +292,16 @@ test('STEP-22 an English-keyed plan (site snapshot restore, newsletter removal) 
 test('STEP-23 a draft that waits for a button: the write answer itself already says to offer after „kész”', async () => {
   const v = parsed(await withStepHint(written(DRAFT_SAVED), writeTool('studio_set_page_fields'), ON, hu));
   assert.equal(DRAFT_SAVED.savedTo, 'draft');
-  assert.equal(v[NEXT_STEP_OFFER_FIELD], hu('offerAfterChange'));
-  assert.ok(String(v[NEXT_STEP_OFFER_FIELD]).includes('Ha a változtatás még a Studio gombjára vár, most ne ajánlj, hanem akkor, amikor azt írja, hogy kész.'));
+  assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call(hu('offerAfterChange')));
+  assert.ok(ruleOf(v).includes('ha a változtatás nem vár gombra, most, ha vár, akkor, amikor azt írja, hogy kész.'));
 });
 
 test('STEP-24 the read after „kész”: get_page_layout carries the offer limited to a „kész” just said or a stuck go-live check', async () => {
   const layout = { ok: true, path: 'rolunk', locale: 'hu', blocks: [{ id: 'hero', type: 'hero' }], saved: false, next: 'Az elemek mezőit külön kérd.' };
   const v = parsed(await withStepHint(answer(layout), readTool('get_page_layout'), ON, hu));
-  assert.equal(v[NEXT_STEP_OFFER_FIELD], hu('offerAfterDone'));
-  assert.ok(String(v[NEXT_STEP_OFFER_FIELD]).startsWith('Ha a szerkesztő most írta, hogy kész, vagy az általa kért élesítés-ellenőrzés elakadt,'));
-  assert.ok(String(v[NEXT_STEP_OFFER_FIELD]).includes('Más olvasás után ne ajánlj.'));
+  assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call(hu('offerAfterDone')));
+  assert.ok(ruleOf(v).startsWith('Ha a szerkesztő most írta, hogy kész, vagy az általa kért élesítés-ellenőrzés elakadt,'));
+  assert.ok(ruleOf(v).includes('Más olvasás után ne ajánlj.'));
   assert.ok(!(BUTTON_HANDOFF_FIELD in v), 'a layout read hands no button over');
   const off = await withStepHint(answer(layout), readTool('get_page_layout'), OFF, hu);
   assert.deepEqual(parsed(off), layout, 'offers off: the read is as it was');
@@ -319,7 +322,7 @@ test('STEP-25 each listed read carries the "after kész" text when the offers ar
   assert.deepEqual(Object.keys(bodies).sort(), [...OFFER_AFTER_DONE_READS].sort(), 'one body per listed read');
   for (const name of OFFER_AFTER_DONE_READS) {
     const on = parsed(await withStepHint(answer(bodies[name]), readTool(name), ON, TEXT));
-    assert.equal(on[NEXT_STEP_OFFER_FIELD], '<offerAfterDone>', name);
+    assert.deepEqual(on[NEXT_STEP_OFFER_FIELD], call('<offerAfterDone>'), name);
     assert.equal(BUTTON_HANDOFF_FIELD in on, HANDOFF_READS.includes(name), `${name}: buttonHandoff only on a read that hands a button over`);
     const off = parsed(await withStepHint(answer(bodies[name]), readTool(name), OFF, TEXT));
     assert.ok(!(NEXT_STEP_OFFER_FIELD in off), `${name}: offers off`);
@@ -352,7 +355,7 @@ test('STEP-27 each excluded write tool hands off and never offers, and the switc
 test('STEP-28 every other write tool offers after an applied change', async () => {
   for (const name of WRITE_TOOLS.filter((n) => !NO_OFFER_WRITES.includes(n))) {
     const v = await hintedWrite(name, { ok: true, verzio: 'abc123' });
-    assert.equal(v[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>', name);
+    assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'), name);
     assert.equal(v[BUTTON_HANDOFF_FIELD], '<handoff>', name);
   }
 });
@@ -361,7 +364,7 @@ test('STEP-29 the "changed nothing" filter is for write tools: a listed read car
   // The sentence limits itself („Más olvasás után ne ajánlj”); a read has no change to measure.
   for (const body of [{ ok: false, error: 'no_such_page' }, { ok: true, changed: false }, { ok: true, irva: false }, { ok: true, savedTo: 'nothing' }]) {
     const v = parsed(await withStepHint(answer(body), readTool('get_page_layout'), ON, TEXT));
-    assert.equal(v[NEXT_STEP_OFFER_FIELD], '<offerAfterDone>', JSON.stringify(body));
+    assert.deepEqual(v[NEXT_STEP_OFFER_FIELD], call('<offerAfterDone>'), JSON.stringify(body));
   }
   // A read that failed as a tool error carries none.
   const failed = await withStepHint({ isError: true, ...answer({ error: 'blocked' }) }, readTool('get_page_layout'), ON, TEXT);
@@ -375,14 +378,14 @@ test('STEP-30 the switch is read once per answer, whatever the number of parts',
   const two = { content: [written({ ok: true }).content[0]!, written({ ok: true, verzio: 'b' }).content[0]!] };
   const r = await withStepHint(two, writeTool('set_block_image'), sw.read, TEXT);
   assert.equal(sw.state.reads, 1);
-  assert.equal(parsed(r, 0)[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>');
-  assert.equal(parsed(r, 1)[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>');
+  assert.deepEqual(parsed(r, 0)[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'));
+  assert.deepEqual(parsed(r, 1)[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'));
   // An applied part beside a plan part: one read, and only the applied part offers.
   const mixed = { content: [written({ ok: true, fazis: 'terv' }).content[0]!, written({ ok: true, fazis: 'alkalmazva' }).content[0]!] };
   const m = await withStepHint(mixed, writeTool('edit_menu'), sw.read, TEXT);
   assert.equal(sw.state.reads, 2);
   assert.ok(!(NEXT_STEP_OFFER_FIELD in parsed(m, 0)));
-  assert.equal(parsed(m, 1)[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>');
+  assert.deepEqual(parsed(m, 1)[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'));
 });
 
 test('STEP-31 a switch reader that throws or rejects costs only nextStepOffer; the warning names the error, never a text', async () => {
@@ -461,7 +464,7 @@ test('STEP-35 the write that switches the offers off answers without nextStepOff
     const f: MentesFuggosegek = { store, subject, audit: { backend: createMemoryAuditBackend() } };
     const read = () => nextStepOffersOn(store);
     const nextWrite = async () => parsed(await withStepHint(written(DRAFT_SAVED), writeTool('studio_set_page_fields'), read, TEXT));
-    assert.equal((await nextWrite())[NEXT_STEP_OFFER_FIELD], '<offerAfterChange>', 'no document: the offers are on');
+    assert.deepEqual((await nextWrite())[NEXT_STEP_OFFER_FIELD], call('<offerAfterChange>'), 'no document: the offers are on');
 
     const plan = await setSkillSupplement(f, { skill: 'site-guide', text: GUIDE_SWITCH_LINE });
     assert.ok(plan.ok && plan.fazis === 'terv', JSON.stringify(plan));
@@ -646,7 +649,7 @@ test('STEP-51 only the answer\'s own keys are read: a plan nested under another 
   const created = { ok: true, ut: 'arak', nyelvek: ['hu'], menuJavaslat: { fazis: 'terv', tervAzonosito: 't-9' }, nextStep: 'Kérdezd meg, kerüljön-e a menübe.' };
   assert.equal(changedSomething(created), true);
   assert.equal(await offered('create_page', created), true);
-  assert.ok(hu('offerAfterChange').includes('Várj vele akkor is, ha kérdés vagy jóváhagyás nyitott'));
+  assert.ok(hu('offerAfterChange').includes('Ne ajánlj, amíg gomb, kérdés vagy jóváhagyás vár'));
   // Unrelated values of the same keys do not count as "nothing changed".
   for (const body of [{ ok: true, fazis: 'alkalmazva' }, { phase: 'applied' }, { phase: 'done', found: true }, { irva: true }, { changed: true }, { marRogzitve: false }, { savedTo: 'draft' }, { ellenorzes: false }, {}]) {
     assert.equal(changedSomething(body), true, JSON.stringify(body));
@@ -655,18 +658,18 @@ test('STEP-51 only the answer\'s own keys are read: a plan nested under another 
 
 // ── the catalogue sentences (task 1.2, design D3) ──────────────────────────────────────────────────────────────────
 
-test('STEP-60 the Hungarian sentences are the ones of design D3, byte for byte', () => {
+test('STEP-60 the Hungarian sentences of studio-computed-next-step D3 and D6, byte for byte', () => {
   assert.equal(
     hu('handoff'),
-    'Ha a válaszod a Studio egyik gombjához küldi a szerkesztőt, az utolsó mondata szó szerint ez legyen: „Ha megnyomtad, írd: kész.” Amíg a gomb vár, következő lépést ne ajánlj. Amikor azt írja, hogy kész, a Studio eszközeivel olvasd vissza, amit a gomb változtatott, ne a böngészőből, és abból mondd meg, mi jelent meg.',
+    'Ha a válaszod a Studio egyik gombjához küldi a szerkesztőt, az utolsó mondata szó szerint ez legyen: „Ha megnyomtad, írd: kész.” Amíg a gomb vár, következő lépést ne ajánlj. Amikor azt írja, hogy kész, hívd a studio_get_next_step eszközt: abból látszik, vár-e még gomb. Amíg nem hívtad, ne mondd, hogy semmi nem vár. Amit a gomb változtatott, a Studio eszközeivel olvasd vissza, ne a böngészőből.',
   );
   assert.equal(
     hu('offerAfterChange'),
-    'A szerkesztő kért változtatása után a válaszod végén ajánlj egyetlen következő lépést a site-guide skill sorrendje és mondata szerint. Ha nincs betöltve, előbb töltsd be. Ha a változtatás még a Studio gombjára vár, most ne ajánlj, hanem akkor, amikor azt írja, hogy kész. Várj vele akkor is, ha kérdés vagy jóváhagyás nyitott, vagy a kérésében hátravan még valami. Egy elvégzett lépéshez egy ajánlat tartozik: ha erre már ajánlottál, ne ismételd. Ne ajánlj, ha a szerkesztő azt kérte, hogy ne, útmutató lépései között, ütemezett feladatban, vagy ha nincs site-guide skill.',
+    'A szerkesztő kért változtatása után a válaszod végén egyetlen következő lépést ajánlj, a Studio mondatával. Ha ebben a mezőben step áll, a step.say az utolsó sorod, változtatás nélkül; a beszélgetés első ajánlatánál elé kerül az optOut mondat. Ha a step.key-t itt már ajánlottad, vagy a gomb az imént elutasította, a then.say jön; ha arra is igaz, nem ajánlasz. Ha call áll benne, a megnevezett eszközt hívd, és annak a válasza szerint ajánlj: ha a változtatás nem vár gombra, most, ha vár, akkor, amikor azt írja, hogy kész. Egy elvégzett lépéshez egy ajánlat tartozik. Ha a szerkesztő megkérdezi, mi jön most, a lépést akkor is mondd, ha már ajánlottad. Ne ajánlj, amíg gomb, kérdés vagy jóváhagyás vár, amíg a kérésében hátravan még valami, ha azt kérte, hogy ne, útmutató lépései között és ütemezett feladatban. A Studio lépése felülírja a skillek saját lépéslistáját.',
   );
   assert.equal(
     hu('offerAfterDone'),
-    'Ha a szerkesztő most írta, hogy kész, vagy az általa kért élesítés-ellenőrzés elakadt, a válaszod végén ajánlj egyetlen következő lépést a site-guide skill sorrendje és mondata szerint. Ha nincs betöltve, előbb töltsd be. Más olvasás után ne ajánlj. Ne ajánlj akkor sem, ha még vár egy gomb, ha a szerkesztő azt kérte, hogy ne, útmutató lépései között, ütemezett feladatban, vagy ha nincs site-guide skill.',
+    'Ha a szerkesztő most írta, hogy kész, vagy az általa kért élesítés-ellenőrzés elakadt, hívd a studio_get_next_step eszközt, és a válaszod végén annak a válasza szerint ajánlj egyetlen következő lépést. Más olvasás után ne ajánlj. Egy elvégzett lépéshez egy ajánlat tartozik. Ne ajánlj akkor sem, ha még vár az a gomb, amelyikhez küldted, ha kérdés vagy jóváhagyás nyitott, ha a szerkesztő azt kérte, hogy ne, útmutató lépései között és ütemezett feladatban. A Studio lépése felülírja a skillek saját lépéslistáját.',
   );
 });
 
@@ -685,12 +688,15 @@ test('STEP-61 the English pair resolves, keeps the phrase the person writes verb
   assert.match(en('handoff'), /with the Studio's tools, not from the browser/);
   for (const key of ['offerAfterChange', 'offerAfterDone'] as const) {
     assert.match(en(key), /exactly one next step/);
-    assert.match(en(key), /site-guide skill/);
-    assert.match(en(key), /If it is not loaded, load it first\./);
-    for (const none of ['asked you not to', 'walk-through', 'scheduled task', 'no site-guide skill', 'button']) assert.ok(en(key).includes(none), `${key}: ${none}`);
+    assert.doesNotMatch(en(key), /site-guide/, `${key}: the step comes from the Studio, not from a skill`);
+    assert.match(en(key), /replaces any step list a skill holds/);
+    for (const none of ['asked you not to', 'walk-through', 'scheduled task', 'button', 'approval']) assert.ok(en(key).includes(none), `${key}: ${none}`);
   }
   assert.match(en('offerAfterChange'), /One finished step gets one offer/);
-  assert.match(en('offerAfterChange'), /a question or an approval is open/);
+  for (const part of ['step.say', 'then.say', 'step.key', 'optOut', 'call the tool it names', 'when they write „kész”']) assert.ok(en('offerAfterChange').includes(part), part);
+  assert.match(en('offerAfterDone'), /call studio_get_next_step/);
+  assert.match(en('handoff'), /do not say that nothing is waiting/);
+  assert.match(en('offerAfterChange'), /a button, a question or an approval is waiting/);
   assert.match(en('offerAfterDone'), /Do not offer after any other read\./);
 });
 
@@ -702,11 +708,13 @@ test('STEP-70 the one wrapper applies the hint beside browserHint, after the han
   assert.match(src, /const server = withBrowserHintedTools\(studioServer\);/);
   // The answer passes browserHint, then the step hint, with the tool's name and the registration's own annotation.
   assert.match(src, /const browserHinted = withBrowserHint\(result, /);
-  assert.match(src, /return withStepHint\(browserHinted, \{ name: String\(name\), readOnlyHint: readOnlyHintOf\(config\) \}, nextStepOffers, stepHintText\);/);
+  assert.match(src, /return withStepHint\(browserHinted, \{ name: String\(name\), readOnlyHint: readOnlyHintOf\(config\) \}, nextStepOffers, stepHintText, readStep\);/);
   assert.match(src, /\(config as \{ annotations\?: \{ readOnlyHint\?: unknown \} \} \| null \| undefined\)\?\.annotations\?\.readOnlyHint/);
   // The switch: this request's store, read by `nextStepOffersOn`; the sentences: `mcp.next.step.*`.
   assert.match(src, /const nextStepOffers = \(\): Promise<boolean> => nextStepOffersOn\(contentStore\(\)\.store\);/);
   assert.match(src, /const stepHintText = \(key: StepHintTextKey\): string => mcpNext\(`step\.\$\{key\}`\);/);
+  // The step reader: this request's store and the Studio's own host.
+  assert.match(src, /const readStep = \(tool\?: string\) => readAttachedStep\(contentStore\(\)\.store, studioEredet\(extra\), tool\);/);
   // After the handler: the write that switches the offers off already answers without the field.
   const handlerAt = src.indexOf('const result = await handler(...args);');
   const hintAt = src.indexOf('return withStepHint(');
@@ -719,4 +727,65 @@ test('STEP-71 every registration passes the catalogue\'s own annotations, so the
   for (const t of STUDIO_TOOLS) {
     assert.ok(studioToolSource(t.name).includes(`annotations: leirat('${t.name}').annotations`), `${t.name}: the registration does not pass the catalogue annotations`);
   }
+});
+
+// ── studio-computed-next-step 4.1 — the computed form on the three writes that leave no button ──────────────────────
+
+const COMPUTED = { step: { id: 'go_live', key: 'go_live:goLive', say: 'Következő lépés: …' }, then: null, optOut: 'Ha nem kérsz…' };
+const APPLIED = { ok: true, fazis: 'alkalmazva', verzio: 'v2' };
+
+/** A step reader that counts its calls. */
+function readerOf(result: () => Promise<ComputedStep | null>) {
+  const r = { calls: 0, read: (): Promise<ComputedStep | null> => (r.calls++, result()) };
+  return r;
+}
+const hinted = async (tool: StepHintTool, body: Body, reader: () => Promise<ComputedStep | null>, on = ON, ms?: number) =>
+  parsed(await withStepHint(written(body), tool, on, TEXT, reader, ms))[NEXT_STEP_OFFER_FIELD];
+
+test('STEP-80 an applied edit_menu, set_integration or Search Console code carries the computed step and optOut', async () => {
+  assert.deepEqual([...COMPUTED_STEP_WRITES], ['edit_menu', 'set_integration', 'set_search_console_verification']);
+  for (const name of COMPUTED_STEP_WRITES) {
+    const reader = readerOf(async () => COMPUTED);
+    assert.deepEqual(await hinted(writeTool(name), APPLIED, reader.read), { rule: '<offerAfterChange>', ...COMPUTED }, name);
+    assert.equal(reader.calls, 1, name);
+  }
+});
+
+test('STEP-81 a plan, a refusal or offers switched off: no field, and the state is not read', async () => {
+  const reader = readerOf(async () => COMPUTED);
+  for (const body of [{ ok: true, fazis: 'terv' }, { ok: false, hiba: 'nincs-jog' }]) {
+    assert.equal(await hinted(writeTool('edit_menu'), body, reader.read), undefined, JSON.stringify(body));
+  }
+  assert.equal(await hinted(writeTool('edit_menu'), APPLIED, reader.read, OFF), undefined);
+  assert.equal(reader.calls, 0);
+});
+
+test('STEP-82 every other answer carries the call form and computes nothing: a draft, a company proposal, a read', async () => {
+  const reader = readerOf(async () => COMPUTED);
+  assert.deepEqual(await hinted(writeTool('studio_set_page_fields'), DRAFT_SAVED, reader.read), call('<offerAfterChange>'));
+  const proposal = { ok: false, hiba: 'szemely_teszi_elesre', javaslat: { mezok: ['telefon'] } };
+  assert.deepEqual(await hinted(writeTool('set_company_details'), proposal, reader.read), call('<offerAfterChange>'));
+  assert.deepEqual(await hinted(readTool('get_page_layout'), { ok: true }, reader.read), call('<offerAfterDone>'));
+  assert.equal(reader.calls, 0);
+});
+
+test('STEP-83 no step applies: the field is absent', async () => {
+  const v = parsed(await withStepHint(written(APPLIED), writeTool('edit_menu'), ON, TEXT, async () => null));
+  assert.equal(NEXT_STEP_OFFER_FIELD in v, false);
+  assert.equal(v[BUTTON_HANDOFF_FIELD], '<handoff>');
+});
+
+test('STEP-84 a computation that throws or hangs gives the call form, never a failed answer', async (t) => {
+  const warned: string[] = [];
+  t.mock.method(console, 'warn', (line: string) => warned.push(line));
+  const thrown = async (): Promise<ComputedStep | null> => {
+    throw new TypeError('titkos szöveg');
+  };
+  assert.deepEqual(await hinted(writeTool('edit_menu'), APPLIED, thrown), call('<offerAfterChange>'));
+  const started = Date.now();
+  assert.deepEqual(await hinted(writeTool('edit_menu'), APPLIED, () => new Promise<never>(() => {}), ON, 20), call('<offerAfterChange>'));
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(warned.length, 2);
+  assert.ok(warned.every((line) => !line.includes('titkos')), warned.join(' | '));
+  assert.equal(STEP_TIMEOUT_MS, 5000);
 });

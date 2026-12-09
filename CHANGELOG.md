@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## v0.14.25
+
+The Studio now works out the next step itself, from the state of the site. This and the three small fixes below were
+checked by tests and have **not yet been seen in Cowork**.
+
+### The next step, computed by the Studio
+
+Until now Claude took the order of the steps from a skill of the editor plugin. The Studio's answers said that a step
+was due; which one it was, Claude had to work out.
+
+- A new read tool, `studio_get_next_step`, answers what still waits for a Studio button, what is hidden, the one next
+  step with the sentence to say, and the one after it. Claude calls it after „kész” and when the editor asks what
+  comes next. It only reads.
+- The answers after a finished change now carry the step itself (a menu save, an integration setting, the Search
+  Console code, and a publish or go-live through the browser door), or name the tool to call.
+- With the next-step offers switched off, no answer offers a step unasked. A step the editor asks for is still given.
+- The connector's instructions name the tool, and tell Claude not to say that nothing waits before calling it.
+- The door contract is 1.28.0: the `nextStepOffer` of an applied answer is now an object, not a text.
+
+### Small fixes on the Studio screens
+
+- The page list of the side pane marks a page whose draft today's design cannot show.
+- The delete or restore window no longer ends a refusal with a doubled full stop.
+- „A menü mentve.” stays visible after the reload that follows the save.
+
+### Editor plugin
+
+The shared editor plugin this core expects is still `aiplus-studio` 1.0.29. It keeps working on this core: it reads the
+answers' rule, which says the Studio's step replaces a step list a skill holds. When the editor asks „mi jön most?”, it
+may still answer from its own list, which holds the same order. The plugin version that reads the new tool follows
+separately.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.24
 
 Fixes for the Studio's page tools. The fixes to the Studio screens were checked by tests and have **not yet been seen

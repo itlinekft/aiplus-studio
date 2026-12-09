@@ -21,7 +21,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import StudioKeret from '@/components/studio/studio-keret';
 import LapSzerkeszto from '@/components/studio/lap-szerkeszto';
 import UnreadableDraftCard from '@/components/studio/unreadable-draft-card';
-import { readPageSource } from '@/lib/studio/page-sources';
+import { readPageSource, readPickerRows } from '@/lib/studio/page-sources';
 import { berloSablonIranymutatasai } from '@/lib/tartalmi-iranymutatas-berlo';
 import LapKeszletPanel from '@/components/studio/lap-keszlet-panel';
 import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tabok';
@@ -92,10 +92,9 @@ import { elesitesEllenorzes } from '@/lib/oldal/elesites';
 import { resolveGoLive } from '@/lib/oldal/golive-copy';
 import { resolveCopy } from '@/lib/copy-resolver';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
-import { elesitesBemenet } from '@/lib/oldal/elesites-gyujto';
 import { readCeg, readOldal } from '@/lib/oldal/read';
 import { cegJavaslatNezet, readCegJavaslat } from '@/lib/studio/ceg-javaslat';
-import { elesitesKeret, elesitesLinkKor, rendereltCegertekek } from '@/lib/studio/elesites-mcp';
+import { goLiveInput } from '@/lib/studio/elesites-mcp';
 import SocialPosztPanel from '@/components/studio/social-poszt-panel';
 import { mindenSocialPoszt } from '@/lib/studio/social-poszt-tar';
 import { azonossag } from '@/tenant/identity';
@@ -324,6 +323,9 @@ export default async function StudioHome({
     />
   );
 
+  // An open page's editor reads no drafts for the picker. The pane never shows the Tartalmak list, so the
+  // picker carries that list's mark for a draft today's design cannot show.
+  const pickerRows = lap === null || cikkSzlug !== null ? await readPickerRows(lapKulcsok, locale, (k) => draftVan(k, locale)) : [];
   const lapValaszto = (
     <div data-studio-lapvalaszto="1">
       <p className="text-sm text-neutral-400">
@@ -333,7 +335,7 @@ export default async function StudioHome({
         <p className="mt-2 text-sm text-neutral-500">{resolveCopy('studio.home.noPages', {}, uiLang)}</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-1.5">
-          {[...lapKulcsok].sort().map((ut) => (
+          {pickerRows.map(({ key: ut, draftUnreadable: unreadable }) => (
             <li key={ut}>
               <a
                 className="font-mono text-sm text-neutral-300 underline underline-offset-2 hover:text-neutral-100"
@@ -342,6 +344,11 @@ export default async function StudioHome({
               >
                 {ut}
               </a>
+              {unreadable ? (
+                <span className="ml-2 text-xs text-amber-300" data-studio-lapvalaszto-unreadable={ut}>
+                  {resolveCopy('studio.contents.draftUnreadable', {}, uiLang)}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -532,7 +539,7 @@ export default async function StudioHome({
       elsoKapcsolat: oldal.elsoKapcsolat ?? null,
       ellenorzes: resolveGoLive(
         elesitesEllenorzes(
-          await elesitesBemenet(store, { renderelt: await rendereltCegertekek(), nyelvek: routing.locales, alapNyelv: routing.defaultLocale, link: elesitesLinkKor(), ...elesitesKeret() }),
+          await goLiveInput(store),
         ),
         uiLang,
       ),

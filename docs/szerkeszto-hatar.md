@@ -75,6 +75,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `studio_get_auto_connect` | olvas | Az automatikus csatlakozás beállítása: be van-e kapcsolva, és melyik Claude-szervezeteknek bízik a Studio — csak olvas. |
 | `studio_set_auto_connect` | **ír** | Az automatikus csatlakozás kikapcsolása, és megbízott Claude-szervezet kivétele a listából — csak admin; bekapcsolni és szervezetet felvenni a Studio panelben lehet. |
 | `studio_get_guide` | olvas | A Studio útmutatója funkciónként: mit kérhet a szerkesztő, a lépések a gombokkal, mi piszkozat és mi élő — csak olvas. |
+| `studio_get_next_step` | olvas | Mi vár a Studio gombjára, mi rejtett, és mi a következő lépés az oldal állapota szerint — a „kész” és a „mi jön most?” olvasása, csak olvas. |
 | `studio_set_article_tags` | **ír** | Egy cikk teljes címkelistája a cikk DRAFTJÁBA; az üres lista törli a címkéket. |
 | `studio_set_article_fields` | **ír** | Egy cikk címe és összefoglalója a cikk DRAFTJÁBA; az élő cikk nem változik. |
 | `add_article_image` | **ír** | Egy saját kép egy cikk DRAFTJÁBA, önálló blokkként — mért mérettel, alt szöveggel; a cikk elejére, egy blokk mögé vagy egy cikk-kép helyére. |
@@ -174,7 +175,7 @@ szóljon. A kategória-NÉV a határ, a fordulat nem.
 
 ## 4. Az ajtó és a verziója
 
-**Forrás:** `src/lib/studio/ajto.ts`, `AJTO_VERZIO` = `1.27.0`.
+**Forrás:** `src/lib/studio/ajto.ts`, `AJTO_VERZIO` = `1.28.0`.
 **Gépi lekérdezés a böngészőből:** `window.itStudio.allapot().verzio`.
 **A vendorolható szerződés:** `docs/szerkeszto-ajto-szerzodes.json` — a plugin EZT másolja be (3.7).
 
@@ -274,6 +275,7 @@ A verzió-TÖRTÉNET — a 3.7 ehhez mér, nem a jelen pillanathoz:
 - `1.25.0` — `AjtoHibaKod`, `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 - `1.26.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 - `1.27.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
+- `1.28.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 
 ⚠⚠ **RÖGZÍTETT HÉZAG, MÉRVE: az ajtónak HÁROM felülete van, és nem egyeznek.** Az
 `ItStudio` típus a teljes felület; a `SUGO` ebből `sugo`-t

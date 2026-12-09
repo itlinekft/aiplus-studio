@@ -59,6 +59,7 @@ import {
 } from './lap-mentes.ts';
 import { draftDocumentKey, documentKey } from '../blocks/document-key.ts';
 import { nextStepOffersOn } from './skill-supplements.ts';
+import { nextStepField, type NextStepOffer, type StepReader } from './mcp-register/step-hint.ts';
 import { routing } from '../../i18n/routing.ts';
 import { ketFazisu, type KetFazisuEredmeny, type Terv } from './terv.ts';
 import { ScheduleTimeError, formatScheduleTimeNeutral, normaliseScheduleTime } from '../pages/schedule-time.ts';
@@ -340,19 +341,22 @@ function osszefoglalo(
 export type DestruktivEredmeny =
   | { readonly fazis: 'terv'; readonly terv: DestruktivTerv }
   | { readonly fazis: 'elavult'; readonly ujTerv: DestruktivTerv; readonly uzenet: string }
-  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: string }
+  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: NextStepOffer }
   | { readonly fazis: 'hiba'; readonly valasz: MentesValasz };
 
 /**
  * `next-step-server-hint` D5: an agent publishes through the door, not through an MCP tool, so the applied result
  * carries the offer itself while the site's offers are on. No `buttonHandoff`: the agent did the publishing.
+ * `studio-computed-next-step` D1, D5: the caller passes the step reader (this module cannot load the real sources);
+ * without it the field names the tool to call.
  *
  * ⚠ It runs after the write: a failure here must never turn an applied operation into a failed one (principle 2).
  */
-async function offerField(store: ContentStore, aiLang: CopyLang): Promise<{ nextStepOffer?: string }> {
+async function offerField(store: ContentStore, aiLang: CopyLang, readStep?: StepReader): Promise<{ nextStepOffer?: NextStepOffer }> {
   try {
     if (!(await nextStepOffersOn(store))) return {};
-    return { nextStepOffer: resolveCopy('mcp.next.step.offerAfterChange', null, aiLang) };
+    const offer = await nextStepField(resolveCopy('mcp.next.step.offerAfterChange', null, aiLang), readStep);
+    return offer === null ? {} : { nextStepOffer: offer };
   } catch {
     return {};
   }
@@ -379,6 +383,7 @@ export async function destruktivMuvelet(
    * result language). The other messages follow the UI language, `f.lang`.
    */
   aiLang: CopyLang = 'hu',
+  readStep?: StepReader,
 ): Promise<DestruktivEredmeny> {
   const { store } = f;
   const lap = muvelet.cel.ut;
@@ -537,7 +542,7 @@ export async function destruktivMuvelet(
     fazis: 'alkalmazva',
     uzenet: v.uzenet ?? resolveCopy('studio.door.done', null, f.lang),
     verzio: v.verzio,
-    ...(await offerField(store, aiLang)),
+    ...(await offerField(store, aiLang, readStep)),
   };
 }
 
@@ -567,7 +572,7 @@ export type KotegesTerv = {
 export type KotegesEredmeny =
   | { readonly fazis: 'terv'; readonly terv: KotegesTerv }
   | { readonly fazis: 'elavult'; readonly ujTerv: KotegesTerv; readonly uzenet: string }
-  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: string }
+  | { readonly fazis: 'alkalmazva'; readonly uzenet: string; readonly verzio: string | undefined; readonly nextStepOffer?: NextStepOffer }
   | { readonly fazis: 'hiba'; readonly valasz: MentesValasz };
 
 /**
@@ -592,6 +597,7 @@ export async function kotegesMuvelet(
   tervAzonosito: string | undefined,
   /** `studio-i18n-en` D3: the language of the plan's `figyelmeztetes` (the AI-surface result language). */
   aiLang: CopyLang = 'hu',
+  readStep?: StepReader,
 ): Promise<KotegesEredmeny> {
   const argHiba = kotegUtakHibaja(keres.utak, f.lang);
   if (argHiba !== null) return { fazis: 'hiba', valasz: { ok: false, hiba: 'rossz_argumentum', uzenet: argHiba } };
@@ -657,6 +663,6 @@ export async function kotegesMuvelet(
     fazis: 'alkalmazva',
     uzenet: v.uzenet ?? resolveCopy('studio.door.batch.done', null, f.lang),
     verzio: v.verzio,
-    ...(await offerField(f.store, aiLang)),
+    ...(await offerField(f.store, aiLang, readStep)),
   };
 }
