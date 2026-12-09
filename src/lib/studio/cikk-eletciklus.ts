@@ -19,6 +19,7 @@ import {
   type ArticlePlan,
 } from '../cms/article-lifecycle.ts';
 import type { ContentStore } from '../content-store/contract.ts';
+import { goLiveMessage, scheduledMessage } from './golive-message.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { PageOpError, confirm } from '../pages/lifecycle.ts';
 import type { AjtoValasz, DestruktivFajta } from './ajto.ts';
@@ -91,7 +92,15 @@ export async function cikkMuvelet(
           input.fajta === 'lathatova' ? await elerhetosegUtoirat(f.store, { tipus: 'cikk', ut: input.slug }) : '';
         const kulcs = at === undefined ? SIKER_KULCS[input.fajta] : 'studio.articleLifecycle.scheduled';
         const ido: Record<string, string> = at === undefined ? {} : { ido: formatScheduleTime(at, f.lang === 'en' ? 'en' : 'hu') };
-        const sikerUzenet = kulcs ? resolveCopy(kulcs, ido, f.lang) : '';
+        // A go-live of an article, immediate or scheduled, says what a visitor really gets.
+        const goesLive = at === undefined && (input.fajta === 'lathatova' || input.fajta === 'kozzetetel-elesites');
+        const sikerUzenet = !kulcs
+          ? ''
+          : at !== undefined
+            ? await scheduledMessage(f.store, kulcs, ido, f.lang)
+            : goesLive
+              ? await goLiveMessage(f.store, kulcs, {}, f.lang)
+              : resolveCopy(kulcs, ido, f.lang);
         return { ok: true as const, uzenet: sikerUzenet + utoirat, verzio: verzio.oid };
       },
     );

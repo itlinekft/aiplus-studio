@@ -22,6 +22,7 @@ import { nodeFor, type NodeRole } from '../site-map.ts';
 import { routing } from '../../i18n/routing.ts';
 import { keretKulcs } from '../oldal-keret/keret.ts';
 import { resolveCopy, type CopyLang, type CopyCode } from '../copy-resolver.ts';
+import { publicState, type PublicState } from './golive-message.ts';
 import { MENU_JAVASLAT_KOD } from './elerhetoseg-szoveg.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 
@@ -199,16 +200,16 @@ export async function elerhetoseg(
  * Studio panel (Menü); for an article, the hub pages if there are any. The parts carry their own leading space and
  * join with nothing, as the sentence always did.
  */
-export function elerhetosegReszek(cel: ElerhetosegCel, e: Elerhetoseg): CopyCode[] {
+export function elerhetosegReszek(cel: ElerhetosegCel, e: Elerhetoseg, site: PublicState = 'unknown'): CopyCode[] {
   if (e.forrasok.length > 0) return [];
-  const alap: CopyCode = { kod: 'studio.door.reachability.none', vars: { kind: cel.tipus === 'cikk' ? 'article' : 'page' } };
+  const alap: CopyCode = { kod: `studio.door.reachability.${site === 'live' ? 'none' : 'noneNotLive'}`, vars: { kind: cel.tipus === 'cikk' ? 'article' : 'page' } };
   if (cel.tipus === 'lap') return [alap, { kod: MENU_JAVASLAT_KOD }];
   return e.javaslat.length > 0 ? [alap, { kod: 'studio.door.reachability.hubs', vars: { hubs: e.javaslat.join(', ') } }] : [alap];
 }
 
 /** The warning sentence in `lang`, or an empty string when something links to the target. */
-export function elerhetosegSzoveg(cel: ElerhetosegCel, e: Elerhetoseg, lang: CopyLang = 'hu'): string {
-  return elerhetosegReszek(cel, e)
+export function elerhetosegSzoveg(cel: ElerhetosegCel, e: Elerhetoseg, lang: CopyLang = 'hu', site: PublicState = 'unknown'): string {
+  return elerhetosegReszek(cel, e, site)
     .map((r) => resolveCopy(r.kod, r.vars, lang))
     .join('');
 }
@@ -235,7 +236,7 @@ export async function elerhetosegOvatos(
 /** A sikerüzenet utóirata: a figyelmeztetés, ha semmi nem hivatkozik a célra; különben üres. */
 export async function elerhetosegUtoirat(store: ContentStore, cel: ElerhetosegCel, lang: CopyLang = 'hu'): Promise<string> {
   const e = await elerhetosegOvatos(store, cel, new Date(), lang);
-  return e === null ? '' : elerhetosegSzoveg(cel, e, lang);
+  return e === null ? '' : elerhetosegSzoveg(cel, e, lang, await publicState(store));
 }
 
 // ══════════════════════════════════════════════════════════════════════════

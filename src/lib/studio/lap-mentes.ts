@@ -34,6 +34,7 @@
  */
 import type { AssetStore, ContentStore, ContentVersion, ContentWrite } from '../content-store/contract.ts';
 import { ContentStoreConflictError } from '../content-store/contract.ts';
+import { goLiveMessage, goLiveNote, scheduledMessage } from './golive-message.ts';
 import { resolveCopy, type CopyLang, type CopyVars } from '../copy-resolver.ts';
 import { eloBlokkTipusok, eloTipusHiba } from './elo-tipusok.ts';
 import { adatkezelesHiba } from './urlap-kapu.ts';
@@ -531,10 +532,10 @@ async function allapotMuvelet(
         const nyelvek = terv.locales.join(', ');
         const uzenet =
           fajta === 'publish' && at !== undefined
-            ? resolveCopy('studio.save.scheduledDone', { nyelvek, ido: formatScheduleTime(at, f.lang === 'en' ? 'en' : 'hu') }, f.lang) +
+            ? (await scheduledMessage(f.store, 'studio.save.scheduledDone', { nyelvek, ido: formatScheduleTime(at, f.lang === 'en' ? 'en' : 'hu') }, f.lang)) +
               (await uresKepUtoirat(f.store, input.page, terv.locales, f.lang))
             : fajta === 'publish'
-            ? resolveCopy('studio.save.goliveDone', { nyelvek }, f.lang) +
+            ? (await goLiveMessage(f.store, 'studio.save.goliveDone', { nyelvek }, f.lang)) +
               // `reachability-notice` 3.1: az emberi gomb tervet nem mutat — a figyelmeztetés itt szól.
               (await elerhetosegUtoirat(f.store, { tipus: 'lap', ut: input.page })) +
               (await uresKepUtoirat(f.store, input.page, terv.locales, f.lang))
@@ -835,7 +836,7 @@ export async function kozzeteszEsElesit(
         return {
           ok: true as const,
           uzenet:
-            resolveCopy('studio.save.publishedAndLive', { nyelvek: nyelvek.join(', ') }, f.lang) + `${sd?.mondat ?? ''}${kep?.mondat ?? ''}`,
+            (await goLiveMessage(f.store, 'studio.save.publishedAndLive', { nyelvek: nyelvek.join(', ') }, f.lang)) + `${sd?.mondat ?? ''}${kep?.mondat ?? ''}`,
           verzio: verzio.oid,
           nyelvek,
           ...(sd ? { jsonLdFigyelmeztetesek: sd.leletek } : {}),
@@ -978,17 +979,19 @@ export async function kotegesAlkalmaz(
         expectedVersion: { oid: input.horgony },
         ...(fuggo.size > 0 ? { dependentPaths: [...fuggo] } : {}),
       });
+      const note = input.fajta === 'lathatova' || input.fajta === 'kozzetetel-elesites' ? await goLiveNote(f.store, f.lang) : '';
       return {
         ok: true as const,
-        uzenet: resolveCopy(
-          'studio.save.batchDone',
-          {
-            eredmeny: resolveCopy(KOTEGES_KESZ[input.fajta], {}, f.lang),
-            szam: input.lapok.length,
-            lapok: input.lapok.map((l) => `/${l}`).join(', '),
-          },
-          f.lang,
-        ),
+        uzenet:
+          resolveCopy(
+            'studio.save.batchDone',
+            {
+              eredmeny: resolveCopy(KOTEGES_KESZ[input.fajta], {}, f.lang),
+              szam: input.lapok.length,
+              lapok: input.lapok.map((l) => `/${l}`).join(', '),
+            },
+            f.lang,
+          ) + note,
         verzio: verzio.oid,
         nyelvek: [...nyelvek],
       };

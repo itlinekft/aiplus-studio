@@ -114,6 +114,8 @@ export type StudioPlace =
 export type StepTexts = {
   readonly say: (spec: SaySpec) => string;
   readonly url: (place: StudioPlace) => string;
+  /** `false`: the caller lacks `content.publish`, so no step hands them a publishing button. */
+  readonly canPublish?: boolean;
 };
 
 /** The store's page path form (`pages/ut-or.ts`), at any depth; an article slug is one segment of it. */
@@ -128,7 +130,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const COMPANY_CODES = ['nincs_elerhetoseg', 'minta_cegadatban'];
 const NAMED_PAGE_CODES = ['minta_lapon', 'placeholder_on_page'];
 const LEGAL_CODES: Readonly<Record<string, LegalPageKind>> = { no_imprint: 'imprint', no_privacy_notice: 'privacy' };
-const OPERATOR_CODES = ['form_without_mail', 'minta_cikk_keretben'];
+export const OPERATOR_CODES: readonly string[] = ['form_without_mail', 'minta_cikk_keretben'];
 const SEARCH_CONSOLE_OPEN = ['nincs-ellenorzo-kod', 'nincs-hozzaferes'];
 
 const idOf = (p: { readonly path: string; readonly locale: string }): string => `${p.path} (${p.locale})`;
@@ -149,6 +151,16 @@ type Out = {
   readonly shown: (path: string, rest: string) => string;
 };
 
+/** Without the publish right, the publishing steps come after the ones the caller can take (the order within each stays). */
+/** Findings whose only way out is a publish: without the right such a step is somebody else's, like a button. */
+const PUBLISH_ONLY_FINDINGS: readonly string[] = [DRAFT_WAITING_FINDING, 'nincs_fooldal', 'no_imprint', 'no_privacy_notice'];
+
+function theirsLast(steps: Step[], texts: StepTexts): Step[] {
+  if (texts.canPublish !== false) return steps;
+  const theirs = (s: Step) => s.kind === 'operator' && s.via === null && (/:(publish|visible|frame|goLive)$/.test(s.key) || PUBLISH_ONLY_FINDINGS.some((c) => s.key === `finding:${c}`));
+  return [...steps.filter((s) => !theirs(s)), ...steps.filter(theirs)];
+}
+
 export function computeSteps(state: SiteState, texts: StepTexts): Step[] {
   const steps: Step[] = [];
   const unnamed = new Map<string, number>();
@@ -156,7 +168,10 @@ export function computeSteps(state: SiteState, texts: StepTexts): Step[] {
     emit: (id, target, kind, spec, via) => {
       const button = via !== null && 'button' in via ? via.button : null;
       const key = [id, target, button].filter((x) => x !== null).join(':');
-      steps.push({ id, key, kind, say: texts.say(spec), via });
+      // Every computed button publishes, so without the right the step is somebody else's: no button, no link.
+      const publishes = kind === 'button' || (spec.id === 'finding' && PUBLISH_ONLY_FINDINGS.includes(spec.code));
+      const theirs = publishes && texts.canPublish === false;
+      steps.push({ id, key, kind: theirs ? 'operator' : kind, say: texts.say(spec), via: theirs ? null : via });
     },
     press: (button, place) => ({ button, url: texts.url(place) }),
     shown: (path, rest) => {
@@ -169,7 +184,7 @@ export function computeSteps(state: SiteState, texts: StepTexts): Step[] {
   };
   if (state.site === 'building') buildingSteps(state, out);
   else liveSteps(state, out);
-  return steps;
+  return theirsLast(steps, texts);
 }
 
 const pagePlace = (p: { readonly path: string; readonly locale: string }): StudioPlace =>

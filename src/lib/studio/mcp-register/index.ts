@@ -7,7 +7,9 @@
  */
 import { studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 import { linkHosts, withBrowserHint } from '@/lib/studio/mcp-register/browser-hint';
-import { withStepHint, type StepHintTextKey } from '@/lib/studio/mcp-register/step-hint';
+import { hintTextFor, withStepHint, type StepHintTextKey } from '@/lib/studio/mcp-register/step-hint';
+import { can } from '@/lib/studio/authz';
+import { kontextus, vanKontextus } from '@/lib/studio/mcp-kontextus';
 import { mcpNext } from '@/lib/studio/mcp-copy';
 import { nextStepOffersOn } from '@/lib/studio/skill-supplements';
 import { readAttachedStep } from '@/lib/studio/next-step/server';
@@ -40,6 +42,8 @@ function readOnlyHintOf(config: unknown): boolean | undefined {
 /** The site's switch `guide.next_step_offers`, read from this request's store (`next-step-server-hint` D4). */
 const nextStepOffers = (): Promise<boolean> => nextStepOffersOn(contentStore().store);
 const stepHintText = (key: StepHintTextKey): string => mcpNext(`step.${key}`);
+/** Whether this request's editor may publish; without a request context the sentences stay the publisher's. */
+const callerCanPublish = (): boolean => !vanKontextus() || can(kontextus().subject, 'content.publish');
 
 /**
  * Every tool registered below answers through `withBrowserHint`, so an answer that names a Studio or site
@@ -59,8 +63,10 @@ function withBrowserHintedTools(server: McpToolServer): McpToolServer {
       // the handler's last argument is the request's `extra` (the first, when the tool has no input schema)
       const extra = args[args.length - 1] as Parameters<typeof studioEredet>[0];
       const browserHinted = withBrowserHint(result, linkHosts(studioEredet(extra), SITE_URL), mcpNext('builtInBrowser'));
-      const readStep = (tool?: string) => readAttachedStep(contentStore().store, studioEredet(extra), tool);
-      return withStepHint(browserHinted, { name: String(name), readOnlyHint: readOnlyHintOf(config) }, nextStepOffers, stepHintText, readStep);
+      const canPublish = callerCanPublish();
+      const readStep = (tool?: string) => readAttachedStep(contentStore().store, studioEredet(extra), tool, canPublish);
+      const tool = { name: String(name), readOnlyHint: readOnlyHintOf(config) };
+      return withStepHint(browserHinted, tool, nextStepOffers, hintTextFor(canPublish, stepHintText), readStep);
     });
   return new Proxy(server, {
     get(target, prop) {

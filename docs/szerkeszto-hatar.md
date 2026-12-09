@@ -175,7 +175,7 @@ szóljon. A kategória-NÉV a határ, a fordulat nem.
 
 ## 4. Az ajtó és a verziója
 
-**Forrás:** `src/lib/studio/ajto.ts`, `AJTO_VERZIO` = `1.28.0`.
+**Forrás:** `src/lib/studio/ajto.ts`, `AJTO_VERZIO` = `1.28.1`.
 **Gépi lekérdezés a böngészőből:** `window.itStudio.allapot().verzio`.
 **A vendorolható szerződés:** `docs/szerkeszto-ajto-szerzodes.json` — a plugin EZT másolja be (3.7).
 
@@ -276,6 +276,7 @@ A verzió-TÖRTÉNET — a 3.7 ehhez mér, nem a jelen pillanathoz:
 - `1.26.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 - `1.27.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 - `1.28.0` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
+- `1.28.1` — `allapot`, `archivum`, `blokkFelvesz`, `blokkMozgat`, `blokkTorol`, `draftPublikal`, `draftPublikalEsElesit`, `elemFelvesz`, `elemMozgat`, `elemTorol`, `fejIr`, `kepBeallit`, `kozzetetel`, `kozzetetelEsElesites`, `lapArchival`, `lapKlonoz`, `lapLathatova`, `lapLetrehoz`, `lapSzerkezet`, `lapVisszaallit`, `lapVisszavon`, `lapokArchival`, `lathatova`, `ment`, `menuKivetel`, `menuKivetelVissza`, `menuSzerkeszt`, `mezoIr`, `mezoMutat`, `nyelviValtozat`, `reloadDraft`, `sablonLetrehoz`, `sarokkartyaBeallit`, `seoIr`, `sugo`, `visszavonas`
 
 ⚠⚠ **RÖGZÍTETT HÉZAG, MÉRVE: az ajtónak HÁROM felülete van, és nem egyeznek.** Az
 `ItStudio` típus a teljes felület; a `SUGO` ebből `sugo`-t

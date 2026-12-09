@@ -1,5 +1,50 @@
 # CHANGELOG
 
+## v0.14.26
+
+Three fixes in what Claude and the Studio say: in the next step, the go-live answers and the menu texts. They were
+checked by tests and have **not yet been seen in Cowork**.
+
+### A site that is still being built
+
+The go-live of a page or an article said that visitors see it, while they still got the „Épül” page.
+
+- The go-live sentence, the scheduled one and the go-live plan now read the site's state. On a site that is still
+  building they say the page or article is live in the Studio, and that visitors see it only after the site's own
+  go-live.
+- When the state cannot be read, they promise nothing about the visitor.
+- The menu, frame and publish messages that speak of the visitor now name the live site.
+
+### An editor without the publish right
+
+Claude told such an editor to press „Publikálás…”, which is disabled for them.
+
+- The computed next step, the hand-off after a change and the go-live check now say who can publish instead of naming a
+  button, and the publishing steps come after the ones this editor can take.
+- A draft that waits for somebody else no longer holds back the next-step offer.
+
+### The menu texts
+
+`edit_menu`, `create_page` and the door's help said that only the person saves the menu. The code applies it on the
+second call, after the editor's „igen”, and the texts say so now; „Menü mentése” stays the editor's other way. The help
+of the batch page operations and of a page's archiving says the same about their second call.
+
+The door contract is 1.28.1: only help texts changed.
+
+### Not covered yet
+
+Some single tools' answers still send an editor without the publish right to publish, and a few sentences about what
+the visitor sees do not read the site's state.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.30, which reads the next step from the Studio. A
+plugin on 1.0.29 keeps working on this core.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.25
 
 The Studio now works out the next step itself, from the state of the site. This and the three small fixes below were

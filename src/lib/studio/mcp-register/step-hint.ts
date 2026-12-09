@@ -32,7 +32,20 @@ export const BUTTON_HANDOFF_FIELD = 'buttonHandoff';
 export const NEXT_STEP_OFFER_FIELD = 'nextStepOffer';
 
 /** The catalogue keys under `mcp.next.step`. */
-export type StepHintTextKey = 'handoff' | 'offerAfterChange' | 'offerAfterDone';
+export type StepHintTextKey = 'handoff' | 'offerAfterChange' | 'offerAfterDone' | 'handoffNoPublish' | 'noRightOffer';
+
+/**
+ * The sentences for this caller. Without `content.publish` the publishing buttons are disabled, so
+ * the hand-off says who can publish, and each offer rule says a draft waiting for somebody else holds no offer back.
+ */
+export function hintTextFor(canPublish: boolean, text: (key: StepHintTextKey) => string): (key: StepHintTextKey) => string {
+  if (canPublish) return text;
+  return (key) => {
+    if (key === 'handoff') return text('handoffNoPublish');
+    const rule = text(key);
+    return rule ? `${rule} ${text('noRightOffer')}` : rule;
+  };
+}
 
 /** Read tools whose answer hands the person a Studio button: they carry `buttonHandoff` like a write tool. */
 export const HANDOFF_READS: readonly string[] = [
@@ -120,7 +133,7 @@ export type StepHintRule = {
   /** Whether the answer carries `buttonHandoff`. */
   readonly handoff: boolean;
   /** Which offer text the answer may carry while the switch is on, or `null` for none. */
-  readonly offer: Exclude<StepHintTextKey, 'handoff'> | null;
+  readonly offer: 'offerAfterChange' | 'offerAfterDone' | null;
 };
 
 /**

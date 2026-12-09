@@ -146,6 +146,16 @@ test('GOLIVE-DRAFT-01 a go-live of an article with a waiting draft is refused an
   assert.match(!en.ok ? en.uzenet : '', /waiting draft/);
 });
 
+// The scheduled go-live reads the site's state too: with no `oldal.json` the site is still being built.
+test('GOLIVE-SCHEDULE-BUILDING: scheduling an article on a building site promises the visitor nothing', async () => {
+  const t = tar();
+  t.files.set(`articles/${CIKK}.json`, cikkJson(null));
+  const v = await cikkMuvelet(t.f, { fajta: 'lathatova', slug: CIKK, idopont: new Date(Date.now() + 86_400_000).toISOString() });
+  assert.ok(v.ok, JSON.stringify(v));
+  assert.doesNotMatch(v.uzenet!, /láthatóvá a látogatónak/);
+  assert.match(v.uzenet!, /„Épül” oldalt/);
+});
+
 test('GOLIVE-DRAFT-02 after Publikálás… the same go-live puts the later text live', async () => {
   const t = tar();
   t.files.set(`articles/${CIKK}.json`, cikkJson(null));

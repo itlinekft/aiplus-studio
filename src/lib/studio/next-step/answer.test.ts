@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { ContentStore } from '../../content-store/contract.ts';
 import { createFileStore } from '../../content-store/store-file.ts';
 import { mcpNext } from '../mcp-copy.ts';
+import { hintTextFor } from '../mcp-register/step-hint.ts';
 import { GUIDE_SWITCH_LINE } from '../skill-supplements.ts';
 import { attachedStep, nextStepAnswer, type NextStepAnswer } from './answer.ts';
 import { readNextStep, type NextStepSources } from './read.ts';
@@ -39,7 +40,7 @@ function storeOf(files: Record<string, string>): ContentStore {
 
 const texts = stepTexts({ lang: 'hu', defaultLocale: 'hu', origin: 'https://pelda-studio.example' });
 
-async function ask(files: Record<string, string>, o: { asked?: boolean; sources?: Partial<NextStepSources>; store?: ContentStore } = {}): Promise<NextStepAnswer> {
+async function ask(files: Record<string, string>, o: { asked?: boolean; sources?: Partial<NextStepSources>; store?: ContentStore; texts?: ReturnType<typeof stepTexts>; canPublish?: boolean } = {}): Promise<NextStepAnswer> {
   const store = o.store ?? storeOf(files);
   const sources: NextStepSources = {
     store,
@@ -51,7 +52,7 @@ async function ask(files: Record<string, string>, o: { asked?: boolean; sources?
     goLive: async () => ({ mehet: true, blokkolo: [], tanacs: [] }),
     ...o.sources,
   };
-  return nextStepAnswer({ store, asked: o.asked ?? false, read: () => readNextStep(sources, texts), lang: 'hu', defaultLocale: 'hu' });
+  return nextStepAnswer({ store, asked: o.asked ?? false, read: () => readNextStep(sources, o.texts ?? texts), lang: 'hu', defaultLocale: 'hu', canPublish: o.canPublish });
 }
 
 const DRAFT = { 'pages/landing.hu.json': page(PUBLIC), 'pages-draft/landing.hu.json': page(PUBLIC) };
@@ -158,7 +159,7 @@ test('ANS-10 the registration: always loaded, read-only, and it takes `asked`', 
   assert.match(block, /annotations: leirat\('studio_get_next_step'\)\.annotations/);
   assert.match(block, /asked: z\.boolean\(\)\.optional\(\)/);
   // and what the person asked reaches the answer builder
-  assert.match(block, /getNextStep\(contentStore\(\)\.store, studioEredet\(extra\), asked === true\)/);
+  assert.match(block, /getNextStep\(contentStore\(\)\.store, studioEredet\(extra\), asked === true, can\(kontextus\(\)\.subject, 'content\.publish'\)\)/);
   const wiring = readFileSync(new URL('./server.ts', import.meta.url), 'utf8');
   assert.match(wiring, /nextStepAnswer\(\{ store, asked, read:/);
 });
@@ -213,4 +214,55 @@ test('ANS-14 saving the Search Console code does not offer that row again; anoth
   assert.equal((attachedStep(read, 'hu', 'set_search_console_verification')?.step as { id: string }).id, 'first_article');
   assert.equal((attachedStep(read, 'hu', 'edit_menu')?.step as { id: string }).id, 'search_console');
   assert.equal(attachedStep({ ...read, steps: [step('search_console')] }, 'hu', 'set_search_console_verification'), null);
+});
+
+// ── the editor without the publish right ─────────────────────────────────────
+
+const noRight = stepTexts({ lang: 'hu', defaultLocale: 'hu', origin: 'https://pelda-studio.example', canPublish: false });
+const draftBlocker = async () => ({ mehet: false, blokkolo: [{ kod: 'draft_waiting', hol: ['landing (hu)'], vars: {} }], tanacs: [] });
+
+test('ANS-NR-01 without the publish right the step names no button, only who can publish', async () => {
+  for (const goLive of [draftBlocker, undefined]) {
+    const a = await ask(DRAFT, { texts: noRight, canPublish: false, sources: goLive ? { goLive: goLive as unknown as NextStepSources['goLive'] } : {} });
+    assert.ok(a.step, 'a step is still named');
+    assert.doesNotMatch(a.step.say, /Publikálás…|Élesítés|gombbal|írd: kész|nyisd meg/);
+    assert.match(a.step.say, /nincs publikálói jogod/);
+    assert.match(a.step.say, /publikálói jogú szerkesztő/);
+    assert.deepEqual([a.step.kind, a.step.via], ['operator', null]);
+    assert.equal(a.waitingText, 'Publikálásra vár, ehhez publikálói jog kell: a főoldal piszkozata.');
+  }
+});
+
+test('ANS-NR-02 with the right, the button step is as before', async () => {
+  const a = await ask(DRAFT, { sources: { goLive: draftBlocker as unknown as NextStepSources['goLive'] } });
+  assert.match(a.step?.say ?? '', /Publikálás…/);
+  assert.equal(a.step?.kind, 'button');
+});
+
+test('ANS-NR-03 without the publish right the hand-off names who publishes, and no waiting draft holds the offer back', async () => {
+  const text = (key: Parameters<ReturnType<typeof hintTextFor>>[0]) => mcpNext(`step.${key}`);
+  assert.equal(hintTextFor(true, text), text);
+  const theirs = hintTextFor(false, text);
+  assert.match(theirs('handoff'), /nincs publikálói joga/);
+  assert.match(theirs('handoff'), /Ne küldd|ne küldd/);
+  for (const key of ['offerAfterChange', 'offerAfterDone'] as const) assert.ok(theirs(key).endsWith(text('noRightOffer')), key);
+  const a = await ask(DRAFT, { texts: noRight, canPublish: false });
+  assert.ok(a.rule.endsWith(text('noRightOffer')));
+});
+
+// A finding whose way out is publishing is somebody else's step too, whatever the page it names (an article here).
+test('ANS-NR-04 without the publish right no finding tells this editor to publish', async () => {
+  for (const kod of ['draft_waiting', 'no_imprint', 'no_privacy_notice', 'placeholder_on_page', 'halott_link']) {
+    const goLive = async () => ({ mehet: false, blokkolo: [{ kod, hol: ['articles/proba-cikk'], vars: {} }], tanacs: [] });
+    const a = await ask({ 'pages/impresszum.hu.json': page(PUBLIC), 'pages/adatkezeles.hu.json': page(PUBLIC) }, { texts: noRight, canPublish: false, sources: { goLive: goLive as unknown as NextStepSources['goLive'] } });
+    const said = [a.step, a.then].flatMap((s) => (s && s.key === `finding:${kod}` ? [s] : []));
+    assert.equal(said.length, 1, `${kod}: the finding is named`);
+    assert.doesNotMatch(said[0].say, /Publikálás…|tedd közzé|gombot|jelöld be/, kod);
+    assert.match(said[0].say, /publikálói jogú szerkesztő/, kod);
+  }
+});
+
+test('ANS-NR-05 the hand-off without the right says „not out yet” only of a change that waits for publishing', () => {
+  assert.match(mcpNext('step.handoffNoPublish', null, 'hu'), /Ha a változtatás publikálásra vár/);
+  assert.match(mcpNext('step.handoffNoPublish', null, 'en'), /If the change waits for publishing/);
 });

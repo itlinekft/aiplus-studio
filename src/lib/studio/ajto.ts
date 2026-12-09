@@ -325,8 +325,16 @@ import type { AJTO_HIBA_KODOK } from './error-codes.ts';
  *           nextStepOffer of a destructive operation's applied answer is an object, no longer a text: the rule, with the
  *           computed step, the one after it and the opt-out sentence, or with the name of the tool to call. Absent when
  *           no step applies.
+ *   1.28.1 — 2026-12-09, door help follows the code: `allapot` · `archivum` · `blokkFelvesz` · `blokkMozgat` · `blokkTorol` ·
+ *           `draftPublikal` · `draftPublikalEsElesit` · `elemFelvesz` · `elemMozgat` · `elemTorol` · `fejIr` · `kepBeallit` ·
+ *           `kozzetetel` · `kozzetetelEsElesites` · `lapArchival` · `lapKlonoz` · `lapLathatova` · `lapLetrehoz` ·
+ *           `lapSzerkezet` · `lapVisszaallit` · `lapVisszavon` · `lapokArchival` · `lathatova` · `ment` · `menuKivetel` ·
+ *           `menuKivetelVissza` · `menuSzerkeszt` · `mezoIr` · `mezoMutat` · `nyelviValtozat` · `reloadDraft` ·
+ *           `sablonLetrehoz` · `sarokkartyaBeallit` · `seoIr` · `sugo` · `visszavonas`, unchanged shapes. CHANGED: help
+ *           texts only. `menuSzerkeszt`, `lapArchival` and the five batch operations say that the second call with the
+ *           plan id applies after the editor's yes, and `lapLetrehoz` says the same of the menu item and of publishing.
  */
-export const AJTO_VERZIO = '1.28.0';
+export const AJTO_VERZIO = '1.28.1';
 
 /** Minden válasz ilyen: JSON-ra sorosítható, és sosem dob. */
 export type AjtoValasz<T = Record<string, unknown>> = ({ ok: true } & T) | AjtoHiba;
@@ -979,7 +987,7 @@ export const SUGO: Record<string, string> = {
   'lapArchival(tervAzonosito)':
     'A MEGNYITOTT lap ARCHIVÁLÁSA (a Studióban: Archiválás…, az oldalsó panelen a „Továbbiak” alatt) — kétfázisú. Azonosító NÉLKÜL hívva `fazis: "terv"`-et ad és ' +
     'SEMMIT nem ír: a `terv.figyelmeztetes` a szerver szövege, mutasd meg VÁLTOZATLANUL, és kérj ' +
-    'kimondott igent. Az alkalmazás a szerkesztő gombja a Studióban. ⚠ Nem `delete`: a ' +
+    'kimondott igent. A szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. ⚠ Nem `delete`: a ' +
     'dokumentumok az archívumba költöznek és VISSZAÁLLÍTHATÓK (`lapVisszaallit`, a Studióban: Archívum → ' +
     'Visszaállítás…) — de az út azonnal 404, és a lap ' +
     'kiesik a sitemapből. Ha a terv közben elavult, `fazis: "elavult"` jön egy ÚJ tervvel.',
@@ -1007,7 +1015,7 @@ export const SUGO: Record<string, string> = {
     "{fajta:'mozgat', cel, szulo, pozicio?} · {fajta:'torol', cel}. A `cel`/`szulo` href ('/megoldasok'), " +
     "teljes felirat-út ('Megoldások > Gyártószoftver') vagy {hu, en}; `szulo: null` a fejléc-sáv. A `label` " +
     'string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd ' +
-    'meg VÁLTOZATLANUL), az alkalmazás a szerkesztő „Menü mentése" gombja a Menü fülön. ⚠ A menünek ' +
+    'meg VÁLTOZATLANUL), a szerkesztő igene után a `tervAzonosito`-val hívva ALKALMAZZA (ő maga a Menü fülön a „Menü mentése" gombbal is mentheti). ⚠ A menünek ' +
     'NINCS draft-rétege: az alkalmazás után a látogató azonnal látja. A menüpont törlése LAPOT nem töröl. ' +
     'A mai menü és a címezhető szülők: a Studio MCP `get_site_structure` toolja.',
   'lapSzerkezet(ut, nyelv?)':
@@ -1019,8 +1027,8 @@ export const SUGO: Record<string, string> = {
     'szövegekkel, a főcímmel együtt. Opciók: {uresSzovegekkel?, mezok?, menuponttal?, menuSzulo?, menuFelirat?, ' +
     'menuPozicio?}. A `mezok` kulcsa "<blokkId>/<mező>" vagy "header/<mező>", az érték szöveg vagy {hu, en}; a ' +
     'rossz mező `elutasitottMezok`-ba kerül, a lap attól létrejön. Menüpontot NEM ír: a válasz `menu`-je a TERV ' +
-    '(`menuSzerkeszt` első fázisa) — mutasd meg; a menüpontot a szerkesztő teszi fel a Menü fülön. ' +
-    'A SEO hiányzik (`seoIr`); publikálni a szerkesztő gombja a Studióban. Eltérés a `lapKlonoz`-tól: az a MEGNYITOTT ' +
+    '(`menuSzerkeszt` első fázisa) — mutasd meg; a szerkesztő igene után a `menuSzerkeszt` a `tervAzonosito`-val teszi fel (ő maga a Menü fülön is mentheti). ' +
+    'A SEO hiányzik (`seoIr`); Az új lapnak addig nincs piszkozata, amíg nem írsz bele, a `draftPublikal` pedig rejtve hagyja a lapot. Élesíteni a `draftPublikalEsElesit` tud: terv, a szerkesztő igene, majd a hívás a `tervAzonosito`-val. Eltérés a `lapKlonoz`-tól: az a MEGNYITOTT ' +
     'lapot klónozza, szöveggel.',
   'nyelviValtozat(utak, {nyelvek, tervAzonosito?})':
     'Nyelvi változat meglévő lapokhoz — KÉTFÁZISÚ, ugyanaz a menet, mint a menünél: azonosító NÉLKÜL TERV ' +
@@ -1033,27 +1041,27 @@ export const SUGO: Record<string, string> = {
     '`template_create_failed`; a nem engedett blokktípus `missingBlockTypes`-szal bukik.',
   'lapLathatova(utak, {tervAzonosito?})':
     'A lapok LÁTHATÓVÁ tétele (Élesítés) KÖTEGBEN (ha bármelyiken piszkozat vár, elutasít: `draftPublikalEsElesit`) — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
-    'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
+    'VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',
   'lapVisszavon(utak, {tervAzonosito?})':
     'A lapok ELREJTÉSE (Elrejtés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
-    'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
+    'VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',
   'draftPublikal(utak, {tervAzonosito?})':
     'A lapok draftjának PUBLIKÁLÁSA (Publikálás, élesítés nélkül) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
-    'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
+    'VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',
   'draftPublikalEsElesit(utak, {tervAzonosito?})':
     'A lapok draftjának PUBLIKÁLÁSA ÉS ÉLESÍTÉSE (Publikálás + Élesítés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
-    'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
+    'VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',
   'lapokArchival(utak, {tervAzonosito?})':
     'A lapok ARCHIVÁLÁSA (visszaállítható, nem törlés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét ' +
-    'VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, ' +
+    'VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, ' +
     'részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); ' +
     'cikkre nem. Egy lapra az egylapos gomb-párja is jó.',
   'kepBeallit(blokkId, ut, assetUrl, alt)':

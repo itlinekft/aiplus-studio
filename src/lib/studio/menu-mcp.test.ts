@@ -61,7 +61,7 @@ test('MM-EN menuKovetkezoLepes: English with lang=en, Hungarian unchanged with d
   assert.match(enStalePlan, /NEW plan/);
   // Hungarian unchanged (default lang='hu')
   const huSaved = menuKovetkezoLepes({ ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: null, uzenet: '' });
-  assert.equal(huSaved, 'A menü mentve, a látogató már az új menüt látja. Ellenőrzésre: `get_site_structure` `parts: ["menu.tree"]`.');
+  assert.equal(huSaved, 'A menü mentve, élesített oldalon a látogató már az új menüt látja. Ellenőrzésre: `get_site_structure` `parts: ["menu.tree"]`.');
   const huStalePlan = menuKovetkezoLepes({ ok: false, kod: 'elavult-terv', hiba: 'x' });
   assert.equal(huStalePlan, 'A menü közben változott: mutasd meg az ÚJ tervet (`terv.figyelmeztetes`), és az ÚJ `tervAzonosito`-val erősíts meg — igen után.');
 });

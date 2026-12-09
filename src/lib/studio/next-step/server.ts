@@ -54,14 +54,15 @@ export function computeNextStep(store: ContentStore, texts: StepTexts): Promise<
 const lang = () => resultLang(AI_NYELV);
 
 /** The real texts: the AI surface's language and the Studio's own host, as the request saw it. */
-export const nextStepTexts = (origin: string): StepTexts => stepTexts({ lang: lang(), defaultLocale: routing.defaultLocale, origin });
+export const nextStepTexts = (origin: string, canPublish = true): StepTexts =>
+  stepTexts({ lang: lang(), defaultLocale: routing.defaultLocale, origin, canPublish });
 
 /** The answer of `studio_get_next_step`. */
-export function getNextStep(store: ContentStore, origin: string, asked: boolean): Promise<NextStepAnswer> {
-  return nextStepAnswer({ store, asked, read: () => computeNextStep(store, nextStepTexts(origin)), lang: lang(), defaultLocale: routing.defaultLocale });
+export function getNextStep(store: ContentStore, origin: string, asked: boolean, canPublish = true): Promise<NextStepAnswer> {
+  return nextStepAnswer({ store, asked, read: () => computeNextStep(store, nextStepTexts(origin, canPublish)), lang: lang(), defaultLocale: routing.defaultLocale, canPublish });
 }
 
 /** The step a write's answer and a door result carry (D5); the caller limits its time. */
-export async function readAttachedStep(store: ContentStore, origin: string, tool?: string): Promise<ComputedStep | null> {
-  return attachedStep(await computeNextStep(store, nextStepTexts(origin)), lang(), tool);
+export async function readAttachedStep(store: ContentStore, origin: string, tool?: string, canPublish = true): Promise<ComputedStep | null> {
+  return attachedStep(await computeNextStep(store, nextStepTexts(origin, canPublish)), lang(), tool);
 }

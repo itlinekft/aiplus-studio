@@ -6,6 +6,9 @@
  * `check:mcp-leltar` measures every registration here against `tool-katalogus.ts`.
  */
 import { z } from 'zod';
+import { can } from '@/lib/studio/authz';
+import { mcpNext } from '@/lib/studio/mcp-copy';
+import { BUTTON_HANDOFF_FIELD } from '@/lib/studio/mcp-register/step-hint';
 import { kontextus } from '@/lib/studio/mcp-kontextus';
 import { contentStore } from '@/lib/content-store/server';
 import { toolFutas } from '@/lib/studio/tool-naplo';
@@ -31,7 +34,9 @@ export function registerSiteFrameTools(server: McpToolServer): void {
         const fej = extra.http?.req?.headers;
         const eredet = feltoltesEredet(fej ? Object.fromEntries(fej.entries()) : undefined, SITE_URL);
         const v = await getSiteFrame(contentStore().store, args, routing.locales, eredet);
-        return { content: [{ type: 'text' as const, text: JSON.stringify(v, null, 2) }] };
+        // This read names the publishing step; without the right it says whose step that is.
+        const theirs = can(kontextus().subject, 'content.publish') ? {} : { [BUTTON_HANDOFF_FIELD]: mcpNext('step.handoffNoPublish') };
+        return { content: [{ type: 'text' as const, text: JSON.stringify({ ...v, ...theirs }, null, 2) }] };
       }),
   );
 
@@ -67,7 +72,7 @@ export function registerSiteFrameTools(server: McpToolServer): void {
       toolFutas('request_go_live', kontextus().subject, { resource: 'oldal' }, kontextus().audit, async () => {
         const fej = extra.http?.req?.headers;
         const eredet = feltoltesEredet(fej ? Object.fromEntries(fej.entries()) : undefined, SITE_URL);
-        return { content: [{ type: 'text' as const, text: JSON.stringify(await requestGoLive(contentStore().store, eredet, AI_NYELV), null, 2) }] };
+        return { content: [{ type: 'text' as const, text: JSON.stringify(await requestGoLive(contentStore().store, eredet, AI_NYELV, can(kontextus().subject, 'content.publish')), null, 2) }] };
       }),
   );
 }

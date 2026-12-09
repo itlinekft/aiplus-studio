@@ -58,6 +58,7 @@ import {
   type MentesValasz,
 } from './lap-mentes.ts';
 import { draftDocumentKey, documentKey } from '../blocks/document-key.ts';
+import { publicState, type PublicState } from './golive-message.ts';
 import { nextStepOffersOn } from './skill-supplements.ts';
 import { nextStepField, type NextStepOffer, type StepReader } from './mcp-register/step-hint.ts';
 import { routing } from '../../i18n/routing.ts';
@@ -207,6 +208,8 @@ export function figyelmeztetes(
     menuEntries: readonly string[];
     elerhetoseg?: Elerhetoseg | null;
     elhelyezes?: Elhelyezes | null;
+    /** Absent reads as `unknown`. */
+    site?: PublicState;
   },
   /** The AI-surface language (`studio-i18n-en` D3; `both` is resolved as Hungarian by the caller). */
   lang: CopyLang = 'hu',
@@ -226,11 +229,18 @@ export function reszekSzovege(reszek: readonly CopyCode[], lang: CopyLang = 'hu'
  */
 export function figyelmeztetesReszek(
   muvelet: DestruktivMuvelet,
-  terv: { locales: readonly string[]; menuEntries: readonly string[]; elerhetoseg?: Elerhetoseg | null },
+  terv: { locales: readonly string[]; menuEntries: readonly string[]; elerhetoseg?: Elerhetoseg | null; site?: PublicState },
 ): CopyCode[] {
-  const elerh = terv.elerhetoseg ? elerhetosegReszek(muvelet.cel, terv.elerhetoseg) : [];
-  return [...alapReszek(muvelet, terv), ...elerh];
+  // Unless the site is known to be live, what the sentences below say of the visitor holds in the Studio only, and the
+  // plan says that first.
+  const site = terv.site ?? 'unknown';
+  const first: CopyCode[] = site !== 'live' && SPEAKS_OF_VISITORS.has(muvelet.fajta) ? [{ kod: `studio.door.${site}First` }] : [];
+  const elerh = terv.elerhetoseg ? elerhetosegReszek(muvelet.cel, terv.elerhetoseg, site) : [];
+  return [...first, ...alapReszek(muvelet, terv), ...elerh];
 }
+
+/** The kinds whose sentence says what a visitor will see. */
+const SPEAKS_OF_VISITORS: ReadonlySet<DestruktivFajta> = new Set(['lathatova', 'kozzetetel-elesites', 'kozzetetel', 'menu-kivetel']);
 
 /** The key segment of each kind. */
 const FAJTA_KULCS: Record<DestruktivFajta, string> = {
@@ -291,6 +301,7 @@ const VISSZAFORDITHATO: Record<DestruktivFajta, boolean> = {
 
 /** A hatókör, amit a figyelmeztetés és az összefoglaló használ — művelettől függetlenül. */
 type Hatokor = {
+  site?: PublicState;
   locales: readonly string[];
   menuEntries: readonly string[];
   elerhetoseg?: Elerhetoseg | null;
@@ -517,11 +528,16 @@ export async function destruktivMuvelet(
 
   // ⚠ Az elérhetőség CSAK a terv-fázisban (és az elavult tervnél) számolódik: az alkalmazás
   // nem kérdezi, és egy teljes lap-bejárás ott csak lassítana. Tájékoztatás, nem kapu (D6).
-  if (eredmeny.fazis !== 'alkalmazva' && ELESITO.has(muvelet.fajta)) {
+  if (eredmeny.fazis !== 'alkalmazva') {
     hatokor = {
       ...hatokor,
-      elerhetoseg: await elerhetosegOvatos(store, muvelet.cel, new Date(), aiLang),
-      elhelyezes: await elhelyezesOvatos(store, muvelet.fajta, muvelet.cel, aiLang),
+      site: await publicState(store),
+      ...(ELESITO.has(muvelet.fajta)
+        ? {
+            elerhetoseg: await elerhetosegOvatos(store, muvelet.cel, new Date(), aiLang),
+            elhelyezes: await elhelyezesOvatos(store, muvelet.fajta, muvelet.cel, aiLang),
+          }
+        : {}),
     };
   }
   if (eredmeny.fazis === 'terv') {
@@ -622,11 +638,12 @@ export async function kotegesMuvelet(
 
   const osszeallit = async (id: string): Promise<KotegesTerv> => {
     const reszek: string[] = [];
+    const site = await publicState(f.store);
     for (const l of lapok) {
       const cel: DestruktivCel = { tipus: 'lap', ut: l.ut };
       const elerhetoseg = ELESITO.has(keres.fajta) ? await elerhetosegOvatos(f.store, cel, new Date(), aiLang) : null;
       reszek.push(
-        `• ${figyelmeztetes({ fajta: keres.fajta, cel }, { locales: l.nyelvek, menuEntries: l.menupontok, elerhetoseg, elhelyezes: l.elhelyezes }, aiLang)}`,
+        `• ${figyelmeztetes({ fajta: keres.fajta, cel }, { locales: l.nyelvek, menuEntries: l.menupontok, elerhetoseg, elhelyezes: l.elhelyezes, site }, aiLang)}`,
       );
     }
     return {

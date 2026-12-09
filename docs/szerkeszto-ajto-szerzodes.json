@@ -1,6 +1,6 @@
 {
   "_generalt": "GENERÁLT — NE SZERKESZD KÉZZEL. Forrás: pelda-web src/lib/studio/ajto.ts, generátor: scripts/szerkeszto-hatar.mjs, kapu: npm run check:hatar.",
-  "verzio": "1.28.0",
+  "verzio": "1.28.1",
   "lekerdezes": "window.itStudio.allapot().verzio",
   "muveletek": [
     {
@@ -96,7 +96,7 @@
     {
       "nev": "lapArchival",
       "alairas": "lapArchival(tervAzonosito)",
-      "leiras": "A MEGNYITOTT lap ARCHIVÁLÁSA (a Studióban: Archiválás…, az oldalsó panelen a „Továbbiak” alatt) — kétfázisú. Azonosító NÉLKÜL hívva `fazis: \"terv\"`-et ad és SEMMIT nem ír: a `terv.figyelmeztetes` a szerver szövege, mutasd meg VÁLTOZATLANUL, és kérj kimondott igent. Az alkalmazás a szerkesztő gombja a Studióban. ⚠ Nem `delete`: a dokumentumok az archívumba költöznek és VISSZAÁLLÍTHATÓK (`lapVisszaallit`, a Studióban: Archívum → Visszaállítás…) — de az út azonnal 404, és a lap kiesik a sitemapből. Ha a terv közben elavult, `fazis: \"elavult\"` jön egy ÚJ tervvel. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A MEGNYITOTT lap ARCHIVÁLÁSA (a Studióban: Archiválás…, az oldalsó panelen a „Továbbiak” alatt) — kétfázisú. Azonosító NÉLKÜL hívva `fazis: \"terv\"`-et ad és SEMMIT nem ír: a `terv.figyelmeztetes` a szerver szövege, mutasd meg VÁLTOZATLANUL, és kérj kimondott igent. A szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. ⚠ Nem `delete`: a dokumentumok az archívumba költöznek és VISSZAÁLLÍTHATÓK (`lapVisszaallit`, a Studióban: Archívum → Visszaállítás…) — de az út azonnal 404, és a lap kiesik a sitemapből. Ha a terv közben elavult, `fazis: \"elavult\"` jön egy ÚJ tervvel. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
@@ -150,7 +150,7 @@
     {
       "nev": "menuSzerkeszt",
       "alairas": "menuSzerkeszt(muveletek, {tervAzonosito?})",
-      "leiras": "A MENÜ írása műveletlistával — KÉTFÁZISÚ, ugyanaz a mag, mint az MCP `edit_menu`-je: {fajta:'beszur', szulo, label, href?, pozicio?, planned?} · {fajta:'atnevez', cel, label} · {fajta:'mozgat', cel, szulo, pozicio?} · {fajta:'torol', cel}. A `cel`/`szulo` href ('/megoldasok'), teljes felirat-út ('Megoldások > Gyártószoftver') vagy {hu, en}; `szulo: null` a fejléc-sáv. A `label` string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd meg VÁLTOZATLANUL), az alkalmazás a szerkesztő „Menü mentése\" gombja a Menü fülön. ⚠ A menünek NINCS draft-rétege: az alkalmazás után a látogató azonnal látja. A menüpont törlése LAPOT nem töröl. A mai menü és a címezhető szülők: a Studio MCP `get_site_structure` toolja. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A MENÜ írása műveletlistával — KÉTFÁZISÚ, ugyanaz a mag, mint az MCP `edit_menu`-je: {fajta:'beszur', szulo, label, href?, pozicio?, planned?} · {fajta:'atnevez', cel, label} · {fajta:'mozgat', cel, szulo, pozicio?} · {fajta:'torol', cel}. A `cel`/`szulo` href ('/megoldasok'), teljes felirat-út ('Megoldások > Gyártószoftver') vagy {hu, en}; `szulo: null` a fejléc-sáv. A `label` string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd meg VÁLTOZATLANUL), a szerkesztő igene után a `tervAzonosito`-val hívva ALKALMAZZA (ő maga a Menü fülön a „Menü mentése\" gombbal is mentheti). ⚠ A menünek NINCS draft-rétege: az alkalmazás után a látogató azonnal látja. A menüpont törlése LAPOT nem töröl. A mai menü és a címezhető szülők: a Studio MCP `get_site_structure` toolja. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
@@ -162,7 +162,7 @@
     {
       "nev": "lapLetrehoz",
       "alairas": "lapLetrehoz(forras, ujUt, opciok?)",
-      "leiras": "ÚJ lap a `forras` szerkezetéből, MINDEN nyelvén, REJTETTEN (404, a sitemapben nincs) — alapból ÜRES szövegekkel, a főcímmel együtt. Opciók: {uresSzovegekkel?, mezok?, menuponttal?, menuSzulo?, menuFelirat?, menuPozicio?}. A `mezok` kulcsa \"<blokkId>/<mező>\" vagy \"header/<mező>\", az érték szöveg vagy {hu, en}; a rossz mező `elutasitottMezok`-ba kerül, a lap attól létrejön. Menüpontot NEM ír: a válasz `menu`-je a TERV (`menuSzerkeszt` első fázisa) — mutasd meg; a menüpontot a szerkesztő teszi fel a Menü fülön. A SEO hiányzik (`seoIr`); publikálni a szerkesztő gombja a Studióban. Eltérés a `lapKlonoz`-tól: az a MEGNYITOTT lapot klónozza, szöveggel.",
+      "leiras": "ÚJ lap a `forras` szerkezetéből, MINDEN nyelvén, REJTETTEN (404, a sitemapben nincs) — alapból ÜRES szövegekkel, a főcímmel együtt. Opciók: {uresSzovegekkel?, mezok?, menuponttal?, menuSzulo?, menuFelirat?, menuPozicio?}. A `mezok` kulcsa \"<blokkId>/<mező>\" vagy \"header/<mező>\", az érték szöveg vagy {hu, en}; a rossz mező `elutasitottMezok`-ba kerül, a lap attól létrejön. Menüpontot NEM ír: a válasz `menu`-je a TERV (`menuSzerkeszt` első fázisa) — mutasd meg; a szerkesztő igene után a `menuSzerkeszt` a `tervAzonosito`-val teszi fel (ő maga a Menü fülön is mentheti). A SEO hiányzik (`seoIr`); Az új lapnak addig nincs piszkozata, amíg nem írsz bele, a `draftPublikal` pedig rejtve hagyja a lapot. Élesíteni a `draftPublikalEsElesit` tud: terv, a szerkesztő igene, majd a hívás a `tervAzonosito`-val. Eltérés a `lapKlonoz`-tól: az a MEGNYITOTT lapot klónozza, szöveggel.",
       "sugoban": true
     },
     {
@@ -180,31 +180,31 @@
     {
       "nev": "lapLathatova",
       "alairas": "lapLathatova(utak, {tervAzonosito?})",
-      "leiras": "A lapok LÁTHATÓVÁ tétele (Élesítés) KÖTEGBEN (ha bármelyiken piszkozat vár, elutasít: `draftPublikalEsElesit`) — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A lapok LÁTHATÓVÁ tétele (Élesítés) KÖTEGBEN (ha bármelyiken piszkozat vár, elutasít: `draftPublikalEsElesit`) — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
       "nev": "lapVisszavon",
       "alairas": "lapVisszavon(utak, {tervAzonosito?})",
-      "leiras": "A lapok ELREJTÉSE (Elrejtés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A lapok ELREJTÉSE (Elrejtés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
       "nev": "draftPublikal",
       "alairas": "draftPublikal(utak, {tervAzonosito?})",
-      "leiras": "A lapok draftjának PUBLIKÁLÁSA (Publikálás, élesítés nélkül) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A lapok draftjának PUBLIKÁLÁSA (Publikálás, élesítés nélkül) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
       "nev": "draftPublikalEsElesit",
       "alairas": "draftPublikalEsElesit(utak, {tervAzonosito?})",
-      "leiras": "A lapok draftjának PUBLIKÁLÁSA ÉS ÉLESÍTÉSE (Publikálás + Élesítés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A lapok draftjának PUBLIKÁLÁSA ÉS ÉLESÍTÉSE (Publikálás + Élesítés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
       "nev": "lapokArchival",
       "alairas": "lapokArchival(utak, {tervAzonosito?})",
-      "leiras": "A lapok ARCHIVÁLÁSA (visszaállítható, nem törlés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, az alkalmazás a szerkesztő gombja a Studióban. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
+      "leiras": "A lapok ARCHIVÁLÁSA (visszaállítható, nem törlés) KÖTEGBEN — kétfázisú: `tervAzonosito` nélkül TERV (semmi nem íródik), a terv `figyelmeztetes`-ét VÁLTOZATLANUL mutasd a szerkesztőnek, a szerkesztő igene után ugyanazzal a `tervAzonosito`-val hívva ALKALMAZZA. EGY commit, részleges siker NINCS: egy nem alkalmazható lap az egész köteget viszi. Explicit út-lista (legfeljebb 50, glob nélkül); cikkre nem. Egy lapra az egylapos gomb-párja is jó. ⚠ Azonosító nélkül hívva TERVET ad, és semmit nem ír. A tervet a kész-jelentéssel együtt mutasd meg a szerkesztőnek a chatben VÁLTOZATLANUL, és EGY kérdéssel kérj igent, ami megnevezi a műveletet, a lapo(ka)t és a nyelve(ke)t, például: „Publikáljam a teli-faultetes lap piszkozatát (hu)? Írd: igen”. Csak kifejezett igen után hívd újra UGYANAZZAL a `tervAzonosito`-val. Közzétételnél egy lépés is elég: ha a szerkesztő a kész-jelentés után kifejezetten közzétételt kér, és a terv pontosan a jelentésben felsorolt lapokat és nyelveket tartalmazza, ugyanabban a körben alkalmazhatod, a tervet utólag megmutatva. A Studio gombjai ugyanígy működnek: a szerkesztő maga is megnyomhatja őket.",
       "sugoban": true
     },
     {
@@ -1165,6 +1165,47 @@
     },
     {
       "verzio": "1.28.0",
+      "muveletek": [
+        "allapot",
+        "archivum",
+        "blokkFelvesz",
+        "blokkMozgat",
+        "blokkTorol",
+        "draftPublikal",
+        "draftPublikalEsElesit",
+        "elemFelvesz",
+        "elemMozgat",
+        "elemTorol",
+        "fejIr",
+        "kepBeallit",
+        "kozzetetel",
+        "kozzetetelEsElesites",
+        "lapArchival",
+        "lapKlonoz",
+        "lapLathatova",
+        "lapLetrehoz",
+        "lapSzerkezet",
+        "lapVisszaallit",
+        "lapVisszavon",
+        "lapokArchival",
+        "lathatova",
+        "ment",
+        "menuKivetel",
+        "menuKivetelVissza",
+        "menuSzerkeszt",
+        "mezoIr",
+        "mezoMutat",
+        "nyelviValtozat",
+        "reloadDraft",
+        "sablonLetrehoz",
+        "sarokkartyaBeallit",
+        "seoIr",
+        "sugo",
+        "visszavonas"
+      ]
+    },
+    {
+      "verzio": "1.28.1",
       "muveletek": [
         "allapot",
         "archivum",

@@ -704,17 +704,20 @@ test('STEP-61 the English pair resolves, keeps the phrase the person writes verb
 
 test('STEP-70 the one wrapper applies the hint beside browserHint, after the handler, with the real switch read', () => {
   const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
-  assert.match(src, /import \{ withStepHint, type StepHintTextKey \} from '@\/lib\/studio\/mcp-register\/step-hint';/);
+  assert.match(src, /import \{ hintTextFor, withStepHint, type StepHintTextKey \} from '@\/lib\/studio\/mcp-register\/step-hint';/);
   assert.match(src, /const server = withBrowserHintedTools\(studioServer\);/);
   // The answer passes browserHint, then the step hint, with the tool's name and the registration's own annotation.
   assert.match(src, /const browserHinted = withBrowserHint\(result, /);
-  assert.match(src, /return withStepHint\(browserHinted, \{ name: String\(name\), readOnlyHint: readOnlyHintOf\(config\) \}, nextStepOffers, stepHintText, readStep\);/);
+  assert.match(src, /const tool = \{ name: String\(name\), readOnlyHint: readOnlyHintOf\(config\) \};/);
+  assert.match(src, /return withStepHint\(browserHinted, tool, nextStepOffers, hintTextFor\(canPublish, stepHintText\), readStep\);/);
+  // The caller's role is the request's own.
+  assert.match(src, /can\(kontextus\(\)\.subject, 'content\.publish'\)/);
   assert.match(src, /\(config as \{ annotations\?: \{ readOnlyHint\?: unknown \} \} \| null \| undefined\)\?\.annotations\?\.readOnlyHint/);
   // The switch: this request's store, read by `nextStepOffersOn`; the sentences: `mcp.next.step.*`.
   assert.match(src, /const nextStepOffers = \(\): Promise<boolean> => nextStepOffersOn\(contentStore\(\)\.store\);/);
   assert.match(src, /const stepHintText = \(key: StepHintTextKey\): string => mcpNext\(`step\.\$\{key\}`\);/);
   // The step reader: this request's store and the Studio's own host.
-  assert.match(src, /const readStep = \(tool\?: string\) => readAttachedStep\(contentStore\(\)\.store, studioEredet\(extra\), tool\);/);
+  assert.match(src, /const readStep = \(tool\?: string\) => readAttachedStep\(contentStore\(\)\.store, studioEredet\(extra\), tool, canPublish\);/);
   // After the handler: the write that switches the offers off already answers without the field.
   const handlerAt = src.indexOf('const result = await handler(...args);');
   const hintAt = src.indexOf('return withStepHint(');

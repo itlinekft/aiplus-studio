@@ -170,7 +170,7 @@ export function registerStudioCoreTools(server: McpToolServer): void {
     },
     async ({ asked }, extra) =>
       toolFutas('studio_get_next_step', kontextus().subject, { resource: 'next-step' }, kontextus().audit, async () => {
-        const answer = await getNextStep(contentStore().store, studioEredet(extra), asked === true);
+        const answer = await getNextStep(contentStore().store, studioEredet(extra), asked === true, can(kontextus().subject, 'content.publish'));
         return { content: [{ type: 'text' as const, text: JSON.stringify(answer, null, 2) }] };
       }),
   );

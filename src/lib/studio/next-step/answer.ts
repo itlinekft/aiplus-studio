@@ -35,7 +35,7 @@ export type NextStepAnswer = {
 /** How many hidden articles the asked answer names one by one; the waiting sentence lists them all. */
 const HIDDEN_ARTICLE_NOTES = 3;
 
-type Context = { readonly lang: CopyLang; readonly defaultLocale: string };
+type Context = { readonly lang: CopyLang; readonly defaultLocale: string; readonly canPublish?: boolean };
 
 /** The lines only an asked answer carries (`guided-next-step` D3). */
 function askedNotes(read: NextStepRead, offersOn: boolean, c: Context): string[] {
@@ -43,7 +43,7 @@ function askedNotes(read: NextStepRead, offersOn: boolean, c: Context): string[]
   const notes: string[] = [];
   if (!offersOn) notes.push(note('offersOff'));
   if (read.site === 'live' && read.steps[0]?.id !== 'own_domain') notes.push(note('ownDomain'));
-  for (const slug of read.hiddenArticles.slice(0, HIDDEN_ARTICLE_NOTES)) notes.push(note('hiddenArticle', { ref: articleName(slug, c) }));
+  for (const slug of read.hiddenArticles.slice(0, HIDDEN_ARTICLE_NOTES)) notes.push(note(c.canPublish === false ? 'hiddenArticleNoRight' : 'hiddenArticle', { ref: articleName(slug, c) }));
   const drafts = (read.waiting ?? []).filter((i) => i.what === 'page');
   if (drafts.length > 0) {
     notes.push(note('draftPages', { list: drafts.map((i) => pageName({ path: i.path, locale: i.locale ?? c.defaultLocale }, c)).join(', ') }));
@@ -77,6 +77,7 @@ export async function nextStepAnswer({
   read: readState,
   lang,
   defaultLocale,
+  canPublish,
 }: Context & { readonly store: ContentStore; readonly asked: boolean; readonly read: () => Promise<NextStepRead> }): Promise<NextStepAnswer> {
   const offersOn = await nextStepOffersOn(store);
   const read = await readState();
@@ -87,13 +88,17 @@ export async function nextStepAnswer({
     site: read.site,
     waiting: read.waiting,
     moreWaiting: read.moreWaiting,
-    waitingText: waitingSentence(read.waiting, read.moreWaiting, { lang, defaultLocale }),
+    waitingText: waitingSentence(read.waiting, read.moreWaiting, { lang, defaultLocale, canPublish, live: read.site === 'live' }),
     offers: offersOn ? 'on' : 'off',
     step,
     then,
-    notes: asked ? askedNotes(read, offersOn, { lang, defaultLocale }) : [],
+    notes: asked ? askedNotes(read, offersOn, { lang, defaultLocale, canPublish }) : [],
     optOut: !asked && step !== null ? mcpNext('computed.optOut', null, lang) : null,
-    rule: mcpNext(`computed.rule.${asked ? 'asked' : offersOn ? 'unasked' : 'off'}`, null, lang),
+    // Without the publish right a waiting draft is not this person's button, so it holds no offer back.
+    rule: [
+      mcpNext(`computed.rule.${asked ? 'asked' : offersOn ? 'unasked' : 'off'}`, null, lang),
+      ...(canPublish === false && !asked && offersOn ? [mcpNext('step.noRightOffer', null, lang)] : []),
+    ].join(' '),
     ...(read.partial ? { partial: true as const } : {}),
   };
   const count = read.waiting === null ? 'unread' : String(read.waiting.length + read.moreWaiting);

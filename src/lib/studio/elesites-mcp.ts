@@ -2,6 +2,8 @@
  * `request_go_live` — `first-run-in-desktop` 4.2, design D3. READ-ONLY: it reports the go-live checks and the link to
  * the Studio's „Indulás" tab. Going live is the person's click there (the person's click rule); this tool never writes.
  */
+import type { CopyVars } from '@/lib/copy-resolver';
+import { noRightFinding } from '@/lib/studio/next-step/texts';
 import type { ContentStore } from '@/lib/content-store/contract';
 import { cegAlap } from '@/lib/ceg-adatok';
 import { demoCegAktiv } from '@/lib/demo-ceg';
@@ -72,10 +74,18 @@ export function studioIndulasUrl(eredet: string): string {
  * `aiLang`: the AI-surface language the findings are resolved in (`studio-i18n-en` D3); the route passes the site's
  * `aiSurfaceLanguage` once it exists (task 3.1), Hungarian until then.
  */
-export async function requestGoLive(store: ContentStore, eredet: string, aiLang: 'hu' | 'en' | 'both' = 'hu'): Promise<Record<string, unknown>> {
+export async function requestGoLive(
+  store: ContentStore,
+  eredet: string,
+  aiLang: 'hu' | 'en' | 'both' = 'hu',
+  /** `content.publish` of the caller; unknown is no right. */
+  canPublish = false,
+): Promise<Record<string, unknown>> {
   const oldal = await readOldal(store);
   const kodok = elesitesEllenorzes(await goLiveInput(store));
-  const e = goLiveToolFindings(kodok, aiLang);
+  const said = goLiveToolFindings(kodok, aiLang);
+  const theirs = <T extends { kod: string; vars?: CopyVars; uzenet: string }>(f: T): T => ({ ...f, uzenet: noRightFinding(f.kod, f.vars, resultLang(aiLang)) ?? f.uzenet });
+  const e = canPublish ? said : { ...said, blokkolo: said.blokkolo.map(theirs), tanacs: said.tanacs.map(theirs) };
   const studioUrl = studioIndulasUrl(eredet);
   console.info(`[oldal] request_go_live: ${oldal.allapot}, ${e.blokkolo.length} blokkoló, ${e.tanacs.length} tanács`);
   return {
@@ -86,7 +96,7 @@ export async function requestGoLive(store: ContentStore, eredet: string, aiLang:
       oldal.allapot === 'elo'
         ? mcpNext('goLive.alreadyLive', null, aiLang)
         : e.mehet
-          ? mcpNext('goLive.ready', { studioUrl }, aiLang)
+          ? mcpNext(canPublish ? 'goLive.ready' : 'goLive.readyNoRight', { studioUrl }, aiLang)
           : mcpNext('goLive.fixFirst', uiLabelVars(resultLang(aiLang)), aiLang),
   };
 }
