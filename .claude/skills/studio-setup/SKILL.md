@@ -108,8 +108,9 @@ alone.
 
 ## Own server (VPS) instead of Vercel
 
-Before step 1, say `setup.ownServerOption` and ask which way the person wants. **Vercel** is the walk below. **Own
-server** is a different path: the walk's scripts do not run it. Read `deploy/vps/README.md` and carry it, as its
+First, say `setup.paidClaudePlan` as its own sentence (it applies to every route, Vercel and own server alike). Then say
+`setup.ownServerOption` and ask which way the person wants. **Vercel** is the walk below. **Own server** is a different
+path: the walk's scripts do not run it. Read `deploy/vps/README.md` and carry it, as its
 first lines say: the person rents or already has the server, points two DNS names at it and gives you SSH access;
 the one root step (`install.sh`), the deploy key on the code repository and the two content tokens stay the person's
 (the App route of the `app` step does not reach a server yet; the guide says so)

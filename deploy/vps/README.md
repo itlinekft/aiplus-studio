@@ -67,11 +67,13 @@ proxy that blocks them leaves the ordinary sign-in working and only turns off th
    `sudo sh ~/studio-kit/install.sh --public-name example.com --studio-name studio.example.com`
    It prints a deploy key and what is left.
 5. **Person:** add that key to the code repo as a read-only deploy key (GitHub › repo › Settings › Deploy keys).
-6. You: fill `/etc/aiplus-studio/deploy.env` (`CODE_REMOTE=git@github.com:<owner>/<repo>.git`) and, in `public.env`
-   and `studio.env`, `STUDIO_CONTENT_REPO` and `STUDIO_CONTENT_GITHUB_TOKEN`. The **person** makes the two
-   fine-grained tokens on the content repo only: read-only for `public.env`, read-write for `studio.env`. Never print a
-   token back; edit the files with `sudo -u aiplus-studio`. (The Vercel walk now makes the person's own two GitHub Apps
-   instead of tokens; the same App route for a server comes in a later release.)
+6. You fill `/etc/aiplus-studio/deploy.env` (`CODE_REMOTE=git@github.com:<owner>/<repo>.git`) and set
+   `STUDIO_CONTENT_REPO` in `/etc/aiplus-studio/public.env` and `/etc/aiplus-studio/studio.env` (using
+   `sudo -u aiplus-studio`). Then the **person** creates the two fine-grained tokens on the content repo only
+   (read-only for `public.env`, read-write for `studio.env`) and pastes each `STUDIO_CONTENT_GITHUB_TOKEN` directly
+   into the corresponding file in their own SSH session (for example with `sudo -u aiplus-studio nano /etc/aiplus-studio/public.env`
+   and `studio.env`). Claude never reads, asks for, receives or prints a token. (The Vercel walk now makes the person's
+   own two GitHub Apps instead of tokens; the same App route for a server comes in a later release.)
 7. **Person:** `sudo certbot --nginx -d example.com -d studio.example.com --redirect`.
 8. You: `sudo -u aiplus-studio /srv/aiplus-studio/kit/deploy.sh main`, then `… deploy.sh status`: both roles must say
    health `200`, and `https://example.com/api/health/` must answer `{"ok":true}` (the site uses trailing slashes: without the slash it is a 308).
@@ -155,11 +157,40 @@ roles once, so the site is down for a few seconds. Run one deploy at a time: two
 | auto-connect refused with `keys` in the log | outbound https to `identity.anthropic.com` (firewall, proxy) |
 | auto-connect off in the metadata | `STUDIO_PUBLIC_ORIGIN` in `studio.env`; restart `aiplus-studio@studio` |
 
+## Office server (on-prem, not measured yet)
+
+On-prem uses this same server kit on your own Linux hardware instead of a rented VPS. The software, the commands, the
+git content repository on GitHub and your own Claude are identical (GitHub and Claude remain cloud services, so "on-prem"
+means the public site and Studio run on your own machine, not that no traffic leaves the office). What differs behind an
+office or home router:
+
+1. **Public HTTPS address (port 443):** the Studio must be reachable from the internet on port 443, because Claude
+   connects to custom connectors from Anthropic's cloud (including from Claude Desktop and Cowork on the same network).
+   A private-network or VPN-only server cannot connect.
+2. **Public IP / dynamic DNS and port forwarding:** a fixed public IP or dynamic DNS, with the router forwarding ports
+   80 and 443 to the Linux machine and both DNS names pointing at it.
+3. **TLS (certbot):** step 7 (`certbot --nginx`) needs port 80 reachable from the internet for certificate issuance and
+   renewal.
+4. **Backups:** page and article text lives in your GitHub content repository, but uploaded images
+   (`/srv/aiplus-studio/data/assets`) and server env files (`/etc/aiplus-studio/`) live only on that machine; back them
+   up yourself (the kit has no backup step).
+5. **Operations:** power, internet connectivity and OS security updates are yours to keep up.
+
+This office-server case has **not been measured yet** behind a real office router.
+
 ## Measured
 
 Proven in a local container (`scripts/operator/vps-proof/`) and on a rented VPS (Hetzner cx23: 2 vCPU, 4 GB, no swap,
-Ubuntu 24.04; 2026-12-02, `docs/research/2026-12-01-vps-mode.md` §7): prerequisites 37 s, install 2 s, first deploy
-about 3 min, certbot 17 s, an update about 3 min, a broken build stopped in 99 s with the live site untouched, rollback
-5 s; the person's „Élesítés” in the Cowork side pane reached the public site in about 10 s (2026-12-03). Not
-measured yet: the GitHub deploy-key fetch and the expiry
-warning of a real fine-grained token. If the content token lapses, the public site keeps its last good render and `/api/health/` answers 503 `{"ok":false,"code":"content_token_rejected"}` from the first refused read on (per process, cleared by the next good read). Check that code when a push stops showing; renew the tokens before they expire.
+Ubuntu 24.04):
+- **2026-12-02/03** (`docs/research/2026-12-01-vps-mode.md` §7): prerequisites 37 s, install 2 s, first deploy about
+  3 min, certbot 17 s, an update about 3 min, a broken build stopped in 99 s with the live site untouched, rollback 5 s;
+  the person's „Élesítés” in the Cowork side pane reached the public site in about 10 s.
+- **2026-12-07/08** (public v0.14.18 and v0.14.19, driven from Windows over SSH): full walk through this README to
+  site go-live and one article published from the Cowork side pane (including GitHub deploy-key fetch, first-deploy
+  content seeding on an empty content repo, TLS preserved on a second `install.sh`, and sample company replaced before
+  the first push).
+
+Not measured yet: an office server behind a router (on-prem), a contact-form mail send on a VPS, and the expiry warning
+of a real fine-grained token. If the content token lapses, the public site keeps its last good render and `/api/health/`
+answers 503 `{"ok":false,"code":"content_token_rejected"}` from the first refused read on (per process, cleared by the
+next good read). Check that code when a push stops showing; renew the tokens before they expire.

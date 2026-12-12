@@ -81,3 +81,27 @@ and invented site data.
 
 - **Ran:** the `connect` step's own plugin read, from a clone of v0.14.8, on a Linux workstation. Result:
   `itlinekft/aiplus-plugins` lists `aiplus-studio` 1.0.9. The older entries that say otherwise describe their own day.
+
+## 2026-12-07: the full walk on v0.14.17, Windows 11, Code tab and Cowork
+
+- **Machine:** a Windows 11 test machine; Claude Desktop (Code tab for setup, Cowork for editing); a fresh clone of
+  public v0.14.17. Test GitHub and Vercel Hobby accounts (personal, non-commercial site, Hungarian only, no own domain).
+- **Ran:** `prereq` through `golive` (including the two GitHub Apps in the `app` step), one break-and-resume test
+  (killing the session mid-`seed` and continuing via `resume`), then in Cowork one article, one generated image placed
+  in it, publishing from the Studio side pane, and one social post draft approved.
+- **Result:** `prereq` to `golive`, break-and-resume, and the Cowork article, image and social steps passed.
+- **Not measured here:** a fresh-account plugin install in Cowork (the test seat already had the plugin), a contact-form
+  mail send (no test Resend key set up in that run), a business site on Vercel Pro, an own domain, macOS and Linux.
+
+## 2026-12-07/08: the VPS route on v0.14.18 and v0.14.19
+
+- **Machine:** a Windows 11 test machine driving a rented Linux VPS (Hetzner cx23: 2 vCPU, 4 GB RAM, Ubuntu 24.04) over
+  SSH, walking [deploy/vps/README.md](../deploy/vps/README.md) from a fresh public clone.
+- **Ran:** on v0.14.18: `install.sh`, GitHub deploy key, the two fine-grained content tokens, certbot TLS, first admin,
+  connector, legal pages, site go-live, one article written in Claude and published from the side pane, update, rollback
+  and reinstall. Three kit defects found in that walk (Windows CRLF line endings, first deploy on an empty content repo,
+  reinstall dropping TLS) were fixed and re-walked on v0.14.19: kit arrived LF, `install.sh` passed on the first try,
+  first `deploy.sh main` seeded the empty content repo and reached `LIVE`, second `install.sh` kept TLS intact,
+  and the sample company name was replaced before the first push.
+- **Not measured here:** an office server behind a router (on-prem), the GitHub App step on a VPS (still uses
+  fine-grained tokens), a contact-form mail send on a VPS, and a real token expiry warning.

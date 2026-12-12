@@ -5,6 +5,13 @@ the Studio, the editor a person drives through their own Claude (an MCP connecto
 part of the core and is rewritten by every release, like `.claude/CLAUDE.md`, which loads it into Claude Code. Put your
 own instructions in a `CLAUDE.md` at the repository root: no release ships one, so an update never touches it.
 
+## First-time setup (fresh clone)
+
+If the person just cloned this repository to set up their own site, guide them straight to setup step 2: open a Claude
+Code session (or Claude Desktop's Code tab) in this folder so the `studio-setup` skill loads, and type „Állítsd be az
+oldalamat.” / "Set up my site." (or `node scripts/setup/check-step.mjs resume --lang hu` to check progress). Do not send
+them to `START.md` unless they are developing the core.
+
 ## Commands
 
     npm install

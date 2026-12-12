@@ -9,6 +9,20 @@ and you edit it in the Studio by talking to Claude.
 
 English: [Set up your own site with Claude](#set-up-your-own-site-with-claude).
 
+## Nyílt forráskód, ingyen; segítünk, ha kéred
+
+Ez a modul nyílt forráskódú (Apache-2.0, lásd [LICENSE](LICENSE)): ingyen letöltheted, használhatod, viheted.
+Ha segítség kell, fizetősen vállaljuk: beüzemelés, testreszabás, a cégedre készített modul, betanítás:
+[itline.hu](https://www.itline.hu/).
+A Claude-pluginhoz fizetős Claude-előfizetés kell (Pro, Max, Team vagy magasabb).
+
+## Open source and free; paid help if you want it
+
+This module is open source (Apache-2.0, see [LICENSE](LICENSE)): free to download, use and take with you.
+We offer paid help: setup, customisation, a module built for your firm, training:
+[itline.hu](https://www.itline.hu/).
+The Claude plugin needs a paid Claude plan (Pro, Max, Team or higher).
+
 ## Beállítás Claude-dal
 
 ### 0. Előfeltételek
@@ -100,11 +114,18 @@ Add custom connector). A szerkesztéshez ez magában elég, így mértük 2026-1
 (`aiplus-studio`) elérhető a nyilvános [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
 marketplace-en. A `connect` lépés minden futáskor megnézi, és megmondja, ott van-e. Így veheted fel:
 
-- Claude Desktopban: Customize › Plugins › Add › Add marketplace, ide írd: `itlinekft/aiplus-plugins`, aztán a
-  bővítménynél Add;
+- Claude Desktopban: kövesd a lenti „A Studio Claude Desktopban” rész lépéseit (a marketplace címe: `itlinekft/aiplus-plugins`);
 - Claude Code-ban (2.1.292 vagy újabb): `claude plugin install aiplus-studio --marketplace itlinekft/aiplus-plugins`.
 
-A menük nevét 2026-11-30-án néztük meg. A Claude a saját nyelveden is mutathatja őket.
+### Saját szerveren (VPS vagy irodai gép)
+
+Ha Vercel helyett saját, bérelt Linux szerveren futtatnád az oldalt (Nginx + systemd + certbot, a tartalom továbbra is a
+saját GitHub-repódban, a képek a szerver lemezén), a teljes útmutató a [deploy/vps/README.md](deploy/vps/README.md)
+fájlban van. Ezt az utat bérelt Linux VPS-en végigmértük ([docs/MEASURED.md](docs/MEASURED.md)).
+
+Irodai gépen (on-prem, saját hardveren) ugyanez a szerveres csomag fut, ha a router továbbítja a 80-as és a 443-as
+portot nyilvános címre (a Claude felhőből csatlakozik a connectorhoz). Az irodai gépes esetet még nem mértük végig, a
+részletek a [deploy/vps/README.md](deploy/vps/README.md) végén találhatók.
 
 ### A kapcsolati űrlap levélküldése
 
@@ -245,11 +266,18 @@ Add custom connector). That alone is enough for editing; we measured it on 2026-
 (`aiplus-studio`) is in the public [itlinekft/aiplus-plugins](https://github.com/itlinekft/aiplus-plugins)
 marketplace. The `connect` step looks each time it runs, and says whether it is there. Add it like this:
 
-- in Claude Desktop: Customize › Plugins › Add › Add marketplace, enter `itlinekft/aiplus-plugins`, then Add on the
-  plugin;
+- in Claude Desktop: follow the steps in the "A Studio Claude Desktopban" section above (marketplace address: `itlinekft/aiplus-plugins`);
 - in Claude Code (2.1.292 or newer): `claude plugin install aiplus-studio --marketplace itlinekft/aiplus-plugins`.
 
-The menu labels were last checked on 2026-11-30; Claude may show them in your own language.
+### On your own server (VPS or office machine)
+
+To run the site on your own Linux server instead of Vercel (Nginx + systemd + certbot, content still in your own GitHub
+repository, images on the server's disk), follow [deploy/vps/README.md](deploy/vps/README.md). This route has been
+measured on a rented Linux VPS ([docs/MEASURED.md](docs/MEASURED.md)).
+
+On an office machine (on-prem, your own hardware) the same server kit runs when your router forwards ports 80 and 443
+to a public address (Claude connects to custom connectors from Anthropic's cloud). The office-server case is not
+measured yet; see [deploy/vps/README.md](deploy/vps/README.md) for what differs.
 
 ### The contact form's mail
 
@@ -281,10 +309,12 @@ Each line rests on an entry of [docs/MEASURED.md](docs/MEASURED.md). / Minden so
 
 | Surface / Felület | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude Desktop, Code tab | the full walk measured to go-live twice (2026-11-21 on v0.11.0; 2026-12-01 on v0.13.30) / a teljes beállítás kétszer mérve az élesítésig (2026-11-21, v0.11.0; 2026-12-01, v0.13.30) | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Claude Desktop, Code tab (Vercel route / Vercel út) | full walk measured to go-live three times (2026-11-21 on v0.11.0; 2026-12-01 on v0.13.30; 2026-12-07 on v0.14.17 with GitHub Apps, break-and-resume and Cowork editing) / a teljes beállítás háromszor mérve az élesítésig (2026-11-21, v0.11.0; 2026-12-01, v0.13.30; 2026-12-07, v0.14.17 GitHub Appokkal, folytatással és Cowork-szerkesztéssel) | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Own server (rented Linux VPS, `deploy/vps/README.md`) / Saját bérelt Linux VPS | driven from Windows over SSH to Ubuntu 24.04 VPS (2026-12-07/08, v0.14.18 to go-live + article; v0.14.19 re-walk of kit, seed and TLS) / Windowsról SSH-n mérve Ubuntu 24.04 VPS-re (2026-12-07/08, v0.14.18 élesítésig + cikk; v0.14.19 újramérés) | not tested yet / még nem teszteltük | measured on Ubuntu 24.04 VPS (server side) / Ubuntu 24.04 VPS-en mérve (szerver oldal) |
+| Office server behind a router (on-prem) / Irodai szerver router mögött | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Claude Code in a terminal / terminálban | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Node.js, git and gh installed by Claude; the Vercel sign-in helper (`vercel-login.mjs`) / a Node.js, a git és a gh telepítése Claude-dal; a Vercel-bejelentkezés segédje | measured in part (2026-12-01): the offer, the yes, the commands, the restart and the sign-in helper; the installs themselves were finished as administrator outside Claude / részben mérve (2026-12-01): az ajánlat, az igen, a parancsok, az újraindítás és a bejelentkezési segéd; magát a telepítést rendszergazdaként, Claude-on kívül fejeztük be | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
-| Cowork | measured: cannot run the walk / mérve: nem tudja futtatni | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
+| Cowork | measured: cannot run the setup walk; daily editing measured (2026-12-07/08) / mérve: a beállítást nem tudja futtatni; a napi szerkesztést végigmértük (2026-12-07/08) | not tested yet / még nem teszteltük | not tested yet / még nem teszteltük |
 | Chat | cannot run it: no shell / nem tudja futtatni: nincs parancssora | cannot run it / nem tudja futtatni | cannot run it / nem tudja futtatni |
 <!-- /studio-setup:tested -->
 

@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## v0.14.27
+
+Public documentation, self-host setup copy, and open-source launch updates.
+
+### Public README and server guide
+
+- Added the family open-source notice (Apache-2.0, free to download and use; paid help available on request) to the
+  public README in Hungarian and English.
+- Replaced the stale Claude Desktop plugin path in the README with a pointer to the generated Claude Desktop install
+  section so both sections agree.
+- Added the own-server (VPS) route and the office-server (on-prem, not measured yet) notes to the public README,
+  `deploy/vps/README.md`, and `docs/guide/hosting.md`.
+- Updated `docs/MEASURED.md` and the README's tested table with the measured Vercel self-install walk (v0.14.17) and
+  the rented Linux VPS walks (v0.14.18 and v0.14.19).
+- Clarified step 6 of `deploy/vps/README.md` so the person pastes their own content tokens directly into the server
+  env files rather than through Claude.
+
+### Self-host setup wording
+
+- Updated `setup.secretRule` (Hungarian and English) to match the GitHub App flow (no hand-made tokens needed on
+  Vercel).
+- Updated `setup.ghSigninNotice` (Hungarian and English) to note that GitHub sign-in opens in the default browser
+  profile.
+- Stated the paid Claude plan requirement before the Vercel vs. own-server choice in `.claude/skills/studio-setup/SKILL.md`.
+- Added a first-time setup pointer to `AGENTS.md` so a fresh clone starts straight at setup step 2.
+
+### Tests
+
+- Extended the no-right and building-site reachability unit tests (`no-right.test.ts`, `golive-building.test.ts`,
+  `kiemel.test.mjs`).
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.30 (and 1.0.31 once published).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.26
 
 Three fixes in what Claude and the Studio say: in the next step, the go-live answers and the menu texts. They were

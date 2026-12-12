@@ -122,11 +122,15 @@ test('GLB-07 the plan on an unreadable or unstated site says so before it speaks
 test('GLB-08 the reachability postscript promises no visitor unless the site is live', async () => {
   for (const tipus of ['lap', 'cikk'] as const) {
     for (const oldal of [BUILDING, UNREADABLE]) {
-      const said = await elerhetosegUtoirat(store(oldal), { tipus, ut: 'proba' });
-      assert.match(said, /ELÉRHETŐSÉG/);
-      assert.doesNotMatch(said, PROMISE.hu);
+      const saidHu = await elerhetosegUtoirat(store(oldal), { tipus, ut: 'proba' }, 'hu');
+      assert.match(saidHu, /ELÉRHETŐSÉG/);
+      assert.doesNotMatch(saidHu, PROMISE.hu);
+      const saidEn = await elerhetosegUtoirat(store(oldal), { tipus, ut: 'proba' }, 'en');
+      assert.match(saidEn, /REACHABILITY/);
+      assert.doesNotMatch(saidEn, PROMISE.en);
     }
-    assert.match(await elerhetosegUtoirat(store(LIVE), { tipus, ut: 'proba' }), /a látogató csak az URL/);
+    assert.match(await elerhetosegUtoirat(store(LIVE), { tipus, ut: 'proba' }, 'hu'), /a látogató csak az URL/);
+    assert.match(await elerhetosegUtoirat(store(LIVE), { tipus, ut: 'proba' }, 'en'), PROMISE.en);
   }
 });
 

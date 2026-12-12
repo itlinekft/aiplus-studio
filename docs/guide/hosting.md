@@ -15,7 +15,8 @@ Mind the plan: Vercel's terms allow the Hobby plan for personal or non-commercia
 Studio as two systemd services behind Nginx, TLS from certbot, the content still in the git content repository, images
 on the server's disk. A deploy builds the new release beside the live one, checks its health and only then switches;
 `previous` stays for a rollback. The one root step (`install.sh`), the deploy key and the content tokens are the
-person's. Do not mix the two paths in one site.
+person's. Do not mix the two paths in one site. The same kit runs on an office Linux machine behind a router with ports
+80 and 443 forwarded (on-prem, not measured yet; see `deploy/vps/README.md`).
 
 ## Either way
 

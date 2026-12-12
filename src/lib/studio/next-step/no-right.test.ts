@@ -87,6 +87,20 @@ test('NR-WALK-02 the rest of the answer, without the publish right: what waits, 
     }
   }
   assert.equal(attachedStep(read, 'hu'), null);
+  const withStep: NextStepRead = {
+    ...read,
+    steps: [{
+      id: 'company_details',
+      key: 'company_details',
+      kind: 'work',
+      say: stepTexts({ lang: 'hu', defaultLocale: 'hu', origin: 'https://pelda-studio.example', canPublish: false }).say({ id: 'company_details' }),
+      via: null,
+    }],
+  };
+  const attached = attachedStep(withStep, 'hu');
+  assert.ok(attached !== null);
+  assert.doesNotMatch((attached.step as { say: string }).say, ACT.hu);
+  assert.doesNotMatch(attached.optOut, ACT.hu);
 });
 
 test('NR-WALK-03 the pattern catches the sentences it guards against', () => {
