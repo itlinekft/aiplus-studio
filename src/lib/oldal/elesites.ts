@@ -68,6 +68,8 @@ export type ElesitesBemenet = {
   readonly publishedFooterLinks?: readonly string[];
   /** The visible articles with an unpublished draft, `articles/<slug>`. Absent: not collected (older callers' tests). */
   readonly articlesWithDraft?: readonly string[];
+  /** Every visible (published) article document in the store, checked for sample (`MINTA:`) and placeholder lines. */
+  readonly cikkek?: readonly { readonly slug: string; readonly publikalt: string }[];
 };
 
 export type ElesitesKodok = {
@@ -139,11 +141,21 @@ export function elesitesEllenorzes(b: ElesitesBemenet): ElesitesKodok {
   if (!b.lapok.some((l) => l.path === b.landing && l.locale === b.alapNyelv && l.publikalt !== null)) {
     blokkolo.push({ kod: 'nincs_fooldal' });
   }
-  const mintasLapok = b.lapok.filter((l) => l.publikalt !== null && MINTA_RE.test(l.publikalt)).map(helyMezokkel);
+  const cikkHelyMezokkel = (c: { slug: string; publikalt: string }) => {
+    const fields = sampleFields(c.publikalt);
+    return fields.length ? `articles/${c.slug} › ${fields.join(', ')}` : `articles/${c.slug}`;
+  };
+  const mintasLapok = [
+    ...b.lapok.filter((l) => l.publikalt !== null && MINTA_RE.test(l.publikalt)).map(helyMezokkel),
+    ...(b.cikkek ?? []).filter((c) => MINTA_RE.test(c.publikalt)).map(cikkHelyMezokkel),
+  ];
   if (mintasLapok.length) {
     blokkolo.push({ kod: 'minta_lapon', hol: mintasLapok });
   }
-  const withPlaceholder = b.lapok.filter((l) => l.publikalt !== null && FILL_IN_RE.test(l.publikalt)).map(hely);
+  const withPlaceholder = [
+    ...b.lapok.filter((l) => l.publikalt !== null && FILL_IN_RE.test(l.publikalt)).map(hely),
+    ...(b.cikkek ?? []).filter((c) => FILL_IN_RE.test(c.publikalt)).map((c) => `articles/${c.slug}`),
+  ];
   if (withPlaceholder.length) {
     blokkolo.push({ kod: 'placeholder_on_page', hol: withPlaceholder });
   }

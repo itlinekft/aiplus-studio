@@ -102,9 +102,10 @@ const DEFAULT_MAX_RETRIES = 3;
 export function isStaleAnchorError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   // ⚠ GitHub's createCommitOnBranch answers a stale `expectedHeadOid` with „Expected branch to point to "<oid>" but
-  // it did not. Pull and try again." (measured 2026-11-03 on a tenant's first run). That wording matched none of the
-  // older patterns, so a purely technical conflict was never retried and the raw English reached the editor.
-  return /expected .*head|expected branch to point to|stale|not a fast[- ]forward|head oid/i.test(msg);
+  // it did not. Pull and try again." (measured 2026-11-03) or „... is at <oid> but expected <oid>" (measured
+  // 2026-12-14 on a tenant publish). Without matching both, a purely technical conflict is never retried and the raw
+  // English SHA error reaches the editor.
+  return /expected .*head|expected branch to point to|\bis at [0-9a-f]{7,40}\b.*\bexpected [0-9a-f]{7,40}\b|stale|not a fast[- ]forward|head oid/i.test(msg);
 }
 
 function toBase64(bytes: Uint8Array): string {

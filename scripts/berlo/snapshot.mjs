@@ -98,7 +98,11 @@ function forras(tar) {
   const tmp = () => mkdtempSync(join(tmpdir(), 'berlo-snapshot-'));
   if (/\.zip$/i.test(tar)) {
     const d = tmp();
-    execFileSync('unzip', ['-q', resolve(tar), '-d', d], { stdio: ['ignore', 'ignore', 'inherit'] });
+    if (process.platform === 'win32') {
+      execFileSync('tar', ['-xf', resolve(tar), '-C', d], { stdio: ['ignore', 'ignore', 'inherit'] });
+    } else {
+      execFileSync('unzip', ['-q', resolve(tar), '-d', d], { stdio: ['ignore', 'ignore', 'inherit'] });
+    }
     return { gyoker: tarGyoker(d), takarit: () => rmSync(d, { recursive: true, force: true }), leiras: `zip ${tar}` };
   }
   if (/^(https?:\/\/|git@|ssh:\/\/|file:\/\/)/.test(tar) || (tar.endsWith('.git') && !existsSync(tar))) {

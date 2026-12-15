@@ -114,22 +114,32 @@ export function parseArgs(argv) {
 const SIGNER_LINE = /^[^\s]{1,200} (?:ssh-ed25519|ecdsa-sha2-nistp256|ssh-rsa) [A-Za-z0-9+/]{16,1000}={0,2}$/;
 
 /**
- * The one `allowed_signers` line of a release's `SECURITY.md`: the first non-empty line of the first fenced block after
- * the `## Verifying a release` heading, in its closed shape. Null for anything else.
+ * The `allowed_signers` lines of a release's `SECURITY.md`: every non-empty line of the first fenced block after the
+ * `## Verifying a release` heading, each in its closed shape. Returns `[]` if the block is missing, empty, or holds
+ * any malformed line.
  */
-export function signerLine(securityMd) {
+export function signerLines(securityMd) {
   const lines = String(securityMd ?? '').split(/\r?\n/);
   const at = lines.findIndex((l) => l.trim() === '## Verifying a release');
-  if (at < 0) return null;
+  if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^```/.test(lines[i]) && !/^## /.test(lines[i])) i += 1;
-  if (i >= lines.length || !/^```/.test(lines[i])) return null;
+  if (i >= lines.length || !/^```/.test(lines[i])) return [];
+  const out = [];
   for (i += 1; i < lines.length && !/^```/.test(lines[i]); i += 1) {
     const l = lines[i].trim();
     if (l === '') continue;
-    return SIGNER_LINE.test(l) ? l : null;
+    if (!SIGNER_LINE.test(l)) return [];
+    out.push(l);
   }
-  return null;
+  return out;
+}
+
+/**
+ * The first `allowed_signers` line of a release's `SECURITY.md`, or null. Kept for callers expecting a single line.
+ */
+export function signerLine(securityMd) {
+  return signerLines(securityMd)[0] ?? null;
 }
 
 // ── git helpers ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -287,9 +297,9 @@ async function merge(ctx) {
   const header = object.raw.split('\n\n')[0].split('\n');
   if (object.code !== 0 || !header.includes(`tag ${to}`)) return fail('setup.updateTagUnverified', EXIT.REFUSED, { tag: to });
   const security = await g(deps, ['show', `${from}:SECURITY.md`]);
-  const signer = security.code === 0 ? signerLine(security.raw) : null;
-  if (!signer) return fail('setup.updateSignerMissing', EXIT.REFUSED, { current: from });
-  const signersPath = deps.writeSigners(`${signer}\n`);
+  const signers = security.code === 0 ? signerLines(security.raw) : [];
+  if (signers.length === 0) return fail('setup.updateSignerMissing', EXIT.REFUSED, { current: from });
+  const signersPath = deps.writeSigners(`${signers.join('\n')}\n`);
   if ((await g(deps, ['-c', `gpg.ssh.allowedSignersFile=${signersPath}`, 'verify-tag', tagObject])).code !== 0) {
     // a release that rotates the key is signed with the old one (D6), so a person further behind steps through it
     const next = tags.find((t) => compareReleases(t, from) > 0);

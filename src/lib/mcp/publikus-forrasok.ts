@@ -43,7 +43,7 @@ export function produkciosForrasok(ceg: CegNezet): Forrasok {
     },
     alapitva: FOUNDING_YEAR,
     geoMondat: geoSentence,
-    varosok: [...PRIMARY_CITIES, ...SERVICE_AREA_CITIES],
+    varosok: [...new Set([...PRIMARY_CITIES, ...SERVICE_AREA_CITIES])],
     bemutatkozas: llmsIntro,
     szolgaltatasMondatok: llmsServices,
     // `kereshetoseg-skill` D3: the template's sample entries are not services the company offers

@@ -148,7 +148,7 @@ test.describe.serial('the construction gate', () => {
     // a refused value: named, not echoed, nothing written
     await s.locator('[data-ceg-mezo="email"]').fill('nem-email-cim');
     await s.locator('[data-ceg-mentes]').click();
-    await expect(s.locator('[data-ceg-panel] [role="status"]')).toContainText('email');
+    await expect(s.locator('[data-ceg-panel] [role="status"]')).toContainText(/e-?mail/i);
     await expect(s.locator('[data-ceg-panel] [role="status"]')).not.toContainText('nem-email-cim');
     expect(JSON.parse(readFileSync(CEG, 'utf8')).email).toBe('panel@kavezo.example');
     await ctx.close();

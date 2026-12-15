@@ -44,12 +44,16 @@ function propertyName(name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
 }
 
+function normPath(p: string): string {
+  return p.replaceAll('\\', '/');
+}
+
 /** Every code-shaped string literal type under a `hiba` or `error` property of the given files. */
 function collect(program: ts.Program, files: ReadonlySet<string>, root: string): Found[] {
   const checker = program.getTypeChecker();
   const found: Found[] = [];
   for (const sf of program.getSourceFiles()) {
-    if (!files.has(sf.fileName)) continue;
+    if (!files.has(normPath(sf.fileName))) continue;
     const visit = (node: ts.Node): void => {
       if ((ts.isPropertySignature(node) || ts.isPropertyAssignment(node)) && CODE_PROPERTIES.has(propertyName(node.name) ?? '')) {
         const type = ts.isPropertySignature(node)
@@ -95,7 +99,7 @@ test('every code-shaped hiba/error value in src/lib and src/app is registered', 
   });
   assert.ok(parsed, 'tsconfig.json could not be read');
   const program = ts.createProgram({ rootNames: files, options: { ...parsed.options, noEmit: true } });
-  const found = collect(program, new Set(files), ROOT);
+  const found = collect(program, new Set(files.map(normPath)), ROOT);
   // A scan that finds nothing is green for everything: the measurement at the apply found 200+ sites.
   assert.ok(found.length > 100, `the scan found only ${found.length} sites`);
   assert.deepEqual(unregistered(found), [], 'unregistered error codes (file:line code); add each to error-codes.ts');

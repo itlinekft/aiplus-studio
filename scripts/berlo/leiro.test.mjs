@@ -143,7 +143,7 @@ test('a locales első eleme a hu', () => {
 });
 
 test('a berlo.schema.json a zod-leíróból generált, és nem tért el tőle', () => {
-  assert.equal(readFileSync(SCHEMA_UT, 'utf8'), schemaJson(), 'futtasd: node scripts/berlo/leiro.mjs --schema');
+  assert.equal(readFileSync(SCHEMA_UT, 'utf8').replace(/\r\n/g, '\n'), schemaJson(), 'futtasd: node scripts/berlo/leiro.mjs --schema');
 });
 
 test('DC-07 demoCeg.indexelheto: boolean elfogadva, más érték → B1 demoCeg', () => {

@@ -48,6 +48,7 @@ import {
   createThrottle,
   describeThrottle,
   parseThrottleConfig,
+  PUBLIC_MCP_DEFAULT_THROTTLE,
 } from '@/lib/studio/login-throttle';
 import { katalogusIndex } from '@/lib/studio/tool-katalogus';
 import { PUBLIC_TOOLS, TENANT_UTOTAG } from '@/lib/mcp/publikus-katalogus';
@@ -116,7 +117,7 @@ const szoveg = (adat: unknown) => ({
  * létrehozva minden kérés friss számlálót kapna — a fék bekapcsoltnak látszana, és
  * semmit nem fékezne.
  */
-const FEK_CONFIG = parseThrottleConfig(process.env.PUBLIC_MCP_THROTTLE, 'PUBLIC_MCP_THROTTLE');
+const FEK_CONFIG = parseThrottleConfig(process.env.PUBLIC_MCP_THROTTLE, 'PUBLIC_MCP_THROTTLE', PUBLIC_MCP_DEFAULT_THROTTLE);
 const FEK = createThrottle(FEK_CONFIG);
 // ⚠ A 0.4 kimondta: a mód NEM lehet néma. Ez a sor a modul betöltésekor fut le egyszer.
 console.info(`[mcp/nyilvanos] ${describeThrottle(FEK_CONFIG, 'nyilvanos')}`);

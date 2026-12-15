@@ -19,11 +19,12 @@
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { lapLeletei } from '../src/lib/tartalmi-iranymutatas.ts';
 import { berloIranymutatasTabla } from '../src/lib/tartalmi-iranymutatas-berlo.ts';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LAPOK = join(ROOT, 'content', 'pages');
 const BAZIS = join(ROOT, 'src', 'tenant', 'tartalmi-iranymutatas-alap.json');
 // ⚠ A címke darabokból áll: a Tailwind a `scripts/`-et is olvassa (l. check-mag.mjs).

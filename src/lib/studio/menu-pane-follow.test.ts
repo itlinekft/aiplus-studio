@@ -82,4 +82,5 @@ test('MPF-08 the save\'s confirmation survives the reload and shows once', () =>
   const source = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
   assert.ok(source.indexOf('keepSavedNote(') < source.indexOf('ujratoltesTervNelkul();'), 'the note is kept before the reload');
   assert.match(source, /takeSavedNote\(/);
+  assert.match(source, /\{VAN_ANGOL && <span>\{t\('studio\.navEditor\.headerEn'\)\}<\/span>\}/, 'EN header column is hidden on single-locale sites');
 });

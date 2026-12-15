@@ -333,8 +333,19 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
             type="button"
             disabled={busy}
             onClick={() => {
+              const trimmedName = name.trim();
+              const trimmedEmail = email.trim();
+              if (!trimmedName) {
+                setMessage(t('error.invalid_name'));
+                return;
+              }
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+                setMessage(t('error.invalid_email'));
+                return;
+              }
+              setMessage(null);
               cancelConfirm();
-              setConfirmMake({ displayName: name, email: email.trim(), role });
+              setConfirmMake({ displayName: trimmedName, email: trimmedEmail, role });
             }}
             className="border border-neutral-600 px-3 py-1 text-xs text-neutral-100 hover:border-neutral-300"
             data-invite-make

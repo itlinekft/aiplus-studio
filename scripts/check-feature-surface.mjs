@@ -123,7 +123,7 @@ async function main() {
     envNames: [...leltar().keys()],
     fileExists: (p) => existsSync(join(ROOT, p)),
     keyExists: (k) => sources.some((s) => s.includes(`'${k}'`) || s.includes(`"${k}"`) || s.includes(`\`${k}\``)),
-    pageText: existsSync(pagePath) ? readFileSync(pagePath, 'utf8') : null,
+    pageText: existsSync(pagePath) ? readFileSync(pagePath, 'utf8').replace(/\r\n/g, '\n') : null,
     expectedPage,
   });
   console.log(`${TAG} INFO public MCP tools are a separate surface and are not declared here`);

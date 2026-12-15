@@ -70,3 +70,9 @@ test('every new sign-in line has its hu and en pair', () => {
     for (const v of [si.pending.slow, si.continuing.text, si.continuing.link]) assert.equal(typeof v === 'string' && v.length > 5, true, l);
   }
 });
+
+test('the sign-in page hides the magic-link and code forms when STUDIO_MAIL is off', () => {
+  const page = readFileSync(new URL('../../app/[locale]/(studio)/studio/belepes/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /parseMailMode\(process\.env\.STUDIO_MAIL\)\s*!==\s*'off'/);
+  assert.match(page, /\{mailEnabled\s*&&\s*\(/);
+});

@@ -1,5 +1,46 @@
 # CHANGELOG
 
+## v0.14.28
+
+Windows compatibility, Studio usability fixes, public search/MCP fixes, and multi-signer update verification.
+
+### Windows compatibility
+
+- Fixed `npm run check` and `studio-design` scripts on Windows (`fileURLToPath` instead of `new URL(...).pathname`,
+  cross-platform POSIX path normalization, CRLF-safe comparisons, and reliable child process spawning).
+
+### Studio and public site fixes
+
+- Marked the site search route (`/kereses/`) `force-dynamic` so search results and article tag links never stay frozen
+  on the under-construction page after go-live.
+- Raised the public MCP endpoint's default rate limit from the login brute-force default (5 requests / 300 s) to
+  60 requests / 60 s and deduplicated cities returned by public MCP sources.
+- Fixed stale GitHub SHA conflict detection in the GitHub content store (`store-git.ts`) so concurrent edits return a
+  clean conflict instead of a raw 422 error.
+- Enforced lowercase repository names during self-host setup (`check-step.mjs`).
+- Hidden the magic-link and sign-in-code login sections when site e-mail (`STUDIO_MAIL`) is turned off.
+- Blocked `[KITÖLTENDŐ]` placeholders from being published or activated in articles, and blocked go-live while sample
+  `MINTA:` or `[KITÖLTENDŐ]` articles remain live.
+- Fixed single-locale Menu Editor column alignment so the English label header only renders on bilingual sites.
+- Validated invitee name and e-mail on the Editors panel before asking for the admin's password.
+- Replaced raw internal validation paths (`nyitvatartas[0].nyit`, `measurementId`, etc.) with localized field labels on
+  the Company Details and Measurement panels, and added `role="status"` to measurement feedback messages.
+- Hidden the "Open" (`Megnyitás`) external link in the Contents list for hidden, draft-only, and scheduled pages and
+  articles so editors are not sent to 404 URLs.
+
+### Release verification
+
+- Extended `scripts/setup/update.mjs` (`signerLines`) to verify release tags against every valid `allowed_signers` line
+  in `SECURITY.md`, and added a second maintainer signing key to `SECURITY.md`.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.31.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.27
 
 Public documentation, self-host setup copy, and open-source launch updates.

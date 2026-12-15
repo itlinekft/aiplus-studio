@@ -4,6 +4,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 export type ZipBejegyzes = {
@@ -63,7 +64,7 @@ export function zipKeszit(bejegyzesek: readonly ZipBejegyzes[]): Uint8Array {
 
 /** A fixture folder's files, `/`-separated paths relative to it, sorted. */
 export function mappaFajlok(mappa: string): Map<string, Uint8Array> {
-  const gyoker = new URL(`./${mappa}/`, import.meta.url).pathname;
+  const gyoker = fileURLToPath(new URL(`./${mappa}/`, import.meta.url));
   const ki = new Map<string, Uint8Array>();
   const bejar = (d: string) => {
     for (const n of readdirSync(d).sort()) {

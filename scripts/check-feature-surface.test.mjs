@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { checkSurface, renderPage } from './check-feature-surface.mjs';
 
 const feature = (over = {}) => ({
@@ -47,7 +48,7 @@ test('a missing page fails', () => has(checkSurface(base({ pageText: null })), '
 
 test('the real declaration passes against the real catalogue, files and inventory', async () => {
   const { spawnSync } = await import('node:child_process');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', new URL('./check-feature-surface.mjs', import.meta.url).pathname], {
+  const r = spawnSync(process.execPath, ['--experimental-strip-types', fileURLToPath(new URL('./check-feature-surface.mjs', import.meta.url))], {
     encoding: 'utf8',
   });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);

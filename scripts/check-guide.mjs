@@ -18,7 +18,7 @@
 //   node --experimental-strip-types scripts/check-guide.mjs          # check
 //   node --experimental-strip-types scripts/check-guide.mjs --write  # regenerate docs/guide/functions.md
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TAG = '[check:guide]';
 export const FUNCTIONS_PAGE = 'docs/guide/functions.md';
@@ -186,7 +186,7 @@ export async function repoInputs(root = new URL('..', import.meta.url)) {
     ),
     page: (() => {
       try {
-        return readFileSync(fileURLToPath(new URL(FUNCTIONS_PAGE, root)), 'utf8');
+        return readFileSync(fileURLToPath(new URL(FUNCTIONS_PAGE, root)), 'utf8').replace(/\r\n/g, '\n');
       } catch {
         return null;
       }
@@ -195,7 +195,7 @@ export async function repoInputs(root = new URL('..', import.meta.url)) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const inputs = await repoInputs();
   const expectedPage = renderFunctionsPage(inputs);
   if (process.argv.includes('--write')) {

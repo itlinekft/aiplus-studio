@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { APIRequestContext, Page } from '@playwright/test';
 import { TAR_KLON } from './berlo.ts';
@@ -28,7 +29,7 @@ import { TAR_KLON } from './berlo.ts';
  * volna, ami ellen a kapuk készültek.
  */
 
-const ROOT = new URL('../../../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const ARTICLES_DIR = join(ROOT, 'content', 'articles');
 
 export type CikkDok = {

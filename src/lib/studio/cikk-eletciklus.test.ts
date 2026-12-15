@@ -164,3 +164,20 @@ test('GOLIVE-DRAFT-02 after Publikálás… the same go-live puts the later text
   assert.equal((await cikkMuvelet(t.f, { fajta: 'lathatova', slug: CIKK })).ok, true);
   assert.match(t.files.get(`articles/${CIKK}.json`) ?? '', /Later title/);
 });
+
+test('HK-ARTICLE: publishing or activating an article with [KITÖLTENDŐ] is refused with zero commits', async () => {
+  const t = tar();
+  const dirty = JSON.stringify({ ...JSON.parse(cikkJson(null)), body: 'Törzs [KITÖLTENDŐ: határidő].' });
+  t.files.set(`articles/${CIKK}.json`, dirty);
+  t.files.set(`articles-draft/${CIKK}.json`, dirty);
+  for (const fajta of ['kozzetetel', 'kozzetetel-elesites'] as const) {
+    const r = await cikkMuvelet(t.f, { fajta, slug: CIKK });
+    assert.equal(r.ok, false, fajta);
+    assert.match(!r.ok ? r.uzenet : '', /KITÖLTENDŐ/);
+  }
+  t.files.delete(`articles-draft/${CIKK}.json`);
+  const show = await cikkMuvelet(t.f, { fajta: 'lathatova', slug: CIKK });
+  assert.equal(show.ok, false);
+  assert.match(!show.ok ? show.uzenet : '', /KITÖLTENDŐ/);
+  assert.equal(t.commitek(), 0);
+});

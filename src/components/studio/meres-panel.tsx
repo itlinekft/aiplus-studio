@@ -18,7 +18,10 @@ type ActionResult = Awaited<ReturnType<typeof integrationPlanAction>>;
 
 const FIELD_KEY = { on: 'studio.measurement.fieldOn', measurementId: 'studio.measurement.fieldMeasurementId' } as const;
 
-type Translate = (key: 'studio.measurement.failed' | 'studio.measurement.staleSettings' | 'studio.measurement.privacyMissing', values?: Record<string, string>) => string;
+type Translate = (
+  key: 'studio.measurement.failed' | 'studio.measurement.staleSettings' | 'studio.measurement.privacyMissing' | 'studio.measurement.fieldMeasurementId',
+  values?: Record<string, string>,
+) => string;
 
 /** The person's sentence for a refusal: fixed where the core's next step speaks to the agent. */
 function refusalText(v: ActionResult, t: Translate): string {
@@ -27,7 +30,7 @@ function refusalText(v: ActionResult, t: Translate): string {
   const r = v as Extract<IntegrationChangeResult, { ok: false }> | { ok: false; uzenet?: string };
   if ('hiba' in r && r.hiba === 'elavult-terv') return t('studio.measurement.staleSettings');
   if ('hiba' in r && r.hiba === 'privacy_notice_missing') return t('studio.measurement.privacyMissing', { message: r.uzenet ?? '' });
-  return r.uzenet ?? failed;
+  return (r.uzenet ?? failed).replace(/\bmeasurementId\b/g, t('studio.measurement.fieldMeasurementId'));
 }
 
 export default function MeresPanel({ data, canPublish }: { data: IntegrationRows; canPublish: boolean }) {
@@ -157,7 +160,7 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
       ) : (
         <p className="mt-2 text-[11px] text-neutral-500">{t('studio.measurement.needsPublishRight')}</p>
       )}
-      {message ? <p className="mt-2 text-xs text-neutral-300" data-measurement-message>{message}</p> : null}
+      {message ? <p role="status" className="mt-2 text-xs text-neutral-300" data-measurement-message>{message}</p> : null}
     </div>
   );
 }

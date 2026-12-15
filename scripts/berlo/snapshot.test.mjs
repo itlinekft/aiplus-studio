@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 
 import { SNAPSHOT, snapshot, tarGyoker, titokKeres, valogat } from './snapshot.mjs';
@@ -80,9 +81,15 @@ test('SN-04 a secret inside an allowed file refuses the whole snapshot, and noth
 
 test('SN-05 a zip and a git repo are sources too; a symlink inside is never followed', () => {
   const src = tar(ALAP);
-  symlinkSync('/etc/passwd', join(src, 'content', 'pages', 'kifele.hu.json'));
+  if (process.platform !== 'win32') {
+    symlinkSync('/etc/passwd', join(src, 'content', 'pages', 'kifele.hu.json'));
+  }
   const zip = join(mkdtempSync(join(tmpdir(), 'sn-zip-')), 'tar.zip');
-  execFileSync('zip', ['-q', '-r', '-y', zip, '.'], { cwd: src });
+  if (process.platform === 'win32') {
+    execFileSync('tar', ['-a', '-cf', zip, '.'], { cwd: src });
+  } else {
+    execFileSync('zip', ['-q', '-r', '-y', zip, '.'], { cwd: src });
+  }
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: src });
   execFileSync('git', ['add', '-A'], { cwd: src });
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '-q', '-m', 'x'], { cwd: src });
@@ -90,7 +97,7 @@ test('SN-05 a zip and a git repo are sources too; a symlink inside is never foll
   try {
     const z = snapshot({ tar: zip, gyoker: gy, sync: false, naplo: () => {} });
     assert.deepEqual(z.be.sort(), ['ceg.json', 'nav.hu.json', 'pages/landing.hu.json', 'szabalyok/irany.json']);
-    const g = snapshot({ tar: `file://${src}`, gyoker: gy, sync: false, naplo: () => {} });
+    const g = snapshot({ tar: pathToFileURL(src).href, gyoker: gy, sync: false, naplo: () => {} });
     assert.equal(g.be.length, 4);
     assert.match(readFileSync(join(gy, SNAPSHOT, 'forras.json'), 'utf8'), /"forras": "git file:\/\/.* @ [0-9a-f]{7}"/);
   } finally {

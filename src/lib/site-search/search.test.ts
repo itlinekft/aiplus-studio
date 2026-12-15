@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { EXCERPT, MAX_RESULTS, excerpt, normalise, queryWords, searchSite, textOf, type SearchEntry } from './search.ts';
@@ -62,4 +63,9 @@ test('the excerpt finds the hit in a text written with decomposed accents too', 
   const decomposed = `${'Előszó a cégről, sok mondattal. '.repeat(8)}Az öntözés tervezése`.normalize('NFD');
   const x = excerpt(decomposed, ['ontozes']);
   assert.ok(x.includes('öntözés tervezése'), x);
+});
+
+test('the search route stays force-dynamic so an epul build never freezes /kereses/ as the construction page', () => {
+  const page = readFileSync(new URL('../../app/[locale]/kereses/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /^export const dynamic = 'force-dynamic';/m);
 });

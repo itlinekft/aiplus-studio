@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { KIHAGY, ROOT, leltar } from './env-leltar.mjs';
 import { ellenoriz, szerzodes } from './check-env.mjs';
 
-const valodi = (f) => readFileSync(join(ROOT, f), 'utf8');
+const valodi = (f) => readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const MAG = '.env.example';
 const BERLO = '.env.berlo.example';
 

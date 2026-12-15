@@ -19,37 +19,13 @@ import { routing } from '@/i18n/routing';
 import { NAPOK, type CegAdat, type CegMezo, type Nap, type Nyitvatartas } from '@/lib/oldal/ceg';
 import { servicesFromText, servicesKeepingEnglish, servicesToText } from '@/lib/oldal/ceg-services';
 import type { CegJavaslatNezet } from '@/lib/studio/ceg-javaslat';
+import { CEG_MEZO_KULCS as MEZO_KULCS, CEG_NAP_KULCS as NAP_KULCS, cegHibakSzoveg } from '@/lib/studio/ceg-hiba-cimke';
 
 /** A site with an English version needs the English texts too: a sample left there blocks the go-live. */
 const HAS_ENGLISH = (routing.locales as readonly string[]).includes('en');
 
 const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
 const MEZO_JELOLT = 'mt-1 w-full border border-amber-400 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
-
-/** Catalogue keys of the day names and of the fields (resolved at render time, never held as text here). */
-const NAP_KULCS = {
-  hetfo: 'studio.company.dayMonday',
-  kedd: 'studio.company.dayTuesday',
-  szerda: 'studio.company.dayWednesday',
-  csutortok: 'studio.company.dayThursday',
-  pentek: 'studio.company.dayFriday',
-  szombat: 'studio.company.daySaturday',
-  vasarnap: 'studio.company.daySunday',
-} as const satisfies Record<Nap, string>;
-
-/** The fields in the person's words, for the proposal's note. */
-const MEZO_KULCS = {
-  telefon: 'studio.company.fieldPhone',
-  email: 'studio.company.fieldEmail',
-  adoszam: 'studio.company.fieldTaxNumber',
-  szekhely: 'studio.company.fieldSeat',
-  terulet: 'studio.company.fieldArea',
-  leiras: 'studio.company.fieldDescription',
-  szolgaltatasok: 'studio.company.fieldServices',
-  profilok: 'studio.company.fieldProfiles',
-  nyitvatartas: 'studio.company.fieldOpeningHours',
-  registrationNumber: 'studio.company.fieldRegistrationNumber',
-} as const satisfies Record<CegMezo, string>;
 
 type NapIdo = { nyit: string; zar: string };
 
@@ -249,6 +225,9 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
         setAllapot(v.irva ? t('studio.company.saved') : v.javaslatTorolve ? t('studio.company.noChangeSuggestionRemoved') : t('studio.company.noChange'));
         setBetoltve(false);
         router.refresh();
+      } else if (v.hiba === 'rossz_argumentum' && 'hibak' in v && v.hibak.length > 0) {
+        const nyitvaErtek = 'nyitvatartas' in nyitvatartas ? nyitvatartas.nyitvatartas : u.forras.nyitvatartas;
+        setAllapot(cegHibakSzoveg(v.hibak, nyitvaErtek, (k, valtozok) => t(k, valtozok)));
       } else {
         setAllapot(v.uzenet);
       }

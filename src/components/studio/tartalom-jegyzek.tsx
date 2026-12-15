@@ -87,9 +87,11 @@ function Muveletek({
           {t('studio.contents.edit')}
         </a>
       ) : null}
-      <BongeszoLink className={LINK} href={sor.url}>
-        {t('studio.contents.open')}
-      </BongeszoLink>
+      {(sor.tipus === 'lap' ? sor.allapot === 'el' : sor.allapot === 'kozzeteve') ? (
+        <BongeszoLink className={LINK} href={sor.url}>
+          {t('studio.contents.open')}
+        </BongeszoLink>
+      ) : null}
     </span>
   );
 }

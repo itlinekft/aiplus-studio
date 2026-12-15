@@ -29,7 +29,7 @@ export const SABLON = join(ROOT, 'berlo-sablon');
  * felül (design D2: a másolat a bérlőé; a preset-javítás külön futással megy át, M7.2).
  */
 export const PRESET = join(ROOT, 'preset', 'layout');
-export const PRESET_CEL = join('src', 'tenant', 'layout');
+export const PRESET_CEL = 'src/tenant/layout';
 
 /**
  * A TÉMÁK (`hosted-tenants` 5.9, D23). Egy téma mappája: `tema.json` (leíró) + négy alkönyvtár, ami
@@ -50,7 +50,7 @@ const TEMA_ALKONYVTARAK = [
  * A sablonból renderelt fájlok közül EZEKET írhatja felül a téma: a márka-színek és a betűk a téma
  * kinézetének részei. Minden más átfedés hiba — különben a sorrend döntene, némán.
  */
-export const TEMA_FELULIRHATJA = [join('src', 'tenant', 'brand.css'), join('src', 'tenant', 'fonts.ts')];
+export const TEMA_FELULIRHATJA = ['src/tenant/brand.css', 'src/tenant/fonts.ts'];
 
 /** A téma gyökere; ismeretlen azonosító vagy leíró nélküli mappa: hiba, az ismertek listájával. */
 export function temaGyoker(id) {
@@ -74,7 +74,7 @@ export function temaFajlok(id) {
   for (const [al, cel] of TEMA_ALKONYVTARAK) {
     const d = join(gy, al);
     if (!existsSync(d)) continue;
-    for (const f of fajlokBenne(d)) ki.push({ ut: join(cel, relative(d, f)), tartalom: readFileSync(f), preset: true });
+    for (const f of fajlokBenne(d)) ki.push({ ut: join(cel, relative(d, f)).replaceAll('\\', '/'), tartalom: readFileSync(f), preset: true });
   }
   return ki;
 }
@@ -210,8 +210,8 @@ function* sablonok(d) {
 export function renderelMind(leiro, { alap, ev, tema = ALAP_TEMA } = {}) {
   const adat = szarmaztat(leiro, { alap, ev });
   const renderelt = [...sablonok(SABLON)].map((f) => ({
-    ut: relative(SABLON, f).replace(/\.sablon$/, ''),
-    tartalom: renderel(readFileSync(f, 'utf8'), adat, relative(ROOT, f)),
+    ut: relative(SABLON, f).replaceAll('\\', '/').replace(/\.sablon$/, ''),
+    tartalom: renderel(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'), adat, relative(ROOT, f).replaceAll('\\', '/')),
   }));
   const temaba = temaFajlok(tema);
   const felulirt = new Set();

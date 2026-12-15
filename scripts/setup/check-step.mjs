@@ -562,7 +562,9 @@ const signin = {
   },
 };
 
-const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+// Match berlo.schema.json (`github.repos.{web,content}`): strictly lowercase starting with a letter, so `repos`
+// refuses uppercase names upfront instead of letting them fail later at `site`.
+const REPO_NAME = /^[a-z][a-z0-9._-]{1,99}$/;
 
 const repos = {
   validate(ctx) {

@@ -170,18 +170,16 @@ test.describe('REQ-MCP-005: A két gépi felület egymásra hivatkozik', () => {
     expect(lap).toContain(`href="${LLMS_TXT_UT}"`);
   });
 
-  test('⚠ a HIRDETETT alak a perjeles: a csupasz út 308-at ad, nem hibát', async ({ request }) => {
-    // MÉRVE 2026-09-24. A 308 a metódust és a törzset is megőrzi, tehát aki követi,
-    // annak működik — de a hirdetett alak ettől még a perjeles, mert POST-on nem
-    // minden kliens követ, és a hiba nála „nem csatlakozik" alakban jelenik meg.
+  test('⚠ a HIRDETETT alak a perjeles, és a csupasz út is átirányítás nélkül felel (mcp-url-no-redirect)', async ({ request }) => {
+    // Since `mcp-url-no-redirect` (`SLASHLESS_API_PATHS` in `hoszt-csatolas.ts`), POST /api/mcp is served directly
+    // without a 308 redirect so MCP clients that do not follow POST redirects still connect.
     const csupasz = MCP_VEGPONT_UT.replace(/\/$/, '');
     const valasz = await request.post(csupasz, {
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
       maxRedirects: 0,
     });
-    expect(valasz.status()).toBe(308);
-    expect(valasz.headers()['location']).toBe(MCP_VEGPONT_UT);
+    expect(valasz.status()).toBe(200);
   });
 });
 

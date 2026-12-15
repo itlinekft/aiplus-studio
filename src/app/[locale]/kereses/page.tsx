@@ -21,6 +21,11 @@ import { articlesWithTag, tagParam } from '@/lib/cms/article-tags';
 // THE VISITOR'S SITE SEARCH — `site-search` 2.2, design D1–D5. Server-rendered, a GET form, no client JavaScript;
 // `noindex`; not in the site map, so not in the sitemap. The query is never logged: one line per search with the
 // answer code and the count (principle 8).
+//
+// ⚠ Must stay `force-dynamic`: during an initial `epul` build, `oldalKapu()` returns `<EpulLap />` before `searchParams`
+// is awaited; without this export Next.js statically prerenders `/kereses/` as the construction page and keeps serving
+// it stale for `?q=` and `?cimke=` even after go-live (measured 2026-12-15).
+export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ locale: Locale }>; searchParams: Promise<{ q?: string | string[]; cimke?: string | string[] }> };
 

@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { STUDIO_TOOLS } from '../src/lib/studio/tool-katalogus.ts';
 import { MCP_TRANSPORTS } from '../src/lib/studio/mcp-transport.ts';
@@ -571,7 +572,7 @@ export function renderHatar(root = ROOT) {
   return `${sorok.join('\n')}`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const szoveg = renderHatar();
   if (process.argv.includes('--stdout')) {
     process.stdout.write(szoveg);

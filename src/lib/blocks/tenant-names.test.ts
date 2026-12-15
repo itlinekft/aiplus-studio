@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import type { PageDocument } from './block-model.ts';
 import { parsePageDocument } from './parse-page.ts';
@@ -61,7 +62,7 @@ test('TN-04 parsePageDocument maps from bytes and from text, and throws on broke
 });
 
 test('TN-05 a stored berlo- page reads and lists as tenant-; a history version restores; a save and a restore write tenant- (child process, real read/restore/save paths)', () => {
-  const child = new URL('./__fixtures__/tenant-names-child.ts', import.meta.url).pathname;
+  const child = fileURLToPath(new URL('./__fixtures__/tenant-names-child.ts', import.meta.url));
   const out = execFileSync(process.execPath, ['--experimental-strip-types', '--experimental-test-module-mocks', '--no-warnings', child], { encoding: 'utf8' });
   const e = JSON.parse(out.trim().split('\n').at(-1)!);
   assert.equal(e.storedHasLegacy, true, 'the seed really is a pre-v0.14 document');

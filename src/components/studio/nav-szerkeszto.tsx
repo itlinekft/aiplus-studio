@@ -399,9 +399,9 @@ export default function NavSzerkeszto({
           {celLap.menupontok.length > 0 ? t('studio.navEditor.placedIn', { items: celLap.menupontok.join(', ') }) : <>{' '}{t('studio.navEditor.placedByTable')}</>}.
         </p>
       )}
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
+      <div className={VAN_ANGOL ? "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500" : "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500"}>
         <span>{t('studio.navEditor.headerHu')}</span>
-        <span>{t('studio.navEditor.headerEn')}</span>
+        {VAN_ANGOL && <span>{t('studio.navEditor.headerEn')}</span>}
         <span>{t('studio.navEditor.headerTarget')}</span>
         <span />
       </div>

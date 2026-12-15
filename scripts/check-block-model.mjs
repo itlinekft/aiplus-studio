@@ -20,7 +20,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DOCS_DIR = join(ROOT, 'content', 'pages');
@@ -191,12 +191,12 @@ if (files === null || files.length === 0) {
   process.exit(0);
 }
 
-const { validatePage } = await import(join(ROOT, 'src', 'lib', 'blocks', 'block-model.ts'));
+const { validatePage } = await import(pathToFileURL(join(ROOT, 'src', 'lib', 'blocks', 'block-model.ts')).href);
 // A mag + a bérlő-saját típusai (`hosted-tenants` 5.4a): a bérlő lapjain állhat bérlő-blokk.
-const { osszesBlokkTipus } = await import(join(ROOT, 'src', 'lib', 'blocks', 'berlo-tipusok.ts'));
+const { osszesBlokkTipus } = await import(pathToFileURL(join(ROOT, 'src', 'lib', 'blocks', 'berlo-tipusok.ts')).href);
 // The one parse helper of the read path (english-public-names D4): a stored pre-v0.14 `berlo-` name reads as `tenant-`,
 // so a content mirror synced from a store that still holds the old names checks as the site renders it.
-const { parsePageDocument } = await import(join(ROOT, 'src', 'lib', 'blocks', 'parse-page.ts'));
+const { parsePageDocument } = await import(pathToFileURL(join(ROOT, 'src', 'lib', 'blocks', 'parse-page.ts')).href);
 
 let broken = 0;
 for (const file of files) {

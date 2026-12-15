@@ -12,7 +12,7 @@ import { HAMAROSAN, KATALOGUS, katalogus, matchesCatalogue, szoveg, toPosixPath 
 const valodi = () => temaLista().filter((t) => !t.id.startsWith('zz-'));
 
 test('KT-01 a bevett katalógus bájtra a témákból generált', () => {
-  assert.equal(readFileSync(KATALOGUS, 'utf8'), `${JSON.stringify(katalogus(valodi()), null, 2)}\n`, 'elavult: npm run tenant:catalogue -- --ir');
+  assert.equal(readFileSync(KATALOGUS, 'utf8').replace(/\r\n/g, '\n'), `${JSON.stringify(katalogus(valodi()), null, 2)}\n`, 'elavult: npm run tenant:catalogue -- --ir');
 });
 
 test('KT-02 minden telepíthető téma a katalógusban, létező előnézettel, a leíró adataival', () => {

@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep, posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TAG = '[content:sync]';
@@ -67,7 +67,7 @@ export const MIRRORED = ['pages', 'articles', 'nav.hu.json', 'nav.en.json', 'sar
 // ⚠ A CIKK draftja és archívuma ugyanígy (`article-lifecycle` D3): a tükör a KISZOLGÁLT tartalomé.
 export const NEVER_MIRRORED = ['pages-draft', 'pages-archive', 'articles-draft', 'articles-archive'];
 
-export const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
+export const sha = (p) => createHash('sha256').update(readFileSync(p, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 
 /** Minden `.json` a megadott gyökér alatt, POSIX-relatív úttal, rendezve. */
 export function walkJson(root) {
@@ -117,7 +117,7 @@ export function elavultTukor(tarFajlok, repoFajlok) {
   return repoFajlok.filter((rel) => tukrozendo(rel) && !tar.has(rel));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const store = STORE_PATH();
   const storeContent = join(store, 'content');
   if (!existsSync(storeContent)) {

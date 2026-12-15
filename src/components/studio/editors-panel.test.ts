@@ -74,3 +74,11 @@ test('EP-6 the auto-connect row (studio-auto-connect D4): copy from the catalogu
     }
   }
 });
+
+test('EP-7 invite button validates name and e-mail before locking the form and asking for the admin password', () => {
+  const at = src.indexOf('data-invite-make');
+  const make = src.slice(src.lastIndexOf('<button', at), at);
+  assert.ok(make.includes("t('error.invalid_name')"), 'empty name should show error before password confirm');
+  assert.ok(make.includes("t('error.invalid_email')"), 'invalid email should show error before password confirm');
+  assert.ok(make.indexOf("t('error.invalid_email')") < make.indexOf('setConfirmMake('), 'email check must happen before setConfirmMake');
+});

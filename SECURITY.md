@@ -48,10 +48,11 @@ once on your computer to put it there. This page says what each part does and wh
 
 ## Verifying a release
 
-Every release tag is signed with an SSH key. To check one, save this line as `allowed_signers`:
+Every release tag is signed with an SSH key. To check one, save these lines as `allowed_signers`:
 
 ```
 80978432+tatargabor@users.noreply.github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMxnR1w7qAgyc7h4rNPboe9RLQXirJ5ys87Ij1QHlGW
+6756566+Szluka@users.noreply.github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILiuq4i1zZLJ25sQsQZv/yvk0COos/UOqObg7Gfpkb6Z
 ```
 
 Then run `git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v v<version>`.

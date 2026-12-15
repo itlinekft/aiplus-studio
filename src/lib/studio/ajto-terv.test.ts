@@ -783,7 +783,7 @@ test('next-step offer: no applicable step leaves the field out; a reader that th
 // `actions.ts` is a 'use server' file `node --test` cannot import, and both actions build their answer field by field:
 // without this pin the field would stop at the server and the agent would never see it.
 test('next-step offer: both door actions pass the field into the answer they build (source pin)', () => {
-  const src = readFileSync('src/app/[locale]/(studio)/studio/actions.ts', 'utf8');
+  const src = readFileSync('src/app/[locale]/(studio)/studio/actions.ts', 'utf8').replace(/\r\n/g, '\n');
   for (const name of ['destruktivAjtonAction', 'kotegesAjtonAction']) {
     const start = src.indexOf(`export async function ${name}(`);
     assert.notEqual(start, -1, `${name} is gone`);

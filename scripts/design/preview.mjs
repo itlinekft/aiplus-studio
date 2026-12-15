@@ -325,6 +325,19 @@ export async function prepare({ root, runDir, contentRoot, site, fetchImpl, site
 /** Whether any part of a relative path is an env file (`.env`, `.env.local`, `.env.example`, …). */
 export const isEnvPath = (rel) => rel.split('/').some((part) => /^\.env(\..*)?$/i.test(part));
 
+/** Mirrors a relative symlink; on Windows without Developer Mode, falls back to a directory junction or file copy. */
+function mirrorSymlink(source, target, dest) {
+  try {
+    symlinkSync(target, dest);
+  } catch (e) {
+    if (process.platform !== 'win32' || (e?.code !== 'EPERM' && e?.code !== 'EACCES')) throw e;
+    const resolved = resolve(dirname(source), target);
+    const st = lstatSync(resolved, { throwIfNoEntry: false });
+    if (st?.isDirectory()) symlinkSync(resolved, dest, 'junction');
+    else if (st?.isFile()) copyFileSync(resolved, dest);
+  }
+}
+
 /** Hard-links a tree (a copy where a link cannot be made). Relative symbolic links are recreated, others dropped. */
 export function linkTree(from, to) {
   mkdirSync(to, { recursive: true });
@@ -334,7 +347,7 @@ export function linkTree(from, to) {
     if (isEnvPath(e.name) || e.name === '.cache') continue;
     if (e.isSymbolicLink()) {
       const target = readlinkSync(a);
-      if (!isAbsolute(target)) symlinkSync(target, b);
+      if (!isAbsolute(target)) mirrorSymlink(a, target, b);
     } else if (e.isDirectory()) linkTree(a, b);
     else if (e.isFile()) {
       try {
@@ -371,7 +384,7 @@ export async function copyCode({ root, dest, withModules = true }) {
       const target = readlinkSync(from);
       const real = existsSync(from) ? realpathSync(from) : null;
       if (isAbsolute(target) || real === null || !(real === base || real.startsWith(base + sep)) || isEnvPath(relative(base, real).split(sep).join('/'))) continue;
-      symlinkSync(target, to);
+      mirrorSymlink(from, target, to);
     } else if (st.isFile()) copyFileSync(from, to);
     else continue;
     files += 1;

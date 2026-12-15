@@ -9,6 +9,7 @@
  * ⚠ Imports are RELATIVE with extensions: Node tests load this module.
  */
 import type { PageDocument } from '../blocks/block-model.ts';
+import type { ArticleDocument } from '../cms/article-document.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 
 const LABEL = '[studio:placeholder-gate]';
@@ -37,6 +38,22 @@ export function placeholderRefusal(doc: PageDocument, page: string, locale: stri
   ];
   if (fields.length === 0) return null;
   console.warn(`${LABEL} publish refused: ${page} (${locale}) has ${fields.length} placeholder field(s): ${fields.slice(0, 8).join(', ')}`);
+  const sentence = resolveCopy('studio.publishGate.placeholder', {}, lang);
+  const named = resolveCopy('studio.publishGate.fields', { mezok: fields.slice(0, 8).join(', ') }, lang);
+  const more = fields.length > 8 ? resolveCopy('studio.publishGate.more', { szam: fields.length - 8 }, lang) : '';
+  return `${sentence} ${named}${more}.`;
+}
+
+/** The fixed refusal when an article document still holds a fill-in placeholder, otherwise `null`. */
+export function articlePlaceholderRefusal(doc: ArticleDocument, slug: string, lang: CopyLang = 'hu'): string | null {
+  const fields = [
+    ...placeholderFields(doc.title, 'title'),
+    ...placeholderFields(doc.summary, 'summary'),
+    ...placeholderFields(doc.body, 'body'),
+    ...placeholderFields(doc.tags, 'tags'),
+  ];
+  if (fields.length === 0) return null;
+  console.warn(`${LABEL} article publish refused: articles/${slug} has ${fields.length} placeholder field(s): ${fields.slice(0, 8).join(', ')}`);
   const sentence = resolveCopy('studio.publishGate.placeholder', {}, lang);
   const named = resolveCopy('studio.publishGate.fields', { mezok: fields.slice(0, 8).join(', ') }, lang);
   const more = fields.length > 8 ? resolveCopy('studio.publishGate.more', { szam: fields.length - 8 }, lang) : '';

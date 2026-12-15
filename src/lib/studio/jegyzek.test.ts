@@ -70,4 +70,9 @@ test('a Tartalmak lista cikk-címkéje: élő / ütemezett — nem „közzété
     2,
     'a lap és a cikk ütemezett-címkéje eltér',
   );
+  assert.match(
+    forras,
+    /sor\.tipus === 'lap' \? sor\.allapot === 'el' : sor\.allapot === 'kozzeteve'/,
+    'BH-20: Megnyitás link must only render for live pages and published articles (avoiding 404s on hidden/draft items)',
+  );
 });

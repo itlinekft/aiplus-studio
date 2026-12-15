@@ -6,6 +6,7 @@ import SignInSubmit from '@/components/studio/sign-in-submit';
 import StudioHatter from '@/components/studio/studio-hatter';
 import { belepesHibaKod } from '@/lib/studio/belepes-hiba';
 import { MAGIC_LINK_TTL_SECONDS } from '@/lib/studio/login';
+import { parseMailMode } from '@/lib/studio/mail';
 import { lifetimeMinutes, signedInLanding, signInNotice } from '@/lib/studio/sign-in-feedback';
 import { currentSubject } from '@/lib/studio/server';
 import { biztonsagosVisszaut } from '@/lib/studio/visszaut';
@@ -93,6 +94,7 @@ export default async function StudioLogin({
   const visszaut = biztonsagosVisszaut(vissza);
   const notice = signInNotice({ hasError: hibaSzoveg !== undefined, linkSent: kuldve !== undefined, returnPath: visszaut });
   const minutes = lifetimeMinutes(MAGIC_LINK_TTL_SECONDS);
+  const mailEnabled = parseMailMode(process.env.STUDIO_MAIL) !== 'off';
 
   return (
     // `id` names this tenant's sign-in page (from the code-fixed tenant id, never an env value), so an
@@ -151,69 +153,73 @@ export default async function StudioLogin({
         />
       </form>
 
-      <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.magicLinkIntro', {}, lang)}</p>
+      {mailEnabled && (
+        <>
+          <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.magicLinkIntro', {}, lang)}</p>
 
-      <form action="/api/studio/belepes/" method="post" className="mt-3 space-y-3">
-        {/* ⚠ A visszaút MÁR ITT átmegy a fehérlistán, és a POST route MÉG EGYSZER ellenőrzi.
-            Enélkül az OAuth-folyamat elveszne a belépés közben, és a konnektor ok nélkül
-            állna meg. A szabad `vissza` paraméter maga volna nyitott átirányítás. */}
-        {visszaut !== null && <input type="hidden" name="vissza" value={visszaut} />}
-        <label htmlFor="email" className="block text-sm text-neutral-300">
-          {resolveCopy('studio.signIn.emailLabel', {}, lang)}
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
-        />
-        <SignInSubmit
-          label={resolveCopy('studio.signIn.requestLink', {}, lang)}
-          pendingLabel={resolveCopy('studio.signIn.pending.link', {}, lang)}
-          nativePost
-          rememberAddress
-        />
-      </form>
+          <form action="/api/studio/belepes/" method="post" className="mt-3 space-y-3">
+            {/* ⚠ A visszaút MÁR ITT átmegy a fehérlistán, és a POST route MÉG EGYSZER ellenőrzi.
+                Enélkül az OAuth-folyamat elveszne a belépés közben, és a konnektor ok nélkül
+                állna meg. A szabad `vissza` paraméter maga volna nyitott átirányítás. */}
+            {visszaut !== null && <input type="hidden" name="vissza" value={visszaut} />}
+            <label htmlFor="email" className="block text-sm text-neutral-300">
+              {resolveCopy('studio.signIn.emailLabel', {}, lang)}
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
+            />
+            <SignInSubmit
+              label={resolveCopy('studio.signIn.requestLink', {}, lang)}
+              pendingLabel={resolveCopy('studio.signIn.pending.link', {}, lang)}
+              nativePost
+              rememberAddress
+            />
+          </form>
 
-      <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.codeIntro', {}, lang)}</p>
+          <p className="mt-8 text-sm text-neutral-500">{resolveCopy('studio.signIn.codeIntro', {}, lang)}</p>
 
-      <form action={kodosBelepesAction} className="mt-3 space-y-3">
-        {visszaut !== null && <input type="hidden" name="vissza" value={visszaut} />}
-        <label htmlFor="kod-email" className="block text-sm text-neutral-300">
-          {resolveCopy('studio.signIn.emailLabel', {}, lang)}
-        </label>
-        <input
-          id="kod-email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
-        />
-        <label htmlFor="kod" className="block text-sm text-neutral-300">
-          {resolveCopy('studio.signIn.codeLabel', {}, lang)}
-        </label>
-        <input
-          id="kod"
-          name="kod"
-          type="text"
-          required
-          inputMode="text"
-          autoComplete="one-time-code"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={12}
-          placeholder="XXXX-XXXX"
-          className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm tracking-widest"
-        />
-        <SignInSubmit
-          label={resolveCopy('studio.signIn.signInWithCode', {}, lang)}
-          pendingLabel={resolveCopy('studio.signIn.pending.code', {}, lang)}
-          slowLabel={resolveCopy('studio.signIn.pending.slow', {}, lang)}
-        />
-      </form>
+          <form action={kodosBelepesAction} className="mt-3 space-y-3">
+            {visszaut !== null && <input type="hidden" name="vissza" value={visszaut} />}
+            <label htmlFor="kod-email" className="block text-sm text-neutral-300">
+              {resolveCopy('studio.signIn.emailLabel', {}, lang)}
+            </label>
+            <input
+              id="kod-email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm"
+            />
+            <label htmlFor="kod" className="block text-sm text-neutral-300">
+              {resolveCopy('studio.signIn.codeLabel', {}, lang)}
+            </label>
+            <input
+              id="kod"
+              name="kod"
+              type="text"
+              required
+              inputMode="text"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+              placeholder="XXXX-XXXX"
+              className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm tracking-widest"
+            />
+            <SignInSubmit
+              label={resolveCopy('studio.signIn.signInWithCode', {}, lang)}
+              pendingLabel={resolveCopy('studio.signIn.pending.code', {}, lang)}
+              slowLabel={resolveCopy('studio.signIn.pending.slow', {}, lang)}
+            />
+          </form>
+        </>
+      )}
 
       <p className="mt-6 text-sm text-neutral-500">
         {vonalSzoveg(resolveCopy('studio.signIn.passwordOperatorLine', {}, lang), 'loginOwn', undefined, lang)}

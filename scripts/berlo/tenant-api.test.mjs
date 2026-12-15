@@ -87,7 +87,7 @@ test('TAT-05 the v1 → v2 step is a major bump: BV8 accepts it from the v1 list
 
 test('TAT-06 the compatibility files are what the table generates, export exactly the v1 list and carry the removal header', () => {
   for (const [rel, content] of Object.entries(generate(ROOT))) {
-    const actual = readFileSync(join(ROOT, 'src/lib/berlo-api', rel), 'utf8');
+    const actual = readFileSync(join(ROOT, 'src/lib/berlo-api', rel), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(actual, content, `${rel} differs from the table: node scripts/berlo/compat-api.mjs --write`);
     assert.match(actual, /removed in v0\.15\. GENERATED/);
     if (rel !== 'kapu-tipusok.ts') assert.deepEqual(exportNevek(actual), v1.belepok[rel], `${rel} exports another list than felulet.json`);

@@ -30,7 +30,19 @@ src/data/lastmod.generated.json merge=ours
 src/data/content-sync.generated.json merge=ours
 src/lib/pages/statikus-utak.generated.json merge=ours
 package-lock.json merge=ours
-# LINE ENDINGS. The server kit and every shell script run on Linux: a Windows checkout (Git for Windows,
-# core.autocrlf=true) must not turn them CRLF, or a copy to the server stops install.sh at its `set` line.
+# LINE ENDINGS. Keep text files LF across OSes (Git for Windows defaults to core.autocrlf=true,
+# which breaks Linux shell scripts and LF-comparing check gates / content-mirror hashes).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff2 binary
+*.woff binary
+*.pdf binary
+*.zip binary
 deploy/vps/** text eol=lf
 *.sh text eol=lf

@@ -332,8 +332,9 @@ test('az elavult-horgony felismerés SZŰKEN illeszt', () => {
   // Ha szélesen illesztene, egy valódi hibán próbálna újra a végtelenségig.
   assert.equal(isStaleAnchorError(new Error('Expected head oid abc')), true);
   assert.equal(isStaleAnchorError(new Error('is not a fast-forward')), true);
-  // GitHub's current wording (2026-11-03): without it a technical conflict reached the editor raw
+  // GitHub's current wording (2026-11-03 & 2026-12-14): without both, a technical conflict reached the editor raw
   assert.equal(isStaleAnchorError(new Error('Expected branch to point to "04c650f06abe2183a93afa4b1de05babce8714cd" but it did not. Pull and try again.')), true);
+  assert.equal(isStaleAnchorError(new Error('GraphQL error: Head is at fe32ae0a9c9bf041e3d26061c0a9e4a15e84c774 but expected 0167da3f8e8c387408ffcd7eb618809fe443b348')), true);
   assert.equal(isStaleAnchorError(new Error('Resource not accessible by integration')), false);
   assert.equal(isStaleAnchorError(new Error('Bad credentials')), false);
   assert.equal(isStaleAnchorError(new Error('API rate limit exceeded')), false);

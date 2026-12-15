@@ -88,7 +88,7 @@ const statikus = new Set(kodbeli.statikus);
 // fájl nem frissül, a Studio olyan tár-lapot engedne létrehozni, amit az új route árnyékol.
 let generalt = '';
 try {
-  generalt = readFileSync(UTAK_FAJL, 'utf8');
+  generalt = readFileSync(UTAK_FAJL, 'utf8').replace(/\r\n/g, '\n');
 } catch {
   error(`A ${UTAK_FAJL} hiányzik. Javítás: npm run pages:utak`);
   process.exit(1);

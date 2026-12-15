@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { EXIT } from '../studio-admin/exit.mjs';
-import { checkGates, cleanState, defaultDeps, failureReport, main, parseArgs, signerLine, STATE_VERSION, UPDATE_FILE } from './update.mjs';
+import { checkGates, cleanState, defaultDeps, failureReport, main, parseArgs, signerLine, signerLines, STATE_VERSION, UPDATE_FILE } from './update.mjs';
 
 const ID = ['-c', 'user.name=Pelda Kiado', '-c', 'user.email=kiado@pelda.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'init.defaultBranch=main'];
 const git = (cwd, ...args) => execFileSync('git', [...ID, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -137,14 +137,17 @@ const stateOf = (person) => JSON.parse(read(person, join('.studio-setup', UPDATE
 
 // ── units ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('signerLine takes only the one key line of the fixed block', () => {
+test('signerLines returns every valid key line of the fixed block and rejects malformed lines', () => {
   const line = 'kiado@pelda.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMxnR1w7qAgyc7h4rNPboe9RLQXirJ5ys87Ij1QHlGW';
+  const second = 'other@pelda.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMx';
   assert.equal(signerLine(security(line)), line);
   assert.equal(signerLine(security(line).replace(/\n/g, '\r\n')), line);
   assert.equal(signerLine('# Security\n\nno block\n'), null);
   assert.equal(signerLine(security(`${line} extra`)), null);
   assert.equal(signerLine(security('ssh-ed25519 AAAA')), null);
-  assert.equal(signerLine(security(`${line}\nother@pelda.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMx`)), line, 'only the first line counts');
+  assert.deepEqual(signerLines(security(`${line}\n${second}`)), [line, second]);
+  assert.equal(signerLine(security(`${line}\n${second}`)), line, 'signerLine still returns the first line');
+  assert.deepEqual(signerLines(security(`${line}\nbad line`)), [], 'any malformed line rejects the block');
   assert.equal(signerLine('## Verifying a release\n\n## Reporting\n```\n' + line + '\n```\n'), null, 'a fence under the next heading is not the block');
 });
 
@@ -464,6 +467,21 @@ test('merge: a tag name written in the tag message is not the tag\'s name', asyn
   const r = await run(depsFor(f.person), 'merge', '--tag', 'v9.0.0');
   assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.updateTagUnverified']);
   assert.equal(headOf(f.person), before);
+});
+
+test('merge: a release signed by a second listed signer in SECURITY.md verifies cleanly', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const second = keypair(f.base, 'publisher-second');
+  write(f.up, 'SECURITY.md', security(`${f.pub.line}\n${second.line}`));
+  git(f.up, 'commit', '-q', '-am', 'release v1.2.0: add second signer');
+  signedTag(f.up, 'v1.2.0', f.pub.key);
+  git(f.up, 'commit', '-q', '--allow-empty', '-m', 'release v1.3.0: signed by second publisher');
+  signedTag(f.up, 'v1.3.0', second.key);
+  const step1 = await run(depsFor(f.person), 'merge', '--tag', 'v1.2.0', '--core-edits', 'keep');
+  assert.equal(step1.exit, EXIT.OK);
+  const step2 = await run(depsFor(f.person), 'merge', '--tag', 'v1.3.0', '--core-edits', 'keep');
+  assert.equal(step2.exit, EXIT.OK);
 });
 
 // ── after and push ────────────────────────────────────────────────────────────────────────────────────────────────

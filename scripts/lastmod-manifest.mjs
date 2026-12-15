@@ -32,6 +32,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // `--root <dir>` lets the tests point the script at a fixture repo (an option, not an env row, so the env contract
 // carries no test-only variable).
@@ -216,7 +217,7 @@ function documentFilesFor(nodePath) {
 
 requireFullClone();
 
-const { indexableStaticNodes } = await import(join(ROOT, 'src/lib/site-map.ts'));
+const { indexableStaticNodes } = await import(pathToFileURL(join(ROOT, 'src/lib/site-map.ts')).href);
 
 // 1. Minden route tranzitív lezártja.
 const perRoute = new Map();

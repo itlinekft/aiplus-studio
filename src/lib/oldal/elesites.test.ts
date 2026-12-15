@@ -45,10 +45,14 @@ const LAP = (cim: string, publishAt?: string | null) => JSON.stringify({ path: '
 
 const FOOTER = (hrefs: string[]) => JSON.stringify({ v: 1, lablec: { linkek: hrefs.map((href, i) => ({ key: `l${i}`, cimke: href.slice(1), href })) } });
 
-function tar(o: { landing?: string | null; rolunk?: string; piszkozat?: boolean; menu?: string; ceg?: object | null; legal?: Record<string, string>; frame?: string | null } = {}) {
+function tar(o: { landing?: string | null; rolunk?: string; piszkozat?: boolean; menu?: string; ceg?: object | null; legal?: Record<string, string>; frame?: string | null; articles?: Record<string, string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'elesites-'));
   mkdirSync(join(dir, 'pages'));
   mkdirSync(join(dir, 'pages-draft'));
+  if (o.articles) {
+    mkdirSync(join(dir, 'articles'));
+    for (const [slug, doc] of Object.entries(o.articles)) writeFileSync(join(dir, 'articles', `${slug}.json`), doc);
+  }
   if (o.landing !== null) writeFileSync(join(dir, 'pages', 'landing.hu.json'), o.landing ?? LAP('Kávé, frissen pörkölve'));
   writeFileSync(join(dir, 'pages', 'rolunk.hu.json'), o.rolunk ?? LAP('Rólunk'));
   // the two legal pages a finished site has (legal-pages-and-registration-number D5); `legal` replaces them
@@ -253,4 +257,20 @@ test('a published legal page the published footer does not link is advice, not a
   // a hidden legal page is the blocker's case, not this advice's
   const hidden = await futtat(tar({ frame: null, legal: { impresszum: LAP('Impresszum', null) } }));
   assert.ok(!kodok(hidden.tanacs).includes('legal_page_not_in_footer'));
+});
+
+test('a published article with MINTA: or [KITÖLTENDŐ] blocks go-live; hiding it clears the block', async () => {
+  const sampleArt = (publishAt: string | null, title = 'MINTA: cím', body = 'MINTA: törzs') => JSON.stringify({
+    slug: 'elso-cikk', title, summary: 'Összefoglaló', body, publishAt, updatedAt: null,
+    type: 'article', tags: [], duration: '1 perc', audience: ['decision-maker'], lang: 'hu', heroImage: null,
+  });
+  const blocked = await futtat(tar({ articles: { 'elso-cikk': sampleArt('2026-01-01T00:00:00.000Z') } }));
+  assert.equal(blocked.mehet, false);
+  assert.ok(blocked.blokkolo.find((x) => x.kod === 'minta_lapon')?.hol?.some((h) => h.startsWith('articles/elso-cikk')));
+
+  const ph = await futtat(tar({ articles: { 'elso-cikk': sampleArt('2026-01-01T00:00:00.000Z', 'Valódi cím', 'Valódi szöveg [KITÖLTENDŐ: napok]') } }));
+  assert.equal(ph.mehet, false);
+  assert.deepEqual(ph.blokkolo.find((x) => x.kod === 'placeholder_on_page')?.hol, ['articles/elso-cikk']);
+
+  assert.equal((await futtat(tar({ articles: { 'elso-cikk': sampleArt(null) } }))).mehet, true);
 });

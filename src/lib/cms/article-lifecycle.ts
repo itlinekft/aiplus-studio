@@ -20,6 +20,7 @@
 import type { ContentStore, ContentVersion, ContentWrite } from '../content-store/contract.ts';
 import { DRAFT_WAITS_KEY, PageOpError, type ConfirmablePlan } from '../pages/lifecycle.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { articlePlaceholderRefusal } from '../studio/placeholder-gate.ts';
 import {
   isArticlePublished,
   validateArticle,
@@ -60,12 +61,16 @@ export function lathatosagHiany(doc: ArticleDocument): 'title' | 'summary' | nul
 
 const HIANY_NEV = { title: 'a címe (`title`)', summary: 'az összefoglalója (`summary`)' } as const;
 
-function kapu(doc: ArticleDocument, slug: string): void {
+function kapu(doc: ArticleDocument, slug: string, lang?: CopyLang): void {
   const h = lathatosagHiany(doc);
   if (h !== null) {
     throw new PageOpError(
       `[page] a(z) ${slug} cikk nem élesíthető: üres ${HIANY_NEV[h]}. Írd meg, majd kérj új tervet.`,
     );
+  }
+  const placeholderError = articlePlaceholderRefusal(doc, slug, lang);
+  if (placeholderError !== null) {
+    throw new PageOpError(`[page] ${placeholderError}`);
   }
 }
 
@@ -99,12 +104,14 @@ function terv(
 const nincs = (slug: string) => new PageOpError(`[page] nincs ilyen cikk: ${slug}`);
 
 /** PUBLIKÁLÁS — a draft lép az élő helyére, a láthatóság (`publishAt`) MARAD. */
-export async function planArticlePublish(store: ContentStore, slug: string): Promise<ArticlePlan> {
+export async function planArticlePublish(store: ContentStore, slug: string, lang?: CopyLang): Promise<ArticlePlan> {
   const { elo, draft, head } = await alap(store, slug);
   if (elo === null) throw nincs(slug);
   if (draft === null) throw new PageOpError(`[page] a(z) ${slug} cikknek nincs publikálható draftja.`);
   const uj = validateArticle({ ...draft, publishAt: elo.publishAt });
-  if (isArticlePublished(uj)) kapu(uj, slug);
+  const placeholderError = articlePlaceholderRefusal(uj, slug, lang);
+  if (placeholderError !== null) throw new PageOpError(`[page] ${placeholderError}`);
+  if (isArticlePublished(uj)) kapu(uj, slug, lang);
   return terv(
     'publish',
     slug,
@@ -138,7 +145,7 @@ export async function planArticleShow(
   // `golive-waits-for-draft`: Élesítés shows the published article, so a waiting draft would be left behind unseen.
   if (draft !== null) throw new PageOpError(`[page] ${resolveCopy(DRAFT_WAITS_KEY, {}, lang)}`);
   const uj = validateArticle({ ...elo, publishAt: at ?? most.toISOString() });
-  kapu(uj, slug);
+  kapu(uj, slug, lang);
   const message = at === undefined ? `studio: cikk ÉLESÍTVE — ${slug}` : `studio: cikk IDŐZÍTVE ${at}-re — ${slug}`;
   // the draft key is a dependent path: a draft written between this plan and its confirm makes the confirm conflict
   return { ...terv('show', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, message), dependentPaths: [articleDraftKey(slug)] };
@@ -198,6 +205,7 @@ export async function planArticlePublishAndShow(
   store: ContentStore,
   slug: string,
   most: Date = new Date(),
+  lang?: CopyLang,
 ): Promise<ArticlePlan> {
   const { elo, draft, head } = await alap(store, slug);
   if (elo === null) throw nincs(slug);
@@ -207,7 +215,7 @@ export async function planArticlePublishAndShow(
     );
   }
   const uj = validateArticle({ ...draft, publishAt: most.toISOString() });
-  kapu(uj, slug);
+  kapu(uj, slug, lang);
   return terv(
     'publishAndShow',
     slug,

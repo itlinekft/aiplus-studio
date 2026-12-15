@@ -36,13 +36,13 @@ export function cikkTervEpito(
   lang?: CopyLang,
 ): Record<DestruktivFajta, (store: ContentStore, slug: string, at?: string) => Promise<ArticlePlan>> {
   return {
-    kozzetetel: planArticlePublish,
+    kozzetetel: (store, slug) => planArticlePublish(store, slug, lang),
     // `scheduled-publish` D1: `at` (already normalised) schedules the go-live; only this kind takes it.
     lathatova: (store, slug, at) => planArticleShow(store, slug, new Date(), at, lang),
     visszavonas: planArticleHide,
     archivalas: planArticleArchive,
     visszaallitas: planArticleRestore,
-    'kozzetetel-elesites': (store, slug) => planArticlePublishAndShow(store, slug),
+    'kozzetetel-elesites': (store, slug) => planArticlePublishAndShow(store, slug, new Date(), lang),
     // `publish-menu-placement`: cikknek nincs menüje — a menü-kivétel LAPRA szól. Nevesített hiba, nem dobás.
     'menu-kivetel': async (_store, slug) => {
       throw new PageOpError(resolveCopy('studio.articleLifecycle.noMenuForArticle', { slug }, lang));

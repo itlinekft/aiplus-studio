@@ -108,11 +108,24 @@ export async function elesitesBemenet(
     const l = lap(key);
     if (l) l.piszkozat = true;
   }
+  const cikkek: { slug: string; publikalt: string }[] = [];
+  for (const key of await store.list('articles/')) {
+    const slug = /^articles\/([^/]+)\.json$/.exec(key)?.[1];
+    const found = slug === undefined ? null : await store.read(key);
+    if (slug === undefined || !found) continue;
+    const szoveg = new TextDecoder().decode(found.bytes);
+    try {
+      const doc = JSON.parse(szoveg) as { publishAt?: string | null };
+      if (isArticlePublished(doc as ArticleDocument, o.most)) cikkek.push({ slug, publikalt: szoveg });
+    } catch {
+      console.warn(`[oldal] WARNING nem értelmezhető cikk-dokumentum az élesítés-ellenőrzésben: ${key}`);
+    }
+  }
   const articlesWithDraft: string[] = [];
   for (const key of await store.list('articles-draft/')) {
     const slug = /^articles-draft\/([^/]+)\.json$/.exec(key)?.[1];
     const found = slug === undefined ? null : await store.read(`articles/${slug}.json`);
-    if (!found) continue;
+    if (slug === undefined || !found) continue;
     try {
       const doc = JSON.parse(new TextDecoder().decode(found.bytes)) as { publishAt?: string | null };
       if (isArticlePublished(doc as ArticleDocument, o.most)) articlesWithDraft.push(`articles/${slug}`);
@@ -191,6 +204,7 @@ export async function elesitesBemenet(
     ...(forms ? { forms } : {}),
     publishedFooterLinks,
     articlesWithDraft,
+    cikkek: cikkek.sort((a, b) => a.slug.localeCompare(b.slug)),
     lapok: [...lapok.values()].sort((a, b) => `${a.path}.${a.locale}`.localeCompare(`${b.path}.${b.locale}`)),
     menu,
     ceg,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { berlo } from '../../tenant/index.ts';
 import type { BerloAdat, TenantBlockType } from '../tenant-szerzodes.ts';
 import { validatePage, type PageDocument } from './block-model.ts';
@@ -105,7 +106,7 @@ test('BT-09 the manifest reader: theme types first, manifest types after; the sa
 // and `validateStoredDocument` (the shared path of reading and draft writing) runs on it.
 test('BT-10 a tenant- template and a tenant- type allowed on a core template: read, allow, Studio labels end to end; not allowed and unknown throw by name', async () => {
   const { execFileSync } = await import('node:child_process');
-  const gyerek = new URL('./__fixtures__/berlo-sablon-olvasas.ts', import.meta.url).pathname;
+  const gyerek = fileURLToPath(new URL('./__fixtures__/berlo-sablon-olvasas.ts', import.meta.url));
   const ki = execFileSync(process.execPath, ['--experimental-strip-types', '--experimental-test-module-mocks', '--no-warnings', gyerek], { encoding: 'utf8' });
   const e = JSON.parse(ki.trim().split('\n').at(-1)!);
   assert.ok(e.sablonok.includes('tenant-l6-family'), 'the tenant template is among the template keys');

@@ -166,7 +166,7 @@ export const UJRAEPULO = ['package-lock.json'];
 export const gitMinta = (g) => g.replace(/[[\]]/g, '\\$&');
 export const gitattributesSorok = (berlo, generalt = []) => [...berlo, ...generalt, ...UJRAEPULO].map((g) => `${gitMinta(g)} merge=ours`);
 const attrUt = join(ROOT, '.gitattributes');
-const attr = existsSync(attrUt) ? readFileSync(attrUt, 'utf8').split('\n').filter((x) => x.trim() && !x.startsWith('#')) : [];
+const attr = existsSync(attrUt) ? readFileSync(attrUt, 'utf8').replace(/\r\n/g, '\n').split('\n').filter((x) => x.trim() && !x.startsWith('#')) : [];
 const vart = gitattributesSorok(ownership.tenant ?? [], ownership.generatedFiles ?? []);
 // ⚠ A git mintanyelve (wildmatch) a `{a,b}` alakot NEM ismeri: egy ilyen sor a .gitattributes-ban
 // semmire nem hat, a bérlő-fájlt egy mag-merge felülírná (mérve 2026-10-04, git check-attr).
@@ -466,7 +466,7 @@ if (API) {
 }
 
 // ── M17: the generated theme API page matches the manifest (`public-theme-api` D4) ───────────────────────
-if (existsSync(join(ROOT, THEME_API_PAGE)) && readFileSync(join(ROOT, THEME_API_PAGE), 'utf8') !== themeApiPage(ROOT)) {
+if (existsSync(join(ROOT, THEME_API_PAGE)) && readFileSync(join(ROOT, THEME_API_PAGE), 'utf8').replace(/\r\n/g, '\n') !== themeApiPage(ROOT)) {
   hiba('M17', `${THEME_API_PAGE} is stale (regenerate: node scripts/theme-api-doc.mjs --write)`);
 }
 

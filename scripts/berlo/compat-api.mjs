@@ -12,6 +12,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const ROOT = resolve(join(import.meta.dirname, '..', '..'));
 const OLD_DIR = 'src/lib/berlo-api';
@@ -61,12 +62,12 @@ export function generate(root = ROOT) {
   return files;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const write = process.argv.includes('--write');
   let differ = 0;
   for (const [rel, content] of Object.entries(generate())) {
     const p = join(ROOT, OLD_DIR, rel);
-    const now = existsSync(p) ? readFileSync(p, 'utf8') : null;
+    const now = existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null;
     if (now === content) continue;
     differ += 1;
     if (write) {

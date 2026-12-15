@@ -17,7 +17,7 @@ const LANGS = ['hu', 'en'] as const;
 // The core's own README must carry the block. A tree built from an older release (a tenant's site, the design job's run
 // tree) has a README without the markers: there the block is the release's business (the extract step inserts it and
 // stops the release without it), so the check is skipped with its reason instead of failing every such tree.
-const README_TEXT = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+const README_TEXT = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const README_IS_CORE = README_TEXT.startsWith('# studio-core');
 const README_HAS_BLOCK = README_TEXT.includes(README_INSTALL_START);
 

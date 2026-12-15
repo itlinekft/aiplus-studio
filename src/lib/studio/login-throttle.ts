@@ -61,6 +61,9 @@ export type ThrottleConfig = {
 
 export const DEFAULT_THROTTLE: ThrottleConfig = { mode: 'memory', limit: 5, windowSeconds: 300 };
 
+/** Public read-only MCP default: high enough for a normal agent session (initialize + list + tool calls), still bounded. */
+export const PUBLIC_MCP_DEFAULT_THROTTLE: ThrottleConfig = { mode: 'memory', limit: 60, windowSeconds: 60 };
+
 /**
  * `STUDIO_LOGIN_THROTTLE` értelmezése. Alak: `mode` vagy `mode:limit:windowSeconds`.
  *
@@ -76,9 +79,10 @@ export function parseThrottleConfig(
    * ki, amikor a legkevesebb ideje van keresgélni.
    */
   valtozoNev = 'STUDIO_LOGIN_THROTTLE',
+  fallback: ThrottleConfig = DEFAULT_THROTTLE,
 ): ThrottleConfig {
   const value = raw?.trim();
-  if (value === undefined || value === '') return DEFAULT_THROTTLE;
+  if (value === undefined || value === '') return fallback;
 
   const [mode, limitRaw, windowRaw] = value.split(':');
   if (!MODES.includes(mode as ThrottleMode)) {
@@ -88,8 +92,8 @@ export function parseThrottleConfig(
     );
   }
 
-  const limit = limitRaw === undefined ? DEFAULT_THROTTLE.limit : Number(limitRaw);
-  const windowSeconds = windowRaw === undefined ? DEFAULT_THROTTLE.windowSeconds : Number(windowRaw);
+  const limit = limitRaw === undefined ? fallback.limit : Number(limitRaw);
+  const windowSeconds = windowRaw === undefined ? fallback.windowSeconds : Number(windowRaw);
   if (!Number.isInteger(limit) || limit <= 0) throw new Error(`[studio] the throttle limit must be a positive integer, got: ${limitRaw}`);
   if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) {
     throw new Error(`[studio] the throttle window must be a positive integer of seconds, got: ${windowRaw}`);

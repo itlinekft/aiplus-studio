@@ -9,7 +9,7 @@ import {
   throttleKey,
   type LoginDeps,
 } from './login.ts';
-import { createThrottle, parseThrottleConfig, describeThrottle, DEFAULT_THROTTLE } from './login-throttle.ts';
+import { createThrottle, parseThrottleConfig, describeThrottle, DEFAULT_THROTTLE, PUBLIC_MCP_DEFAULT_THROTTLE } from './login-throttle.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 import { signSession } from './session.ts';
 import type { Editor } from './types.ts';
@@ -224,6 +224,8 @@ test('⚠ az ELGÉPELT mód DOB — nem esik vissza alapértelmezésre', () => {
   assert.throws(() => parseThrottleConfig('memory:0:300'), /positive integer/);
   assert.throws(() => parseThrottleConfig('memory:5:0'), /positive integer/);
   assert.deepEqual(parseThrottleConfig(undefined), DEFAULT_THROTTLE);
+  assert.deepEqual(parseThrottleConfig(undefined, 'PUBLIC_MCP_THROTTLE', PUBLIC_MCP_DEFAULT_THROTTLE), PUBLIC_MCP_DEFAULT_THROTTLE);
+  assert.deepEqual(parseThrottleConfig('memory', 'PUBLIC_MCP_THROTTLE', PUBLIC_MCP_DEFAULT_THROTTLE), PUBLIC_MCP_DEFAULT_THROTTLE);
   assert.deepEqual(parseThrottleConfig('memory:3:60'), { mode: 'memory', limit: 3, windowSeconds: 60 });
 });
 

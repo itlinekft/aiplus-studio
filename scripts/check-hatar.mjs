@@ -73,7 +73,7 @@ let lap = null;
   if (!existsSync(ut)) {
     error(`H1 — a ${FAJL} NEM LÉTEZIK. Javítás:  ${PARANCS}`);
   } else {
-    lap = readFileSync(ut, 'utf8');
+    lap = readFileSync(ut, 'utf8').replace(/\r\n/g, '\n');
     // ⚠⚠ A RENDER DOBHAT, és a dobás NEVESÍTETT bukás kell legyen. Mutációval mérve: az
     // `AJTO_VERZIO` emelése úgy, hogy a történet nem követi, a származtatásban dob — a
     // kezeletlen kivétel pirosat ad, de a kapu NEM MONDJA MEG, mi a baj, és a többi ág
@@ -105,7 +105,7 @@ let lap = null;
   if (!existsSync(ut)) {
     error(`H1b — a ${AJTO_FAJL} NEM LÉTEZIK. Javítás:  ${PARANCS}`);
   } else {
-    const van = readFileSync(ut, 'utf8');
+    const van = readFileSync(ut, 'utf8').replace(/\r\n/g, '\n');
     let vart = null;
     try {
       vart = renderAjtoSzerzodes();

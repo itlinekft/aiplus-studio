@@ -49,7 +49,7 @@ export const matchesCatalogue = (onDisk, generated) => onDisk !== null && onDisk
 export function katalogus(lista = temaLista()) {
   const temak = lista.map((t) => {
     const elonezet = join(temaGyoker(t.id), t.elonezet);
-    if (!existsSync(elonezet)) throw new Error(`${TAG} ${t.id}: hiányzik az előnézet: ${relative(ROOT, elonezet)}`);
+    if (!existsSync(elonezet)) throw new Error(`${TAG} ${t.id}: hiányzik az előnézet: ${toPosixPath(relative(ROOT, elonezet))}`);
     return { id: t.id, nev: t.nev, agazat: t.agazat, leiras: t.leiras, elonezet: toPosixPath(relative(ROOT, elonezet)) };
   });
   return {

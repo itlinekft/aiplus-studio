@@ -1431,6 +1431,12 @@ function freshCloneGit(extra = {}) {
   });
 }
 
+test('13.7b: repos refuses uppercase repo names upfront to match berlo.schema.json', async () => {
+  const w = world({ state: { v: 1, steps: {}, answers: {}, ids: {} }, gh: ghWorld({}), git: freshCloneGit() });
+  const r = await step(w, ['repos', '--site-repo', 'clothesY1-web', '--content-repo', 'clothesy1-content']);
+  assert.deepEqual([r.exit, r.key], [EXIT.USAGE, 'setup.flagInvalid']);
+});
+
 test('13.7: repos on a fresh clone renames origin to upstream, creates both repos private, pushes dev, records the ids', async () => {
   const created = {};
   const gh = ghWorld({ routes: repoRoutes(created) });

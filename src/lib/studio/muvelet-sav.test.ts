@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 // összecsúszik, a felület egy kattintásra leveszi a lapot a nyilvános oldalról.
 
 const forras = (p: string): string =>
-  readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
+  readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * ⚠ A KÓD, MEGJEGYZÉSEK NÉLKÜL. Ez nem kényelmi lépés: a „nem tartalmazhatja"

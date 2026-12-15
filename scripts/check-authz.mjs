@@ -180,7 +180,7 @@ const COMMIT_EXEMPT = [
 ];
 
 const commitCallers = files.filter((f) => {
-  if (COMMIT_EXEMPT.some((ex) => f === ex || f.startsWith(`${ex}/`))) return false;
+  if (COMMIT_EXEMPT.some((ex) => f === ex || f.startsWith(`${ex}${sep}`))) return false;
   return /\.commit\s*\(/.test(readFileSync(f, 'utf8'));
 });
 
