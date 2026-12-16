@@ -55,6 +55,7 @@ import {
   LINK_MEZOK,
   NEM_SZERKESZTHETO_MEZOK,
   csereljUt,
+  klonozKartyaElemet,
   valaszthatoErtekek,
   objektum,
   olvassUt,
@@ -295,21 +296,7 @@ function tomboketGyujt(
  * volna. Ezért a klónban az `id` az új kulcs értékét kapja (D4).
  */
 function kartyaSablon(elemek: readonly unknown[]): Record<string, unknown> {
-  const foglalt = new Set<string>();
-  for (const e of elemek) {
-    if (objektum(e)) {
-      const k = e[KEY_FIELD];
-      if (isValidKey(k)) foglalt.add(k);
-      if (typeof e.id === 'string') foglalt.add(e.id);
-    }
-  }
-  const kulcs = freeKey('uj-elem', foglalt);
-  const klon = uritSzovegeket(elemek[0]) as Record<string, unknown>;
-  return {
-    ...klon,
-    ...(typeof klon.id === 'string' ? { id: kulcs } : {}),
-    [KEY_FIELD]: kulcs,
-  };
+  return klonozKartyaElemet(elemek);
 }
 
 /**

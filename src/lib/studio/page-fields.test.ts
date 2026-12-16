@@ -353,3 +353,72 @@ test('PF-COPY every new sentence resolves in hu and en, and the English carries 
     }
   }
 });
+
+test('BH-26b: sequential array append on base locale grows content-table rows and string lists, while refusing gaps, unknown keys, non-base locale, and fixed branches', () => {
+  const doc = {
+    path: 'arak',
+    template: 'l4-content',
+    allow: ['content-table'],
+    blocks: [
+      {
+        id: 'table',
+        type: 'content-table',
+        props: {
+          title: 'Árlista',
+          rows: [{ name: 'Első', what: '1000 Ft', note: '', key: 'sor-1' }],
+          paragraphs: ['Bevezető'],
+          figure: { rows: [{ nodes: [{ label: 'A' }] }] },
+        },
+      },
+    ],
+  } as unknown as PageDocument;
+
+  // Out-of-order sequential indices (rows/2 before rows/1) still grow cleanly in one call.
+  const ok = judgePageFields(
+    doc,
+    {
+      'table/rows/0/name': 'Egyedi póló',
+      'table/rows/0/what': '7 900 Ft',
+      'table/rows/2/name': 'Sapka',
+      'table/rows/2/what': '4 500 Ft',
+      'table/rows/1/name': 'Pulóver',
+      'table/rows/1/what': '14 900 Ft',
+      'table/paragraphs/1': 'Áraink az ÁFÁ-t tartalmazzák.',
+    },
+    'hu',
+    { allowAppend: true },
+  );
+  assert.deepEqual(ok.rejected, []);
+  const rows = (ok.doc.blocks[0]!.props as { rows: { name: string; what: string; key: string }[] }).rows;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.what]),
+    [
+      ['Egyedi póló', '7 900 Ft'],
+      ['Pulóver', '14 900 Ft'],
+      ['Sapka', '4 500 Ft'],
+    ],
+  );
+  assert.equal(new Set(rows.map((r) => r.key)).size, 3, 'every appended row gets a unique stable key');
+  assert.deepEqual((ok.doc.blocks[0]!.props as { paragraphs: string[] }).paragraphs, [
+    'Bevezető',
+    'Áraink az ÁFÁ-t tartalmazzák.',
+  ]);
+
+  // Refusals: gap index, unknown sub-field, forbidden key field, fixed branch, and non-base locale (allowAppend: false).
+  const bad = judgePageFields(
+    doc,
+    {
+      'table/rows/5/name': 'Gap',
+      'table/rows/1/nonexistent': 'Bad field',
+      'table/rows/1/key': 'forged',
+      'table/figure/rows/1/nodes/0/label': 'Fixed',
+    },
+    'hu',
+    { allowAppend: true },
+  );
+  assert.equal(bad.rejected.length, 4);
+
+  const nonBase = judgePageFields(doc, { 'table/rows/1/name': 'Hoodie' }, 'en', { allowAppend: false });
+  assert.equal(nonBase.rejected.length, 1);
+});

@@ -20,7 +20,7 @@ import { utNormal } from '../pages/ut-or.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { FEJ_SZOVEG_MEZOK, utFeloldas } from './ajto.ts';
 import { mezoketGyujt } from './ajto-allapot.ts';
-import { csereljUt } from './mezo-fa.ts';
+import { csereljUt, klonozKartyaElemet, NEM_SZERKESZTHETO_MEZOK, rogzitettUton, tombFajta } from './mezo-fa.ts';
 import { KEP_MEZO } from '../blocks/kep.ts';
 import { mentLapot, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 import { checkArticleTexts, noteGate, readGateLists, type AuditNotes, type GateAuditCode, type GateWarning } from './article-gate.ts';
@@ -33,6 +33,8 @@ export { SEO_TEXT_KEYS };
 /** Protocol bounds of one call (D1), the same for every company profile. */
 export const MAX_FIELDS_PER_CALL = 60;
 export const MAX_VALUE_CHARS = 5000;
+/** Maximum new array items a single `studio_set_page_fields` call may append on the base locale (`BH-26b`). */
+export const MAX_APPENDED_ITEMS = 20;
 
 export type PageFieldsRequest = {
   path: string;
@@ -95,11 +97,92 @@ function blockKeys(doc: PageDocument, blockId: string): string[] {
   return block === undefined ? [] : mezoketGyujt(block.props, block.type).map((m) => `${block.id}/${m.ut}`);
 }
 
+/** Orders indexed keys within each `block/arrayPrefix` ascending so `rows/1/*`, `rows/2/*` grow sequentially. */
+function orderForAppend(entries: readonly [string, string][]): [string, string][] {
+  const numRe = /^([^/]+\/(?:[^/]+\/)*?)(\d+)(?:\/|$)/;
+  const byPrefix = new Map<string, { idx: number; entry: [string, string]; pos: number }[]>();
+  const slots: ([string, string] | { prefix: string })[] = [];
+  for (let pos = 0; pos < entries.length; pos++) {
+    const m = numRe.exec(entries[pos]![0]);
+    if (!m) {
+      slots.push(entries[pos]!);
+    } else {
+      const prefix = m[1]!;
+      let group = byPrefix.get(prefix);
+      if (!group) {
+        group = [];
+        byPrefix.set(prefix, group);
+      }
+      group.push({ idx: Number(m[2]), entry: entries[pos]!, pos });
+      slots.push({ prefix });
+    }
+  }
+  const cursors = new Map<string, number>();
+  for (const group of byPrefix.values()) group.sort((a, b) => a.idx - b.idx || a.pos - b.pos);
+  return slots.map((s) => {
+    if (Array.isArray(s)) return s;
+    const c = cursors.get(s.prefix) ?? 0;
+    cursors.set(s.prefix, c + 1);
+    return byPrefix.get(s.prefix)![c]!.entry;
+  });
+}
+
+/**
+ * When `rest` targets the exact next free index (`arr.length`) of a non-fixed, non-forbidden card array or string
+ * list, returns a copy of `props` with one cloned item appended — ONLY if `rest` then resolves to an editable field.
+ */
+function tryAppendArrayItem(
+  props: Record<string, unknown>,
+  blockType: string,
+  rest: string,
+  appended: number,
+): Record<string, unknown> | null {
+  if (appended >= MAX_APPENDED_ITEMS) return null;
+  const segs = utFeloldas(rest);
+  let cur: unknown = props;
+  const prefix: (string | number)[] = [];
+  for (let s = 0; s < segs.length; s++) {
+    const seg = segs[s]!;
+    if (typeof seg === 'number') {
+      if (!Array.isArray(cur)) return null;
+      const arr: readonly unknown[] = cur;
+      if (seg < arr.length) {
+        cur = arr[seg];
+        prefix.push(seg);
+        continue;
+      }
+      if (seg !== arr.length) return null;
+      const arrayKey = prefix[prefix.length - 1];
+      if (typeof arrayKey !== 'string' || NEM_SZERKESZTHETO_MEZOK.has(arrayKey) || rogzitettUton(prefix)) return null;
+      const fajta = tombFajta(arr);
+      if (fajta === 'kartyak' && arr.length > 0) {
+        const nextProps = csereljUt(props, prefix, () => [...arr, klonozKartyaElemet(arr)]) as Record<string, unknown>;
+        return mezoketGyujt(nextProps, blockType).some((m) => m.ut === rest) ? nextProps : null;
+      }
+      if (fajta === 'lista' && arr.length > 0 && s === segs.length - 1) {
+        const nextProps = csereljUt(props, prefix, () => [...arr, '']) as Record<string, unknown>;
+        return mezoketGyujt(nextProps, blockType).some((m) => m.ut === rest) ? nextProps : null;
+      }
+      return null;
+    }
+    if (cur === null || typeof cur !== 'object' || Array.isArray(cur) || !Object.hasOwn(cur, seg)) return null;
+    cur = (cur as Record<string, unknown>)[seg];
+    prefix.push(seg);
+  }
+  return null;
+}
+
 /**
  * Judges every key against the page (D2) and applies the accepted ones to a copy. Nothing is written here; the caller
- * saves only when `rejected` is empty (D3).
+ * saves only when `rejected` is empty (D3). On the base locale (`allowAppend: true`), sequential next array indices
+ * (`rows/1/name`, `items/2/q`) append cloned items cleanly so MCP can populate multi-row tables/lists in one call.
  */
-export function judgePageFields(input: PageDocument, fields: Readonly<Record<string, string>>, lang?: CopyLang): FieldJudgement {
+export function judgePageFields(
+  input: PageDocument,
+  fields: Readonly<Record<string, string>>,
+  lang?: CopyLang,
+  opts?: { allowAppend?: boolean },
+): FieldJudgement {
   const t = (key: string, vars: Record<string, string | number> = {}) => resolveCopy(key, vars, lang);
   let doc = input;
   const written: string[] = [];
@@ -107,12 +190,15 @@ export function judgePageFields(input: PageDocument, fields: Readonly<Record<str
   const rejected: PageFieldRejection[] = [];
   const texts: { key: string; text: string }[] = [];
   const editable = new Set<string>();
+  let appended = 0;
+  const allowAppend = opts?.allowAppend === true;
   const refuse = (field: string, reason: string, keys: readonly string[]) => {
     rejected.push({ field, reason });
     for (const k of keys) editable.add(k);
   };
 
-  for (const [key, value] of Object.entries(fields)) {
+  const entries = allowAppend ? orderForAppend(Object.entries(fields)) : Object.entries(fields);
+  for (const [key, value] of entries) {
     if (typeof value !== 'string') {
       refuse(key, t('mcp.pageCreate.notString'), []);
       continue;
@@ -177,8 +263,18 @@ export function judgePageFields(input: PageDocument, fields: Readonly<Record<str
       refuse(key, t('mcp.pageFields.imageField'), []);
       continue;
     }
-    const block = doc.blocks[index];
-    const field = mezoketGyujt(block.props, block.type).find((m) => m.ut === rest);
+    let block = doc.blocks[index];
+    let field = mezoketGyujt(block.props, block.type).find((m) => m.ut === rest);
+    let wasAppended = false;
+    if (field === undefined && allowAppend) {
+      const grown = tryAppendArrayItem(block.props, block.type, rest, appended);
+      if (grown !== null) {
+        block = { ...block, props: grown };
+        field = mezoketGyujt(block.props, block.type).find((m) => m.ut === rest);
+        appended += 1;
+        wasAppended = true;
+      }
+    }
     if (field === undefined) {
       refuse(key, t('mcp.pageCreate.noSuchEditableField'), blockKeys(doc, head));
       continue;
@@ -187,7 +283,7 @@ export function judgePageFields(input: PageDocument, fields: Readonly<Record<str
       refuse(key, t('mcp.pageCreate.enumField', { values: field.ertekek.join(' | ') }), []);
       continue;
     }
-    if (field.ertek === value) {
+    if (!wasAppended && field.ertek === value) {
       unchanged.push(key);
       continue;
     }
@@ -235,8 +331,8 @@ export async function setPageFields(
   const page = await olvasSzerkesztoi(f.store, path, locale);
   if (page === null) return fail('no_such_page', resolveCopy('mcp.pageFields.noPage', { path, locale }, lang));
 
-  // 2.–3.
-  const j = judgePageFields(page, req.fields, lang);
+  // 2.–3. Base locale may append sequential array items (`rows/1/name`, `items/2/q`); `mentLapot` aligns other locales.
+  const j = judgePageFields(page, req.fields, lang, { allowAppend: locale === routing.defaultLocale });
   if (j.rejected.length > 0) {
     return fail('nem_szerkesztheto_mezo', resolveCopy('mcp.pageFields.rejected', { count: j.rejected.length }, lang), {
       rejected: j.rejected,

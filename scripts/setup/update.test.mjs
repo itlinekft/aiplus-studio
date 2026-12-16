@@ -262,6 +262,28 @@ test('merge, the customise-then-update walk 2: the tenant file keeps the person\
   assert.equal(existsSync(join(f.person, 'src/lib/old.ts')), false);
 });
 
+test('merge: generated files rebuilt by after (lastmod.generated.json, docs/extension-points.md) are not reported as dropped tenant changes', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  // Simulate a release where both upstream and tenant already track src/data/lastmod.generated.json (merge=ours).
+  write(f.up, '.gitattributes', read(f.up, '.gitattributes') + 'src/data/lastmod.generated.json merge=ours\n');
+  write(f.up, 'src/data/lastmod.generated.json', '{"head":"v1.2"}\n');
+  git(f.up, 'add', '.gitattributes', 'src/data/lastmod.generated.json');
+  git(f.up, 'commit', '-q', '-m', 'v1.2 lastmod');
+  signedTag(f.up, 'v1.2.0', f.pub.key);
+  assert.equal((await run(depsFor(f.person), 'merge', '--tag', 'v1.2.0')).exit, EXIT.OK);
+  git(f.person, 'push', '-q', 'origin', 'main');
+  // Next release (v1.3.0) and tenant both modify lastmod.generated.json.
+  write(f.up, 'src/data/lastmod.generated.json', '{"head":"v1.3"}\n');
+  git(f.up, 'add', 'src/data/lastmod.generated.json');
+  git(f.up, 'commit', '-q', '-m', 'v1.3 lastmod');
+  signedTag(f.up, 'v1.3.0', f.pub.key);
+  personCommit(f.person, { 'src/data/lastmod.generated.json': '{"head":"mine"}\n' });
+  const r = await run(depsFor(f.person), 'merge', '--tag', 'v1.3.0');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateMerged']);
+  assert.doesNotMatch(r.text, /lastmod\.generated\.json/, 'rebuilt generated file must not appear in dropped report');
+});
+
 test('merge, the customise-then-update walk 4: without the driver the merge sets it, and the tenant file does not conflict', async (t) => {
   const f = fixture({ driver: false });
   t.after(f.cleanup);

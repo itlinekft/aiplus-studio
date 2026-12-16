@@ -86,7 +86,7 @@ export function guideAnswer(topic: string | undefined, lang: CopyLang, opts?: Gu
       live: resolveCopy('sajatVonal.designGuideLive', labels, lang),
       liveMode: fn.live,
       tools: [],
-      skills: ['studio-design'],
+      skills: [],
       nextStep: resolveCopy('mcp.next.guide.topic', labels, lang),
     };
   }

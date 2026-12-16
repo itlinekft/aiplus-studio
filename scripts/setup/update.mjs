@@ -63,7 +63,14 @@ export const STATE_VERSION = 1;
 export const MERGE_OPTIONS = Object.freeze(['-s', 'recursive', '-X', 'no-renames']);
 /** The files `after` may commit: the lock (`merge=ours`, rebuilt) and the generated extension-point document. */
 export const AFTER_FILES = Object.freeze(['package-lock.json', 'docs/extension-points.md']);
-const LOCK = 'package-lock.json';
+/** Generated `merge=ours` files rebuilt by `after`, so their upstream churn is never a real dropped tenant change. */
+const REBUILT_BY_AFTER = new Set([
+  'package-lock.json',
+  'docs/extension-points.md',
+  'src/data/lastmod.generated.json',
+  'src/data/content-sync.generated.json',
+  'src/lib/pages/statikus-utak.generated.json',
+]);
 /** `after`'s npm commands: `[shown command, npm arguments, failure key]`. */
 const INSTALL = ['npm install', ['install', '--no-audit', '--no-fund'], 'setup.updateInstallFailed'];
 /** The generators a core merge leaves stale (the extension-point document's "Core upgrades" steps). */
@@ -201,7 +208,7 @@ export async function droppedFiles(deps, { from, to, mine, merged }) {
   const names = async (a, b) => new Set(lines0((await must(deps, ['diff', '--name-only', '--no-renames', '-z', a, b, '--'])).raw));
   const upstream = await names(from, to);
   const person = await names(from, mine);
-  const both = [...upstream].filter((f) => person.has(f) && f !== LOCK).sort();
+  const both = [...upstream].filter((f) => person.has(f) && !REBUILT_BY_AFTER.has(f)).sort();
   if (both.length === 0) return [];
   const attr = lines0((await must(deps, ['check-attr', '-z', 'merge', '--', ...both])).raw);
   const ours = new Set();

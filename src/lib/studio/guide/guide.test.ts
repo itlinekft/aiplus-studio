@@ -146,7 +146,7 @@ test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; sin
   for (const lang of ['hu', 'en'] as const) {
     const d = guideAnswer('design', lang, { ownLine: true });
     assert.ok(d.ok && 'steps' in d);
-    assert.deepEqual(d.skills, ['studio-design']);
+    assert.deepEqual(d.skills, []);
     assert.deepEqual(d.tools, []);
     assert.match(d.steps, /Export as standalone HTML/);
     assert.match(d.steps, /Építsd be az új dizájnt/);

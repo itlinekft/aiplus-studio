@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v0.14.35
+
+Live-QA follow-up fixes for multi-row MCP editing, self-hosted design guide output, and zero-noise tenant updates.
+
+### Studio MCP (`studio_set_page_fields` & `studio_get_guide`)
+
+- **Sequential array-item append via MCP (`BH-26b`):** `studio_set_page_fields` (`src/lib/studio/page-fields.ts`) now allows appending new table rows, cards, FAQ items, and text list items on the default language using the next sequential index (`rows/1/name`, `cards/2/title`, `items/3/q`, up to 20 items per call), cloning the element shape with a fresh stable `key` via shared `klonozKartyaElemet` (`src/lib/studio/mezo-fa.ts`) and aligning other locales on save (`mentLapot`). Gaps, unknown sub-fields, forbidden keys, fixed structural branches, and non-base locale appends remain refused.
+- **Clean self-hosted design guide (`W2-1b`):** `studio_get_guide(topic: "design")` on self-hosted sites now returns `skills: []` instead of `['studio-design']` so Claude Desktop's chat mode no longer apologizes for not having the repo-local `studio-design` skill loaded while still giving the exact 3-step Code-tab handoff.
+
+### Self-Hosted Updates
+
+- **Zero false-positive `lastmod.generated.json` merge warnings (`UP-1`):** `scripts/setup/update.mjs` (`droppedFiles`) now excludes generated `merge=ours` files that `update.mjs after` immediately rebuilds (`src/data/lastmod.generated.json`, `src/data/content-sync.generated.json`, `src/lib/pages/statikus-utak.generated.json`, `docs/extension-points.md`, `package-lock.json`).
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.34
 
 Template and block-skeleton discoverability fix (`BH-26` live follow-up).

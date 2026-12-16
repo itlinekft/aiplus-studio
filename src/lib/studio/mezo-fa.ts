@@ -18,7 +18,7 @@
  * út-olvasást, a tömb-fajtát és az ürítést — egy szabály, egy hely.
  */
 import type { PropUt } from './ajto.ts';
-import { KEY_FIELD } from '../blocks/item-key.ts';
+import { freeKey, isValidKey, KEY_FIELD } from '../blocks/item-key.ts';
 import { CASE_STATUSES } from '../blocks/solution-blocks.ts';
 import { KAPCSOLAT_TIPUSOK } from '../urlap/mezok.ts';
 
@@ -320,4 +320,26 @@ export function uritSzovegeket(ertek: unknown, kulcs: string | null = null): unk
     );
   }
   return ertek;
+}
+
+/**
+ * Clones the first card/row in an object array into an empty template element with a fresh unique `key` (and `id`,
+ * when present). Shared by the Studio door (`elemFelvesz`) and MCP (`studio_set_page_fields` sequential append).
+ */
+export function klonozKartyaElemet(elemek: readonly unknown[]): Record<string, unknown> {
+  const foglalt = new Set<string>();
+  for (const e of elemek) {
+    if (objektum(e)) {
+      const k = e[KEY_FIELD];
+      if (isValidKey(k)) foglalt.add(k);
+      if (typeof e.id === 'string') foglalt.add(e.id);
+    }
+  }
+  const kulcs = freeKey('uj-elem', foglalt);
+  const klon = uritSzovegeket(elemek[0]) as Record<string, unknown>;
+  return {
+    ...klon,
+    ...(typeof klon.id === 'string' ? { id: kulcs } : {}),
+    [KEY_FIELD]: kulcs,
+  };
 }
