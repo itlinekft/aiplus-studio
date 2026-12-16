@@ -16,22 +16,30 @@
  * hogy akkor sem jut ki.
  */
 import type { CegNezet } from '@/lib/ceg-adatok';
+import { readPublishedArticles } from '@/lib/cms/article-read';
+import type { ArticleDocument } from '@/lib/cms/article-document';
 import { berloApp } from '@/tenant/app';
-import { indexableStaticNodes } from '@/lib/site-map';
+import { nyilvanosLapok, type NyilvanosLap } from '@/lib/page-membership';
 import { demoCegAktiv } from '@/lib/demo-ceg';
-import { mintaNelkul } from '@/lib/valodi-ertek';
+import { mintaErtek, mintaNelkul } from '@/lib/valodi-ertek';
 
-import type { Forrasok } from './publikus-adat';
+import { buildPublicPages, type Forrasok } from './publikus-adat';
 
 // A bérlő a katalógus-ADATOT adja; a kiadható mezők listája alább, a magban áll.
 const { services, solutionBranchCards, techEcosystem } = berloApp.katalogus;
 
 /**
- * The company half from `await cegAdatok()` (design D4a: `ceg.json` over the descriptor), so the public MCP says what
- * the footer says. Still field by field: the file may hold a seat one day, and nothing here may pass it on unread.
+ * The company half from `await cegAdatok()` (design D4a: `ceg.json` over the descriptor), and the live public page
+ * membership from `nyilvanosLapok()` + `readPublishedArticles()` so `pages_<site>` matches `sitemap.xml` and
+ * `llms.txt`. Still field by field: the file may hold a seat one day, and nothing here may pass it on unread.
  */
-export function produkciosForrasok(ceg: CegNezet): Forrasok {
+export async function produkciosForrasok(
+  ceg: CegNezet,
+  live?: { readonly pages: readonly NyilvanosLap[]; readonly articles: readonly ArticleDocument[] },
+): Promise<Forrasok> {
   const { REGISTERED_DETAILS, FOUNDING_YEAR, geoSentence, PRIMARY_CITIES, SERVICE_AREA_CITIES, llmsIntro, llmsServices } = ceg;
+  const demo = demoCegAktiv();
+  const [pages, articles] = live ? [live.pages, live.articles] : await Promise.all([nyilvanosLapok(), readPublishedArticles()]);
   return {
     org: {
       name: REGISTERED_DETAILS.name,
@@ -47,9 +55,13 @@ export function produkciosForrasok(ceg: CegNezet): Forrasok {
     bemutatkozas: llmsIntro,
     szolgaltatasMondatok: llmsServices,
     // `kereshetoseg-skill` D3: the template's sample entries are not services the company offers
-    szolgaltatasok: mintaNelkul(services, demoCegAktiv()).map((s) => ({ id: s.id, title: s.title, description: s.description })),
-    agak: mintaNelkul(solutionBranchCards, demoCegAktiv()).map((c) => ({ path: c.path, name: c.name, summary: c.summary })),
+    szolgaltatasok: mintaNelkul(services, demo).map((s) => ({ id: s.id, title: s.title, description: s.description })),
+    agak: mintaNelkul(solutionBranchCards, demo).map((c) => ({ path: c.path, name: c.name, summary: c.summary })),
     technologiak: techEcosystem.map((k) => ({ label: k.label, items: k.items })),
-    lapok: indexableStaticNodes.map((n) => ({ path: n.path, role: n.role })),
+    lapok: buildPublicPages(
+      pages.map((p) => ({ path: p.path, nodeRole: p.node?.role })),
+      articles,
+      { demo, isSample: mintaErtek },
+    ),
   };
 }

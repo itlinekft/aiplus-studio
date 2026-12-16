@@ -19,7 +19,21 @@
  * ⚠ Az ELSŐ elemet vesszük: az `x-forwarded-for` lánc `kliens, proxy1, proxy2` alakú.
  */
 import type { ThrottleConfig } from '../studio/login-throttle.ts';
-import type { StudioHiba } from '../studio/api-valasz.ts';
+
+/** JSON-RPC 2.0 error envelope returned on HTTP 429 by the public MCP endpoint (`BH-2a`). */
+export type PublicMcpRateLimitError = {
+  readonly jsonrpc: '2.0';
+  readonly id: null;
+  readonly error: {
+    readonly code: -32029;
+    readonly message: string;
+    readonly data: {
+      readonly error: 'rate_limited';
+      readonly retryAfterSeconds: number;
+      readonly nextStep: string;
+    };
+  };
+};
 
 /** ⚠ Ha semmilyen fejléc nincs, EGY közös vödörbe esik minden hívó — fail-closed. */
 export const ISMERETLEN_KERO = 'ismeretlen' as const;
@@ -97,7 +111,7 @@ export function keroIp(request: Request): string {
 }
 
 /**
- * A korlát-válasz. **429**, `Retry-After`-rel, és D6-alakban.
+ * A korlát-válasz. **429**, `Retry-After`-rel, és JSON-RPC 2.0 hiba-borítékban (`BH-2a`).
  *
  * ⚠⚠ ELEGÁNS BUKÁS, nem stack trace: a spec kimondja, hogy belső részlet nem
  * szivároghat. A `Retry-After` azért kell, mert enélkül egy jóhiszemű kliens
@@ -106,13 +120,21 @@ export function keroIp(request: Request): string {
  * állapotát árulná el, amiből a küszöb kitapogatható.
  */
 export function ratakorlatValasz(config: ThrottleConfig): Response {
-  const body: StudioHiba = {
-    error: 'rate_limited',
-    message: 'Túl sok kérés érkezett rövid idő alatt erről a címről.',
-    nextStep:
-      `Várj ${config.windowSeconds} másodpercet, és próbáld újra. A felület nyilvános és ` +
-      'ingyenes, ezért van rajta fék — ha rendszeres, nagyobb forgalomra van szükséged, ' +
-      'vedd fel a kapcsolatot az üzemeltetővel.',
+  const body: PublicMcpRateLimitError = {
+    jsonrpc: '2.0',
+    id: null,
+    error: {
+      code: -32029,
+      message: 'Túl sok kérés érkezett rövid idő alatt erről a címről.',
+      data: {
+        error: 'rate_limited',
+        retryAfterSeconds: config.windowSeconds,
+        nextStep:
+          `Várj ${config.windowSeconds} másodpercet, és próbáld újra. A felület nyilvános és ` +
+          'ingyenes, ezért van rajta fék — ha rendszeres, nagyobb forgalomra van szükséged, ' +
+          'vedd fel a kapcsolatot az üzemeltetővel.',
+      },
+    },
   };
   return new Response(JSON.stringify(body), {
     status: 429,

@@ -8,12 +8,12 @@
  */
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 
-import { keretKozzetetelAction, keretMentesAction } from '@/app/[locale]/(studio)/studio/actions';
+import { keretElvetAction, keretKozzetetelAction, keretMentesAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { ContentVersion } from '@/lib/content-store/contract';
 import { KERET_KORLAT, linkKulcs, type KeretUt, type LablecLink, type OldalKeret } from '@/lib/oldal-keret/keret';
-import { keretHibakSzoveg } from '@/lib/studio/keret-hiba-cimke';
+import { changedFrameFields, keretHibaMezoCimke, keretHibakSzoveg, type KeretFordito } from '@/lib/studio/keret-hiba-cimke';
 
 const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
 const GOMB = 'border border-neutral-600 px-3 py-1.5 text-sm disabled:opacity-40';
@@ -21,6 +21,8 @@ const GOMB = 'border border-neutral-600 px-3 py-1.5 text-sm disabled:opacity-40'
 export type KeretNyelv = {
   /** The base the editor shows: the draft if there is one, else the published frame. */
   readonly szerkesztoi: OldalKeret | null;
+  /** The currently published frame, used to summarize what publishing will change (`BH-17`). */
+  readonly publikalt?: OldalKeret | null;
   readonly vanDraft: boolean;
   readonly vanPublikalt: boolean;
   /** The `from` of each redirect row a published page shadows now (`page-redirects` D3): marked, never fired. */
@@ -99,6 +101,23 @@ function NyelvSzerkeszto({
   const [nfCim, setNfCim] = useState(k.notFound?.title ?? '');
   const [nfSzoveg, setNfSzoveg] = useState(k.notFound?.text ?? '');
   const [nfLinkek, setNfLinkek] = useState<LinkSor[]>((k.notFound?.links ?? []).map((l) => ({ ...l })));
+
+  // Re-sync local inputs when the server refreshes `adat.szerkesztoi` (e.g. after discarding a draft).
+  const serverSnapshot = JSON.stringify(adat.szerkesztoi ?? null);
+  useEffect(() => {
+    const next = adat.szerkesztoi ?? { v: 1 as const };
+    setSavbar(next.savbar?.szoveg ?? '');
+    setSavbarCimke(next.savbar?.link?.cimke ?? '');
+    setSavbarHref(next.savbar?.link?.href ?? '');
+    setLablec(next.lablec?.szoveg ?? '');
+    setLinkek((next.lablec?.linkek ?? []).map((l) => ({ ...l })));
+    setBevezeto(next.kapcsolat?.bevezeto ?? '');
+    setGomb(next.fejlec?.gomb ?? '');
+    setNfCim(next.notFound?.title ?? '');
+    setNfSzoveg(next.notFound?.text ?? '');
+    setNfLinkek((next.notFound?.links ?? []).map((l) => ({ ...l })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `serverSnapshot` tracks the serialized `adat.szerkesztoi` value
+  }, [serverSnapshot]);
 
   const ures = (s: string) => s.trim() === '';
   /** The value each field path would get now; `null` removes it. */
@@ -214,8 +233,8 @@ function NyelvSzerkeszto({
           </ul>
         )}
       </fieldset>
-      <button type="button" className={`${GOMB} bg-neutral-100 font-semibold text-neutral-950`} disabled={fut} onClick={ment} data-keret-mentes>
-        {t('studio.frame.saveDraft')}
+      <button type="button" className={`${GOMB} bg-neutral-100 font-semibold text-neutral-950`} disabled={fut} aria-busy={fut} onClick={ment} data-keret-mentes>
+        {fut ? t('studio.frame.saving') : t('studio.frame.saveDraft')}
       </button>
       {allapot ? (
         <p role="status" className="text-xs text-neutral-200">
@@ -243,14 +262,42 @@ export default function KeretPanel({
   const [verzio, setVerzio] = useState<ContentVersion>(kezdetiVerzio);
   const [nyelv, setNyelv] = useState(nyelvek[0] ?? 'hu');
   const [allapot, setAllapot] = useState<string | null>(null);
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [activeAction, setActiveAction] = useState<'publish' | 'discard' | null>(null);
   const vanDraft = nyelvek.some((l) => adat[l]?.vanDraft);
+  const draftLocales = nyelvek.filter((l) => adat[l]?.vanDraft);
+  const translateLabel: KeretFordito = (kulcs, valtozok) => t(kulcs, valtozok);
 
   function publikal() {
     setAllapot(null);
+    setActiveAction('publish');
     startTransition(async () => {
-      const r = await keretKozzetetelAction({ expectedVersion: verzio });
-      setAllapot(r.uzenet ?? (r.ok ? t('studio.frame.published') : t('studio.frame.publishFailed')));
-      router.refresh();
+      try {
+        const r = await keretKozzetetelAction({ expectedVersion: verzio });
+        if (r.ok && 'verzio' in r && r.verzio) setVerzio({ oid: r.verzio });
+        if (r.ok) setPublishConfirmOpen(false);
+        setAllapot(r.uzenet ?? (r.ok ? t('studio.frame.published') : t('studio.frame.publishFailed')));
+        router.refresh();
+      } finally {
+        setActiveAction((cur) => (cur === 'publish' ? null : cur));
+      }
+    });
+  }
+
+  function elvet() {
+    setAllapot(null);
+    setActiveAction('discard');
+    startTransition(async () => {
+      try {
+        const r = await keretElvetAction({ expectedVersion: verzio });
+        if (r.ok && 'verzio' in r && r.verzio) setVerzio({ oid: r.verzio });
+        if (r.ok) setDiscardConfirmOpen(false);
+        setAllapot(r.uzenet ?? (r.ok ? t('studio.frameSave.draftDiscarded', { languages: draftLocales.join(', ') }) : t('studio.frame.discardFailed')));
+        router.refresh();
+      } finally {
+        setActiveAction((cur) => (cur === 'discard' ? null : cur));
+      }
     });
   }
 
@@ -272,13 +319,101 @@ export default function KeretPanel({
         </div>
       ) : null}
       <NyelvSzerkeszto key={nyelv} locale={nyelv} adat={adat[nyelv] ?? { szerkesztoi: null, vanDraft: false, vanPublikalt: false }} verzio={verzio} setVerzio={setVerzio} />
-      {publikalhat ? (
-        <button type="button" className={`${GOMB} border-emerald-600 text-emerald-200`} disabled={fut || !vanDraft} onClick={publikal} data-keret-publikalas>
-          {t('studio.frame.publish')}
-        </button>
-      ) : (
-        <p className="text-xs text-neutral-500">{t('studio.frame.publishNeedsRight')}</p>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {publikalhat ? (
+          !publishConfirmOpen ? (
+            <button
+              type="button"
+              className={`${GOMB} border-emerald-600 text-emerald-200`}
+              disabled={fut || !vanDraft}
+              onClick={() => {
+                setDiscardConfirmOpen(false);
+                setPublishConfirmOpen(true);
+              }}
+              data-keret-publikalas
+            >
+              {t('studio.frame.publishEllipsis')}
+            </button>
+          ) : null
+        ) : (
+          <p className="text-xs text-neutral-500">{t('studio.frame.publishNeedsRight')}</p>
+        )}
+        {vanDraft && !discardConfirmOpen ? (
+          <button
+            type="button"
+            className={`${GOMB} border-neutral-600 text-neutral-200`}
+            disabled={fut}
+            onClick={() => {
+              setPublishConfirmOpen(false);
+              setDiscardConfirmOpen(true);
+            }}
+            data-keret-elvet
+          >
+            {t('studio.frame.discardDraft')}
+          </button>
+        ) : null}
+      </div>
+      {publishConfirmOpen && vanDraft ? (
+        <div className="space-y-2 border border-neutral-700 bg-neutral-900 p-2.5 text-xs text-neutral-200" data-keret-publikalas-terv>
+          <p className="font-semibold text-neutral-100">{t('studio.frame.publishConfirmHeading')}</p>
+          <ul className="list-disc space-y-1 pl-4 text-neutral-300">
+            {draftLocales.map((loc) => {
+              const entry = adat[loc];
+              const changed = changedFrameFields(entry?.publikalt ?? null, entry?.szerkesztoi ?? null);
+              const prefix = nyelvek.length > 1 ? `${loc.toUpperCase()}: ` : '';
+              if (changed.length === 0) {
+                return (
+                  <li key={loc}>
+                    {prefix}
+                    {t('studio.frame.publishNoVisibleDiff')}
+                  </li>
+                );
+              }
+              return changed.map((field) => (
+                <li key={`${loc}-${field}`} data-keret-diff={`${loc}:${field}`}>
+                  {prefix}
+                  {keretHibaMezoCimke(field, translateLabel)}
+                </li>
+              ));
+            })}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`${GOMB} border-emerald-600 font-semibold text-emerald-200`}
+              disabled={fut}
+              aria-busy={fut && activeAction === 'publish'}
+              onClick={publikal}
+              data-keret-publikalas-igen
+            >
+              {fut && activeAction === 'publish' ? t('studio.frame.working') : t('studio.frame.publishYes')}
+            </button>
+            <button type="button" className={GOMB} disabled={fut} onClick={() => setPublishConfirmOpen(false)} data-keret-publikalas-megse>
+              {t('studio.frame.cancel')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {discardConfirmOpen && vanDraft ? (
+        <div className="space-y-2 border border-neutral-700 bg-neutral-900 p-2.5 text-xs text-neutral-200" data-keret-elvet-terv>
+          <p>{t('studio.frame.discardConfirm')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`${GOMB} border-neutral-600 font-semibold text-amber-200`}
+              disabled={fut}
+              aria-busy={fut && activeAction === 'discard'}
+              onClick={elvet}
+              data-keret-elvet-igen
+            >
+              {fut && activeAction === 'discard' ? t('studio.frame.working') : t('studio.frame.discardYes')}
+            </button>
+            <button type="button" className={GOMB} disabled={fut} onClick={() => setDiscardConfirmOpen(false)} data-keret-elvet-megse>
+              {t('studio.frame.cancel')}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {allapot ? (
         <p role="status" className="text-xs text-neutral-200">
           {allapot}

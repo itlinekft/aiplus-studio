@@ -970,7 +970,13 @@
       "stateDraft": "Piszkozat",
       "stateApproved": "Jóváhagyva",
       "stateSent": "Kiküldve",
-      "stateDiscarded": "Elvetve"
+      "stateDiscarded": "Elvetve",
+      "drawOverwriteConfirmOne": "Lecseréled a feltöltött fotót rajzolt képre? A feltöltött fotó lekerül erről a posztról.",
+      "drawOverwriteConfirmMany": "Mind a {count} feltöltött fotót lecseréled rajzolt képre? A feltöltött fotók lekerülnek erről a posztról.",
+      "drawOverwriteYes": "Igen, lecserélem",
+      "saving": "Mentés…",
+      "working": "Folyamatban…",
+      "drawing": "Rajzolás…"
     },
     "socialPreview": {
       "comment": "Hozzászólás",
@@ -1162,7 +1168,7 @@
       "saved": "Mentve.",
       "noChangeSuggestionRemoved": "Nem volt változás, a javaslat lekerült a fülről.",
       "noChange": "Nem volt változás.",
-      "introLive": "Az oldal él. A lábléc és a kapcsolat-lap egyelőre a telepítéskor megadott adatokat mutatja, az itt mentettek ott még nem jelennek meg.",
+      "introLive": "Az oldal él. Amit itt elmentesz, az közvetlenül megjelenik a láblécben, a kapcsolat oldalon és a nyilvános adatokban.",
       "introBuilding": "Az oldal még épül: a telefon és az e-mail az „Épül” oldalon már látszik.",
       "suggestionLoaded": "Ezeket a cégadatokat a Claude-dal készítetted elő: {fields}. Az űrlapban már ezek állnak, és a megváltozott mezők mellett „Claude javaslata” felirat van, hogy lásd, mi új. Nézd át őket, és ha jók, mentsd el, mert az élő oldalon csak a mentés után jelennek meg.",
       "suggestionStale": "Ezeket a cégadatokat a Claude-dal készítetted elő: {fields}. Azóta viszont megváltozott a mentett {changed}, ezért az űrlapban most a mentett adatok állnak. Ha mégis a javaslat kell, töltsd be, nézd át, és mentsd el.",
@@ -1453,6 +1459,17 @@
       "stateNone": "Még nincs keret.",
       "languageTabs": "Nyelv",
       "publish": "Keret publikálása",
+      "publishEllipsis": "Keret publikálása…",
+      "publishConfirmHeading": "Ezek a keret-módosítások kerülnek ki az élő oldalra:",
+      "publishNoVisibleDiff": "A piszkozat megegyezik az élő kerettel. Publikáláskor a piszkozat lezárul.",
+      "publishYes": "Igen, publikálom",
+      "discardDraft": "Piszkozat elvetése…",
+      "discardConfirm": "Biztosan elveted a keret piszkozatát? A mentett piszkozat elvész, az élő keret változatlan marad.",
+      "discardYes": "Igen, elvetem",
+      "discardFailed": "A piszkozat elvetése nem sikerült.",
+      "cancel": "Mégse",
+      "saving": "Mentés…",
+      "working": "Folyamatban…",
       "publishNeedsRight": "A keretet publikáló vagy admin szerepű szerkesztő publikálja."
     },
     "measurement": {
@@ -2109,7 +2126,9 @@
       "redirectLivePage": "A lista {row}. sorában a régi címen most is élő lap van, így az átirányítás sosem lépne működésbe. Előbb rejtsd el vagy archiváld azt a lapot, utána mentsd újra a listát.",
       "redirectOwnPath": "A lista {row}. sorában a régi címet maga az oldal használja egy kódbeli laphoz vagy foglalt előtagként, erről a címről nem lehet átirányítani.",
       "redirectFromLocale": "A lista {row}. sorában a régi cím nyelvkóddal kezdődik. Írd a címet nyelvkód nélkül, a nyelvet pedig a locale mezőben add meg.",
-      "redirectToLocale": "A lista {row}. sorában az új cím nyelvkóddal kezdődik. Írd nyelvkód nélkül, a nyelvi előtagot az oldal maga teszi elé."
+      "redirectToLocale": "A lista {row}. sorában az új cím nyelvkóddal kezdődik. Írd nyelvkód nélkül, a nyelvi előtagot az oldal maga teszi elé.",
+      "noDraftDiscard": "A keretnek nincs elvethető piszkozata.",
+      "draftDiscarded": "A keret piszkozata elvetve ({languages}). Az élő keret változatlan maradt."
     },
     "articleLifecycle": {
       "published": "Publikálva: a draft szövege lépett az élő cikk helyére, a láthatóság nem változott.",

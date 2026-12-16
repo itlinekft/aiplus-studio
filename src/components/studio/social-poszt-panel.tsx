@@ -107,19 +107,23 @@ function Kepek({
   n,
   rajzolhat,
   fut,
+  activeDrawFormat,
   rajzol,
   masol,
 }: {
   n: SocialPosztNezet;
   rajzolhat: boolean;
   fut: boolean;
+  activeDrawFormat: SocialKepFormatum | null;
   rajzol: (f: SocialKepFormatum) => void;
   masol: (szoveg: string, kesz: string) => void;
 }) {
   const t = useTranslations();
+  const [pendingDrawFormat, setPendingDrawFormat] = useState<SocialKepFormatum | null>(null);
   const { poszt, elonezet } = n;
   const draft = poszt.allapot === 'draft';
   const yt = poszt.platform === 'youtube';
+  const hasUploadedPhoto = elonezet.kepUrlek.length > 0 && !poszt.grafika;
   // `kozossegi-anyagok` D2: an uploaded image's measured size, when the Studio could read it
   const meret = (nev: string | undefined) => {
     const m = nev ? poszt.kepMeretek?.[nev] : undefined;
@@ -202,12 +206,58 @@ function Kepek({
                 : t('studio.socialPost.drawHintPost')}
           </p>
           <div className="flex flex-wrap gap-2">
-            {SOCIAL_POSZT_PLATFORMOK[poszt.platform].kepFormatumok.map((f) => (
-              <button key={f} type="button" className={GOMB} disabled={fut} onClick={() => rajzol(f)} data-social-rajzol={f}>
-                {poszt.grafika ? t('studio.socialPost.redrawButton', { format: t(SOCIAL_KEP_FORMATUMOK[f].cimke as Parameters<typeof t>[0]) }) : t('studio.socialPost.drawButton', { format: t(SOCIAL_KEP_FORMATUMOK[f].cimke as Parameters<typeof t>[0]) })}
-              </button>
-            ))}
+            {SOCIAL_POSZT_PLATFORMOK[poszt.platform].kepFormatumok.map((f) => {
+              const drawingThis = fut && activeDrawFormat === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  className={GOMB}
+                  disabled={fut}
+                  aria-busy={drawingThis}
+                  onClick={() => {
+                    if (hasUploadedPhoto) {
+                      setPendingDrawFormat(f);
+                    } else {
+                      rajzol(f);
+                    }
+                  }}
+                  data-social-rajzol={f}
+                >
+                  {drawingThis
+                    ? t('studio.socialPost.drawing')
+                    : poszt.grafika
+                      ? t('studio.socialPost.redrawButton', { format: t(SOCIAL_KEP_FORMATUMOK[f].cimke as Parameters<typeof t>[0]) })
+                      : t('studio.socialPost.drawButton', { format: t(SOCIAL_KEP_FORMATUMOK[f].cimke as Parameters<typeof t>[0]) })}
+                </button>
+              );
+            })}
           </div>
+          {pendingDrawFormat !== null && hasUploadedPhoto ? (
+            <div className="flex flex-wrap items-center gap-2 border border-neutral-700 bg-neutral-900 p-2 text-xs text-neutral-200" data-social-rajzol-megerosit>
+              <span>
+                {elonezet.kepUrlek.length > 1
+                  ? t('studio.socialPost.drawOverwriteConfirmMany', { count: elonezet.kepUrlek.length })
+                  : t('studio.socialPost.drawOverwriteConfirmOne')}
+              </span>
+              <button
+                type="button"
+                className={FO_GOMB}
+                disabled={fut}
+                onClick={() => {
+                  const fmt = pendingDrawFormat;
+                  setPendingDrawFormat(null);
+                  rajzol(fmt);
+                }}
+                data-social-rajzol-igen
+              >
+                {t('studio.socialPost.drawOverwriteYes')}
+              </button>
+              <button type="button" className={GOMB} disabled={fut} onClick={() => setPendingDrawFormat(null)} data-social-rajzol-megse>
+                {t('studio.socialPost.cancel')}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -242,16 +292,29 @@ function PosztKartya({
   const [kezi, setKezi] = useState<string | null>(null);
   const [atirasKerdes, setAtirasKerdes] = useState(false);
   const [atirasSzoveg, setAtirasSzoveg] = useState('');
+  const [activeAction, setActiveAction] = useState<string | null>(null);
   const [fut, inditas] = useTransition();
   const { poszt, elonezet } = n;
   const szabaly = SOCIAL_POSZT_PLATFORMOK[poszt.platform];
   // `meta-kapu` D5: a sent post keeps the copy and download buttons (it may still go out by hand elsewhere)
   const kesz = poszt.allapot === 'jovahagyva' || poszt.allapot === 'kikuldve';
   const props = { n, cegNev, logoUrl, nyitva, valtNyitva: () => setNyitva((x) => !x), szovegId: `${alapId}-szoveg` };
+  const activeDrawFormat: SocialKepFormatum | null = activeAction?.startsWith('draw:') ? (activeAction.slice(5) as SocialKepFormatum) : null;
+
+  function runAction(actionKey: string, fn: () => Promise<void>) {
+    setUzenet(null);
+    setActiveAction(actionKey);
+    inditas(async () => {
+      try {
+        await fn();
+      } finally {
+        setActiveAction((cur) => (cur === actionKey ? null : cur));
+      }
+    });
+  }
 
   function tervKer() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('plan', async () => {
       const v = await socialTervAction(poszt.id);
       if (v.ok && v.nezet) setTerv(v.nezet);
       else if (!v.ok) setUzenet({ szoveg: v.uzenet, hiba: true });
@@ -260,8 +323,7 @@ function PosztKartya({
 
   function megerosit() {
     if (!terv) return;
-    setUzenet(null);
-    inditas(async () => {
+    runAction('confirm', async () => {
       const v = await jovahagySocialPosztAction(poszt.id, terv.tervAzonosito);
       if (v.ok) {
         setTerv(null);
@@ -276,8 +338,7 @@ function PosztKartya({
   }
 
   function rajzol(formatum: SocialKepFormatum) {
-    setUzenet(null);
-    inditas(async () => {
+    runAction(`draw:${formatum}`, async () => {
       try {
         // The stored slides again when there are some; else the server takes the post's first line.
         const diak = poszt.grafika ? ujraRajzolasDiak(poszt.grafika) : undefined;
@@ -302,8 +363,7 @@ function PosztKartya({
 
   // The person says they put the approved post out by hand; the link is optional
   function kitettem() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('markPosted', async () => {
       const v = await kitettemSocialPosztAction(poszt.id, kitettLink.trim());
       if (v.ok) {
         setKitettKerdes(false);
@@ -315,8 +375,7 @@ function PosztKartya({
   // `meta-kapu` 4.4: an admin takes a recorded send back; the post is approved again, the record kept as taken back
   const [visszavonKerdes, setVisszavonKerdes] = useState(false);
   function kikuldesVisszavon() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('withdraw', async () => {
       const v = await kikuldesVisszavonSocialPosztAction(poszt.id);
       if (v.ok) {
         setVisszavonKerdes(false);
@@ -328,8 +387,7 @@ function PosztKartya({
 
   // `kozossegi-kezi-ut` D1: take an approval back; the content stays
   function visszaPiszkozatba() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('backToDraft', async () => {
       const v = await visszaPiszkozatbaSocialPosztAction(poszt.id);
       if (v.ok) {
         setUzenet({ szoveg: t('studio.socialPost.backToDraftDone'), hiba: false });
@@ -340,8 +398,7 @@ function PosztKartya({
 
   // `kozossegi-kezi-ut` D2: the person's note for the agent; the post goes back to draft
   function atirasKer() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('rewrite', async () => {
       const v = await atirasKerSocialPosztAction(poszt.id, atirasSzoveg);
       if (v.ok) {
         setAtirasKerdes(false);
@@ -354,8 +411,7 @@ function PosztKartya({
 
   // `kozossegi-kezi-ut` D4: a new draft from this post
   function masolat() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('copy', async () => {
       const v = await masolSocialPosztAction(poszt.id);
       if (v.ok) {
         setUzenet({ szoveg: t('studio.socialPost.copyMade'), hiba: false });
@@ -365,8 +421,7 @@ function PosztKartya({
   }
 
   function elvet() {
-    setUzenet(null);
-    inditas(async () => {
+    runAction('discard', async () => {
       const v = await elvetSocialPosztAction(poszt.id);
       setElvetKerdes(false);
       if (v.ok) router.refresh();
@@ -448,7 +503,7 @@ function PosztKartya({
 
         <Megallapitasok n={n} />
 
-        <Kepek n={n} rajzolhat={rajzolhat} fut={fut} rajzol={rajzol} masol={masol} />
+        <Kepek n={n} rajzolhat={rajzolhat} fut={fut} activeDrawFormat={activeDrawFormat} rajzol={rajzol} masol={masol} />
 
         {terv ? (
           <div className="space-y-2 border border-neutral-700 p-2" data-social-terv>
@@ -480,8 +535,8 @@ function PosztKartya({
               </ul>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={FO_GOMB} disabled={fut || terv.blokkolo.length > 0} onClick={megerosit} data-social-megerosit>
-                {t('studio.socialPost.confirm')}
+              <button type="button" className={FO_GOMB} disabled={fut || terv.blokkolo.length > 0} aria-busy={fut && activeAction === 'confirm'} onClick={megerosit} data-social-megerosit>
+                {fut && activeAction === 'confirm' ? t('studio.socialPost.saving') : t('studio.socialPost.confirm')}
               </button>
               <button type="button" className={GOMB} disabled={fut} onClick={() => setTerv(null)}>
                 {t('studio.socialPost.cancel')}
@@ -492,8 +547,8 @@ function PosztKartya({
 
         <div className="flex flex-wrap items-center gap-2">
           {poszt.allapot === 'draft' && jovahagyhat && !terv ? (
-            <button type="button" className={FO_GOMB} disabled={fut} onClick={tervKer} data-social-jovahagy>
-              {t('studio.socialPost.approveFor', { platform: szabaly.label })}
+            <button type="button" className={FO_GOMB} disabled={fut} aria-busy={fut && activeAction === 'plan'} onClick={tervKer} data-social-jovahagy>
+              {fut && activeAction === 'plan' ? t('studio.socialPost.working') : t('studio.socialPost.approveFor', { platform: szabaly.label })}
             </button>
           ) : null}
           {poszt.allapot === 'draft' && !jovahagyhat ? <span className="text-xs text-neutral-400">{t('studio.socialPost.needsPublishRight')}</span> : null}
@@ -544,8 +599,8 @@ function PosztKartya({
             </>
           ) : null}
           {poszt.allapot === 'jovahagyva' && jovahagyhat ? (
-            <button type="button" className={GOMB} disabled={fut} onClick={visszaPiszkozatba} data-social-vissza-piszkozatba>
-              {t('studio.socialPost.backToDraft')}
+            <button type="button" className={GOMB} disabled={fut} aria-busy={fut && activeAction === 'backToDraft'} onClick={visszaPiszkozatba} data-social-vissza-piszkozatba>
+              {fut && activeAction === 'backToDraft' ? t('studio.socialPost.saving') : t('studio.socialPost.backToDraft')}
             </button>
           ) : null}
           {(poszt.allapot === 'draft' || poszt.allapot === 'jovahagyva') && jovahagyhat && !atirasKerdes ? (
@@ -554,8 +609,8 @@ function PosztKartya({
             </button>
           ) : null}
           {poszt.allapot !== 'draft' && rajzolhat ? (
-            <button type="button" className={GOMB} disabled={fut} onClick={masolat} data-social-masolat>
-              {t('studio.socialPost.copyAsDraft')}
+            <button type="button" className={GOMB} disabled={fut} aria-busy={fut && activeAction === 'copy'} onClick={masolat} data-social-masolat>
+              {fut && activeAction === 'copy' ? t('studio.socialPost.saving') : t('studio.socialPost.copyAsDraft')}
             </button>
           ) : null}
           {poszt.allapot === 'jovahagyva' && !kitettKerdes ? (
@@ -576,8 +631,8 @@ function PosztKartya({
                   data-social-kitettem-link
                 />
               </label>
-              <button type="button" className={FO_GOMB} disabled={fut} onClick={kitettem} data-social-kitettem-igen>
-                {t('studio.socialPost.record')}
+              <button type="button" className={FO_GOMB} disabled={fut} aria-busy={fut && activeAction === 'markPosted'} onClick={kitettem} data-social-kitettem-igen>
+                {fut && activeAction === 'markPosted' ? t('studio.socialPost.saving') : t('studio.socialPost.record')}
               </button>
               <button type="button" className={GOMB} disabled={fut} onClick={() => setKitettKerdes(false)}>
                 {t('studio.socialPost.cancel')}
@@ -598,8 +653,8 @@ function PosztKartya({
                 />
               </label>
               <span className="flex items-center gap-2">
-                <button type="button" className={FO_GOMB} disabled={fut || atirasSzoveg.trim() === ''} onClick={atirasKer} data-social-atiras-igen>
-                  {t('studio.socialPost.submitRewrite')}
+                <button type="button" className={FO_GOMB} disabled={fut || atirasSzoveg.trim() === ''} aria-busy={fut && activeAction === 'rewrite'} onClick={atirasKer} data-social-atiras-igen>
+                  {fut && activeAction === 'rewrite' ? t('studio.socialPost.saving') : t('studio.socialPost.submitRewrite')}
                 </button>
                 <button type="button" className={GOMB} disabled={fut} onClick={() => setAtirasKerdes(false)}>
                   {t('studio.socialPost.cancel')}
@@ -618,8 +673,8 @@ function PosztKartya({
           {visszavonKerdes ? (
             <span className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
               {t('studio.socialPost.withdrawExplain')}
-              <button type="button" className={GOMB} disabled={fut} onClick={kikuldesVisszavon} data-social-kikuldes-visszavon-igen>
-                {t('studio.socialPost.withdrawYes')}
+              <button type="button" className={GOMB} disabled={fut} aria-busy={fut && activeAction === 'withdraw'} onClick={kikuldesVisszavon} data-social-kikuldes-visszavon-igen>
+                {fut && activeAction === 'withdraw' ? t('studio.socialPost.saving') : t('studio.socialPost.withdrawYes')}
               </button>
               <button type="button" className={GOMB} disabled={fut} onClick={() => setVisszavonKerdes(false)}>
                 {t('studio.socialPost.cancel')}
@@ -634,8 +689,8 @@ function PosztKartya({
           {elvetKerdes ? (
             <span className="flex items-center gap-2 text-xs text-neutral-300">
               {t('studio.socialPost.discardConfirm')}
-              <button type="button" className={GOMB} disabled={fut} onClick={elvet} data-social-elvet-igen>
-                {t('studio.socialPost.discardYes')}
+              <button type="button" className={GOMB} disabled={fut} aria-busy={fut && activeAction === 'discard'} onClick={elvet} data-social-elvet-igen>
+                {fut && activeAction === 'discard' ? t('studio.socialPost.saving') : t('studio.socialPost.discardYes')}
               </button>
               <button type="button" className={GOMB} disabled={fut} onClick={() => setElvetKerdes(false)}>
                 {t('studio.socialPost.cancel')}

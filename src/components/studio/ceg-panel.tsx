@@ -247,7 +247,7 @@ export default function CegPanel({
   return (
     <div className="space-y-3 border border-neutral-800 bg-neutral-950 p-3" data-ceg-panel>
       <p className="text-xs text-neutral-400">
-        {/* ⚠ design D4a: until the theme reads ceg.json, the live footer and contact page show the install-time data. */}
+        {/* `ceg.json` drives the live footer, contact page and public MCP directly on save (`BH-8`). */}
         {elo
           ? t('studio.company.introLive')
           : t('studio.company.introBuilding')}

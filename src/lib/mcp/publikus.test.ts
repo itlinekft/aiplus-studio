@@ -3,15 +3,18 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 
 import {
+  buildPublicPages,
   cegAdatok,
   kereses,
   lapok,
+  pagesPathNote,
   szolgaltatasok,
   technologiak,
   type Forrasok,
 } from './publikus-adat.ts';
 import { PUBLIC_TOOLS, TENANT_UTOTAG } from './publikus-katalogus.ts';
-import { ISMERETLEN_KERO, keroIp, ratakorlatValasz } from './rata-fek.ts';
+import { ISMERETLEN_KERO, keroIp, ratakorlatValasz, type PublicMcpRateLimitError } from './rata-fek.ts';
+import { mintaErtek } from '../valodi-ertek.ts';
 import { MCP_VEGPONT_UT } from './vegpont.ts';
 import { STUDIO_TOOLS } from '../studio/tool-katalogus.ts';
 
@@ -152,6 +155,48 @@ test('⚠ a lapok között NINCS nem indexelt útvonal', () => {
   for (const l of lapok(FORRAS)) assert.notEqual(l.szerep, 'unlisted');
 });
 
+test('BH-1 — buildPublicPages includes live CMS pages and published articles, deduplicates paths, and filters unlisted/sample entries', () => {
+  const combined = buildPublicPages(
+    [
+      { path: '/', nodeRole: 'nav' },
+      { path: '/kollekcio/teli' }, // store-only CMS page with no siteMap node
+      { path: '/kollekcio/teli', nodeRole: 'nav' }, // duplicate canonical path
+      { path: '/rejtett', nodeRole: 'unlisted' },
+    ],
+    [
+      { slug: 'uj-kollekcio', title: 'Új téli kollekció', summary: 'Megérkeztek a kabátok.' },
+      { slug: 'minta-cikk', title: 'MINTA: Első cikk', summary: 'Mintaszöveg.' },
+    ],
+    { demo: false, isSample: mintaErtek },
+  );
+  assert.deepEqual(combined, [
+    { path: '/', role: 'nav' },
+    { path: '/kollekcio/teli', role: 'page' },
+    { path: '/articles/uj-kollekcio.html', role: 'article' },
+  ]);
+
+  // On demo tenants sample articles stay visible, matching llms.txt
+  const demoCombined = buildPublicPages(
+    [{ path: '/', nodeRole: 'nav' }],
+    [{ slug: 'minta-cikk', title: 'MINTA: Első cikk', summary: 'Mintaszöveg.' }],
+    { demo: true, isSample: mintaErtek },
+  );
+  assert.deepEqual(demoCombined, [
+    { path: '/', role: 'nav' },
+    { path: '/articles/minta-cikk.html', role: 'article' },
+  ]);
+});
+
+test('BH-1 — pagesPathNote omits locale-prefix note on single-locale sites', () => {
+  const single = pagesPathNote(['hu']);
+  assert.ok(!single.includes('nyelvi előtag'), 'single-locale note must not mention locale prefix');
+  assert.ok(single.includes('/articles/*.html'));
+
+  const multi = pagesPathNote(['hu', 'en']);
+  assert.ok(multi.includes('nyelvi előtaggal'), 'multi-locale note explains locale prefix');
+  assert.ok(multi.includes('/articles/*.html'));
+});
+
 test('a szolgáltatás-lista az ágakat ÉS a szolgáltatásokat is hozza', () => {
   const sz = szolgaltatasok(FORRAS, 'hu');
   assert.ok(sz.some((s) => s.ut !== null), 'nincs útvonallal bíró ág');
@@ -178,14 +223,18 @@ test('⚠⚠ fejléc NÉLKÜL KÖZÖS vödör, nem egyedi kulcs', () => {
   assert.equal(a, ISMERETLEN_KERO);
 });
 
-test('⚠ a 429 ELEGÁNS: protokoll-érvényes törzs, Retry-After, belső részlet nélkül', async () => {
+test('⚠ a 429 ELEGÁNS: JSON-RPC 2.0 protokoll-érvényes törzs, Retry-After, belső részlet nélkül', async () => {
   const v = ratakorlatValasz({ mode: 'memory', limit: 5, windowSeconds: 300 });
   assert.equal(v.status, 429);
   assert.equal(v.headers.get('retry-after'), '300');
-  const body = (await v.json()) as Record<string, string>;
-  for (const mezo of ['error', 'message', 'nextStep']) {
-    assert.ok(body[mezo] !== undefined && body[mezo].length > 0, `hiányzó ${mezo}`);
-  }
+  const body = (await v.json()) as PublicMcpRateLimitError;
+  assert.equal(body.jsonrpc, '2.0');
+  assert.equal(body.id, null);
+  assert.equal(body.error.code, -32029);
+  assert.ok(body.error.message.length > 0, 'hiányzó error.message');
+  assert.equal(body.error.data.error, 'rate_limited');
+  assert.equal(body.error.data.retryAfterSeconds, 300);
+  assert.ok(body.error.data.nextStep.length > 0, 'hiányzó error.data.nextStep');
   // ⚠ A számláló állapota NEM szivárog: abból a küszöb kitapogatható lenne.
   assert.ok(!JSON.stringify(body).includes('5'), 'a törzs elárulja a limitet');
   assert.ok(!JSON.stringify(body).toLowerCase().includes('stack'), 'stack trace a törzsben');

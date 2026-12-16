@@ -149,9 +149,68 @@ export function technologiak(f: Forrasok, nyelv: Nyelv): readonly TechKategoria[
 
 export type Lap = { readonly ut: string; readonly szerep: string };
 
+export type PublicPageInput = {
+  readonly path: string;
+  readonly nodeRole?: string;
+};
+
+export type PublicArticleInput = {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+};
+
 /**
- * ⚠ CSAK az indexelhető, statikus node-ok. A `unlisted` szerepűek szándékosan nincsenek
- * listázva — egy MCP-felület, ami kiadja őket, pont azt a döntést vonná vissza.
+ * Combine live public pages (`nyilvanosLapok`) and published articles (`readPublishedArticles`) into the
+ * deduplicated canonical page list returned by `pages_<site>`.
+ * Unlisted routes are dropped, and template sample articles (`MINTA:` / `SAMPLE:`) are omitted on non-demo sites
+ * to match `sitemap.xml` and `llms.txt`.
+ */
+export function buildPublicPages(
+  pages: readonly PublicPageInput[],
+  articles: readonly PublicArticleInput[],
+  options: { readonly demo: boolean; readonly isSample?: (value: string) => boolean },
+): { path: string; role: string }[] {
+  const seen = new Set<string>();
+  const out: { path: string; role: string }[] = [];
+  for (const page of pages) {
+    if (page.nodeRole === 'unlisted' || seen.has(page.path)) continue;
+    seen.add(page.path);
+    out.push({ path: page.path, role: page.nodeRole ?? 'page' });
+  }
+  const isSample = options.isSample ?? (() => false);
+  for (const article of articles) {
+    if (!options.demo && (isSample(article.title) || isSample(article.summary))) continue;
+    const path = `/articles/${article.slug}.html`;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    out.push({ path, role: 'article' });
+  }
+  return out;
+}
+
+/**
+ * Path formatting note emitted by `pages_<site>`.
+ * Omits locale-prefix guidance on single-locale sites so callers do not prepend `/hu/` unnecessarily.
+ */
+export function pagesPathNote(locales: readonly string[]): string {
+  if (locales.length <= 1) {
+    return (
+      'Az útvonalak kanonikus alakok. A lapok publikus URL-je ZÁRÓ PERJELLEL áll elő ' +
+      '(a site `trailingSlash: true`). A cikkek (`/articles/*.html`) közvetlenül ezen az úton élnek.'
+    );
+  }
+  return (
+    'Az útvonalak locale nélküli, kanonikus alakok. Az alapértelmezett nyelv előtag nélkül, ' +
+    'a többi nyelv nyelvi előtaggal és ZÁRÓ PERJELLEL érhető el (a site `trailingSlash: true`). ' +
+    'A cikkek (`/articles/*.html`) közvetlenül ezen az úton élnek.'
+  );
+}
+
+/**
+ * ⚠ CSAK az indexelhető, publikus útvonalak (tárbeli lapok, kódbeli lapok és publikált cikkek).
+ * A `unlisted` szerepűek szándékosan nincsenek listázva — egy MCP-felület, ami kiadja őket,
+ * pont azt a döntést vonná vissza.
  */
 export function lapok(f: Forrasok): readonly Lap[] {
   return f.lapok.map((n) => ({ ut: n.path, szerep: n.role }));

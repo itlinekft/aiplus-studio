@@ -970,7 +970,13 @@
       "stateDraft": "Draft",
       "stateApproved": "Approved",
       "stateSent": "Sent",
-      "stateDiscarded": "Discarded"
+      "stateDiscarded": "Discarded",
+      "drawOverwriteConfirmOne": "Replace the uploaded photo with a drawn image? The uploaded photo will be removed from this post.",
+      "drawOverwriteConfirmMany": "Replace the {count} uploaded photos with a drawn image? The uploaded photos will be removed from this post.",
+      "drawOverwriteYes": "Yes, replace",
+      "saving": "Saving…",
+      "working": "Working…",
+      "drawing": "Drawing…"
     },
     "socialPreview": {
       "comment": "Comment",
@@ -1162,7 +1168,7 @@
       "saved": "Saved.",
       "noChangeSuggestionRemoved": "Nothing changed, and the suggestion was removed from the tab.",
       "noChange": "Nothing changed.",
-      "introLive": "The site is live. The footer and the contact page still show the details given at installation, so what you save here does not appear there yet.",
+      "introLive": "The site is live. What you save here goes straight to the footer, the contact page and the public company details.",
       "introBuilding": "The site is still being built: the phone number and email already show on the \"Under construction\" page.",
       "suggestionLoaded": "You prepared these company details with your assistant: {fields}. The form already holds them, and the changed fields carry an \"Assistant''s suggestion\" tag so you can see what is new. Review them and, if they look right, save them, because they only appear on the live site after you save.",
       "suggestionStale": "You prepared these company details with your assistant: {fields}. Since then, the saved {changed} changed, so the form now shows the saved details. If you still want the suggestion, load it, review it and save it.",
@@ -1453,6 +1459,17 @@
       "stateNone": "There is no frame yet.",
       "languageTabs": "Language",
       "publish": "Publish the frame",
+      "publishEllipsis": "Publish the frame…",
+      "publishConfirmHeading": "These frame changes will go live on the site:",
+      "publishNoVisibleDiff": "The draft matches the live frame; publishing clears the draft.",
+      "publishYes": "Yes, publish",
+      "discardDraft": "Discard draft…",
+      "discardConfirm": "Discard the frame draft for sure? The saved draft will be lost, and the live frame stays unchanged.",
+      "discardYes": "Yes, discard",
+      "discardFailed": "Discarding the draft did not succeed.",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "working": "Working…",
       "publishNeedsRight": "An editor with the publish right or an admin publishes the frame."
     },
     "measurement": {
@@ -2109,7 +2126,9 @@
       "redirectLivePage": "In row {row} of the list, the old address is a live page now, so the redirect would never take effect. Hide or archive that page first, then save the list again.",
       "redirectOwnPath": "The old address in row {row} is used by the site itself for a code page or as a reserved prefix; it cannot be redirected.",
       "redirectFromLocale": "The old address in row {row} starts with a language code. Write it without the code, and give the language in the locale field.",
-      "redirectToLocale": "The new address in row {row} starts with a language code. Write it without the code; the site adds the language prefix itself."
+      "redirectToLocale": "The new address in row {row} starts with a language code. Write it without the code; the site adds the language prefix itself.",
+      "noDraftDiscard": "The frame has no draft to discard.",
+      "draftDiscarded": "The frame draft was discarded ({languages}). The live frame is unchanged."
     },
     "articleLifecycle": {
       "published": "Published: the draft text has replaced the live article; visibility unchanged.",

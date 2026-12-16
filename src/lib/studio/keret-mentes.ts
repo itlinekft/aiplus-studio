@@ -202,3 +202,48 @@ export async function keretKozzetesz(
     return hibaValasz(err, 'publikálás', f.lang);
   }
 }
+
+/** Discard each given locale's frame draft (`oldal-keret-draft.<loc>.json`), leaving the published frame untouched (`BH-17`). */
+export async function discardFrameDraft(
+  f: KeretFuggosegek,
+  input: { readonly locales: readonly string[]; readonly expectedVersion: ContentVersion },
+): Promise<KeretValasz> {
+  const keys: { locale: string; path: string }[] = [];
+  for (const locale of input.locales) {
+    try {
+      keys.push({ locale, path: keretKulcs(locale, 'draft') });
+    } catch (err) {
+      return { ok: false, hiba: 'rossz_argumentum', uzenet: (err as Error).message };
+    }
+  }
+  try {
+    requireCapability(f.subject, 'content.write');
+    return await withAudit(f.subject, { action: 'keret.draft-elvetes', resource: 'oldal-keret' }, f.audit, async (): Promise<KeretValasz> => {
+      const writes: ContentWrite[] = [];
+      const discardedLocales: string[] = [];
+      for (const { locale, path } of keys) {
+        if ((await f.store.read(path)) === null) continue;
+        writes.push({ op: 'delete', path });
+        discardedLocales.push(locale);
+      }
+      if (discardedLocales.length === 0) {
+        return { ok: false, hiba: 'nincs_draft', uzenet: resolveCopy('studio.frameSave.noDraftDiscard', {}, f.lang) };
+      }
+      assertContentWriteScope(writes.map((w) => w.path));
+      const v = await f.store.commit(writes, {
+        message: `studio: keret piszkozat ELVETVE (${discardedLocales.join(', ')})`,
+        expectedVersion: input.expectedVersion,
+      });
+      console.info(`${TAG} draft discarded: ${discardedLocales.join(', ')} → ${v.oid}`);
+      return {
+        ok: true,
+        irva: true,
+        verzio: v.oid,
+        nyelvek: discardedLocales,
+        uzenet: resolveCopy('studio.frameSave.draftDiscarded', { languages: discardedLocales.join(', ') }, f.lang),
+      };
+    });
+  } catch (err) {
+    return hibaValasz(err, 'draft discard', f.lang);
+  }
+}

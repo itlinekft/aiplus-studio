@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## v0.14.31
+
+Public MCP, Studio Frame (`Keret`), Social Posts, archive navigation, preview hydration, and live company copy fixes.
+
+### Public MCP
+
+- **Live pages & articles in `pages_<site>` (`BH-1`):** `pages_<site>` now reads the live public page membership (`nyilvanosLapok`) and published articles (`readPublishedArticles`, excluding template samples on non-demo sites) with canonical deduplication, matching `sitemap.xml` and `llms.txt`. Single-locale sites omit locale-prefix guidance from the returned note.
+- **JSON-RPC 2.0 rate-limit envelope (`BH-2a`):** Public MCP HTTP `429` responses now wrap the error in a JSON-RPC 2.0 error object (`code: -32029`) while keeping HTTP `429` and the `Retry-After` header.
+
+### Studio UI
+
+- **Frame (`Keret`) draft discard & publish diff confirmation (`BH-17`):** Added `Piszkozat elvetése…` with 2-step confirmation (`discardFrameDraft` + `keret.draft-elvetes` audit) and a pre-publish changed-field confirmation summary on `Keret publikálása…`, re-syncing form inputs after refresh.
+- **Social cover overwrite guard & loading feedback (`BH-9`):** Drawing a Studio cover image over an uploaded photo now asks for inline 2-step confirmation, and async buttons in the Social panel show active loading labels (`Mentés…` / `Folyamatban…` / `Rajzolás…`) with `aria-busy`.
+- **Post-archive redirect (`BH-15`):** Archiving a page or article now navigates away from the archived URL to `/studio/?mod=teljes&tab=cikkek` in full view (preventing a stale `studio_mod=agent` cookie redirect) or `/studio/?mod=agent` in agent view.
+- **Preview iframe hydration (`BH-16`):** Deferred preview layer attachment until the preview iframe's React tree finishes hydrating (`PreviewHydrated` beacon + fallback) and moved `--studio-vh` and agent header/footer hiding to `<style>` elements instead of mutating React-owned inline styles.
+- **Live company-details copy (`BH-8`):** Updated `studio.company.introLive` in both Hungarian and English catalogues to accurately reflect that saved `ceg.json` edits drive the live footer, contact page, and public company details.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.31.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.30
 
 Public release carrying all v0.14.29 fixes (Vercel production deploy trigger, Windows Git Bash `tar` fix, `.gitattributes` `binary`/`merge=ours` ordering, Studio UI/a11y polish) plus cleanup of developer-name mentions in comments and test fixtures.

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
-import { KERET_PUBLIKALAS_SZEMELYE, frameRedirectsShadowed, keretKozzetesz, keretMezoMentes, keretOlvas, publishedPagePaths } from './keret-mentes.ts';
+import { KERET_PUBLIKALAS_SZEMELYE, discardFrameDraft, frameRedirectsShadowed, keretKozzetesz, keretMezoMentes, keretOlvas, publishedPagePaths } from './keret-mentes.ts';
 import { defaultLocale } from '../../tenant/nyelvek.ts';
 import type { Subject } from './types.ts';
 
@@ -275,5 +275,60 @@ test('KM-R5 an unreadable page document counts as published, so a row from it is
     assert.equal(!r.ok && r.hiba, 'redirect_from_unservable');
   } finally {
     k.done();
+  }
+});
+
+test('BH-17 KM-D1 discardFrameDraft deletes drafts in one commit, preserves published frames, and audits keret.draft-elvetes', async () => {
+  const k = kornyezet('human', 'szerkeszto');
+  try {
+    writeFileSync(join(k.gyoker, 'oldal-keret.hu.json'), JSON.stringify({ v: 1, savbar: { szoveg: 'Élő sáv.' } }));
+    await csendben(async () => keretMezoMentes(k.f, { locale: 'hu', ut: 'savbar.szoveg', ertek: 'Piszkozat sáv.', expectedVersion: await k.store.head() }));
+    await csendben(async () => keretMezoMentes(k.f, { locale: 'en', ut: 'savbar.szoveg', ertek: 'Draft bar.', expectedVersion: await k.store.head() }));
+    assert.ok(k.fajl('oldal-keret-draft.hu.json'));
+    assert.ok(k.fajl('oldal-keret-draft.en.json'));
+
+    const r = await csendben(async () => discardFrameDraft(k.f, { locales: ['hu', 'en'], expectedVersion: await k.store.head() }));
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.ok && r.nyelvek, ['hu', 'en']);
+    assert.equal(k.fajl('oldal-keret-draft.hu.json'), null);
+    assert.equal(k.fajl('oldal-keret-draft.en.json'), null);
+    assert.deepEqual(k.fajl('oldal-keret.hu.json'), { v: 1, savbar: { szoveg: 'Élő sáv.' } }, 'published frame stays intact');
+    assert.equal(k.backend.entries.at(-1)?.action, 'keret.draft-elvetes');
+
+    // Second discard with no remaining draft returns nincs_draft
+    const r2 = await csendben(async () => discardFrameDraft(k.f, { locales: ['hu', 'en'], expectedVersion: await k.store.head() }));
+    assert.equal(!r2.ok && r2.hiba, 'nincs_draft');
+  } finally {
+    k.done();
+  }
+});
+
+test('BH-17 KM-D2 discardFrameDraft enforces content.write, CAS version, and EN copy', async () => {
+  const reader = kornyezet('human', 'olvaso' as Subject['editor']['role']);
+  try {
+    writeFileSync(join(reader.gyoker, 'oldal-keret-draft.hu.json'), JSON.stringify({ v: 1, savbar: { szoveg: 'Sáv.' } }));
+    const r = await csendben(async () => discardFrameDraft(reader.f, { locales: ['hu'], expectedVersion: await reader.store.head() }));
+    assert.equal(!r.ok && r.hiba, 'nincs_jogosultsag');
+    assert.ok(reader.fajl('oldal-keret-draft.hu.json'), 'draft stays when caller lacks content.write');
+  } finally {
+    reader.done();
+  }
+
+  const writer = kornyezet('human', 'szerkeszto');
+  try {
+    const stale = await writer.store.head();
+    await csendben(async () => keretMezoMentes(writer.f, { locale: 'hu', ut: 'savbar.szoveg', ertek: 'Sáv.', expectedVersion: stale }));
+    const conflict = await csendben(async () => discardFrameDraft(writer.f, { locales: ['hu'], expectedVersion: stale }));
+    assert.equal(!conflict.ok && conflict.hiba, 'konfliktus');
+
+    const okEn = await csendben(async () => discardFrameDraft({ ...writer.f, lang: 'en' }, { locales: ['hu'], expectedVersion: await writer.store.head() }));
+    assert.equal(okEn.ok, true);
+    assert.doesNotMatch(okEn.uzenet, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, 'discarded message speaks EN');
+
+    const emptyEn = await csendben(async () => discardFrameDraft({ ...writer.f, lang: 'en' }, { locales: ['hu'], expectedVersion: await writer.store.head() }));
+    assert.equal(!emptyEn.ok && emptyEn.hiba, 'nincs_draft');
+    assert.doesNotMatch(emptyEn.uzenet, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, 'noDraftDiscard message speaks EN');
+  } finally {
+    writer.done();
   }
 });

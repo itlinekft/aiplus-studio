@@ -788,7 +788,16 @@ export default async function StudioHome({
                           const draft = await keretOlvas(store, l, 'draft');
                           const publikalt = await keretOlvas(store, l, 'publikalt');
                           const shadowed = (await frameRedirectsShadowed(store, l, draft ?? publikalt)).map((r) => r.from);
-                          return [l, { szerkesztoi: draft ?? publikalt, vanDraft: draft !== null, vanPublikalt: publikalt !== null, redirectsShadowed: shadowed }];
+                          return [
+                            l,
+                            {
+                              szerkesztoi: draft ?? publikalt,
+                              publikalt,
+                              vanDraft: draft !== null,
+                              vanPublikalt: publikalt !== null,
+                              redirectsShadowed: shadowed,
+                            },
+                          ];
                         }),
                       ),
                     )}

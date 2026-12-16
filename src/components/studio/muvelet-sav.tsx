@@ -47,7 +47,7 @@ import TorlesParbeszed, { tervValaszbol } from './torles-parbeszed';
 export const AUTO_MENTES_HIBA = 'studio:auto-mentes-hiba';
 import { Porgo } from './toltes-jelzo';
 import { MENU_JAVASLAT_KOD } from '@/lib/studio/elerhetoseg-szoveg';
-import { TAB_KULCS, menuHelyUrl } from '@/lib/studio/studio-tab';
+import { TAB_KULCS, menuHelyUrl, postArchiveUrl } from '@/lib/studio/studio-tab';
 import { ArchivalasIkon, BeallitasIkon, ElesitesIkon, ElrejtesIkon, ElvetesIkon, FigyelmeztetesIkon, MentesIkon, PublikalasIkon } from './muvelet-ikonok';
 import {
   ALAP_GOMB_MEGJELENES,
@@ -557,6 +557,7 @@ export default function MuveletSav({
       }
       setValasz({ ok: true, uzenet: v.uzenet, verzio: v.verzio });
       setNyitott(null);
+      window.location.assign(postArchiveUrl(window.location.href, nezet));
     });
   };
 

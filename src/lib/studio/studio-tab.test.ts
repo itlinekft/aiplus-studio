@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { resolveCopy } from '../copy-resolver.ts';
-import { AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPanelTab, aktivTab } from './studio-tab.ts';
+import { AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPanelTab, aktivTab, postArchiveUrl } from './studio-tab.ts';
 
 // SELFTEST — `studio-menu-structure` 1.1.
 
@@ -38,4 +38,23 @@ test('the agent overview links every person-step panel in the agent view', () =>
     assert.equal(agentPanelTab(new URL(e.href).searchParams.get('tab')), e.tab, 'the page renders it as a panel');
   }
   assert.equal(agentBelepok('')[0]?.href, '/studio/?tab=menu&mod=agent');
+});
+
+test('BH-15: postArchiveUrl leaves the archived page/article and preserves view mode', () => {
+  assert.equal(
+    postArchiveUrl('https://x.hu/studio/?lap=szolgaltatasok/minta#top', 'szerkeszto'),
+    'https://x.hu/studio/?mod=teljes&tab=cikkek',
+  );
+  assert.equal(
+    postArchiveUrl('https://x.hu/studio/?cikk=teszt-cikk', 'szerkeszto'),
+    'https://x.hu/studio/?mod=teljes&tab=cikkek',
+  );
+  assert.equal(
+    postArchiveUrl('https://x.hu/studio/?lap=szolgaltatasok/minta&mod=agent', 'agent'),
+    'https://x.hu/studio/?mod=agent',
+  );
+  assert.equal(
+    postArchiveUrl('https://x.hu/en/studio/?lap=about&tab=elonezet', 'szerkeszto'),
+    'https://x.hu/en/studio/?mod=teljes&tab=cikkek',
+  );
 });

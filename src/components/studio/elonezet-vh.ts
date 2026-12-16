@@ -111,7 +111,19 @@ export function stilusLapokAtir(lapok: ArrayLike<StilusLapLike>): { atirt: numbe
  * `style`-ok átírva. Többször hívható — az átírt értékben már nincs `vh`, tehát nem ír újra.
  */
 export function rogzitVh(doc: Document, magassag = ELONEZET_VIEWPORT_MAGASSAG): { atirt: number; olvashatatlan: number } {
-  doc.documentElement.style.setProperty(VH_VALTOZO, `${magassag / 100}px`);
+  // Set `--studio-vh` via a `<style>` tag instead of mutating `<html>` inline style (`BH-16`),
+  // so React hydration inside the preview iframe never sees an unexpected `style` attribute on `<html>`.
+  if (doc.head) {
+    let tag = doc.head.querySelector<HTMLStyleElement>('style[data-studio-vh]');
+    if (!tag) {
+      tag = doc.createElement('style');
+      tag.setAttribute('data-studio-vh', '');
+      doc.head.append(tag);
+    }
+    tag.textContent = `:root { ${VH_VALTOZO}: ${magassag / 100}px; }`;
+  } else {
+    doc.documentElement.style.setProperty(VH_VALTOZO, `${magassag / 100}px`);
+  }
   const eredmeny = stilusLapokAtir(doc.styleSheets as unknown as ArrayLike<StilusLapLike>);
   let inline = 0;
   for (const el of doc.querySelectorAll<HTMLElement>('[style]')) inline += deklaracioAtir(el.style);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ISMERETLEN_KERO, keroIp, throttleAddressKey } from './rata-fek.ts';
+import { ISMERETLEN_KERO, keroIp, ratakorlatValasz, throttleAddressKey, type PublicMcpRateLimitError } from './rata-fek.ts';
 
 // `studio-auto-connect` 4.7 (review sac-g4 MINOR-1): an IPv6 caller owns a whole /64, so a brake keyed by the full
 // address gives every request a fresh bucket. The key is the /64; IPv4 stays the full address.
@@ -42,4 +42,20 @@ test('an embedded IPv4 tail is expanded', () => {
 test('a value that is no address is kept as it is (never a fresh random key)', () => {
   assert.equal(throttleAddressKey('not:an:address:zz'), 'not:an:address:zz');
   assert.equal(keroIp(new Request('https://x/')), ISMERETLEN_KERO);
+});
+
+test('BH-2a — ratakorlatValasz returns HTTP 429 with Retry-After and JSON-RPC 2.0 error envelope', async () => {
+  const response = ratakorlatValasz({ mode: 'memory', limit: 60, windowSeconds: 60 });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('retry-after'), '60');
+  assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+  const body = (await response.json()) as PublicMcpRateLimitError;
+  assert.deepEqual(Object.keys(body).sort(), ['error', 'id', 'jsonrpc']);
+  assert.equal(body.jsonrpc, '2.0');
+  assert.equal(body.id, null);
+  assert.equal(body.error.code, -32029);
+  assert.equal(body.error.data.error, 'rate_limited');
+  assert.equal(body.error.data.retryAfterSeconds, 60);
+  assert.ok(body.error.message.length > 0);
+  assert.ok(body.error.data.nextStep.includes('60'));
 });

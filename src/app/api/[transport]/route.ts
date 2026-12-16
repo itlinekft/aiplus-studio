@@ -57,6 +57,7 @@ import {
   cegAdatok,
   kereses,
   lapok,
+  pagesPathNote,
   szolgaltatasMondatok,
   szolgaltatasok,
   technologiak,
@@ -156,11 +157,13 @@ const mcp = createMcpHandler(
         inputSchema: z.object({ nyelv: NYELV }),
         annotations: leirat(`services${TENANT_UTOTAG}`).annotations,
       },
-      kapus(async ({ nyelv }) =>
-        szoveg({
-          agakEsSzolgaltatasok: szolgaltatasok(await forrasok(), nyelv as Nyelv),
-          egyMondatos: szolgaltatasMondatok(await forrasok(), nyelv as Nyelv),
-        })),
+      kapus(async ({ nyelv }) => {
+        const f = await forrasok();
+        return szoveg({
+          agakEsSzolgaltatasok: szolgaltatasok(f, nyelv as Nyelv),
+          egyMondatos: szolgaltatasMondatok(f, nyelv as Nyelv),
+        });
+      }),
     );
 
     server.registerTool(
@@ -185,9 +188,7 @@ const mcp = createMcpHandler(
       kapus(async () =>
         szoveg({
           lapok: lapok(await forrasok()),
-          megjegyzes:
-            'Az útvonalak locale nélküli, kanonikus alakok. A publikus URL a nyelvi ' +
-            'előtaggal és ZÁRÓ PERJELLEL áll elő (a site `trailingSlash: true`).',
+          megjegyzes: pagesPathNote(routing.locales),
         })),
     );
 

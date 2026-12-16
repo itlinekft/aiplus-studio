@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PageDocument } from '@/lib/blocks/block-model';
 import type { SzerkesztoTar } from '@/lib/studio/ajto-allapot';
 import { csatolReteg } from '@/lib/studio/elonezet-reteg';
+import { afterIframeHydrated, type PreviewHydrationWindow } from '@/lib/studio/preview-hydration';
 import { rogzitVh } from './elonezet-vh';
 import { ELONEZET_KERET_ATTR } from './mezo-mutat';
 
@@ -105,14 +106,20 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
   /* ⚠ Same-origin mérés — a keret ugyanarról a hosztról tölt, ezért olvasható. */
   const lapFigyelo = useRef<ResizeObserver | null>(null);
   const reteg = useRef<(() => void) | null>(null);
+  const waitCancel = useRef<(() => void) | null>(null);
   const mer = useCallback(() => {
     lapFigyelo.current?.disconnect();
     reteg.current?.();
     reteg.current = null;
     const doc = iframeRef.current?.contentDocument;
-    if (agent && doc) {
-      for (const el of doc.querySelectorAll<HTMLElement>('body > header, body > footer, header[role="banner"], footer[role="contentinfo"]')) {
-        el.style.display = 'none';
+    if (agent && doc?.head) {
+      let agentStyle = doc.head.querySelector<HTMLStyleElement>('style[data-studio-agent]');
+      if (!agentStyle) {
+        agentStyle = doc.createElement('style');
+        agentStyle.setAttribute('data-studio-agent', '');
+        agentStyle.textContent =
+          'body > header, body > footer, header[role="banner"], footer[role="contentinfo"] { display: none !important; }';
+        doc.head.append(agentStyle);
       }
     }
     // ⚠ MÉRÉS ELŐTT: a keretben a `vh` a keret magassága — rögzítés nélkül a mért magasság
@@ -131,8 +138,21 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
     // ⚠ Minden betöltéskor ÚJRA: az újratöltött keret új dokumentum, a régi réteg vele veszett.
     if (doc?.body && tar !== undefined && mentett !== undefined) reteg.current = csatolReteg(doc, tar, mentett);
   }, [agent, tar, mentett]);
+
+  /*
+   * `BH-16`: Defer attaching the preview layer and CSS overrides until after the iframe's React tree
+   * finishes hydrating so SSR markup and initial client DOM match with zero hydration errors.
+   */
+  const scheduleMer = useCallback(() => {
+    waitCancel.current?.();
+    waitCancel.current = null;
+    const win = iframeRef.current?.contentWindow as PreviewHydrationWindow | null | undefined;
+    waitCancel.current = afterIframeHydrated(win, mer);
+  }, [mer]);
+
   useEffect(
     () => () => {
+      waitCancel.current?.();
       lapFigyelo.current?.disconnect();
       reteg.current?.();
     },
@@ -146,8 +166,8 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
    */
   useEffect(() => {
     const doc = iframeRef.current?.contentDocument;
-    if (doc?.readyState === 'complete' && doc.body !== null && doc.location.href !== 'about:blank') mer();
-  }, [frissites, mer]);
+    if (doc?.readyState === 'complete' && doc.body !== null && doc.location.href !== 'about:blank') scheduleMer();
+  }, [frissites, scheduleMer]);
 
   const skala = hasab > 0 ? Math.min(1, hasab / DESKTOP_SZELESSEG) : 1;
 
@@ -185,7 +205,7 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
           {...{ [ELONEZET_KERET_ATTR]: '' }}
           src={url}
           loading="lazy"
-          onLoad={mer}
+          onLoad={scheduleMer}
           style={{
             width: `${DESKTOP_SZELESSEG}px`,
             height: `${magassag}px`,

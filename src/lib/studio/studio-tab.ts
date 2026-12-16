@@ -54,6 +54,25 @@ export function menuHelyUrl(jelenlegi: string, lap: string): string {
 }
 
 /**
+ * Target Studio URL after archiving the currently open page or article (`BH-15`).
+ * Drops the now-archived `?lap=` / `?cikk=` parameters and preserves the active view mode:
+ * - agent view → `/studio/?mod=agent`
+ * - full view  → `/studio/?mod=teljes&tab=cikkek` (explicit `mod=teljes` prevents a stale `studio_mod=agent` cookie redirect)
+ */
+export function postArchiveUrl(currentHref: string, view: 'agent' | 'szerkeszto'): string {
+  const u = new URL(currentHref);
+  u.search = '';
+  u.hash = '';
+  if (view === 'agent') {
+    u.searchParams.set('mod', 'agent');
+  } else {
+    u.searchParams.set('mod', 'teljes');
+    u.searchParams.set(TAB_KULCS, 'cikkek');
+  }
+  return u.toString();
+}
+
+/**
  * THE AGENT VIEW'S PERSON-STEP PANELS — `agent-view-person-steps`. In the Cowork pane (`mod=agent`) these tabs render
  * their panel without the tab row, so the person's buttons (Menü mentése, Jóváhagyom, the company save, Keret publikálása) never need the
  * full view (owner 2026-11-10: the pane stays in the agent view).

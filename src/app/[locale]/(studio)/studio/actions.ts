@@ -92,7 +92,7 @@ import { elesit, type ElesitesValasz } from '@/lib/studio/elesites-mentes';
 import { goLiveOptions } from '@/lib/studio/elesites-mcp';
 import { cegBeallit, type CegEredmeny, type CegKeres } from '@/lib/studio/ceg-beallitas';
 import { cegJavaslatElvet, type CegJavaslatElvetEredmeny } from '@/lib/studio/ceg-javaslat';
-import { keretKozzetesz, keretMezoMentes, type KeretValasz } from '@/lib/studio/keret-mentes';
+import { discardFrameDraft, keretKozzetesz, keretMezoMentes, type KeretValasz } from '@/lib/studio/keret-mentes';
 import { menuSzerkeszt, type MenuMuvelet } from '@/lib/studio/menu-muvelet';
 import { ajtoLapSzerkezet, lapSzerkezetOlvas } from '@/lib/studio/lap-olvasas';
 import { ajtoOpciokbol, letrehozLapot, letrehozasKovetkezoLepes } from '@/lib/studio/lap-letrehozas';
@@ -852,6 +852,14 @@ export async function keretKozzetetelAction(input: { expectedVersion: ContentVer
   const v = await keretKozzetesz(f, { nyelvek: routing.locales, expectedVersion: input.expectedVersion });
   // the frame is on every page (bar, footer, contact section)
   if (v.ok) revalidatePath('/', 'layout');
+  return v;
+}
+
+export async function keretElvetAction(input: { expectedVersion: ContentVersion }): Promise<KeretActionValasz> {
+  const f = await fuggosegek();
+  if (alanyHiba(f)) return f;
+  const v = await discardFrameDraft(f, { locales: routing.locales, expectedVersion: input.expectedVersion });
+  if (v.ok && v.irva) revalidatePath('/studio');
   return v;
 }
 

@@ -5,7 +5,7 @@
  * so tests and MCP callers can pinpoint fields deterministically. In the Studio form, showing raw JSON paths to a
  * non-technical editor is confusing; this pure helper translates each path using the panel's existing catalogue keys.
  */
-import type { KeretHiba } from '../oldal-keret/keret.ts';
+import { KERET_UTAK, keretErtek, type KeretHiba, type KeretUt, type OldalKeret } from '../oldal-keret/keret.ts';
 
 export type KeretHibaKulcs =
   | 'studio.frame.barTitle'
@@ -86,4 +86,9 @@ export function keretHibaMezoCimke(mezo: string, t: KeretFordito): string {
 export function keretHibakSzoveg(hibak: readonly KeretHiba[], t: KeretFordito): string {
   const errors = hibak.map((h) => `${keretHibaMezoCimke(h.mezo, t)} — ${h.uzenet}`).join('; ');
   return t('studio.frameSave.validationFailed', { errors });
+}
+
+/** Returns the frame field paths whose draft value differs from the published frame (`BH-17`). */
+export function changedFrameFields(published: OldalKeret | null, draft: OldalKeret | null): KeretUt[] {
+  return KERET_UTAK.filter((path) => JSON.stringify(keretErtek(published, path) ?? null) !== JSON.stringify(keretErtek(draft, path) ?? null));
 }

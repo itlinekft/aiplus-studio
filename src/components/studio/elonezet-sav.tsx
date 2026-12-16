@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { resolveCopy } from '@/lib/copy-resolver';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
+import PreviewHydrated from './preview-hydrated';
 
 /**
  * AZ ELŐNÉZET SÁVJA — `studio-preview-structure` 4.1–4.2 · D5.
@@ -34,11 +35,14 @@ const SZIN: Readonly<Record<ElonezetForras, string>> = {
 export default async function ElonezetSav({ forras }: { forras: ElonezetForras }): Promise<ReactElement> {
   const mondat = resolveCopy(MONDAT_KULCS[forras], {}, await studioUiLang());
   return (
-    <div
-      data-studio-elonezet-forras={forras}
-      className={`sticky top-0 z-[60] px-3 py-1 text-center text-xs font-semibold ${SZIN[forras]}`}
-    >
-      {mondat}
-    </div>
+    <>
+      <div
+        data-studio-elonezet-forras={forras}
+        className={`sticky top-0 z-[60] px-3 py-1 text-center text-xs font-semibold ${SZIN[forras]}`}
+      >
+        {mondat}
+      </div>
+      <PreviewHydrated />
+    </>
   );
 }
