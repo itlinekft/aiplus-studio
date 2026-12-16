@@ -16,6 +16,7 @@ import type { ContentStore } from '../content-store/contract.ts';
 import type { BlockInstance, PageDocument } from '../blocks/block-model.ts';
 import { documentKey, draftDocumentKey } from '../blocks/document-key.ts';
 import { allowForBerlo, osszesSablonKulcs } from '../blocks/berlo-tipusok.ts';
+import { defaultBlockProps } from '../blocks/default-block-props.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { routing, type Locale } from '../../i18n/routing.ts';
 import { PageOpError } from '../pages/lifecycle.ts';
@@ -28,7 +29,7 @@ import { uritSzovegeket } from './mezo-fa.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 import { mapLegacyTenantName } from '../blocks/tenant-names.ts';
 
-export type BlokkFelvetel = { type: string; id: string; utana?: string; mintaUt: string; mintaBlokkId: string };
+export type BlokkFelvetel = { type: string; id: string; utana?: string; mintaUt?: string; mintaBlokkId?: string };
 
 export type SablonKeres = {
   forrasUt: string;
@@ -85,15 +86,29 @@ export function alkalmazElterest(
   let ki = blokkok.filter((b) => !elhagy.has(b.id)).map((b) => structuredClone(b));
   for (const f of eltres.felvesz ?? []) {
     if (ki.some((b) => b.id === f.id)) throw new PageOpError(resolveCopy('studio.templateOps.idAlreadyTaken', { id: f.id }, lang));
-    const minta = mintak.get(`${utNormal(f.mintaUt)}#${f.mintaBlokkId}`);
-    if (minta === undefined) throw new PageOpError(resolveCopy('studio.templateOps.noSourceBlock', { blockId: f.mintaBlokkId, path: utNormal(f.mintaUt) }, lang));
-    if (minta.type !== f.type) throw new PageOpError(resolveCopy('studio.templateOps.typeMismatch', { type: minta.type, expectedType: f.type }, lang));
-    const uj: BlockInstance = {
-      ...structuredClone(minta),
-      id: f.id,
-      props: (ures ? uritSzovegeket(structuredClone(minta.props)) : structuredClone(minta.props)) as Record<string, unknown>,
-    };
-    delete (uj as { name?: unknown }).name;
+    const hasUt = typeof f.mintaUt === 'string' && f.mintaUt.trim() !== '';
+    const hasId = typeof f.mintaBlokkId === 'string' && f.mintaBlokkId.trim() !== '';
+    if (hasUt !== hasId) {
+      throw new PageOpError(resolveCopy('studio.templateOps.incompleteSample', { id: f.id }, lang));
+    }
+    let uj: BlockInstance;
+    if (hasUt && hasId) {
+      const minta = mintak.get(`${utNormal(f.mintaUt!)}#${f.mintaBlokkId!}`);
+      if (minta === undefined) throw new PageOpError(resolveCopy('studio.templateOps.noSourceBlock', { blockId: f.mintaBlokkId!, path: utNormal(f.mintaUt!) }, lang));
+      if (minta.type !== f.type) throw new PageOpError(resolveCopy('studio.templateOps.typeMismatch', { type: minta.type, expectedType: f.type }, lang));
+      uj = {
+        ...structuredClone(minta),
+        id: f.id,
+        props: (ures ? uritSzovegeket(structuredClone(minta.props)) : structuredClone(minta.props)) as Record<string, unknown>,
+      };
+      delete (uj as { name?: unknown }).name;
+    } else {
+      const skeleton = defaultBlockProps(f.type);
+      if (skeleton === null) {
+        throw new PageOpError(resolveCopy('studio.templateOps.noDefaultSkeleton', { type: f.type }, lang));
+      }
+      uj = { id: f.id, type: f.type, props: skeleton };
+    }
     if (f.utana === undefined) {
       ki.push(uj);
     } else {
@@ -137,6 +152,7 @@ export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): 
   for (const l of routing.locales) {
     const m = new Map<string, BlockInstance>();
     for (const fv of eltres.felvesz ?? []) {
+      if (!fv.mintaUt || !fv.mintaBlokkId) continue;
       const d = await olvasLapot(f.store, utNormal(fv.mintaUt), l);
       const b = d?.blocks.find((x) => x.id === fv.mintaBlokkId);
       if (b) m.set(`${utNormal(fv.mintaUt)}#${fv.mintaBlokkId}`, b);
@@ -153,16 +169,34 @@ export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): 
   } catch (err) {
     return bukas(err instanceof Error ? err.message.replace(/^\[sablon\] /, '') : String(err));
   }
+  if (alapBlokkok.length === 0) {
+    return bukas(resolveCopy('studio.templateOps.emptyBlocks', {}, f.lang));
+  }
   const allow = allowForBerlo(keres.sablon);
   const hianyzo = [...new Set(alapBlokkok.map((b) => b.type).filter((t) => !allow.includes(t)))];
   if (hianyzo.length > 0) {
     return bukas(resolveCopy('studio.templateOps.disallowedBlockTypes', { template: keres.sablon, types: hianyzo.join(', ') }, f.lang), hianyzo);
   }
 
+  const normalizeHeader = (header: PageDocument['header']): PageDocument['header'] => {
+    const h = header && typeof header === 'object' && !Array.isArray(header) ? { ...(header as Record<string, unknown>) } : undefined;
+    if (keres.sablon === 'l4-content') {
+      const backdrop = typeof h?.backdrop === 'string' && h.backdrop.trim() !== '' ? h.backdrop : 'lattice';
+      const title = typeof h?.title === 'string' ? h.title : '';
+      return { ...(h ?? {}), title, backdrop };
+    }
+    if (keres.sablon === 'l5-explainer' && !h) {
+      return { title: '' };
+    }
+    return header;
+  };
+
   const alakit = (d: PageDocument, l: Locale): PageDocument => {
     const alapLap = ures ? uritLapot(d) : d;
+    const header = normalizeHeader(alapLap.header);
     return {
       ...alapLap,
+      ...(header !== undefined ? { header } : {}),
       template: keres.sablon,
       allow: [...allow],
       blocks: alkalmazElterest(alapLap.blocks, eltres, mintak.get(l) ?? new Map(), ures, f.lang),

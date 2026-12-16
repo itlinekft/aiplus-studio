@@ -251,6 +251,29 @@ test('RULE a draft the new code cannot read, a draft of another language, and a 
   assert.throws(() => fixture({ 'design/elo.json': { schema: 1, blokkTipusok: ['solution-faq'] } }).plan(), stops('live-types-invalid'));
 });
 
+test('BH-27 & BH-28: newPages is deduplicated across locales, and l4-content missing header.backdrop is refused at plan time', () => {
+  const f = fixture({
+    'pages-draft/arlista.hu.json': page('arlista', 'Árlista.'),
+    'pages-draft/arlista.en.json': page('arlista', 'Price list.'),
+    'design/elo.json': LIVE,
+  });
+  const plan = f.plan({ siteLocales: ['hu', 'en'] });
+  assert.deepEqual(plan.newPages, ['arlista']);
+
+  const badContent = {
+    path: 'arlista',
+    template: 'l4-content',
+    allow: ['content-section'],
+    seo: { title: 'Árlista', description: 'Árak.' },
+    header: { title: 'Árlista' },
+    blocks: [{ id: 's1', type: 'content-section', props: { title: 'Árak', body: [] } }],
+  };
+  assert.throws(
+    () => fixture({ 'pages-draft/arlista.hu.json': badContent, 'design/elo.json': LIVE }).plan({ knownTypes: ['content-section'] }),
+    stops('draft-invalid'),
+  );
+});
+
 // ── the command ────────────────────────────────────────────────────────────────────────────────
 
 function cli(args) {

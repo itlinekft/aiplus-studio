@@ -22,7 +22,9 @@ import { withAudit } from './audit/index.ts';
 import { can } from './authz.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { ketFazisu } from './terv.ts';
+import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { mcpNext } from './mcp-copy.ts';
+import { vonalSzoveg } from './sajat-vonal.ts';
 
 export type NyelviValtozatKod =
   | 'nincs-jog'
@@ -71,6 +73,12 @@ const elut = (kod: NyelviValtozatKod, hiba: string, extra: { terv?: NyelviValtoz
 export async function nyelviValtozat(f: MentesFuggosegek, keres: NyelviValtozatKeres): Promise<NyelviValtozatEredmeny> {
   if (!can(f.subject, 'content.publish')) return elut('nincs-jog', lv('noPermission'));
   const alap = routing.defaultLocale;
+  if (routing.locales.length <= 1) {
+    return elut(
+      'ervenytelen-keres',
+      vonalSzoveg(lv('singleLocaleOperator', { base: alap }), 'singleLocaleOwn', undefined, resultLang(aiSurfaceLanguage())),
+    );
+  }
   if (!Array.isArray(keres.utak) || keres.utak.length === 0 || keres.utak.some((u) => typeof u !== 'string' || utNormal(u) === '')) {
     return elut('ervenytelen-keres', lv('badPaths'));
   }

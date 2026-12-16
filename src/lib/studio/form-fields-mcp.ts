@@ -31,15 +31,27 @@ export const SetFormFieldsSchema = {
     .max(10)
     .describe(p('fields')),
   button: z.string().max(40).optional().describe(p('button')),
+  privacy: z
+    .object({
+      href: z.string().min(1).describe(p('privacyHref')),
+      label: z.string().min(1).max(80).describe(p('privacyLabel')),
+    })
+    .optional()
+    .describe(p('privacy')),
 };
 
 /** The `studio_set_form_fields` answer, with its `nextStep`. */
-export function setFormFieldsAnswer(r: FormFieldsEredmeny): Record<string, unknown> {
+export function setFormFieldsAnswer(r: FormFieldsEredmeny, opts?: { readonly ownLine?: boolean }): Record<string, unknown> {
   if (!r.ok) return { ...r, nextStep: mcpNext('forms.fixRequest') };
   // Said, not left conditional: whether publishing changes what the visitor sees.
   const live = mcpNext(`formFields.live.${r.liveForm}`);
+  const parts = [
+    r.otherLocales ? mcpNext('formFields.savedOtherLocales', { locales: r.otherLocales.join(', '), live }) : mcpNext('formFields.saved', { live }),
+  ];
+  if (!r.privacyLink) parts.push(mcpNext('formFields.privacyMissing'));
+  if (r.mailConfigured === false) parts.push(mcpNext(opts?.ownLine ? 'formFields.mailOffOwn' : 'formFields.mailOffOperator'));
   return {
     ...r,
-    nextStep: r.otherLocales ? mcpNext('formFields.savedOtherLocales', { locales: r.otherLocales.join(', '), live }) : mcpNext('formFields.saved', { live }),
+    nextStep: parts.join(' '),
   };
 }

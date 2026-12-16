@@ -44,6 +44,8 @@ export type SiteForm = {
   /** The submit button's own text, when the block sets one (`urlap.gomb`). */
   readonly button?: string;
   readonly privacyLink: boolean;
+  /** The stored privacy notice link, when present. */
+  readonly privacy?: { readonly href: string; readonly label: string };
 };
 
 export type FormMail = {
@@ -74,10 +76,10 @@ export function formMail(siteName: string): FormMail {
 /** The site's forms (design D2). */
 export async function listSiteForms(
   store: ContentStore,
-  k: { siteName: string; path?: string; locale?: string },
+  k: { siteName: string; path?: string; locale?: string; formMail?: () => Promise<boolean | null> },
   lang?: CopyLang,
 ): Promise<
-  | { ok: true; forms: SiteForm[]; mail: FormMail; pages: number; skipped: number; truncated: boolean; scope: string }
+  | { ok: true; forms: SiteForm[]; mail: FormMail; mailConfigured?: boolean | null; pages: number; skipped: number; truncated: boolean; scope: string }
   | FormRefusal
 > {
   if (k.locale !== undefined && !routing.locales.includes(k.locale as (typeof routing.locales)[number])) {
@@ -133,6 +135,13 @@ export async function listSiteForms(
               ...(f.placeholder ? { placeholder: f.placeholder } : {}),
             }))
           : [];
+      const adatkezeles =
+        problems.length === 0 &&
+        (urlap as Urlap).adatkezeles &&
+        typeof (urlap as Urlap).adatkezeles?.href === 'string' &&
+        typeof (urlap as Urlap).adatkezeles?.cimke === 'string'
+          ? { href: (urlap as Urlap).adatkezeles!.href, label: (urlap as Urlap).adatkezeles!.cimke }
+          : undefined;
       forms.push({
         path,
         locale,
@@ -144,8 +153,19 @@ export async function listSiteForms(
         fields,
         ...(problems.length === 0 && typeof (urlap as Urlap).gomb === 'string' && (urlap as Urlap).gomb ? { button: (urlap as Urlap).gomb } : {}),
         privacyLink: !adatkezelesHianyzik(b.type, props),
+        ...(adatkezeles ? { privacy: adatkezeles } : {}),
       });
     }
   }
-  return { ok: true, forms, mail: formMail(k.siteName), pages: pages.size, skipped, truncated, scope: t('scope', {}, lang) };
+  const mailConfigured = k.formMail ? await k.formMail() : undefined;
+  return {
+    ok: true,
+    forms,
+    mail: formMail(k.siteName),
+    ...(mailConfigured !== undefined ? { mailConfigured } : {}),
+    pages: pages.size,
+    skipped,
+    truncated,
+    scope: t('scope', {}, lang),
+  };
 }

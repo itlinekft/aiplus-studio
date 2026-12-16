@@ -60,6 +60,7 @@ import { pathToFileURL } from 'node:url';
 import { validatePage } from '../../src/lib/blocks/block-model.ts';
 import { osszesBlokkTipus } from '../../src/lib/blocks/berlo-tipusok.ts';
 import { parsePageDocument } from '../../src/lib/blocks/parse-page.ts';
+import { requiredHeaderRefusal } from '../../src/lib/blocks/required-header.ts';
 import { isTenantName } from '../../src/lib/blocks/tenant-names.ts';
 import { validateNavDocument } from '../../src/lib/nav/nav-model.ts';
 import { CEG_MEZOK, cegHibai, cegValtozas } from '../../src/lib/oldal/ceg.ts';
@@ -140,6 +141,8 @@ function pageWrites(path, text, name, siteLocales, known) {
     if (!isObject(doc) || !Array.isArray(doc.blocks) || !Array.isArray(doc.allow)) throw new Error('not a page document');
     if (baseOf(doc.path) !== base) throw new Error('the path field and the file name differ');
     validatePage(doc, known);
+    const headerProblem = requiredHeaderRefusal(doc, pagePathOf(base), locale);
+    if (headerProblem !== null) throw new Error(headerProblem);
   } catch (e) {
     // the validator names types and block ids, never a text of the page
     console.error(`${TAG} ERROR ${name}: ${String(e?.message ?? e).slice(0, 300)}`);
@@ -270,7 +273,7 @@ export function planDrafts({ source, contentRoot, record = {}, now = new Date(),
   if (requireLiveTypes && content && current(LIVE_TYPES) === null && !writes.some((w) => w.path === LIVE_TYPES)) throw new DraftStop('live-types-missing', { files: [LIVE_TYPES] });
 
   for (const w of writes) assertWritable(contentRoot, w, record);
-  return { writes, newPages: newPages.sort(), unchanged: unchanged.sort(), publishedState: publishedState(contentRoot) };
+  return { writes, newPages: [...new Set(newPages)].sort(), unchanged: unchanged.sort(), publishedState: publishedState(contentRoot) };
 }
 
 /**

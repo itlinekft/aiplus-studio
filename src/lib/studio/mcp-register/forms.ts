@@ -17,6 +17,9 @@ import { ListFormsSchema, listFormsAnswer } from '@/lib/studio/form-list-mcp';
 import { setFormFields } from '@/lib/studio/form-fields';
 import { SetFormFieldsSchema, setFormFieldsAnswer } from '@/lib/studio/form-fields-mcp';
 import { sajatHostok } from '@/lib/link-audit/sajat-hostok';
+import { SITE_URL } from '@/lib/seo';
+import { sajatVonalon } from '@/lib/studio/sajat-vonal';
+import { publicFormMail } from '@/lib/urlap/mail-status';
 import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
 export function registerFormsTools(server: McpToolServer): void {
@@ -32,8 +35,12 @@ export function registerFormsTools(server: McpToolServer): void {
     async ({ path, locale }) =>
       toolFutas('studio_list_forms', kontextus().subject, { resource: path ?? 'forms' }, kontextus().audit, async () => {
         const { store } = contentStore();
-        const r = await listSiteForms(store, { siteName: SZOVEG.nev, ...(path ? { path } : {}), ...(locale ? { locale } : {}) }, resultLang(AI_NYELV));
-        return { content: [{ type: 'text' as const, text: JSON.stringify(listFormsAnswer(r), null, 2) }] };
+        const r = await listSiteForms(
+          store,
+          { siteName: SZOVEG.nev, ...(path ? { path } : {}), ...(locale ? { locale } : {}), formMail: () => publicFormMail(SITE_URL) },
+          resultLang(AI_NYELV),
+        );
+        return { content: [{ type: 'text' as const, text: JSON.stringify(listFormsAnswer(r, { ownLine: sajatVonalon() }), null, 2) }] };
       }),
   );
 
@@ -49,9 +56,13 @@ export function registerFormsTools(server: McpToolServer): void {
     async (bemenet, extra) =>
       toolFutas('studio_set_form_fields', kontextus().subject, { resource: `${bemenet.path}#${bemenet.blockId}` }, kontextus().audit, async () => {
         const f = cikkFuggosegek();
-        const r = await setFormFields({ ...f, lang: resultLang(AI_NYELV), sajatHostok: sajatHostok() }, bemenet);
+        const r = await setFormFields(
+          { ...f, lang: resultLang(AI_NYELV), sajatHostok: sajatHostok() },
+          bemenet,
+          { formMail: () => publicFormMail(SITE_URL) },
+        );
         // the page's Studio view, whole address, for the link Claude hands over.
-        return iroValasz({ lap: { ...setFormFieldsAnswer(r), studioUrl: pageViewUrl(studioEredet(extra), bemenet.path) } });
+        return iroValasz({ lap: { ...setFormFieldsAnswer(r, { ownLine: sajatVonalon() }), studioUrl: pageViewUrl(studioEredet(extra), bemenet.path) } });
       }),
   );
 }

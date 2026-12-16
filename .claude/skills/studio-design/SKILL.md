@@ -179,7 +179,9 @@ All commands are `node scripts/design/<name>.mjs …`, run in the site folder.
      another style file: a block left without its file or styles makes a page unreadable.
    - **Every text, link and picture is a content field.** Lay the drafts in `<run>/drafts/` under the names the
      header of `drafts.mjs` lists. A page draft is `pages-draft/<page>.<locale>.json`:
-     `{ "path", "template", "allow": [block types], "seo": { "title", "description" }, "blocks": [ { "id", "type", "props" } ] }`.
+     `{ "path", "template", "allow": [block types], "seo": { "title", "description" }, "header": { ... }, "blocks": [ { "id", "type", "props" } ] }`.
+     `header` is required on `l4-content` (`title` and `backdrop`, e.g. `"lattice"`) and `l5-explainer` (an object,
+     e.g. `{ "title": "..." }`).
      `path` is the page's store path, without slashes at its ends: `landing` for the front page,
      `szolgaltatasok/kertepites` for `/szolgaltatasok/kertepites/`. In the file name a `/` of it is written `__`.
      Take the shape of an existing page from `<content>/content/pages/`. Pictures go into the person's image store

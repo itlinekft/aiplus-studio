@@ -27,6 +27,8 @@ import { designJobHeld, designSubmitHeld, holdSeconds, type HoldDeps } from '@/l
 import { designPackGet, designPackSubmit } from '@/lib/design-munka/pack';
 import { designMunkaIndit, designMunkaOlvas } from '@/lib/design-munka/tar';
 import { SITE_URL } from '@/lib/seo';
+import { sajatVonalon, sajatVonalSzoveg } from '@/lib/studio/sajat-vonal';
+import { resolveCopy } from '@/lib/copy-resolver';
 import { AI_NYELV, cim, iroValasz, keresEredet, leirat, olvasoJson, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
 /**
@@ -49,6 +51,18 @@ export function registerDesignTools(server: McpToolServer): void {
     },
     async (_bemenet, extra) =>
       toolFutas('create_design_upload', kontextus().subject, { resource: 'design' }, kontextus().audit, async () => {
+        // `W2-1`: on a self-hosted site, designs are built directly in Claude Code (`studio-design`), not via the hosted upload worker.
+        if (sajatVonalon()) {
+          const lang = resultLang(AI_NYELV);
+          return iroValasz({
+            design: {
+              ok: false,
+              error: 'not_configured',
+              message: resolveCopy('mcp.designAnalysis.notConfigured', {}, lang),
+              nextStep: sajatVonalSzoveg('designServiceOwn', lang),
+            },
+          });
+        }
         const fej = extra.http?.req?.headers;
         const eredet = feltoltesEredet(fej ? Object.fromEntries(fej.entries()) : undefined, SITE_URL);
         const jegy = await designJegyKiad(process.env.STUDIO_OAUTH_SIGNING_SECRET?.trim(), eredet, kontextus().subject.editor.id);

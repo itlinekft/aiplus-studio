@@ -29,6 +29,7 @@ import { cegAdatok } from '@/lib/ceg-adatok';
 import { readTenantKit } from '@/lib/studio/tenant-kit';
 import { sajatVonalon } from '@/lib/studio/sajat-vonal';
 import { can } from '@/lib/studio/authz';
+import { routing } from '@/i18n/routing';
 
 export function registerStudioCoreTools(server: McpToolServer): void {
   /**
@@ -70,6 +71,9 @@ export function registerStudioCoreTools(server: McpToolServer): void {
             id: berlo.azonossag.id,
             siteUrl: SITE_URL,
             readName: async () => (await cegAdatok()).LEGAL_NAME,
+            locales: routing.locales,
+            defaultLocale: routing.defaultLocale,
+            deploymentMode: sajatVonalon() ? 'self-hosted' : 'hosted',
           });
           return { content: [{ type: 'text' as const, text: JSON.stringify(answer, null, 2) }] };
         },
@@ -153,7 +157,12 @@ export function registerStudioCoreTools(server: McpToolServer): void {
     },
     async ({ topic }) =>
       toolFutas('studio_get_guide', kontextus().subject, { resource: 'guide' }, kontextus().audit, async () => ({
-        content: [{ type: 'text' as const, text: JSON.stringify(guideAnswer(topic, resultLang(AI_NYELV)), null, 2) }],
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify(guideAnswer(topic, resultLang(AI_NYELV), { ownLine: sajatVonalon(), locales: routing.locales }), null, 2),
+          },
+        ],
       })),
   );
 

@@ -17,7 +17,8 @@ import { canonicalJson } from '../canonical-json.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { freeKey } from '../blocks/item-key.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
-import { KAPCSOLAT_TIPUSOK, urlapHibak, urlapMezoi, type MezoFajta, type Urlap, type UrlapMezo } from '../urlap/mezok.ts';
+import { PRIVACY_NOTICE_PAGES, privacyNoticePath } from '../integrations/privacy-page.ts';
+import { adatkezelesHianyzik, KAPCSOLAT_TIPUSOK, urlapHibak, urlapMezoi, type Adatkezeles, type MezoFajta, type Urlap, type UrlapMezo } from '../urlap/mezok.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { mentLapot, olvasPublikalt, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 
@@ -32,6 +33,11 @@ export type FormFieldInput = {
   readonly placeholder?: string;
 };
 
+export type FormPrivacyInput = {
+  readonly href: string;
+  readonly label: string;
+};
+
 export type FormFieldsKeres = {
   readonly path: string;
   readonly locale?: string;
@@ -39,6 +45,13 @@ export type FormFieldsKeres = {
   readonly fields: readonly FormFieldInput[];
   /** The submit button's own text; an empty string removes it (the catalogue's „Küldés” then). */
   readonly button?: string;
+  /** The privacy notice link shown beside the form (`urlap.adatkezeles`); required before publishing. */
+  readonly privacy?: FormPrivacyInput;
+};
+
+export type FormFieldsOptions = {
+  /** Probe of whether the public site can mail contact forms (`GET /api/urlap/`). */
+  readonly formMail?: () => Promise<boolean | null>;
 };
 
 /** `same`: the draft's form equals the published one (a restore); `differs`: publishing changes it; `none`: not live yet. */
@@ -63,6 +76,12 @@ export type FormFieldsEredmeny =
       readonly live: false;
       /** How the saved form compares with the published page's form: so Claude can say whether publishing changes it. */
       readonly liveForm: LiveForm;
+      /** Whether the saved form carries a valid privacy notice link required for publishing. */
+      readonly privacyLink: boolean;
+      /** The saved privacy notice link, when present. */
+      readonly privacy?: FormPrivacyInput;
+      /** Whether the public site can mail enquiries (`true`), cannot (`false`), or could not be checked (`null`). */
+      readonly mailConfigured?: boolean | null;
       /** `golive-waits-for-draft`: a schedule waits, and it shows the published version, not this draft. */
       readonly scheduleNotice?: string;
       /** Set on a base-locale save of a multilingual page: the locales whose texts are still to be written. */
@@ -84,7 +103,19 @@ export function mezoBol(m: UrlapMezo): FormFieldInput {
   };
 }
 
-export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres): Promise<FormFieldsEredmeny> {
+/** Auto-picks a published privacy notice page for the form when the caller left `privacy` unset and the block had none. */
+async function defaultPrivacyLink(f: MentesFuggosegek, locale: Locale): Promise<Adatkezeles | undefined> {
+  for (const p of PRIVACY_NOTICE_PAGES) {
+    const doc = await olvasPublikalt(f.store, p, locale);
+    if (doc !== null && doc.publishAt !== null) {
+      const labelLang: CopyLang = locale === 'en' ? 'en' : 'hu';
+      return { href: privacyNoticePath(p), cimke: resolveCopy('studio.form.privacyTitle', {}, labelLang) };
+    }
+  }
+  return undefined;
+}
+
+export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres, opts?: FormFieldsOptions): Promise<FormFieldsEredmeny> {
   const lang: CopyLang | undefined = f.lang;
   const t = (key: string, vars: Record<string, string | number> = {}) => resolveCopy(`mcp.formFields.${key}`, vars, lang);
   const locale = (k.locale ?? routing.defaultLocale) as Locale;
@@ -140,17 +171,31 @@ export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres): Pr
     }
   }
 
-  const { gomb, ...alapUrlap } = { ...(props.urlap ?? {}), mezok } as Urlap;
+  const { gomb, adatkezeles: regiAdatkezeles, ...alapUrlap } = { ...(props.urlap ?? {}), mezok } as Urlap;
   // `button`: absent keeps the stored text, '' removes it, a text sets it.
   const ujGomb = k.button === undefined ? gomb : k.button.trim() || undefined;
-  const urlap: Urlap = { ...alapUrlap, ...(ujGomb ? { gomb: ujGomb } : {}) };
-  return await mentes(f, lap, i, props, urlap, path, locale, k, mezok, expectedVersion, t);
+  // `privacy`: explicit sets it; absent keeps the stored link, or auto-links an existing published privacy notice.
+  const ujAdatkezeles: Adatkezeles | undefined =
+    k.privacy !== undefined
+      ? { href: k.privacy.href.trim(), cimke: k.privacy.label.trim() }
+      : regiAdatkezeles ?? (await defaultPrivacyLink(f, locale));
+  const urlap: Urlap = {
+    ...alapUrlap,
+    ...(ujGomb ? { gomb: ujGomb } : {}),
+    ...(ujAdatkezeles ? { adatkezeles: ujAdatkezeles } : {}),
+  };
+  if (k.privacy !== undefined && adatkezelesHianyzik(blokk.type, { ...props, urlap })) {
+    const hibak = urlapHibak(urlap);
+    return hiba('bad_request', t('invalid', { problem: hibak[0] ?? t('badPrivacyHref') }));
+  }
+  return await mentes(f, lap, i, blokk.type, props, urlap, path, locale, k, mezok, expectedVersion, t, opts);
 }
 
 async function mentes(
   f: MentesFuggosegek,
   lap: PageDocument,
   i: number,
+  blokkTipus: string,
   props: Record<string, unknown>,
   urlap: Urlap,
   path: string,
@@ -159,6 +204,7 @@ async function mentes(
   mezok: readonly UrlapMezo[],
   expectedVersion: Awaited<ReturnType<MentesFuggosegek['store']['head']>>,
   t: (key: string, vars?: Record<string, string | number>) => string,
+  opts?: FormFieldsOptions,
 ): Promise<FormFieldsEredmeny> {
   const hibak = urlapHibak(urlap);
   if (hibak.length > 0) return hiba('bad_request', t('invalid', { problem: hibak[0] }));
@@ -168,7 +214,9 @@ async function mentes(
   if (!v.ok) return hiba(v.hiba as ApiHibaKod, v.uzenet);
   const tobbi = locale === routing.defaultLocale ? routing.locales.filter((l) => l !== locale) : [];
   const liveForm = await compareWithLive(f, path, locale, k.blockId, urlap);
-  console.info(`${CIMKE} set ${mezok.length} field(s) on ${path}.${locale}#${k.blockId} (live form: ${liveForm})`);
+  const privacyLink = !adatkezelesHianyzik(blokkTipus, { ...props, urlap });
+  const mailConfigured = opts?.formMail ? await opts.formMail() : undefined;
+  console.info(`${CIMKE} set ${mezok.length} field(s) on ${path}.${locale}#${k.blockId} (live form: ${liveForm}, privacy: ${privacyLink})`);
   return {
     ok: true,
     path,
@@ -178,6 +226,9 @@ async function mentes(
     savedTo: 'draft',
     live: false,
     liveForm,
+    privacyLink,
+    ...(urlap.adatkezeles ? { privacy: { href: urlap.adatkezeles.href, label: urlap.adatkezeles.cimke } } : {}),
+    ...(mailConfigured !== undefined ? { mailConfigured } : {}),
     ...(v.scheduleNotice === undefined ? {} : { scheduleNotice: v.scheduleNotice }),
     ...(tobbi.length > 0 ? { otherLocales: tobbi } : {}),
   };

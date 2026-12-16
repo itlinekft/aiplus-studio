@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.14.32
+
+Tier 1 client-deployability fixes across contact forms, page templates, multilingual & self-hosted capability disclosure, Studio agent overview, and `studio-design` drafts validation.
+
+### Studio MCP & Forms
+
+- **Contact form privacy link & publish deadlock (`BH-25`):** `studio_set_form_fields` now accepts an optional `privacy: { href, label }` parameter, automatically links an existing published privacy notice page (`/adatkezeles` or `/jogi#adatkezeles`) when omitted on a fresh form, rejects `/` as a privacy target, returns `privacyLink` and `privacy`, and warns in `nextStep` if a privacy link is still missing. Updated `studio.publishGate.privacyMissing` to plain language without leaking raw `urlap.adatkezeles`.
+- **Contact form mail readiness (`W2-4`):** `studio_list_forms` and `studio_set_form_fields` now probe the public site (`GET /api/urlap/`) and expose `mailConfigured` (`true` / `false` / `null`) with an explicit `nextStep` warning when mail delivery is off so Claude never promises e-mail delivery on `STUDIO_MAIL=off` sites.
+- **Multilingual & deployment disclosure (`W2-5`):** `studio_allapot` now exposes `locales`, `defaultLocale`, and `deploymentMode` (`self-hosted` | `hosted`). `create_language_variant` is no longer registered on single-locale sites (`routing.locales.length <= 1`), and `nyelviValtozat` / `studio_get_guide` (`language-version`) give own-line aware guidance pointing to `src/tenant/nyelvek.ts` instead of blaming an operator.
+- **Self-hosted design handoff (`W2-1`):** On self-hosted deployments, `studio_get_guide(topic: "design")` now returns the exact 3-step `studio-design` workflow (`Export as standalone HTML` → `Code` tab → `„Építsd be az új dizájnt”`) with `skills: ["studio-design"]`, and `create_design_upload` refuses with `sajatVonal.designServiceOwn` instead of issuing an unused hosted upload ticket.
+
+### Page Templates & Content Blocks
+
+- **Core block skeletons & 0-block guard (`BH-26`):** `create_page_template` (`sablon-muvelet.ts`) now rejects empty 0-block pages (`blokkok: []`), allows `eltres.felvesz` entries without `mintaUt`/`mintaBlokkId` using built-in empty skeletons (`src/lib/blocks/default-block-props.ts`, unlocking `content-table`, `content-cards`, `content-items`, `content-section`, and unused landing/solution/explainer blocks on fresh self-installs), and guarantees required `header.backdrop` on `l4-content` pages. `ContentTableBlock` now renders generic 2- or 3-column tables cleanly when `repoBase` is absent while preserving GitHub/npm link tables when `repoBase` is set.
+
+### Studio UI & `studio-design`
+
+- **Contents tab in agent overview (`P4-3`):** Added `Tartalmak` (`cikkek`) to `AGENT_PANEL_TABOK` so pages and articles are directly reachable from `/studio/?mod=agent`.
+- **`studio-design` draft plan checks (`BH-27`, `BH-28`):** Deduplicated `newPages` across locales in `scripts/design/drafts.mjs`, added `requiredHeaderRefusal` validation to `planDrafts`, and documented `header` requirements in `.claude/skills/studio-design/SKILL.md`.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.31
 
 Public MCP, Studio Frame (`Keret`), Social Posts, archive navigation, preview hydration, and live company copy fixes.

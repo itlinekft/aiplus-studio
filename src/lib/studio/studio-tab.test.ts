@@ -32,7 +32,7 @@ test('ismeretlen vagy hiányzó fül → az alapértelmezés', () => {
 test('the agent overview links every person-step panel in the agent view', () => {
   const b = agentBelepok('https://x.hu/');
   assert.deepEqual(b.map((e) => e.tab), [...AGENT_PANEL_TABOK]);
-  assert.deepEqual(b.map((e) => resolveCopy(e.cimkeKod, {}, 'hu')), ['Menü', 'Közösségi', 'Cégadatok', 'Keret']);
+  assert.deepEqual(b.map((e) => resolveCopy(e.cimkeKod, {}, 'hu')), ['Menü', 'Közösségi', 'Cégadatok', 'Keret', 'Tartalmak']);
   for (const e of b) {
     assert.equal(e.href, `https://x.hu/studio/?tab=${e.tab}&mod=agent`);
     assert.equal(agentPanelTab(new URL(e.href).searchParams.get('tab')), e.tab, 'the page renders it as a panel');

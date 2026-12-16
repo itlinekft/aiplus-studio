@@ -43,6 +43,11 @@ import { pageViewUrl } from '@/lib/studio/studio-url';
 import { sajatHostok } from '@/lib/link-audit/sajat-hostok';
 import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
+/** Whether `create_language_variant` should be registered on this site (`W2-5`: hidden on single-locale sites). */
+export function shouldRegisterLanguageVariant(locales: readonly string[] = routing.locales): boolean {
+  return locales.length > 1;
+}
+
 export function registerPagesTools(server: McpToolServer): void {
   // ── `site-structure-and-menu` 3.1 — a referencia-Studio tooljai, ugyanazzal a névvel ─────────────
   server.registerTool(
@@ -127,23 +132,25 @@ export function registerPagesTools(server: McpToolServer): void {
       }),
   );
 
-  server.registerTool(
-    'create_language_variant',
-    {
-      title: cim('create_language_variant'),
-      description: leirat('create_language_variant').description,
-      inputSchema: z.object(CreateLanguageVariantSchema),
-      annotations: leirat('create_language_variant').annotations,
-    },
-    async ({ utak, nyelvek, tervAzonosito }) =>
-      toolFutas('create_language_variant', kontextus().subject, { resource: utak.join(',') }, kontextus().audit, async () => {
-        const f = cikkFuggosegek();
-        const e = await nyelviValtozat(f, { utak, nyelvek, ...(tervAzonosito ? { tervAzonosito } : {}) });
-        // ⚠ `hosted-tenants` 3.3: a TERVEN az átmásolandó szöveget mérjük, alkalmazás után a változatot.
-        const keret = e.ok ? await berloGuidelineResz(f.store, valtozatMertLapjai(e.fazis, e.terv.sorok), { figyelmeztet: true }) : {};
-        return iroValasz({ lap: { ...createLanguageVariantValasz(e), ...keret } });
-      }),
-  );
+  if (shouldRegisterLanguageVariant(routing.locales)) {
+    server.registerTool(
+      'create_language_variant',
+      {
+        title: cim('create_language_variant'),
+        description: leirat('create_language_variant').description,
+        inputSchema: z.object(CreateLanguageVariantSchema),
+        annotations: leirat('create_language_variant').annotations,
+      },
+      async ({ utak, nyelvek, tervAzonosito }) =>
+        toolFutas('create_language_variant', kontextus().subject, { resource: utak.join(',') }, kontextus().audit, async () => {
+          const f = cikkFuggosegek();
+          const e = await nyelviValtozat(f, { utak, nyelvek, ...(tervAzonosito ? { tervAzonosito } : {}) });
+          // ⚠ `hosted-tenants` 3.3: a TERVEN az átmásolandó szöveget mérjük, alkalmazás után a változatot.
+          const keret = e.ok ? await berloGuidelineResz(f.store, valtozatMertLapjai(e.fazis, e.terv.sorok), { figyelmeztet: true }) : {};
+          return iroValasz({ lap: { ...createLanguageVariantValasz(e), ...keret } });
+        }),
+    );
+  }
 
   server.registerTool(
     'create_page_template',

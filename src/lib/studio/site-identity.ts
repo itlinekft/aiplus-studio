@@ -18,6 +18,12 @@ import { feltoltesEredet } from './upload-ticket.ts';
 
 export type SiteRef = { readonly id: string; readonly host: string };
 export type StudioSite = SiteRef & { readonly name: string };
+export type DeploymentMode = 'self-hosted' | 'hosted';
+export type StudioCapabilities = {
+  readonly locales?: readonly string[];
+  readonly defaultLocale?: string;
+  readonly deploymentMode?: DeploymentMode;
+};
 
 /**
  * `{id, host}` from the Studio origin of this request. An origin that is not a URL gives an empty host, never a throw:
@@ -38,14 +44,28 @@ export function studioSite(origin: string, name: string, id: string): StudioSite
   return { ...siteRef(origin, id), name };
 }
 
-/** The closed `studio_allapot` answer (principle 12): `{transport, allapot, ir, site}`. */
-export function studioStatusAnswer(site: StudioSite): {
+/** The closed `studio_allapot` answer (principle 12): `{transport, allapot, ir, site, ...capabilities}`. */
+export function studioStatusAnswer(
+  site: StudioSite,
+  capabilities?: StudioCapabilities,
+): {
   readonly transport: 'studio';
   readonly allapot: 'el';
   readonly ir: true;
   readonly site: StudioSite;
+  readonly locales?: readonly string[];
+  readonly defaultLocale?: string;
+  readonly deploymentMode?: DeploymentMode;
 } {
-  return { transport: 'studio', allapot: 'el', ir: true, site: { id: site.id, host: site.host, name: site.name } };
+  return {
+    transport: 'studio',
+    allapot: 'el',
+    ir: true,
+    site: { id: site.id, host: site.host, name: site.name },
+    ...(capabilities?.locales ? { locales: [...capabilities.locales] } : {}),
+    ...(capabilities?.defaultLocale ? { defaultLocale: capabilities.defaultLocale } : {}),
+    ...(capabilities?.deploymentMode ? { deploymentMode: capabilities.deploymentMode } : {}),
+  };
 }
 
 /**
@@ -61,6 +81,9 @@ export async function studioStatusFromRequest(
     readonly siteUrl: string;
     readonly readName: () => Promise<unknown>;
     readonly env?: Readonly<Record<string, string | undefined>>;
+    readonly locales?: readonly string[];
+    readonly defaultLocale?: string;
+    readonly deploymentMode?: DeploymentMode;
   },
 ): Promise<ReturnType<typeof studioStatusAnswer>> {
   const headers = extra?.http?.req?.headers;
@@ -72,5 +95,9 @@ export async function studioStatusFromRequest(
   } catch {
     /* a store hiccup or a malformed ceg.json: the transport and the credential are fine, so the probe still answers */
   }
-  return studioStatusAnswer(studioSite(origin, name, deps.id));
+  return studioStatusAnswer(studioSite(origin, name, deps.id), {
+    locales: deps.locales,
+    defaultLocale: deps.defaultLocale,
+    deploymentMode: deps.deploymentMode,
+  });
 }

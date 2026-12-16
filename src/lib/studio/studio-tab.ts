@@ -79,7 +79,7 @@ export function postArchiveUrl(currentHref: string, view: 'agent' | 'szerkeszto'
  */
 // `keret`: the frame's publish (header bar, footer, 404 page, redirects) is the person's step too; Claude's
 // `set_site_frame_field` link lands here (page-redirects proof 4.2, 2026-11-28: the link opened the overview instead).
-export const AGENT_PANEL_TABOK: readonly StudioTab[] = ['menu', 'kozossegi', 'ceg', 'keret'];
+export const AGENT_PANEL_TABOK: readonly StudioTab[] = ['menu', 'kozossegi', 'ceg', 'keret', 'cikkek'];
 
 export function agentPanelTab(kert: string | null | undefined): StudioTab | null {
   const t = (kert ?? '').trim() as StudioTab;

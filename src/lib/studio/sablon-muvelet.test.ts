@@ -11,6 +11,7 @@ import { createMemoryAuditBackend } from './audit/index.ts';
 import type { Subject } from './types.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { generaljSablont } from './sablon-muvelet.ts';
+import { requiredHeaderRefusal } from '../blocks/required-header.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 
@@ -177,6 +178,64 @@ test('SM-EN template-ops error messages speak EN when lang is "en" (studio-i18n-
     });
     assert.ok(!r.ok);
     assert.doesNotMatch(r.message, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, 'unknownTemplate not EN');
+  } finally {
+    k.takarit();
+  }
+});
+
+test('BH-26: refuses 0-block zombie pages and instantiates l4-content blocks (content-table, content-section) from skeletons with valid header', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    const src = (await olvas(k.store, FORRAS, 'hu'))!;
+    const allIds = src.blocks.map((b) => b.id);
+    // 1. Dropping every block without adding any must fail with no write
+    const fej = (await k.store.head()).oid;
+    const empty = await generaljSablont(k.f, {
+      forrasUt: FORRAS,
+      ujUt: 'arlista',
+      sablon: 'l4-content',
+      eltres: { elhagy: allIds },
+    });
+    assert.equal(empty.ok, false);
+    if (!empty.ok) assert.match(empty.message, /0 blokkos/);
+    assert.equal((await k.store.head()).oid, fej);
+
+    // 2. Incomplete sample pair (mintaUt without mintaBlokkId) must fail
+    const half = await generaljSablont(k.f, {
+      forrasUt: FORRAS,
+      ujUt: 'arlista',
+      sablon: 'l4-content',
+      eltres: { elhagy: allIds, felvesz: [{ type: 'content-table', id: 'prices', mintaUt: FORRAS }] },
+    });
+    assert.equal(half.ok, false);
+
+    // 3. Instantiating l4-content blocks without any existing l4-content seed page succeeds with valid header.backdrop
+    const created = await generaljSablont(k.f, {
+      forrasUt: FORRAS,
+      ujUt: 'arlista',
+      sablon: 'l4-content',
+      eltres: {
+        elhagy: allIds,
+        felvesz: [
+          { type: 'content-section', id: 'intro' },
+          { type: 'content-table', id: 'prices' },
+        ],
+      },
+    });
+    assert.equal(created.ok, true, JSON.stringify(created));
+    if (!created.ok) return;
+    assert.deepEqual(created.blokkok, [
+      { id: 'intro', type: 'content-section' },
+      { id: 'prices', type: 'content-table' },
+    ]);
+    const huDoc = (await olvas(k.store, 'arlista', 'hu'))!;
+    assert.equal(huDoc.template, 'l4-content');
+    assert.equal(typeof (huDoc.header as { backdrop?: unknown })?.backdrop, 'string');
+    assert.equal(requiredHeaderRefusal({ ...huDoc, header: { ...(huDoc.header as object), title: 'Árlista' } }, 'arlista', 'hu'), null);
+    const tableProps = huDoc.blocks[1]!.props as { columns: string[]; rows: { key: string; name: string; what: string }[]; repoBase?: string };
+    assert.equal(tableProps.repoBase, undefined, 'generic table skeleton has no GitHub repoBase');
+    assert.equal(tableProps.columns.length, 2);
+    assert.equal(tableProps.rows.length, 1);
   } finally {
     k.takarit();
   }

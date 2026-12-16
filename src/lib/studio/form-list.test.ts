@@ -114,3 +114,23 @@ test('studio-newsletter: a signup without its privacy link leaves the form\'s ow
     e.done();
   }
 });
+
+test('W2-4: listSiteForms exposes mailConfigured and privacy link, and listFormsAnswer warns when mail is off', async () => {
+  const e = env({
+    'pages/kapcsolat.hu.json': { blocks: [contact('b1', { mezok: [{ fajta: 'nev', kotelezo: true }], adatkezeles: privacy })] },
+  });
+  try {
+    const r = await listSiteForms(e.store, { siteName: SITE, formMail: async () => false });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.mailConfigured, false);
+    assert.deepEqual(r.forms[0]!.privacy, { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' });
+    const own = listFormsAnswer(r, { ownLine: true });
+    assert.match(String(own.nextStep), /mailConfigured: false/);
+    assert.match(String(own.nextStep), /állítsuk be az űrlap levélküldését/);
+    const op = listFormsAnswer(r, { ownLine: false });
+    assert.match(String(op.nextStep), /üzemeltető/);
+  } finally {
+    e.done();
+  }
+});

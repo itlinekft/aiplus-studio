@@ -15,6 +15,13 @@ import { resolveCopy, type CopyLang } from '../../copy-resolver.ts';
 import { uiLabelVars } from '../tool-katalogus.ts';
 import { GUIDE_FUNCTIONS, guideFunction, guideTextKey, type GuideLiveMode } from './functions.ts';
 
+export type GuideAnswerOptions = {
+  /** Whether the site runs on the self-hosted own line (no operator design worker). */
+  readonly ownLine?: boolean;
+  /** The site's configured locales (when length <= 1, language variants cannot be added in the Studio). */
+  readonly locales?: readonly string[];
+};
+
 export type GuideIndexAnswer = {
   readonly ok: true;
   readonly functions: readonly { readonly id: string; readonly title: string; readonly ask: string }[];
@@ -45,7 +52,7 @@ export type GuideRefusal = {
 export type GuideAnswer = GuideIndexAnswer | GuideTopicAnswer | GuideRefusal;
 
 /** The guide's answer in `lang`: the index without a topic, one function with one, a refusal for an unknown one. */
-export function guideAnswer(topic: string | undefined, lang: CopyLang): GuideAnswer {
+export function guideAnswer(topic: string | undefined, lang: CopyLang, opts?: GuideAnswerOptions): GuideAnswer {
   const labels = uiLabelVars(lang);
   const text = (id: string, part: 'title' | 'ask' | 'steps' | 'live') => resolveCopy(guideTextKey(id, part), labels, lang);
 
@@ -65,6 +72,43 @@ export function guideAnswer(topic: string | undefined, lang: CopyLang): GuideAns
       message: resolveCopy('mcp.next.guide.unknownTopicMessage', null, lang),
       nextStep: resolveCopy('mcp.next.guide.unknownTopic', null, lang),
       validTopics: GUIDE_FUNCTIONS.map((x) => x.id),
+    };
+  }
+
+  // `W2-1`: on a self-hosted site, guide the person straight to Claude Code (`studio-design`) instead of hosted worker skills.
+  if (fn.id === 'design' && opts?.ownLine) {
+    return {
+      ok: true,
+      id: fn.id,
+      title: text(fn.id, 'title'),
+      ask: text(fn.id, 'ask'),
+      steps: resolveCopy('sajatVonal.designGuideSteps', labels, lang),
+      live: resolveCopy('sajatVonal.designGuideLive', labels, lang),
+      liveMode: fn.live,
+      tools: [],
+      skills: ['studio-design'],
+      nextStep: resolveCopy('mcp.next.guide.topic', labels, lang),
+    };
+  }
+
+  // `W2-5`: on a single-locale site, state clearly that only one language is configured instead of promising `create_language_variant`.
+  if (fn.id === 'language-version' && opts?.locales && opts.locales.length <= 1) {
+    const base = opts.locales[0] ?? 'hu';
+    return {
+      ok: true,
+      id: fn.id,
+      title: text(fn.id, 'title'),
+      ask: text(fn.id, 'ask'),
+      steps: resolveCopy(
+        opts.ownLine ? 'sajatVonal.singleLocaleOwn' : 'mcp.next.languageVersion.singleLocaleOperator',
+        { base },
+        lang,
+      ),
+      live: text(fn.id, 'live'),
+      liveMode: fn.live,
+      tools: [],
+      skills: [],
+      nextStep: resolveCopy('mcp.next.guide.topic', labels, lang),
     };
   }
 

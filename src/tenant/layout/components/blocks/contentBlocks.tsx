@@ -348,6 +348,8 @@ export function ContentItemsBlock({ props, blockId }: BlockComponentProps<Conten
  * `npmPackage` adja, nem mező — egy sor így nem hivatkozhat rossz repóra.
  */
 export function ContentTableBlock({ props, blockId }: BlockComponentProps<ContentTableProps>): ReactNode {
+  const hasRepoLinks = Boolean(props.repoBase?.trim());
+  const showNoteCol = !hasRepoLinks && ((props.columns?.length ?? 0) >= 3 || (props.rows ?? []).some((r) => r.note !== undefined));
   return (
     <div>
       <div
@@ -370,31 +372,39 @@ export function ContentTableBlock({ props, blockId }: BlockComponentProps<Conten
                     {szoveg(row.what)}
                   </Mezo>
                 </Td>
-                <Td>
-                  {/* aria-label, mert hét sorban a puszta „GitHub" linkszöveg egy
-                      linklistában megkülönböztethetetlen. */}
-                  <a
-                    href={`${props.repoBase}/${row.slug}`}
-                    rel="noopener"
-                    aria-label={`${row.name} — GitHub`}
-                    className={LINK_CLASS}
-                  >
-                    GitHub
-                  </a>
-                  {row.npmPackage ? (
-                    <>
-                      {' · '}
-                      <a
-                        href={`https://www.npmjs.com/package/${row.npmPackage}`}
-                        rel="noopener"
-                        aria-label={`${row.npmPackage} — npm`}
-                        className={LINK_CLASS}
-                      >
-                        npm
-                      </a>
-                    </>
-                  ) : null}
-                </Td>
+                {hasRepoLinks ? (
+                  <Td>
+                    {/* aria-label, mert hét sorban a puszta „GitHub" linkszöveg egy
+                        linklistában megkülönböztethetetlen. */}
+                    <a
+                      href={`${props.repoBase}/${row.slug ?? ''}`}
+                      rel="noopener"
+                      aria-label={`${row.name} — GitHub`}
+                      className={LINK_CLASS}
+                    >
+                      GitHub
+                    </a>
+                    {row.npmPackage ? (
+                      <>
+                        {' · '}
+                        <a
+                          href={`https://www.npmjs.com/package/${row.npmPackage}`}
+                          rel="noopener"
+                          aria-label={`${row.npmPackage} — npm`}
+                          className={LINK_CLASS}
+                        >
+                          npm
+                        </a>
+                      </>
+                    ) : null}
+                  </Td>
+                ) : showNoteCol ? (
+                  <Td>
+                    <Mezo b={blockId} ut={`rows/${i}/note`}>
+                      {szoveg(row.note ?? '')}
+                    </Mezo>
+                  </Td>
+                ) : null}
               </tr>
             ))}
           </Table>

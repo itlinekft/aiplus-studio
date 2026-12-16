@@ -17,7 +17,9 @@ export const ListFormsSchema = {
 type Awaited2<T> = T extends Promise<infer U> ? U : T;
 
 /** The `studio_list_forms` answer, with its `nextStep`. */
-export function listFormsAnswer(r: Awaited2<ReturnType<typeof listSiteForms>>): Record<string, unknown> {
+export function listFormsAnswer(r: Awaited2<ReturnType<typeof listSiteForms>>, opts?: { readonly ownLine?: boolean }): Record<string, unknown> {
   if (!r.ok) return { ...r, nextStep: mcpNext('forms.fixRequest') };
-  return { ...r, nextStep: mcpNext(r.forms.length === 0 ? 'forms.none' : 'forms.list') };
+  const base = mcpNext(r.forms.length === 0 ? 'forms.none' : 'forms.list');
+  const mailNote = r.mailConfigured === false ? ` ${mcpNext(opts?.ownLine ? 'forms.mailOffOwn' : 'forms.mailOffOperator')}` : '';
+  return { ...r, nextStep: `${base}${mailNote}` };
 }

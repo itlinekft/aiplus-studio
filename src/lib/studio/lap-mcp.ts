@@ -49,8 +49,8 @@ const Felvetel = z.object({
   type: z.string().min(1),
   id: z.string().min(1),
   utana: z.string().min(1).optional(),
-  mintaUt: z.string().min(1),
-  mintaBlokkId: z.string().min(1),
+  mintaUt: z.string().min(1).optional(),
+  mintaBlokkId: z.string().min(1).optional(),
 });
 
 export const CreatePageTemplateSchema = {

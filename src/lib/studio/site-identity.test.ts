@@ -37,11 +37,15 @@ test('SITE-02 self-hosted: without STUDIO_PUBLIC_ORIGIN the host the request rea
   assert.equal(await agree(feltoltesEredet(undefined, 'https://tartalek.example/', {})), 'tartalek.example');
 });
 
-test('SITE-03 the studio_allapot answer is the closed shape {transport, allapot, ir, site: {id, host, name}}', () => {
+test('SITE-03 the studio_allapot answer is the closed shape {transport, allapot, ir, site: {id, host, name}} with optional capabilities (W2-5)', () => {
   const extra = { ...studioSite('https://studio.kitalalt.example', 'Kitalált Kft.', 'kitalalt'), titok: 'nem kerülhet ki' } as never;
   const a = studioStatusAnswer(extra);
   assert.deepEqual(Object.keys(a).sort(), ['allapot', 'ir', 'site', 'transport']);
   assert.deepEqual(a, { transport: 'studio', allapot: 'el', ir: true, site: { id: 'kitalalt', host: 'studio.kitalalt.example', name: 'Kitalált Kft.' } });
+  const withCaps = studioStatusAnswer(extra, { locales: ['hu'], defaultLocale: 'hu', deploymentMode: 'self-hosted' });
+  assert.deepEqual(withCaps.locales, ['hu']);
+  assert.equal(withCaps.defaultLocale, 'hu');
+  assert.equal(withCaps.deploymentMode, 'self-hosted');
 });
 
 test('SITE-04 the id is a parameter: the pure helpers carry exactly the id they are given', () => {

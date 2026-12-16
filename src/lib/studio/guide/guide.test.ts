@@ -141,3 +141,21 @@ test('GU-02e publish: the menu step leads with the pane route and the publish st
     assert.ok(publishStep.includes(label('saveButton')) && publishStep.includes(label('goLiveButton')), `${lang}: named beside save and go-live`);
   }
 });
+
+test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; single-locale guide avoids create_language_variant', () => {
+  for (const lang of ['hu', 'en'] as const) {
+    const d = guideAnswer('design', lang, { ownLine: true });
+    assert.ok(d.ok && 'steps' in d);
+    assert.deepEqual(d.skills, ['studio-design']);
+    assert.deepEqual(d.tools, []);
+    assert.match(d.steps, /Export as standalone HTML/);
+    assert.match(d.steps, /Építsd be az új dizájnt/);
+    assert.doesNotMatch(d.steps, /design-valtoztatas|tervezesi-brief|üzemeltető|operator/i);
+
+    const l = guideAnswer('language-version', lang, { ownLine: true, locales: ['hu'] });
+    assert.ok(l.ok && 'steps' in l);
+    assert.deepEqual(l.tools, []);
+    assert.match(l.steps, /src\/tenant\/nyelvek\.ts/);
+    assert.doesNotMatch(l.steps, /üzemeltető|operator/i);
+  }
+});

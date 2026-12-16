@@ -156,11 +156,11 @@ export type ContentItemsProps = {
 export type ContentTableProps = {
   /** A táblázat csoport-címkéje (`aria-label`). */
   label: string;
-  /** Az oszlop-fejlécek, sorrendben: eszköz, mit csinál, hol nézhető meg. */
+  /** Az oszlop-fejlécek. */
   columns: string[];
-  /** A repók közös gyökere (`https://github.com/<gazda>`); a sor URL-je `<repoBase>/<slug>`. */
-  repoBase: string;
-  rows: { key: string; name: string; what: string; slug: string; npmPackage?: string }[];
+  /** A repók közös gyökere (`https://github.com/<gazda>`); csak eszköz-táblázatnál kötelező. */
+  repoBase?: string;
+  rows: { key: string; name: string; what: string; note?: string; slug?: string; npmPackage?: string }[];
 };
 
 /**

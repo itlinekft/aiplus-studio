@@ -8,8 +8,9 @@ import type { PageDocument } from '../blocks/block-model.ts';
 import { allowFor } from '../blocks/templates.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { Subject } from './types.ts';
-import { lapKulcs, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
+import { lapKulcs, kozzetetelIrasok, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 import { setFormFields } from './form-fields.ts';
+import { setFormFieldsAnswer } from './form-fields-mcp.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 
 // A tenant tree's languages are the tenant's: a Hungarian-only site has no second locale to keep in step.
@@ -145,6 +146,79 @@ test('the answer says how the saved form compares with the live one: differs, sa
     await k.store.commit([{ op: 'put', path: lapKulcs('kapcsolat', 'hu'), bytes: bajt({ ...LAP(ALAP), blocks: [{ id: 'contact', type: 'contact-section', props: { heading: 'Kapcsolat' } }] }) }], { message: 'no form live' });
     const nincs = await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [{ key: 'nev', kind: 'nev', label: 'Név', required: true }] });
     assert.equal(nincs.ok && nincs.liveForm, 'none', JSON.stringify(nincs));
+  } finally {
+    k.takarit();
+  }
+});
+
+test('BH-25: explicit privacy link is saved and passes publish; published /adatkezeles is auto-linked; missing privacy & mail off warn in nextStep (W2-4)', async () => {
+  const k = await kornyezet();
+  try {
+    // 1. Seed a contact block with no urlap and no published privacy page
+    await k.store.commit(
+      [{ op: 'put', path: lapKulcs('kapcsolat', 'hu'), bytes: bajt({ ...LAP(ALAP), blocks: [{ id: 'contact', type: 'contact-section', props: { heading: 'Kapcsolat' } }] }) }],
+      { message: 'no form' },
+    );
+    const noPrivacy = await setFormFields(
+      k.f,
+      { path: 'kapcsolat', blockId: 'contact', fields: [{ kind: 'nev', label: 'Név', required: true }] },
+      { formMail: async () => false },
+    );
+    assert.equal(noPrivacy.ok, true, JSON.stringify(noPrivacy));
+    if (!noPrivacy.ok) return;
+    assert.equal(noPrivacy.privacyLink, false);
+    assert.equal(noPrivacy.mailConfigured, false);
+    const ansOwn = setFormFieldsAnswer(noPrivacy, { ownLine: true });
+    assert.match(String(ansOwn.nextStep), /adatkezelési tájékoztató link/);
+    assert.match(String(ansOwn.nextStep), /mailConfigured: false/);
+    assert.match(String(ansOwn.nextStep), /állítsuk be az űrlap levélküldését/);
+    const ansOp = setFormFieldsAnswer(noPrivacy, { ownLine: false });
+    assert.match(String(ansOp.nextStep), /üzemeltető/);
+
+    // 2. Explicit privacy: '/' is refused
+    const badHref = await setFormFields(k.f, {
+      path: 'kapcsolat',
+      blockId: 'contact',
+      fields: [{ kind: 'nev', label: 'Név', required: true }],
+      privacy: { href: '/', label: 'Főoldal' },
+    });
+    assert.equal(!badHref.ok && badHref.error, 'bad_request');
+
+    // 3. Explicit privacy: '/adatkezeles' (once page exists) saves and unlocks publish
+    await k.store.commit(
+      [{ op: 'put', path: lapKulcs('adatkezeles', 'hu'), bytes: bajt({ ...LAP([]), path: 'adatkezeles', publishAt: '2026-01-01T00:00:00Z' }) }],
+      { message: 'seed published privacy page' },
+    );
+    const withPrivacy = await setFormFields(k.f, {
+      path: 'kapcsolat',
+      blockId: 'contact',
+      fields: [{ kind: 'nev', label: 'Név', required: true }],
+      privacy: { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' },
+    });
+    assert.equal(withPrivacy.ok, true, JSON.stringify(withPrivacy));
+    if (!withPrivacy.ok) return;
+    assert.equal(withPrivacy.privacyLink, true);
+    assert.deepEqual(withPrivacy.privacy, { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' });
+    const pub = await kozzetetelIrasok(k.store, 'kapcsolat', ['hu']);
+    assert.equal(pub.ok, true, `publish must succeed with privacy link: ${JSON.stringify(pub)}`);
+
+    // 4. Auto-link when a published /adatkezeles page exists and privacy is omitted on a fresh block
+    await k.store.commit(
+      [
+        { op: 'put', path: lapKulcs('kapcsolat', 'hu'), bytes: bajt({ ...LAP(ALAP), blocks: [{ id: 'contact', type: 'contact-section', props: { heading: 'Kapcsolat' } }] }) },
+        { op: 'delete', path: `pages-draft/kapcsolat.hu.json` },
+      ],
+      { message: 'reset contact block without form' },
+    );
+    const autoLinked = await setFormFields(k.f, {
+      path: 'kapcsolat',
+      blockId: 'contact',
+      fields: [{ kind: 'nev', label: 'Név', required: true }],
+    });
+    assert.equal(autoLinked.ok, true, JSON.stringify(autoLinked));
+    if (!autoLinked.ok) return;
+    assert.equal(autoLinked.privacyLink, true);
+    assert.deepEqual(autoLinked.privacy, { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' });
   } finally {
     k.takarit();
   }
