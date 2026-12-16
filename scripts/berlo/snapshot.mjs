@@ -93,13 +93,16 @@ export function tarGyoker(d) {
   return null;
 }
 
+/** On Windows, Git Bash puts GNU tar ahead of Windows' built-in bsdtar, breaking `.zip` flags. */
+export const winTar = (env = process.env) => join(env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+
 /** Gets the source; returns `{ gyoker, takarit, leiras }`. */
 function forras(tar) {
   const tmp = () => mkdtempSync(join(tmpdir(), 'berlo-snapshot-'));
   if (/\.zip$/i.test(tar)) {
     const d = tmp();
     if (process.platform === 'win32') {
-      execFileSync('tar', ['-xf', resolve(tar), '-C', d], { stdio: ['ignore', 'ignore', 'inherit'] });
+      execFileSync(winTar(), ['-xf', resolve(tar), '-C', d], { stdio: ['ignore', 'ignore', 'inherit'] });
     } else {
       execFileSync('unzip', ['-q', resolve(tar), '-d', d], { stdio: ['ignore', 'ignore', 'inherit'] });
     }

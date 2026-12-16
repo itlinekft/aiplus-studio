@@ -33,6 +33,8 @@ import {
   removeRows,
   secretForms,
   setRegion,
+  triggerBranchDeploy,
+  PRODUCTION_BRANCH,
   turnProtectionOff,
   upsertRows,
   writeEnvRows,
@@ -720,4 +722,28 @@ test('vercel-login --logout never reports a failed or unchecked sign-out as done
   // the pinned CLI is missing: its key, nothing spawned
   r = await main(['--logout'], { root: '/x', vercelCommand: () => ({ ok: false, key: 'setup.vercelCliMissing' }), run: async () => assert.fail('no spawn') });
   assert.deepEqual([r.code, r.lines], [EXIT.FAILED, [msg('vercelCliMissing', {}, 'hu', 'setup')]]);
+});
+
+test('triggerBranchDeploy posts /v13/deployments with target=production for main and fails cleanly on bad inputs or missing login', async () => {
+  const calls = [];
+  const client = createClient({
+    project: 'prj_demo',
+    runner: async (args, opts) => {
+      calls.push({ args, body: opts?.input ? JSON.parse(opts.input) : null });
+      return { code: 0, stdout: '{}', stderr: '' };
+    },
+  });
+  const ok = await triggerBranchDeploy(client, { repo: 'pelda/site', ref: PRODUCTION_BRANCH });
+  assert.deepEqual(ok, { ok: true, exit: EXIT.OK, ref: 'main' });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body, {
+    name: 'prj_demo',
+    project: 'prj_demo',
+    gitSource: { type: 'github', org: 'pelda', repo: 'site', ref: 'main' },
+    target: 'production',
+  });
+  const badRef = await triggerBranchDeploy(client, { repo: 'pelda/site', ref: 'feature' });
+  assert.deepEqual([badRef.ok, badRef.key, badRef.exit], [false, 'setup.branchInvalid', EXIT.USAGE]);
+  const badRepo = await triggerBranchDeploy(client, { repo: 'not-a-repo', ref: PRODUCTION_BRANCH });
+  assert.deepEqual([badRepo.ok, badRepo.key, badRepo.exit], [false, 'setup.siteRepoMissing', EXIT.USAGE]);
 });

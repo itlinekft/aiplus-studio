@@ -16,9 +16,26 @@ import { useState, useTransition } from 'react';
 
 import { markaElesitesAction, markaTervAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { MarkaKeszlet } from '@/lib/marka/keszlet';
-import type { MarkaMunka } from '@/lib/marka/munka';
-import { ALLAPOT_SZOVEG, MARKA_HIBAK } from '@/lib/marka/szovegek';
+import type { MarkaAllapot, MarkaHibaKod, MarkaMunka } from '@/lib/marka/munka';
 import type { MarkaElesitesTerv } from '@/lib/marka/tar';
+
+const JOB_STATE_KEY = {
+  varakozik: 'studio.brand.jobState.varakozik',
+  fut: 'studio.brand.jobState.fut',
+  elonezeten: 'studio.brand.jobState.elonezeten',
+  'elesites-kerve': 'studio.brand.jobState.elesites-kerve',
+  elesitve: 'studio.brand.jobState.elesitve',
+  hiba: 'studio.brand.jobState.hiba',
+} as const satisfies Record<MarkaAllapot, string>;
+
+const JOB_ERROR_KEY = {
+  alkalmazas_bukott: 'studio.brand.jobError.alkalmazas_bukott',
+  elesites_bukott: 'studio.brand.jobError.elesites_bukott',
+  kinezet_elonezeten: 'studio.brand.jobError.kinezet_elonezeten',
+  elonezet_elavult: 'studio.brand.jobError.elonezet_elavult',
+  piszkozat_hianyzik: 'studio.brand.jobError.piszkozat_hianyzik',
+  futtato_megszakadt: 'studio.brand.jobError.futtato_megszakadt',
+} as const satisfies Record<MarkaHibaKod, string>;
 
 const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
 const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
@@ -150,7 +167,7 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
       </p>
       {m ? (
         <p className="mt-1 text-xs text-neutral-300" data-marka-allapot>
-          {ALLAPOT_SZOVEG[m.allapot]} <span className="text-neutral-500">{t('studio.brand.savedAt', { saved: ido(m.kerve, lang), changed: ido(m.frissitve, lang) })}</span>
+          {t(JOB_STATE_KEY[m.allapot])} <span className="text-neutral-500">{t('studio.brand.savedAt', { saved: ido(m.kerve, lang), changed: ido(m.frissitve, lang) })}</span>
         </p>
       ) : null}
       {m?.elonezet && (m.allapot === 'elonezeten' || m.allapot === 'elesites-kerve') ? (
@@ -163,7 +180,7 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
       ) : null}
       {m?.hiba ? (
         <p className="mt-2 text-xs text-amber-200" data-marka-hiba={m.hiba.kod}>
-          {MARKA_HIBAK[m.hiba.kod].message} {MARKA_HIBAK[m.hiba.kod].nextStep}
+          {t(JOB_ERROR_KEY[m.hiba.kod])}
         </p>
       ) : null}
       <Keszlet k={k} logoSvg={adat.logoSvg} />

@@ -614,7 +614,7 @@ export type LapIrasok =
   | { ok: false; hiba: AjtoHibaKod; uzenet: string; overridable?: OverridableGate };
 
 /**
- * A SZÖVEGKAPU a közzétételen (döntés, András, 2026-10-03: „Block new, list the backlog") — a bérlő
+ * A SZÖVEGKAPU a közzétételen (döntés, 2026-10-03: „Block new, list the backlog") — a bérlő
  * szövegszabályai (`../copy-rules/`, profil: `web`; ugyanaz a motor, mint a `check:copy`). Csak az ÚJ
  * találat akaszt meg: ami a mostani publikált lapon is megvan, az a hátralék, nem ennek a draftnak a hibája.
  * `null`: mehet; különben a szerkesztőnek szóló mondat a hibákkal.

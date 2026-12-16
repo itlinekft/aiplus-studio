@@ -13,6 +13,7 @@ import { useState, useTransition } from 'react';
 import { keretKozzetetelAction, keretMentesAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { ContentVersion } from '@/lib/content-store/contract';
 import { KERET_KORLAT, linkKulcs, type KeretUt, type LablecLink, type OldalKeret } from '@/lib/oldal-keret/keret';
+import { keretHibakSzoveg } from '@/lib/studio/keret-hiba-cimke';
 
 const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
 const GOMB = 'border border-neutral-600 px-3 py-1.5 text-sm disabled:opacity-40';
@@ -150,7 +151,11 @@ function NyelvSzerkeszto({
         if (JSON.stringify(ertek) === JSON.stringify(kiindulas[ut])) continue;
         const r = await keretMentesAction({ locale, ut, ertek, expectedVersion: v });
         if (!r.ok) {
-          setAllapot(r.uzenet);
+          if (r.hiba === 'rossz_argumentum' && 'hibak' in r && r.hibak && r.hibak.length > 0) {
+            setAllapot(keretHibakSzoveg(r.hibak, (k, valtozok) => t(k, valtozok)));
+          } else {
+            setAllapot(r.uzenet);
+          }
           router.refresh();
           return;
         }

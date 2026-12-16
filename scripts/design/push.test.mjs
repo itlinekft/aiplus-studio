@@ -291,3 +291,40 @@ test('a draft edit after the yes stops the content write and the code push', asy
   assert.deepEqual([done.key, done.written], ['written', ['design/elo.json', 'pages-draft/index.hu.json', 'pages-draft/uj.hu.json', 'pages/uj.hu.json']]);
   for (const lang of ['hu', 'en']) assert.ok(msg('writeRefusedNoPass', {}, lang, 'design').length > 20);
 });
+
+test('pushCode on vercel triggers production deploy on main (not dev or server) and fails closed when trigger fails', async () => {
+  const s = site();
+  const { runDir } = await started(s);
+  const commit = build(s);
+  passed(s, runDir, commit);
+
+  let triggered = 0;
+  const depsOk = { ...s.deps, triggerProductionDeploy: async () => ((triggered += 1), { ok: true }) };
+  await pushCode({ root: s.root, runDir, checkout: s.checkout, target: 'dev', words: WORDS, deps: depsOk });
+  assert.equal(triggered, 0, 'dev push does not trigger production deploy');
+
+  const depsFail = { ...s.deps, triggerProductionDeploy: async () => ({ ok: false, key: 'setup.vercelLoginMissing' }) };
+  const err = await stop(pushCode({ root: s.root, runDir, checkout: s.checkout, target: 'main', words: WORDS, deps: depsFail }));
+  assert.deepEqual([err.key, err.say], ['vercel-deploy-failed', 'pushFailed']);
+  assert.equal(readRun(runDir).pushes.main, null, 'failed trigger leaves pushes.main unrecorded so retry succeeds');
+
+  await pushCode({ root: s.root, runDir, checkout: s.checkout, target: 'main', words: WORDS, deps: depsOk });
+  assert.equal(triggered, 1, 'main push on vercel triggers production deploy');
+  assert.equal(readRun(runDir).pushes.main, commit);
+
+  // server route does not call Vercel production trigger
+  const srv = site();
+  const { runDir: srvRun } = await started(srv, 'server');
+  const srvCommit = build(srv);
+  passed(srv, srvRun, srvCommit);
+  let srvTriggered = 0;
+  await pushCode({
+    root: srv.root,
+    runDir: srvRun,
+    checkout: srv.checkout,
+    target: 'main',
+    words: WORDS,
+    deps: { ...srv.deps, triggerProductionDeploy: async () => ((srvTriggered += 1), { ok: true }) },
+  });
+  assert.equal(srvTriggered, 0, 'server route must not invoke Vercel trigger');
+});

@@ -62,3 +62,19 @@ test('no Windows-breaking URL.pathname, bare dynamic import(), or raw file:// ar
   }
   assert.deepEqual(hits, [], `Windows portability violations:\n${hits.join('\n')}`);
 });
+
+test('.gitattributes places binary macros BEFORE merge=ours rules so binary (-merge) never clobbers tenant merge=ours', () => {
+  const lines = readFileSync(join(ROOT, '.gitattributes'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line, i) => ({ line: line.trim(), num: i + 1 }))
+    .filter(({ line }) => line && !line.startsWith('#'));
+  const firstOurs = lines.find(({ line }) => /\bmerge=ours\b/.test(line));
+  assert.ok(firstOurs, '.gitattributes must contain merge=ours rules');
+  const badBinary = lines.filter(({ line, num }) => /\bbinary\b/.test(line) && num > firstOurs.num);
+  assert.deepEqual(
+    badBinary,
+    [],
+    `binary macros after line ${firstOurs.num} override merge=ours with -merge:\n${badBinary.map((b) => `line ${b.num}: ${b.line}`).join('\n')}`,
+  );
+});

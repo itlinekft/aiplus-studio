@@ -120,7 +120,17 @@ function Mezo({ cim, nev, ertek, set, sugo, jelolt, kikapcsolva }: { cim: string
   );
 }
 
-export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat | null; elo: boolean; javaslat: CegJavaslatNezet | null }) {
+export default function CegPanel({
+  kezdeti,
+  elo,
+  javaslat,
+  publikalhat = true,
+}: {
+  kezdeti: CegAdat | null;
+  elo: boolean;
+  javaslat: CegJavaslatNezet | null;
+  publikalhat?: boolean;
+}) {
   const router = useRouter();
   const t = useTranslations();
   const mezoLista = (m: readonly CegMezo[]) => m.map((x) => t(MEZO_KULCS[x])).join(', ');
@@ -372,12 +382,13 @@ export default function CegPanel({ kezdeti, elo, javaslat }: { kezdeti: CegAdat 
       <button
         type="button"
         className="border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-950 disabled:opacity-40"
-        disabled={fut}
+        disabled={fut || (elo && !publikalhat)}
         onClick={ment}
         data-ceg-mentes
       >
         {t('studio.company.save')}
       </button>
+      {elo && !publikalhat ? <p className="text-[11px] text-neutral-500" data-ceg-jog-hiany>{t('studio.company.saveNeedsRight')}</p> : null}
       {allapot ? (
         <p role="status" className="text-xs text-neutral-200">
           {allapot}

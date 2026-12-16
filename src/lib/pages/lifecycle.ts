@@ -520,7 +520,7 @@ export async function planCreateFrom(
 
   for (const locale of targets) {
     if ((await store.read(documentPath(spec.to, locale))) !== null) {
-      throw new PageOpError(`[page] a(z) ${spec.to} már létezik (${locale}) — nem írom felül.`);
+      throw new PageOpError(`[page] A(z) /${spec.to} már létezik (${locale}) — nem írom felül.`);
     }
     // Egy korábbi, törölt lap árva draftja az új klónt felülírná a Studióban (draft-first olvasás).
     if ((await store.read(draftDocumentKey(spec.to, locale))) !== null) {

@@ -379,6 +379,18 @@ export function defaultDeps(root) {
         return false;
       }
     },
+    /** Triggers a Vercel Production deployment of `main` so Vercel does not skip `commit` due to `dev` SHA deduplication. */
+    async triggerProductionDeploy() {
+      try {
+        const [{ readState }, vercel] = await Promise.all([import('../setup/state.mjs'), import('../setup/vercel.mjs')]);
+        const ids = readState(root)?.ids;
+        if (!ids?.vercelProject || !ids?.siteRepo) return { ok: true, skipped: true };
+        const client = vercel.createClient({ runner: vercel.cliRunner(root), project: ids.vercelProject, team: ids.vercelTeam ?? null });
+        return await vercel.triggerBranchDeploy(client, { repo: ids.siteRepo, ref: vercel.PRODUCTION_BRANCH });
+      } catch (e) {
+        return { ok: false, key: e?.key ?? 'setup.vercelFailed' };
+      }
+    },
   };
 }
 

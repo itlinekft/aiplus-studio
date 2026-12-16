@@ -518,6 +518,10 @@ async function push(ctx) {
     ctx.state = { ...ctx.state, previewHead: checkedHead };
     deps.writeUpdate(ctx.state);
   }
+  if (target === 'production' && typeof deps.triggerProductionDeploy === 'function') {
+    const dep = await deps.triggerProductionDeploy();
+    if (!dep?.ok) return fail(dep?.key ?? 'setup.vercelApiFailed', dep?.exit ?? EXIT.FAILED);
+  }
   return pass('setup.updatePushed', { target });
 }
 
@@ -567,6 +571,24 @@ export function defaultDeps(root = ROOT) {
       const p = path.join(dir, SIGNERS_FILE);
       writeAtomic(p, text);
       return p;
+    },
+    /**
+     * Triggers a Vercel Production deployment of `main` when `.studio-setup/state.json` names a Vercel project.
+     * Needed because `push --target preview` already built the same commit SHA on `dev`, and Vercel's GitHub
+     * webhook skips Production builds for an already-built SHA. Returns `{ ok: true, skipped: true }` on non-Vercel sites.
+     */
+    triggerProductionDeploy: async () => {
+      let ids;
+      try {
+        const { readState } = await import('./state.mjs');
+        ids = readState(root)?.ids;
+      } catch {
+        return { ok: true, skipped: true };
+      }
+      if (!ids?.vercelProject || !ids?.siteRepo) return { ok: true, skipped: true };
+      const { PRODUCTION_BRANCH, cliRunner, createClient, triggerBranchDeploy } = await import('./vercel.mjs');
+      const client = createClient({ runner: cliRunner(root), project: ids.vercelProject, team: ids.vercelTeam ?? null });
+      return triggerBranchDeploy(client, { repo: ids.siteRepo, ref: PRODUCTION_BRANCH });
     },
     withLock: (fn) => withLock(root, fn),
   };

@@ -1,5 +1,61 @@
 # CHANGELOG
 
+## v0.14.30
+
+Public release carrying all v0.14.29 fixes (Vercel production deploy trigger, Windows Git Bash `tar` fix, `.gitattributes` `binary`/`merge=ours` ordering, Studio UI/a11y polish) plus cleanup of developer-name mentions in comments and test fixtures.
+
+### Cleanup
+
+- Replaced personal developer-name occurrences in internal comments and test fixtures (`src/lib/copy-rules/engine.ts`, `src/lib/studio/lap-mentes.ts`, `src/lib/studio/editors/store.test.ts`, `tests/e2e/helpers/studio.ts`) with generic identifiers.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.31.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
+## v0.14.29
+
+Vercel production deployment fix, Windows Git Bash & merge-attribute fixes, and Studio UI/accessibility polish.
+
+### Self-hosted update and design deployment fixes
+
+- Triggered an explicit Vercel Production deployment (`POST /v13/deployments`, `target: "production"`) after pushing
+  `main` in `scripts/setup/update.mjs` and `scripts/design/push.mjs`, so Vercel's commit-SHA deduplication no longer
+  silently skips Production builds after `dev` (Preview) built the same commit.
+- Moved binary/EOL lines ahead of `merge=ours` rules in `.gitattributes` so Git's `binary` macro (`-diff -merge -text`)
+  no longer overrides `merge=ours` on tenant image files (`public/og-image*.png`, `src/app/apple-icon.png`,
+  `src/app/favicon.ico`) during `studio-update`.
+- Updated the `studio-update` skill to give the full `/studio/` preview URL after pushing to `dev`.
+
+### Windows compatibility
+
+- Resolved Windows built-in `bsdtar` (`%SystemRoot%\System32\tar.exe`) explicitly in `scripts/berlo/snapshot.mjs` and
+  `scripts/berlo/snapshot.test.mjs`, preventing Git Bash's GNU `/usr/bin/tar` from breaking `npm run check` inside
+  Claude Desktop's Code tab on Windows.
+
+### Studio UI and accessibility fixes
+
+- Replaced raw JSON error paths on the Site Frame panel (`keret-panel.tsx`) with localized Hungarian/English field
+  labels (`keret-hiba-cimke.ts`).
+- Guarded the Company Details save button (`ceg-panel.tsx`) on live sites for non-publishing editors (`szerkeszto`),
+  matching the Measurement and Frame panels.
+- Removed literal markdown backticks, lowercase sentence starts, and internal jargon from New Page validation messages
+  (`ut-or.ts`, `lifecycle.ts`).
+- Localized Brand panel state strings (`marka-panel.tsx`) for English mode.
+- Added `role="status"` to inline feedback banners on the Editors and Auto-Connect panels.
+- Omitted the magic-link sentence from the Studio sign-in footer when site e-mail (`STUDIO_MAIL`) is turned off.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.31.
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.28
 
 Windows compatibility, Studio usability fixes, public search/MCP fixes, and multi-signer update verification.

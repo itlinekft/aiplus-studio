@@ -686,3 +686,25 @@ test('after: a red gate does not hide the gates after it, and every red gate is 
   const green = await run(depsFor(f.person), 'after');
   assert.equal(green.key, 'setup.updateChecksOk');
 });
+
+test('push: production triggers a Vercel production deploy (bypassing SHA deduplication), preview does not, and trigger failure fails closed', async (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  await run(depsFor(f.person), 'merge');
+  assert.equal((await run(depsFor(f.person), 'after')).key, 'setup.updateChecksOk');
+
+  let triggered = 0;
+  const preDeps = { ...depsFor(f.person), triggerProductionDeploy: async () => ((triggered += 1), { ok: true }) };
+  const pre = await run(preDeps, 'push', '--target', 'preview');
+  assert.deepEqual([pre.exit, pre.key], [EXIT.OK, 'setup.updatePushed']);
+  assert.equal(triggered, 0, 'preview push must not trigger production deploy');
+
+  const failDeps = { ...depsFor(f.person), triggerProductionDeploy: async () => ({ ok: false, key: 'setup.vercelLoginMissing', exit: EXIT.FAILED }) };
+  const failed = await run(failDeps, 'push', '--target', 'production');
+  assert.deepEqual([failed.exit, failed.key], [EXIT.FAILED, 'setup.vercelLoginMissing']);
+
+  const okDeps = { ...depsFor(f.person), triggerProductionDeploy: async () => ((triggered += 1), { ok: true }) };
+  const live = await run(okDeps, 'push', '--target', 'production');
+  assert.deepEqual([live.exit, live.key], [EXIT.OK, 'setup.updatePushed']);
+  assert.equal(triggered, 1, 'production push triggers Vercel deploy');
+});

@@ -761,7 +761,7 @@ export default async function StudioHome({
               {
                 // `ceg-javaslat` D6: Claude's proposal, if one waits, pre-fills the form (fresh) or is offered with a warning (stale).
                 id: 'ceg',
-                tartalom: <CegPanel kezdeti={cegMost} elo={oldal.allapot === 'elo'} javaslat={cegJavaslat} />,
+                tartalom: <CegPanel kezdeti={cegMost} elo={oldal.allapot === 'elo'} javaslat={cegJavaslat} publikalhat={can(subject, 'content.publish')} />,
               },
               {
                 // `social-drafts` D7: the social post drafts; the approval is the person's click here, never the agent's.

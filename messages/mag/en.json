@@ -437,7 +437,7 @@
     "brandSavedOwn": "The brand kit is saved as a draft; the live site did not change. Putting it on the preview and taking it live is not set up on this site: it needs the operator's worker, which does not run on your own deployment. The voice applies already: see the hang field of the szabalyok call.",
     "brandNoPreviewOwn": "The draft is saved. Putting it on the preview and taking it live is not set up on this site: it needs the operator's worker, which does not run on your own deployment.",
     "gscOffOwn": "The Search Console connection is not set up on this site: it needs the operator's reader, which does not run on your own deployment. The site's search data is in Search Console itself.",
-    "loginOwn": "The deployment's owner sets passwords from the command line (npm run studio:admin -- jelszo), also for a forgotten one. The link opens a one-time sign-in sent to your address.",
+    "loginOwn": "The deployment's owner sets passwords from the command line (npm run studio:admin -- jelszo), also for a forgotten one.",
     "retryLogOwn": "Try again in a few minutes. If it still fails, the Vercel project's function log shows why.",
     "robotsOwn": "While the site is being built this is expected: the sitemap is given to search engines only after going live. On a live site it is fixed in the site's code, in your own code repo.",
     "berloAdatOwn": "the tenant's company data (berlo.json), not writable over MCP — fixed in the berlo.json of your own code repo; add the field only if it is a fact shown on the pages",
@@ -654,7 +654,8 @@
       "signIn": "Sign in",
       "magicLinkIntro": "Or request a one-time sign-in link:",
       "requestLink": "Request a sign-in link",
-      "passwordOperatorLine": "The operator sets passwords — and gives a new one for a forgotten password too. The link opens a one-time sign-in sent to your address.",
+      "passwordOperatorLine": "The operator sets passwords — and gives a new one for a forgotten password too.",
+      "magicLinkNote": "The link opens a one-time sign-in sent to your address.",
       "error": {
         "hianyzo-token": "The link does not contain a sign-in token. Request a new one below.",
         "ervenytelen-link": "This sign-in link is not valid — it has expired, or you have already used it. Request a new one below.",
@@ -1193,6 +1194,7 @@
       "dayCloses": "{day} closing time",
       "closedDayHint": "A day left empty is closed. It is worth stating the same on the contact page so that visitors can see it.",
       "save": "Save company details",
+      "saveNeedsRight": "On a live site, a publisher or admin editor saves the company details.",
       "dismissPersonOnly": "The editor dismisses the suggestion in the Studio, on the Company details tab.",
       "dismissChanged": "Claude prepared a new suggestion meanwhile. Refresh the page and review that one.",
       "dismissConflict": "Someone else changed the store meanwhile. Refresh the page and try again."
@@ -1371,7 +1373,23 @@
       "confirm": "Confirm",
       "cancel": "Cancel",
       "goLive": "Take the brand live",
-      "goLiveNeedsRight": "An editor with the publish right can take it live."
+      "goLiveNeedsRight": "An editor with the publish right can take it live.",
+      "jobState": {
+        "varakozik": "The brand kit draft is saved; the Studio team's worker will put it on the preview.",
+        "fut": "Building the preview from the brand kit.",
+        "elonezeten": "The brand is visible on the preview, not on the live site yet.",
+        "elesites-kerve": "The editor requested go-live; the worker will carry it out shortly.",
+        "elesitve": "The brand is live on the site.",
+        "hiba": "Stuck."
+      },
+      "jobError": {
+        "alkalmazas_bukott": "Could not put the brand kit on the preview. The live site is unchanged. Save the kit again with set_brand_kit, and if it stalls again, contact whoever invited you to the Studio.",
+        "elesites_bukott": "Taking the brand live failed. The live site keeps running with the previous brand. Contact whoever invited you to the Studio.",
+        "kinezet_elonezeten": "A new appearance is also waiting on the preview, so the brand cannot go live on its own. Decide the new appearance in the Appearance section: taking it live takes the brand live too. If the site is already live, you can discard the new appearance first and save the kit again.",
+        "elonezet_elavult": "The preview no longer holds this brand kit because an appearance was installed since. Save the kit again with set_brand_kit so the preview rebuilds and can go live.",
+        "piszkozat_hianyzik": "The brand kit draft or its logo is missing from the store. Save the kit again with set_brand_kit after uploading the logo with create_brand_upload.",
+        "futtato_megszakadt": "Preview building stopped and did not resume for hours. The live site is unchanged. Save the kit again with set_brand_kit."
+      }
     },
     "appearance": {
       "title": "Appearance",

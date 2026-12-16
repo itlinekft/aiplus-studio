@@ -217,7 +217,7 @@ export function ujjlenyomat(s: string): string {
 }
 
 /**
- * A KÖZZÉTÉTEL KAPUJA (döntés, András, 2026-10-03: „Block new, list the backlog"): azok a találatok,
+ * A KÖZZÉTÉTEL KAPUJA (döntés, 2026-10-03: „Block new, list the backlog"): azok a találatok,
  * amelyek az ÚJ dokumentumban vannak, a mostani publikáltban nincsenek. A meglévő hátralék nem
  * akaszt meg publikálást — de egy draft, ami új gondolatjelet, magázást, alapítási évet hoz, igen.
  */

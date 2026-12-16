@@ -314,6 +314,28 @@ export async function listDeployments(client, ref) {
 }
 
 /**
+ * Starts a deployment of `ref` from the site repo (`owner/name`) without waiting for READY.
+ * Used after pushing `main` when the same commit SHA was already built on `dev`, because Vercel's
+ * GitHub webhook deduplicates by commit SHA and silently skips the Production build.
+ */
+export async function triggerBranchDeploy(client, { repo, ref }) {
+  try {
+    if (typeof repo !== 'string' || !REPO_SHAPE.test(repo)) throw new VercelError('setup.siteRepoMissing', { exit: EXIT.USAGE });
+    if (ref !== STUDIO_BRANCH && ref !== PRODUCTION_BRANCH) throw new VercelError('setup.branchInvalid', { exit: EXIT.USAGE });
+    const [org, name] = repo.split('/');
+    await client.write('POST', '/v13/deployments', {
+      name: client.project,
+      project: client.project,
+      gitSource: { type: 'github', org, repo: name, ref },
+      ...(ref === PRODUCTION_BRANCH ? { target: 'production' } : {}),
+    });
+    return { ok: true, exit: EXIT.OK, ref };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/**
  * Starts a deployment of `ref` from the site repo (`owner/name`) and waits until it is READY. The new deployment is
  * the one of `ref` that the list did not hold before the request (the write's stdout is not read). Returns
  * `{ok, key, exit, uid, aliases}`; ERROR, CANCELED or BLOCKED, or no READY within the wait, fails with its key.

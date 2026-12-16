@@ -57,7 +57,7 @@ export async function beleptet(
        * ÉRVÉNYES ALÁÍRÁSSAL is elutasításra kerül — és a felület sosem írja ki, hogy
        * „Belépve:", tehát MINDEN teszt úgy bukik, mintha a Studio lenne rossz.
        *
-       * MÉRVE 2026-09-27: a seedelt `andras` rekordja `tokenVersion: 2` (jelszó-állítás
+       * MÉRVE 2026-09-27: a seedelt admin rekordja `tokenVersion: 2` (jelszó-állítás
        * léptette), a segéd pedig 1-et írt alá — nyolc teszt bukott el a `varjAjtora`-nál,
        * a hiba valódi helyétől messze. Az alapérték ezért ENV-ből jön: a futtató
        * megadhatja, és nem kell minden spec-hívást átírni.

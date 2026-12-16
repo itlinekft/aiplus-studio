@@ -372,7 +372,7 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
           <p className="mt-2 text-neutral-400">{t(link.url === null ? 'linkCopiedNote' : 'linkNote', { date: date(link.expiresAt) })}</p>
         </div>
       ) : null}
-      {message ? <p className="mt-2 text-xs text-neutral-300" data-editors-message>{message}</p> : null}
+      {message ? <p role="status" className="mt-2 text-xs text-neutral-300" data-editors-message>{message}</p> : null}
       {autoConnect ? <AutoConnectRow initial={autoConnect} /> : null}
     </div>
   );
@@ -446,7 +446,7 @@ function AutoConnectRow({ initial }: { initial: AutoConnectView }) {
           {state.enabled ? t('turnOff') : t('turnOn')}
         </button>
       </div>
-      {note ? <p className="mt-2 text-xs text-neutral-300" data-auto-connect-message>{note}</p> : null}
+      {note ? <p role="status" className="mt-2 text-xs text-neutral-300" data-auto-connect-message>{note}</p> : null}
     </div>
   );
 }

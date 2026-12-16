@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 
-import { SNAPSHOT, snapshot, tarGyoker, titokKeres, valogat } from './snapshot.mjs';
+import { SNAPSHOT, snapshot, tarGyoker, titokKeres, valogat, winTar } from './snapshot.mjs';
 
 // Secret-shaped test inputs are built at run time, so no token or key shape sits in the source file.
 const KEY_HEADER = ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ');
@@ -86,7 +86,7 @@ test('SN-05 a zip and a git repo are sources too; a symlink inside is never foll
   }
   const zip = join(mkdtempSync(join(tmpdir(), 'sn-zip-')), 'tar.zip');
   if (process.platform === 'win32') {
-    execFileSync('tar', ['-a', '-cf', zip, '.'], { cwd: src });
+    execFileSync(winTar(), ['-a', '-cf', zip, '.'], { cwd: src });
   } else {
     execFileSync('zip', ['-q', '-r', '-y', zip, '.'], { cwd: src });
   }
@@ -103,4 +103,10 @@ test('SN-05 a zip and a git repo are sources too; a symlink inside is never foll
   } finally {
     for (const d of [src, dirname(zip), gy]) rmSync(d, { recursive: true, force: true });
   }
+});
+
+test('SN-06 winTar resolves Windows System32 bsdtar so Git Bash GNU tar never shadows it', () => {
+  const p = winTar({ SystemRoot: 'C:\\Windows' });
+  assert.match(p, /System32[\\/]tar\.exe$/i);
+  assert.notEqual(p, 'tar');
 });

@@ -223,6 +223,7 @@ export default async function StudioLogin({
 
       <p className="mt-6 text-sm text-neutral-500">
         {vonalSzoveg(resolveCopy('studio.signIn.passwordOperatorLine', {}, lang), 'loginOwn', undefined, lang)}
+        {mailEnabled ? ` ${resolveCopy('studio.signIn.magicLinkNote', {}, lang)}` : ''}
       </p>
     </main></StudioHatter>
   );

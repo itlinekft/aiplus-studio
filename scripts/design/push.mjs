@@ -113,6 +113,13 @@ export async function pushCode({ root, runDir, target, words, checkout = null, c
   if (target === LIVE_BRANCH && record.route === 'vercel' && record.pushes.dev !== commit) throw new RunStop('dev-first', { say: 'pushDevFirst' });
 
   const sent = await pushCommit(root, commit, target);
+  if (target === LIVE_BRANCH && record.route === 'vercel' && typeof deps.triggerProductionDeploy === 'function') {
+    const dep = await deps.triggerProductionDeploy();
+    if (!dep?.ok) {
+      console.error(`${TAG} ERROR vercel production deploy trigger failed (${dep?.key ?? 'error'})`);
+      throw new RunStop('vercel-deploy-failed', { say: 'pushFailed', detail: { target, vercelKey: dep?.key ?? 'setup.vercelFailed' }, code: EXIT.FAILED });
+    }
+  }
   record = noteAnswer(record, `push-${target}`, words, now);
   writeRun(runDir, { ...record, pushes: { ...record.pushes, [target]: commit } });
   return { commit, target, sent, undo };

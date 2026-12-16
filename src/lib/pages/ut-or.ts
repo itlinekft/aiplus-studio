@@ -65,25 +65,25 @@ export function utOr(nyers: string, k: UtOrKornyezet): UtOrHiba | null {
       kod: 'forma',
       uzenet:
         `Az út („${nyers}") kisbetűs, ékezet nélküli, kötőjeles szegmensekből álljon, legfeljebb ` +
-        'három mélységben (pl. `megoldasok/uj-lap`).',
+        'három mélységben (pl. „megoldasok/uj-lap”).',
     };
   }
   const elso = ut.split('/')[0]!;
   if (FENNTARTOTT_ELSO_SZEGMENSEK.includes(elso) || k.nyelviElotagok.includes(elso)) {
-    return { kod: 'fenntartott', uzenet: `A(z) „${elso}/" előtag foglalt — ide tár-lap nem kerülhet.` };
+    return { kod: 'fenntartott', uzenet: `A(z) „${elso}/" előtag foglalt — ide nem kerülhet új lap.` };
   }
   const teljes = `/${ut}`;
   if (k.statikus.includes(teljes)) {
     return {
       kod: 'utkozes_route',
-      uzenet: `A(z) ${teljes} útnak kódbeli lapja van; egy tár-lap itt árnyékban maradna, a látogató soha nem látná.`,
+      uzenet: `A(z) ${teljes} útnak beépített lapja van; egy új lap itt árnyékban maradna, a látogató soha nem látná.`,
     };
   }
   const elnyelo = k.dinamikusElotagok.find((e) => teljes.startsWith(`${e}/`));
   if (elnyelo !== undefined) {
     return {
       kod: 'utkozes_route',
-      uzenet: `A(z) ${elnyelo}/ alatti utakat egy kódbeli dinamikus lap szolgálja ki; a tár-lap ott árnyékban maradna.`,
+      uzenet: `A(z) ${elnyelo}/ alatti utakat egy beépített lap szolgálja ki; az új lap ott árnyékban maradna.`,
     };
   }
   if (k.csomopontok.includes(teljes)) {

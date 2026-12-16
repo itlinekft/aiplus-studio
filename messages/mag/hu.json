@@ -437,7 +437,7 @@
     "brandSavedOwn": "A márkakészlet piszkozatként elmentve, az élő oldal nem változott. Az előnézetre tétele és az élesítése ezen az oldalon nincs beállítva, mert az üzemeltető munkását igényli, ami a saját telepítésen nem fut. A hangnem már most érvényes: a szabalyok hívás hang mezőjében látod.",
     "brandNoPreviewOwn": "A piszkozat el van mentve. Az előnézetre tétele és az élesítése ezen az oldalon nincs beállítva, mert az üzemeltető munkását igényli, ami a saját telepítésen nem fut.",
     "gscOffOwn": "A Search Console kapcsolat ezen az oldalon nincs beállítva, mert az üzemeltetői olvasót igényli, ami a saját telepítésen nem fut. Az oldal keresési adatait a Search Console saját felületén látod.",
-    "loginOwn": "Jelszót a telepítés gazdája állít be a parancssorból (npm run studio:admin -- jelszo), és elfelejtett jelszóra is így lesz új. A link a címedre küldött egyszeri belépést nyitja meg.",
+    "loginOwn": "Jelszót a telepítés gazdája állít be a parancssorból (npm run studio:admin -- jelszo), és elfelejtett jelszóra is így lesz új.",
     "retryLogOwn": "Próbáld újra pár perc múlva. Ha akkor sem megy, az okát a Vercel-projekt függvény-naplója mutatja.",
     "robotsOwn": "Amíg az oldal épül, ez várható, mert a sitemapet csak élesítés után adjuk meg a keresőknek. Élő oldalon ez az oldal kódjában javítható, a saját kódrepódban.",
     "berloAdatOwn": "a bérlő cégadata (berlo.json), MCP-ből nem írható — a saját kódrepód berlo.json fájljában javítható; a mező csak akkor kerüljön be, ha a lapokon is látható tény",
@@ -654,7 +654,8 @@
       "signIn": "Belépés",
       "magicLinkIntro": "Vagy kérj egyszeri belépési linket:",
       "requestLink": "Belépési link kérése",
-      "passwordOperatorLine": "Jelszót az üzemeltető állít be — elfelejtett jelszóra is ő ad újat. A link a címedre küldött egyszeri belépést nyitja meg.",
+      "passwordOperatorLine": "Jelszót az üzemeltető állít be — elfelejtett jelszóra is ő ad újat.",
+      "magicLinkNote": "A link a címedre küldött egyszeri belépést nyitja meg.",
       "error": {
         "hianyzo-token": "A link nem tartalmaz belépési tokent. Kérj újat lent.",
         "ervenytelen-link": "Ez a belépési link nem érvényes — lejárt, vagy már felhasználtad. Kérj újat lent.",
@@ -1193,6 +1194,7 @@
       "dayCloses": "{day} zárás",
       "closedDayHint": "Az üresen hagyott nap zárva van. Ugyanezt a kapcsolat-oldalon is érdemes kiírni, hogy a látogató is lássa.",
       "save": "Cégadatok mentése",
+      "saveNeedsRight": "Élő oldalon a cégadatokat publikáló vagy admin szerepű szerkesztő mentheti.",
       "dismissPersonOnly": "A javaslatot a szerkesztő veti el a Studióban, a Cégadatok fülön.",
       "dismissChanged": "Közben Claude új javaslatot készített. Frissítsd az oldalt, és nézd át azt.",
       "dismissConflict": "Közben más is módosította a tárat. Frissítsd az oldalt, és próbáld újra."
@@ -1371,7 +1373,23 @@
       "confirm": "Megerősítem",
       "cancel": "Mégse",
       "goLive": "Élesítem a márkát",
-      "goLiveNeedsRight": "Élesíteni a közzétételi joggal rendelkező szerkesztő tud."
+      "goLiveNeedsRight": "Élesíteni a közzétételi joggal rendelkező szerkesztő tud.",
+      "jobState": {
+        "varakozik": "A márkakészlet piszkozata elmentve, a Studio csapatának munkása teszi fel az előnézetre.",
+        "fut": "Készül az előnézet a márkakészletből.",
+        "elonezeten": "A márka az előnézeten látható, az élő oldalon még nem.",
+        "elesites-kerve": "Az élesítést a szerkesztő kérte, a munkás hamarosan elvégzi.",
+        "elesitve": "A márka él az oldalon.",
+        "hiba": "Elakadt."
+      },
+      "jobError": {
+        "alkalmazas_bukott": "A márkakészletet nem sikerült az előnézetre tenni. Az élő oldal változatlan. Mentsd el újra a készletet a set_brand_kit hívással, és ha megint elakad, szólj annak, aki meghívott a Studióba.",
+        "elesites_bukott": "A márka élesítése nem sikerült. Az élő oldal a régi márkával fut tovább. Szólj annak, aki meghívott a Studióba.",
+        "kinezet_elonezeten": "Az előnézeten egy új kinézet is vár, ezért a márka külön nem élesíthető. A Kinézet részben döntsd el az új kinézetet: az „Élesítem az új kinézetet” a márkát is élesíti. Ha az oldal már él, az „Elvetem az új kinézetet” gombbal le is veheted az előnézetről, utána mentsd el újra a készletet.",
+        "elonezet_elavult": "Az előnézeten már nem ez a márkakészlet van, mert közben egy kinézet települt rá. Mentsd el újra a készletet a set_brand_kit hívással, ettől az előnézet újra elkészül, és utána élesíthető.",
+        "piszkozat_hianyzik": "A márkakészlet piszkozata vagy a logója hiányzik a tárból. Mentsd el újra a készletet a set_brand_kit hívással, a logót előtte töltsd fel a create_brand_upload jegyével.",
+        "futtato_megszakadt": "Az előnézet készítése félbeszakadt, és órák óta nem folytatódott. Az élő oldal változatlan. Mentsd el újra a készletet a set_brand_kit hívással."
+      }
     },
     "appearance": {
       "title": "Kinézet",

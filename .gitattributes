@@ -1,3 +1,20 @@
+# LINE ENDINGS & BINARY FILES. Placed BEFORE `merge=ours` rules because Git's `binary` macro expands to
+# `-diff -merge -text`: placing `binary` after `merge=ours` clobbered `merge=ours` on tenant PNGs/ICOs
+# (measured 2026-12-16 during v0.14.27 -> v0.14.28 update on Windows).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff2 binary
+*.woff binary
+*.pdf binary
+*.zip binary
+deploy/vps/** text eol=lf
+*.sh text eol=lf
 # TENANT-OWNED PATHS — the projection of the `tenant` list of `ownership.json` (studio-packaging D5).
 # A studio-core merge keeps the tenant's version on these. The driver: git config merge.ours.driver true
 # (tenant:init sets it). Gate: npm run check:mag (M6).
@@ -30,19 +47,3 @@ src/data/lastmod.generated.json merge=ours
 src/data/content-sync.generated.json merge=ours
 src/lib/pages/statikus-utak.generated.json merge=ours
 package-lock.json merge=ours
-# LINE ENDINGS. Keep text files LF across OSes (Git for Windows defaults to core.autocrlf=true,
-# which breaks Linux shell scripts and LF-comparing check gates / content-mirror hashes).
-* text=auto eol=lf
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.gif binary
-*.webp binary
-*.avif binary
-*.ico binary
-*.woff2 binary
-*.woff binary
-*.pdf binary
-*.zip binary
-deploy/vps/** text eol=lf
-*.sh text eol=lf

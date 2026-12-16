@@ -178,7 +178,7 @@ const MAI_TAR = `{
   "schema": 1,
   "editors": [
     {
-      "id": "andras",
+      "id": "admin1",
       "kind": "human",
       "email": "admin@pelda.hu",
       "displayName": "Admin",
