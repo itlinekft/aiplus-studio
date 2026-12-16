@@ -2564,8 +2564,8 @@
       },
       "create_page_template": {
         "title": "Kompozíció-változat létező sablonon (rejtetten)",
-        "returns": "Új lapot hoz létre a forrásból, az `eltres` szerint (`elhagy` · `sorrend` · `felvesz` egy minta-lap blokkjából), minden nyelven egy írásban, rejtetten. A válasz a blokk-listát, a `diff`-et, a mező-kereteket (`guideline`) és a keretet sértő mezőket (`guidelineWarnings`) adja.",
-        "when": "AKKOR válaszd, ha a szerkesztő a meglévő lapoktól ELTÉRŐ összeállítást kér egy létező sablonon belül. Ha a forrás szerkezete megfelel, a `create_page` az egyszerűbb.",
+        "returns": "Új lapot hoz létre a forrásból, az `eltres` szerint (`elhagy` · `sorrend` · `felvesz` egy minta-lap blokkjából vagy a beépített üres sablonblokkból — `mintaUt` és `mintaBlokkId` nélkül), minden nyelven egy írásban, rejtetten. A válasz a blokk-listát, a `diff`-et, a mező-kereteket (`guideline`) és a keretet sértő mezőket (`guidelineWarnings`) adja.",
+        "when": "AKKOR válaszd, ha a szerkesztő a meglévő lapoktól ELTÉRŐ összeállítást vagy még használatlan beépített sablont/blokkot kér (pl. `l4-content` + `content-table` táblázathoz — l. a get_site_structure `templates[].allowedBlockTypes` és `skeletonBlockTypes` mezőit; üres sablonnál bármely meglévő lap lehet `forrasUt`, a régi blokkokat `eltres.elhagy` veszi le, az újakat `eltres.felvesz` teszi fel minta nélkül). Ha a forrás szerkezete megfelel, a `create_page` az egyszerűbb.",
         "cannot": "⚠ ÚJ sablon-kulcsot NEM nyit: itt a sablon kód (TEMPLATES), az új kulcs fejlesztői munka — `template_create_failed`. A sablon által nem engedett blokktípust `missingBlockTypes`-szal utasítja el. Nem publikál, menüpontot nem ír.",
         "next": "Töltsd ki a szövegeket minden nyelven (get_page_layout); menüpontot az `edit_menu` tesz rá, terv és a szerkesztő igene után (ő maga a Studio {menuTab} fülén is mentheti)."
       },

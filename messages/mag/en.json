@@ -2564,8 +2564,8 @@
       },
       "create_page_template": {
         "title": "A composition variant on an existing template (hidden)",
-        "returns": "Creates a new page from the source, according to `eltres` (`elhagy` · `sorrend` · `felvesz` from a sample page''s block), in every language in one write, hidden. The response gives the block list, the `diff`, the field frames (`guideline`) and the fields violating the frame (`guidelineWarnings`).",
-        "when": "Choose it WHEN the editor asks for a composition that DIFFERS from the existing pages within an existing template. If the source''s structure fits, `create_page` is simpler.",
+        "returns": "Creates a new page from the source, according to `eltres` (`elhagy` · `sorrend` · `felvesz` from a sample page''s block or from a built-in empty block skeleton without `mintaUt`/`mintaBlokkId`), in every language in one write, hidden. The response gives the block list, the `diff`, the field frames (`guideline`) and the fields violating the frame (`guidelineWarnings`).",
+        "when": "Choose it WHEN the editor asks for a composition that DIFFERS from the existing pages or uses an unused built-in template/block (for example `l4-content` with `content-table` for a table — check `templates[].allowedBlockTypes` and `skeletonBlockTypes` in get_site_structure; for a template with 0 pages yet, pass any existing page as `forrasUt`, drop its blocks with `eltres.elhagy`, and add skeleton blocks with `eltres.felvesz` without a sample). If the source''s structure fits, `create_page` is simpler.",
         "cannot": "⚠ It does NOT open a NEW template key: here the template is code (TEMPLATES), a new key is developer work — `template_create_failed`. A block type that the template does not allow is rejected with `missingBlockTypes`. It does not publish, does not write a menu item.",
         "next": "Fill in the texts in every language (get_page_layout); `edit_menu` puts the menu item on, after a plan and the editor’s yes (they may also save it themselves on the Studio {menuTab} tab)."
       },

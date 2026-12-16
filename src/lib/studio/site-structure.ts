@@ -31,6 +31,8 @@ import { PUBLIC_CODE_ROUTES } from '../nav/public-code-routes.ts';
 import { eloLapok, kanonikus, footerLinks } from './elerhetoseg.ts';
 import { formatScheduleTimeNeutral } from '../pages/schedule-time.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
+import { allowForBerlo, osszesSablonKulcs } from '../blocks/berlo-tipusok.ts';
+import { SKELETON_BLOCK_TYPES } from '../blocks/default-block-props.ts';
 
 /** A referencia-Studio `LapAllapot`-ja: `draft` = nem látható (`publishAt: null`), `utemezett` = jövőbeli dátum. */
 export type LapAllapot = 'publikalt' | 'draft' | 'utemezett';
@@ -89,6 +91,10 @@ export type SiteStructure = {
     suggestedSource: string | null;
     note?: string;
     blockTypes: string[];
+    /** Block types allowed on this template (core + tenant extensions), even when no page uses them yet. */
+    allowedBlockTypes?: string[];
+    /** Allowed block types with built-in empty skeletons for `create_page_template` `eltres.felvesz` (no sample page needed). */
+    skeletonBlockTypes?: string[];
     pages: string[];
   }[];
   articles: {
@@ -412,19 +418,27 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
     });
     csaladok.set(fo.template, lista);
   }
+  const ismertSablonok = new Set(osszesSablonKulcs());
+  for (const sablon of ismertSablonok) {
+    if (!csaladok.has(sablon)) csaladok.set(sablon, []);
+  }
   const templates: SiteStructure['templates'] = [...csaladok]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([sablon, lista]) => {
       const publikaltak = lista.filter((l) => l.publikalt).sort((a, b) => b.blocks - a.blocks || a.path.localeCompare(b.path));
+      const allowed = ismertSablonok.has(sablon) ? [...allowForBerlo(sablon)].sort() : undefined;
+      const skeletons = allowed ? allowed.filter((t) => SKELETON_BLOCK_TYPES.includes(t)) : undefined;
       return {
         sablon,
         pageCount: lista.length,
         suggestedSource: publikaltak[0]?.path ?? null,
         // ⚠ A referencia-Studio szabálya (2026-09-11): DRAFT lap nem ajánlódik minta-lapnak — nem ment át emberi review-n.
-        ...(publikaltak.length === 0
+        ...(lista.length > 0 && publikaltak.length === 0
           ? { note: resolveCopy('studio.siteStructure.noPublishedTemplate', {}, lang) }
           : {}),
         blockTypes: [...new Set(lista.flatMap((l) => [...l.tipusok]))].sort(),
+        ...(allowed ? { allowedBlockTypes: allowed } : {}),
+        ...(skeletons && skeletons.length > 0 ? { skeletonBlockTypes: skeletons } : {}),
         pages: lista.map((l) => l.path).sort(),
       };
     });

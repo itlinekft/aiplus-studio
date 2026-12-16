@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.34
+
+Template and block-skeleton discoverability fix (`BH-26` live follow-up).
+
+### Studio MCP (`get_site_structure` & `create_page_template`)
+
+- **Discover unused built-in templates & skeletons (`BH-26`):** `get_site_structure` (`src/lib/studio/site-structure.ts`) now includes every registered template (`osszesSablonKulcs()`) even when 0 pages use it yet, and exposes `allowedBlockTypes` and `skeletonBlockTypes` on each template entry. On a fresh self-installed site, `l4-content` now advertises `content-table`, `content-cards`, `content-items`, and `content-section` directly.
+- **Updated `create_page_template` MCP description:** Clarified in `messages/mag/{hu,en}.json` that `eltres.felvesz` can omit `mintaUt`/`mintaBlokkId` to insert built-in empty block skeletons (including creating an `l4-content` table page from any existing `forrasUt`).
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.33
 
 Hotfix for single-locale sites updating to `v0.14.32`.

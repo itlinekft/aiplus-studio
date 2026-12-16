@@ -382,3 +382,20 @@ test('SZERK-DEMO a demo site says its banner is on every page; an ordinary site 
     t.takarit();
   }
 });
+
+test('BH-26: unused built-in templates such as l4-content are listed with allowedBlockTypes and skeletonBlockTypes', async () => {
+  const t = tar({ nav: emptyNav() });
+  try {
+    t.lap('landing', { template: 'l1-landing', publishAt: '2026-09-01T00:00:00Z', blocks: [blokk('landing-hero')] });
+    const s = await getSiteStructure(t.store, MOST, 'hu', false);
+    const l4 = s.templates.find((c) => c.sablon === 'l4-content');
+    assert.ok(l4, 'l4-content must be discoverable even when 0 pages use it yet');
+    assert.equal(l4.pageCount, 0);
+    assert.equal(l4.suggestedSource, null);
+    assert.equal(l4.note, undefined);
+    assert.ok(l4.allowedBlockTypes?.includes('content-table'), JSON.stringify(l4.allowedBlockTypes));
+    assert.ok(l4.skeletonBlockTypes?.includes('content-table'), JSON.stringify(l4.skeletonBlockTypes));
+  } finally {
+    t.takarit();
+  }
+});
