@@ -108,7 +108,8 @@ async function defaultPrivacyLink(f: MentesFuggosegek, locale: Locale): Promise<
   for (const p of PRIVACY_NOTICE_PAGES) {
     const doc = await olvasPublikalt(f.store, p, locale);
     if (doc !== null && doc.publishAt !== null) {
-      const labelLang: CopyLang = locale === 'en' ? 'en' : 'hu';
+      // `Locale` narrows to `'hu'` on single-locale sites (src/global.d.ts); widen to `string` so `=== 'en'` compiles.
+      const labelLang: CopyLang = (locale as string) === 'en' ? 'en' : 'hu';
       return { href: privacyNoticePath(p), cimke: resolveCopy('studio.form.privacyTitle', {}, labelLang) };
     }
   }

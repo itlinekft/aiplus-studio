@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.33
+
+Hotfix for single-locale sites updating to `v0.14.32`.
+
+### Type check on single-locale sites
+
+- **`form-fields.ts` `TS2367` fix:** Widened `locale` to `string` before checking `=== 'en'` in `defaultPrivacyLink` (`src/lib/studio/form-fields.ts`), which failed `tsc --noEmit` on single-locale sites where `Locale` narrows to `'hu'` via `src/global.d.ts` (caught during the `ClothesY1` live update check).
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Upgrade
+
+Roll out as usual. Nothing to set by hand on an existing site.
+
 ## v0.14.32
 
 Tier 1 client-deployability fixes across contact forms, page templates, multilingual & self-hosted capability disclosure, Studio agent overview, and `studio-design` drafts validation.
