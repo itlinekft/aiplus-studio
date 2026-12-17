@@ -614,7 +614,9 @@ test.describe('REQ-STUDIO-024: A tartalom-jegyzék ember-olvashatóan sorolja a 
     const jegyzek = page.locator('#studio-panel-cikkek');
     const sor = jegyzek.locator('[data-jegyzek-sor="lap"]').filter({ has: page.locator(`[data-jegyzek-szerkesztes="${LAP}"]`) });
     await expect(sor).toContainText(seoCim);
-    await expect(sor).toContainText('lap');
+    // the list view groups by type (family screen rules, studio-calm-ui 10): the type is the group's, not a pill in the row
+    await expect(jegyzek.locator('[data-jegyzek-csoport="lap"]').locator(`[data-jegyzek-szerkesztes="${LAP}"]`)).toHaveCount(1);
+    await expect(sor.locator(`[data-jegyzek-szerkesztes="${LAP}"]`)).toHaveAttribute('aria-label', new RegExp('szerkesztése$'));
     await expect(sor.locator(`[data-jegyzek-szerkesztes="${LAP}"]`)).toHaveAttribute('href', new RegExp(`lap=${encodeURIComponent(LAP)}&tab=lapok`));
 
     const tipusok = await jegyzek.locator('[data-jegyzek-sor]').evaluateAll((els) => els.map((e) => e.getAttribute('data-jegyzek-sor')));

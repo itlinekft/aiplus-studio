@@ -28,12 +28,15 @@ export default function BongeszoLink({
   href,
   className,
   variant,
+  label,
   children,
 }: {
   href: string;
   className?: string;
   /** The `studio-button` variant, when `className` is that role class. */
   variant?: 'quiet';
+  /** The link's accessible name and tooltip, for an icon-only link. */
+  label?: string;
   children: ReactNode;
 }) {
   const [elnyelve, setElnyelve] = useState<string | null>(null);
@@ -48,6 +51,8 @@ export default function BongeszoLink({
         rel="noopener noreferrer"
         className={className}
         data-variant={variant}
+        aria-label={label}
+        title={label}
         data-bongeszo-link=""
         onClick={(e) => {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

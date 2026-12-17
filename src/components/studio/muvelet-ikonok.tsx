@@ -11,6 +11,7 @@
  * ⚠ Az Élesítés NEM szem: a szem „megnézni”-t is jelent (előnézet), az adás-jel viszont a
  * „LIVE”-ot — és a párja ugyanaz a jel áthúzva, tehát a két állapot egy ikoncsaládból jön.
  *   Beállítások     fogaskerék
+ *   Szerkesztés     ceruza             — a lap vagy cikk szerkesztője nyílik (family: pencil = edit)
  *
  * ⚠ `aria-hidden`: a gomb hozzáférhető NEVE a felirat (vagy csak-ikon módban az `aria-label`) —
  * az e2e is erre a névre keres, tehát az ikon nem változtathatja meg.
@@ -110,5 +111,22 @@ export const BeallitasIkon = () => (
   <Ikon>
     <path d="M19.27 10.6 21.93 10.8 21.93 13.2 19.27 13.4 18.13 16.15 19.87 18.17 18.17 19.87 16.15 18.13 13.4 19.27 13.2 21.93 10.8 21.93 10.6 19.27 7.85 18.13 5.83 19.87 4.13 18.17 5.87 16.15 4.73 13.4 2.07 13.2 2.07 10.8 4.73 10.6 5.87 7.85 4.13 5.83 5.83 4.13 7.85 5.87 10.6 4.73 10.8 2.07 13.2 2.07 13.4 4.73 16.15 5.87 18.17 4.13 19.87 5.83 18.13 7.85Z" />
     <circle cx="12" cy="12" r="3" />
+  </Ikon>
+);
+
+/** Szerkesztés — CERUZA, the family's edit mark (the business block's views-design rule 2: pencil = edit). */
+export const SzerkesztesIkon = () => (
+  <Ikon>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
+    <path d="m13.5 6.5 4 4" />
+  </Ikon>
+);
+
+/** Megnyitás új lapon — a box with an arrow leaving it: the page opens outside the Studio, in a new tab. */
+export const MegnyitasIkon = () => (
+  <Ikon>
+    <path d="M14 4h6v6" />
+    <path d="M20 4 11 13" />
+    <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
   </Ikon>
 );

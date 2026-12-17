@@ -477,38 +477,143 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-muveletek] .studio-button {
-  justify-content: flex-start;
-}
 
 /*
- * The list view as stacked cards in one frame (Claude Design round, 9.1): in the portrait side pane a row reads as
- * type · title · status on top, the details under it, the actions last. The row's children, in order: the type pill,
- * the title, the details, the status pills, the actions (`tartalom-jegyzek.tsx`).
+ * The list view, grouped (family screen rules, `studio-calm-ui` group 10, the Claude Design canvas accepted 2026-12-17):
+ * the pages and the articles each in one frame with its own column heads; every value in its own column, lined up
+ * from row to row. Row 1: the title (columns 1-2) and the draft marks (3); row 2: the id, the blocks or the date, the
+ * publish state; the two icon actions span both rows in column 4 (2 x 40 px + 8 px gap).
  */
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] {
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-csoport {
   background: var(--studio-kartya);
   border: 1px solid var(--studio-vonal);
   border-radius: var(--studio-radius-card);
+  overflow: hidden;
 }
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row {
+:is([data-studio-tema], [data-studio-look]) :is(.studio-jegyzek-fej, .studio-jegyzek-sor) {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 6.25rem 88px;
+  column-gap: var(--studio-space-2);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-fej {
+  align-items: end;
+  padding: 10px var(--studio-space-3) 6px;
+  border-bottom: 1px solid var(--studio-vonal);
+  font-size: var(--studio-text-hint);
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--color-neutral-400);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-csoport .studio-jegyzek-sor {
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: var(--studio-space-1) var(--studio-space-2);
+  row-gap: var(--studio-space-1);
   padding: var(--studio-space-3);
 }
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(3) {
-  grid-column: 1 / -1;
-  grid-row: 2;
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-cim {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(4) {
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-draft {
   grid-column: 3;
   grid-row: 1;
-  justify-content: flex-end;
 }
-:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(5) {
-  grid-column: 1 / -1;
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-azonosito {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-kozep {
+  grid-column: 2;
+  grid-row: 2;
+  white-space: nowrap;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-allapot {
+  grid-column: 3;
+  grid-row: 2;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-muveletek {
+  grid-column: 4;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jegyzek-megjegyzes {
+  grid-column: 1 / 4;
   grid-row: 3;
-  margin-left: 0;
+}
+/*
+ * A narrow pane (under 28rem, e.g. 390 px): four columns would leave the id about 34 px, so the middle value moves under
+ * the id and its column head goes; the title takes the whole first row and the draft marks go under the status.
+ */
+@container (max-width: 27.99rem) {
+  :is([data-studio-tema], [data-studio-look]) :is(.studio-jegyzek-fej, .studio-jegyzek-sor) {
+    grid-template-columns: minmax(0, 1fr) 6.25rem 88px;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-fej > :nth-child(2) {
+    display: none;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-cim {
+    grid-column: 1 / 3;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-draft {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-kozep {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-allapot {
+    grid-column: 2;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-muveletek {
+    grid-column: 3;
+    grid-row: 1 / 4;
+  }
+  :is([data-studio-tema], [data-studio-look]) .studio-jegyzek-megjegyzes {
+    grid-column: 1 / 3;
+    grid-row: 4;
+  }
+}
+
+/* ── Icon-only actions ────────────────────────────────────────────────────── */
+
+/* A repeated row action (family rule: pencil = edit): a 40 px square; its name is the aria-label and the title. */
+:is([data-studio-tema], [data-studio-look]) :is(.studio-icon-button, .studio-row .studio-icon-button) {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  justify-content: center;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── The agent view in the side pane: 40 px touch targets, pill tabs ──────── */
+
+/*
+ * The agent view lives in Claude Desktop's narrow side pane, so it keeps the family's 40 px target at every width,
+ * not only below 640 px (the business block's `views-design.md` rule 8). The full view keeps its denser controls.
+ */
+[data-studio-tema='vilagos'] :is(.studio-button, .studio-row .studio-button, [role='tab'], .studio-pane-tab),
+[data-studio-tema='sotet'] :is(.studio-button, .studio-row .studio-button, [role='tab'], .studio-pane-tab) {
+  min-height: 40px;
+}
+[data-studio-tema='vilagos'] .studio-row .studio-button:not(.studio-icon-button),
+[data-studio-tema='sotet'] .studio-row .studio-button:not(.studio-icon-button) {
+  padding: 5px 12px;
+  font-size: var(--studio-text-control);
+}
+[data-studio-tema='vilagos'] .studio-pane-tab,
+[data-studio-tema='sotet'] .studio-pane-tab {
+  border-radius: 999px;
 }

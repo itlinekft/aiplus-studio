@@ -549,7 +549,16 @@
       "edit": "Edit",
       "open": "Open ↗",
       "pageDetails": "{kulcs} · {blokkDb} blocks",
-      "missingLocale": "no {nyelv} version — 404 in this language"
+      "missingLocale": "no {nyelv} version — 404 in this language",
+      "groupPages": "Pages",
+      "groupArticles": "Articles",
+      "groupHeading": "{cim} · {db}",
+      "columnBlocks": "Blocks",
+      "columnUpdated": "Updated",
+      "columnStatus": "Status",
+      "blockCount": "{db} blocks",
+      "editNamed": "Edit {cim}",
+      "openNamed": "Open {cim} in a new tab"
     },
     "pages": {
       "pagesLabel": "Pages:",

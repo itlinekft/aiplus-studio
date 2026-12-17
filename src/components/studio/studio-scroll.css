@@ -1,0 +1,14 @@
+/*
+ * The Studio page always keeps its scrollbar's room (developer, 2026-12-17: a white column appeared and disappeared at
+ * the preview's side while editing a page — „make it disappear or appear constantly... don't switch on it”).
+ *
+ * Why it switched: the preview (`elonezet.tsx`) scales a 1280 px page to its column's width, and the scaled height is
+ * the page's height. When that height crossed the window's, the page's scrollbar came or went, the column's width
+ * changed by the scrollbar's width, the scale and the height followed, and the white column of the frame's background
+ * showed until the next measurement. A stable gutter keeps the width the same whether the page scrolls or not.
+ *
+ * Only a page that carries the Studio frame (`studio-hatter.tsx`) is reached; the public site keeps its own layout.
+ */
+html:has([data-studio-tema], [data-studio-look], [data-studio-ui-lang]) {
+  scrollbar-gutter: stable;
+}

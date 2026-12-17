@@ -549,7 +549,16 @@
       "edit": "Szerkesztés",
       "open": "Megnyitás ↗",
       "pageDetails": "{kulcs} · {blokkDb} blokk",
-      "missingLocale": "nincs {nyelv} változat — ezen a nyelven 404"
+      "missingLocale": "nincs {nyelv} változat — ezen a nyelven 404",
+      "groupPages": "Lapok",
+      "groupArticles": "Cikkek",
+      "groupHeading": "{cim} · {db}",
+      "columnBlocks": "Blokkok",
+      "columnUpdated": "Frissítve",
+      "columnStatus": "Állapot",
+      "blockCount": "{db} blokk",
+      "editNamed": "{cim} szerkesztése",
+      "openNamed": "{cim} megnyitása új lapon"
     },
     "pages": {
       "pagesLabel": "Lapok:",

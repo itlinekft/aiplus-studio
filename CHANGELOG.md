@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## v0.14.39
+
+### Studio (both views)
+
+- **No more white column beside the preview:** the Studio page always keeps its scrollbar's room. Before, while a page
+  was edited, the page's scrollbar could come and go; the preview column then changed width, and a white strip showed
+  beside the preview until the next measurement.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
+## v0.14.38
+
+The agent view follows the family's screen rules (the business block's `views-design.md`), from the Claude Design
+canvas the developer accepted on 2026-12-17 (`studio-calm-ui` group 10).
+
+### Studio agent view (`?mod=agent`)
+
+- **Tartalmak, list view:** pages and articles in two groups, each with its column heads (title, Blokkok or Frissítve,
+  Állapot). The id, the block count or date, the draft marks and the publish state each stand in their own column,
+  lined up from row to row. In a pane under 28rem the middle value moves under the id.
+- **Row actions as icons:** edit is a pencil, open in a new tab a box with an arrow; 40 px square buttons named after
+  their object („<cím> szerkesztése”, „<cím> megnyitása új lapon”). The card and table views use the same buttons.
+- **Touch size:** in the agent view every button, row button and tab is at least 40 px high at every width; the tabs
+  are pills. The full view (`?mod=teljes`) keeps its denser controls.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.37
 
 The agent view, the Studio in Claude Desktop's side pane, gets one tab row (`studio-agent-pane-layout`).
