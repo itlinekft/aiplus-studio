@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import { gzipSync } from 'node:zlib';
 
 import { zipKeszit as buildZip } from '../../src/lib/studio/__fixtures__/design/zip-keszit.ts';
 import { listTree } from './content-paths.mjs';
+import { downloadsDir } from './downloads.mjs';
 import { DESIGN_HOSTS, SourceStop, artboardScreens, limitToDesign, planSource, readScreens, readZip, renderCheck, safePath, serveFolder, takeSource, unpackStandalone } from './source.mjs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -29,6 +30,13 @@ function put(root, path, value) {
   writeFileSync(join(root, path), value);
 }
 const runFolder = () => join(mkdtempSync(join(tmpdir(), 'design-source-')), '.set', 'design', 'run-1');
+/** A run folder whose `run.json` gives a start, as `run.mjs start` writes it. */
+const startedRun = (startedAt = '2026-12-17T10:00:00.000Z') => {
+  const r = runFolder();
+  mkdirSync(r, { recursive: true });
+  writeFileSync(join(r, 'run.json'), JSON.stringify({ startedAt }));
+  return r;
+};
 
 async function chromium(t) {
   try {
@@ -401,4 +409,80 @@ test('a design starts no worker: a WebSocket from a file Worker, a blob Worker o
   await context.close();
   assert.deepEqual(reached, [], 'nothing a worker of the design opened reached the other listener');
   assert.deepEqual([ran, workers], [[], 0], 'no worker of the design ran');
+});
+
+// selfhost-design-handover-fixes 3.1: the export is looked for in the person's real Downloads folder.
+test('downloadsDir reads the Windows known folder with an argument list, expands only from the given env, and falls back', () => {
+  const calls = [];
+  const env = { USERPROFILE: 'C:\\Users\\Anna', DRIVE: 'D:' };
+  const reg = (value, kind = 'REG_EXPAND_SZ') => (command, args) => {
+    calls.push([command, args]);
+    return { status: 0, stdout: `\r\nHKEY_CURRENT_USER\\Software\\X\r\n    {374DE290-123F-4565-9164-39C4925E467B}    ${kind}    ${value}\r\n\r\n` };
+  };
+  assert.equal(downloadsDir({ platform: 'win32', env, run: reg('D:\\Downloads', 'REG_SZ') }), 'D:\\Downloads');
+  assert.equal(downloadsDir({ platform: 'win32', env, run: reg('%DRIVE%\\Letöltések') }), 'D:\\Letöltések');
+  assert.deepEqual(calls[0][0], 'reg');
+  assert.ok(Array.isArray(calls[0][1]) && calls[0][1].includes('{374DE290-123F-4565-9164-39C4925E467B}'));
+  // a variable the env does not hold is never read from the process; the default folder is used
+  assert.equal(downloadsDir({ platform: 'win32', env, run: reg('%NOT_THERE%\\Downloads') }), 'C:\\Users\\Anna\\Downloads');
+  assert.equal(downloadsDir({ platform: 'win32', env, run: () => ({ status: 1, stdout: '' }) }), 'C:\\Users\\Anna\\Downloads');
+  assert.equal(downloadsDir({ platform: 'win32', env, run: () => { throw new Error('no reg'); } }), 'C:\\Users\\Anna\\Downloads');
+  assert.equal(downloadsDir({ platform: 'linux', env: { HOME: '/home/anna' }, run: () => assert.fail('no reg off Windows') }), '/home/anna/Downloads');
+});
+
+test('a missing export is taken from the Downloads folder: the newest copy, never one older than the run, and never by a path', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'design-downloads-'));
+  const downloads = join(dir, 'D-Downloads');
+  const runDir = runFolder();
+  const html = screenHtml('Terv');
+  const stamp = (path, iso) => utimesSync(path, new Date(iso), new Date(iso));
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ startedAt: '2026-12-17T10:00:00.000Z' }));
+  put(downloads, 'terv.html', html);
+  put(downloads, 'terv (1).html', screenHtml('Újabb'));
+  put(downloads, 'terv (2).htm', screenHtml('Másik'));
+  put(downloads, 'other.html', screenHtml('Más'));
+  stamp(join(downloads, 'terv.html'), '2026-12-17T10:05:00Z');
+  stamp(join(downloads, 'terv (1).html'), '2026-12-17T10:20:00Z');
+  const gone = join(dir, 'Users', 'Anna', 'Downloads', 'terv.html');
+
+  // the redirected folder holds the file: the newest copy is taken, and named in the answer
+  const taken = await takeSource({ runDir, from: gone, check: rendersAll, downloads: () => downloads });
+  assert.equal(taken.key, 'taken');
+  assert.equal(taken.takenFrom, join(downloads, 'terv (1).html'));
+  assert.match(readFileSync(join(runDir, 'source', 'screen-01.html'), 'utf8'), /Újabb/);
+
+  // a Windows-style path of a machine that is not this one still names the file
+  const second = await takeSource({ runDir: startedRun(), from: 'C:\\Users\\Anna\\Downloads\\terv.html', check: rendersAll, downloads: () => downloads });
+  assert.equal(second.takenFrom, join(downloads, 'terv (1).html'));
+
+  // no readable run start: no proof the file is this run's, so it is refused, not taken silently
+  await assert.rejects(takeSource({ runDir: runFolder(), from: gone, check: rendersAll, downloads: () => downloads }), stops('export-stale'));
+
+  // a path that is there is used as it is: the Downloads folder is not asked
+  put(dir, 'here.html', html);
+  const direct = await takeSource({ runDir: runFolder(), from: join(dir, 'here.html'), check: rendersAll, downloads: () => assert.fail('not asked') });
+  assert.equal(direct.takenFrom, undefined);
+
+  // `..` and a directory part lead nowhere: only the file name counts, inside Downloads
+  put(dir, 'secret.html', html);
+  await assert.rejects(takeSource({ runDir: runFolder(), from: join(downloads, '..', 'gone', 'secret.html'), check: rendersAll, downloads: () => downloads }), (e) => stops('source-unreadable')(e));
+  assert.equal(existsSync(join(downloads, 'secret.html')), false);
+});
+
+test('an export in Downloads that is older than the run is refused, and says nothing was taken', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'design-downloads-'));
+  const downloads = join(dir, 'Downloads');
+  const runDir = runFolder();
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ startedAt: '2026-12-17T10:00:00.000Z' }));
+  put(downloads, 'terv.html', screenHtml('Régi'));
+  utimesSync(join(downloads, 'terv.html'), new Date('2026-12-16T09:00:00Z'), new Date('2026-12-16T09:00:00Z'));
+  await assert.rejects(takeSource({ runDir, from: join(dir, 'gone', 'terv.html'), check: rendersAll, downloads: () => downloads }), stops('export-stale'));
+  assert.equal(existsSync(join(runDir, 'source')), false);
+  // the closed result line names the sentence that asks for an export
+  const root = mkdtempSync(join(tmpdir(), 'design-source-cli-'));
+  put(root, '.gitignore', '.set/\n');
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts/design/source.mjs'), '--run', join(root, '.set', 'design', 'run-1'), '--from', join(root, 'nothing.html'), '--root', root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HOME: join(root, 'home') } });
+  assert.equal(JSON.parse(r.stdout.trim().split('\n').at(-1)).key, 'source-unreadable');
 });

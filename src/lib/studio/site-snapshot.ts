@@ -29,6 +29,7 @@ import { validateBeallitas, validateSarokkartya } from '../sarokkartya/kartya.ts
 import { withAudit, type AuditContext } from './audit/index.ts';
 import { MissingCapabilityError, requireCapability } from './authz.ts';
 import { assertContentWriteScope, isDeniedForContentWrite } from './content-scope.ts';
+import { storeErrorSentence } from './store-error.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { ketFazisu } from './terv.ts';
 import type { Subject } from './types.ts';
@@ -171,10 +172,12 @@ export type SnapshotDeps = {
   readonly now?: () => Date;
 };
 
-/** A thrown capability or conflict error → its named refusal; anything else stays thrown. */
+/** A thrown capability, conflict or store-host error → its named refusal; anything else stays thrown. */
 function refusalOf(err: unknown, lang: Lang): SnapshotRefusal {
   if (err instanceof MissingCapabilityError) return refuse('nincs_jogosultsag', err.message);
   if (err instanceof ContentStoreConflictError) return refuse('draft_conflict', t('conflict', {}, lang));
+  const sentence = storeErrorSentence(err, lang);
+  if (sentence !== null) return refuse('iras_sikertelen', sentence);
   throw err;
 }
 

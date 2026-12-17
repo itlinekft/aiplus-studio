@@ -35,7 +35,9 @@ export function listSiteSnapshotsAnswer(r: ListResult): Record<string, unknown> 
 
 /** The `studio_create_site_snapshot` answer, with its `nextStep`. */
 export function createSiteSnapshotAnswer(r: CreateResult): Record<string, unknown> {
-  return { ...r, nextStep: mcpNext(r.ok ? 'siteSnapshot.created' : 'siteSnapshot.fixRequest') };
+  // A store failure is not the request's fault, and it may have landed: the list shows whether the snapshot is there.
+  const next = r.ok ? 'siteSnapshot.created' : r.error === 'iras_sikertelen' ? 'siteSnapshot.list' : 'siteSnapshot.fixRequest';
+  return { ...r, nextStep: mcpNext(next) };
 }
 
 /** The `studio_restore_site_snapshot` answer: the plan, the result or the refusal, each with its `nextStep`. */
@@ -46,6 +48,8 @@ export function restoreSiteSnapshotAnswer(r: RestoreAnswer): Record<string, unkn
     // `live: false` beside the plan's change list read as „these are draft changes” in a Cowork run.
     return { ...r, ...(r.phase === 'applied' ? { live: true } : {}), nextStep: mcpNext(next) };
   }
-  const next = r.error === 'elavult-terv' ? 'siteSnapshot.stale' : r.error === 'draft_conflict' ? 'siteSnapshot.conflict' : 'siteSnapshot.fixRequest';
+  // `iras_sikertelen` (the store's host failed) may have landed: a fresh plan shows it, as after a conflict.
+  const replan = r.error === 'draft_conflict' || r.error === 'iras_sikertelen';
+  const next = r.error === 'elavult-terv' ? 'siteSnapshot.stale' : replan ? 'siteSnapshot.conflict' : 'siteSnapshot.fixRequest';
   return { ...r, nextStep: mcpNext(next) };
 }

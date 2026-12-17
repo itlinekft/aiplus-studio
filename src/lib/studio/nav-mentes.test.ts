@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createFileStore } from '../content-store/store-file.ts';
+import { ContentStoreConflictError } from '../content-store/contract.ts';
+import { failingWrites, githubInternalError } from './__fixtures__/store-host-error.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import type { NavDocument } from '../nav/nav-document.ts';
 import { LOCALES, navDoc, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
@@ -136,6 +139,22 @@ test('NM-CODE-ROUTE the save takes a public code route as a page; the editor rou
       ],
     };
     assert.deepEqual(await nemLetezoCelok(k.store, doc), ['/studio/meghivo', '/nincs-ilyen-cel']);
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── `selfhost-design-handover-fixes` 1.5: a failed store write reaches the person as a catalogue sentence ──
+
+test('RD-1 the menu save shows the store sentence; a conflict keeps its own', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const k = kornyezet();
+  try {
+    // A public code route: a target the save accepts on every tenant's tree.
+    const docs: NavDocs = Object.fromEntries(LOCALES.map((l) => [l, { entries: [{ href: '/kereses', label: 'Keresés', order: 1 }] }]));
+    const save = async (error: Error) => mentNavot({ ...k.f, store: failingWrites(k.store, error) }, { docs, expectedVersion: await k.store.head() });
+    assert.deepEqual(await save(githubInternalError()), { ok: false, hiba: 'mentes_sikertelen', uzenet: resolveCopy('studio.save.storeFailed', null, 'hu') });
+    assert.deepEqual(await save(new ContentStoreConflictError(['nav.hu.json'])), { ok: false, hiba: 'konfliktus', uzenet: resolveCopy('studio.navSave.conflict', {}, 'hu') });
   } finally {
     k.takarit();
   }

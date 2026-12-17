@@ -585,6 +585,9 @@ export function renderSheet(summary, dir, { lang = 'hu', verdict = null } = {}) 
     sections.push(`<section id="p${number}"><h2>${e('sheetPage', { number, path: rows[0].path })}</h2>${widths.join('\n')}</section>`);
   }
   const list = (titleKey, vars, items) => (items.length ? `<p>${e(titleKey, vars)}</p><ul>${items.map((i) => `<li>${html(i)}</li>`).join('')}</ul>` : '');
+  // the sheet lists the person's text; pictures and links are counted, never printed (their keys are internal paths and hashes)
+  const texts = summary.replacements.filter((r) => r.kind === 'text');
+  const others = { pictures: summary.replacements.filter((r) => r.kind === 'picture').length, links: summary.replacements.filter((r) => r.kind === 'link').length };
   const blocked = summary.blocked.length ? `<p>${e('sheetBlocked', { hosts: summary.blocked.map((b) => `${b.host} (${b.count})`).join(', ') })}</p>` : '';
   // a finding against the design may be the design's own sample text or picture: said once, where such a finding stands
   const lookNote = summary.rows.some((r) => r.kind === 'page' && r.findings.some((f) => f.run === 'look')) ? `<p class="note">${e('sheetLookNote')}</p>` : '';
@@ -595,7 +598,8 @@ export function renderSheet(summary, dir, { lang = 'hu', verdict = null } = {}) 
 <p class="answer">${e('sheetAnswerLine', { sheet: summary.sheet.id })}</p>
 <p>${e('sheetMeta', { round: summary.round, commit: String(summary.sheet.inputs.commit).slice(0, 12), date: summary.at.slice(0, 16).replace('T', ' ') })}</p>
 ${list('sheetInteractive', {}, summary.interactive)}
-${list('sheetReplacements', { count: summary.replacements.length }, summary.replacements.map((r) => `${r.design} → ${r.live}`))}
+${list('sheetReplacements', { count: texts.length }, texts.map((r) => `${r.design} → ${r.live}`))}
+${others.pictures + others.links ? `<p>${e('sheetReplacementsOther', others)}</p>` : ''}
 ${blocked}
 ${lookNote}
 ${sections.join('\n')}

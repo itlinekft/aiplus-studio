@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import type { ContentStore } from '../content-store/contract.ts';
+import { ContentStoreConflictError, type ContentStore } from '../content-store/contract.ts';
+import { failingWrites, githubInternalError } from './__fixtures__/store-host-error.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { allowFor } from '../blocks/templates.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
@@ -287,6 +289,26 @@ test('PLAN-EN the pane’s plan and answer in the editor’s language: English w
     for (const x of t.terv.figyelmeztetesek) assert.doesNotMatch(x, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/, x);
     const v = await keszletVegrehajt(k.f, b, t.terv, 'en');
     assert.ok(v.ok && /^Archived: /.test(v.uzenet ?? ''), JSON.stringify(v));
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── `selfhost-design-handover-fixes` 1.5: a failed store write reaches the person as a catalogue sentence ──
+
+test('RD-1 a page-set write shows the store sentence; a refusal and a conflict keep their own', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const k = await kornyezet();
+  try {
+    const plan = await keszletTerv(k.f, UJ, 'hu');
+    assert.ok(plan.ok);
+    const failed = await keszletVegrehajt({ ...k.f, store: failingWrites(k.store, githubInternalError()) }, UJ, plan.terv, 'hu');
+    assert.deepEqual(failed, { ok: false, hiba: 'mentes_sikertelen', uzenet: resolveCopy('studio.save.storeFailed', null, 'hu') });
+
+    const conflict = await keszletVegrehajt({ ...k.f, store: failingWrites(k.store, new ContentStoreConflictError(['pages/a.hu.json'])) }, UJ, plan.terv, 'hu');
+    assert.equal(!conflict.ok && conflict.hiba, 'konfliktus');
+    const refused = await keszletTerv(k.f, { ...UJ, ut: FORRAS.path }, 'hu');
+    assert.equal(!refused.ok && refused.hiba, 'ervenytelen_ut');
   } finally {
     k.takarit();
   }

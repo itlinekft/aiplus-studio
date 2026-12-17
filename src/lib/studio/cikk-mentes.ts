@@ -8,7 +8,7 @@ import {
   type ArticleDocument,
 } from '../cms/article-document.ts';
 import { placeImageLine, writeBlock, type ArticleBlock } from '../cms/blocks.ts';
-import { ContentStoreConflictError } from '../content-store/contract.ts';
+import { ContentStoreConflictError, ContentStoreOutcomeUnknownError } from '../content-store/contract.ts';
 import type { AssetStore, ContentStore, ContentVersion } from '../content-store/contract.ts';
 import { assetNevUrlbol, assetUrl } from '../content-store/asset-nev.ts';
 import { noticeAfterWrite } from './schedule-notice.ts';
@@ -19,6 +19,7 @@ import type { StudioHiba } from './api-valasz.ts';
 import { MissingCapabilityError, requireCapability } from './authz.ts';
 import { withAudit, type AuditContext } from './audit/index.ts';
 import { assertContentWriteScope } from './content-scope.ts';
+import { storeErrorSentence } from './store-error.ts';
 import { mcpNext } from './mcp-copy.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { checkArticleTexts, noteGate, readGateLists, type AuditNotes, type GateRefusal, type GateText, type GateWarning } from './article-gate.ts';
@@ -161,8 +162,9 @@ function valaszHibabol(err: unknown, lang?: CopyLang): { ok: false } & StudioHib
   }
   return hiba(
     'iras_sikertelen',
-    err instanceof Error ? err.message : String(err),
-    mcpNext('article.writeFailed'),
+    storeErrorSentence(err, lang) ?? (err instanceof Error ? err.message : String(err)),
+    // `article.writeFailed` says the article is unchanged, which an unknown outcome cannot promise: read it again first.
+    mcpNext(err instanceof ContentStoreOutcomeUnknownError ? 'article.conflict' : 'article.writeFailed'),
   );
 }
 

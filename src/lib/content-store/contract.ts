@@ -133,6 +133,18 @@ export class ContentStoreConflictError extends Error {
 }
 
 /**
+ * The write may or may not have landed (`selfhost-design-handover-fixes` D1): the host answered with an internal error,
+ * and the head then moved, could not be read, or refused the retry as stale. Not a conflict: the movement may be our own
+ * commit. The caller tells the person to reload and look, and never resends by itself.
+ */
+export class ContentStoreOutcomeUnknownError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super('[content-store] the host failed the write with an internal error, and whether it landed is unknown', options);
+    this.name = 'ContentStoreOutcomeUnknownError';
+  }
+}
+
+/**
  * `history.treeAt` could not give the WHOLE tree at a commit: the backend truncated it or left out blob ids
  * (`r2-site-snapshot` D3). A caller tells this apart from a network or token failure with `instanceof`, never by the
  * message's wording.

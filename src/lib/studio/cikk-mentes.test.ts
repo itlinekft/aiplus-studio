@@ -5,11 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import { ContentStoreConflictError, type ContentStore } from '../content-store/contract.ts';
+import { ContentStoreConflictError, ContentStoreOutcomeUnknownError, type ContentStore } from '../content-store/contract.ts';
+import { failingWrites, githubInternalError } from './__fixtures__/store-host-error.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import type { ArticleDocument } from '../cms/article-document.ts';
 import { articleDraftKey, articleKey } from '../cms/article-read.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import { irCikkBlokkot, setArticleFields, setArticleTags, letrehozCikket, siteTags, type CikkFuggosegek } from './cikk-mentes.ts';
+import { mcpNext } from './mcp-copy.ts';
 import type { EditorRole, Subject, SubjectOrigin } from './types.ts';
 
 /**
@@ -620,6 +623,32 @@ test('a slug that climbs out of the draft key writes nothing, in every writer of
       if (!v.ok) assert.equal(v.error, 'unknown_article');
     }
     assert.equal(await bajtok(k.store, 'proba-cikk'), before);
+  } finally {
+    k.takarit();
+  }
+});
+
+// ── `selfhost-design-handover-fixes` 1.5: a failed store write reaches the person as a catalogue sentence ──
+
+test('RD-1 an article write shows the store sentence; an unknown outcome never says the article is unchanged', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const k = kornyezet();
+  try {
+    await letezoCikk(k);
+    const write = (error: Error) =>
+      irCikkBlokkot({ ...k.f, store: failingWrites(k.store, error) }, { slug: 'proba-cikk', blokkId: 'p2', szoveg: 'Új szöveg.' });
+    assert.deepEqual(await write(githubInternalError()), {
+      ok: false,
+      error: 'iras_sikertelen',
+      message: resolveCopy('studio.save.storeFailed', null, 'hu'),
+      nextStep: mcpNext('article.writeFailed'),
+    });
+    assert.deepEqual(await write(new ContentStoreOutcomeUnknownError()), {
+      ok: false,
+      error: 'iras_sikertelen',
+      message: resolveCopy('studio.save.storeOutcomeUnknown', null, 'hu'),
+      nextStep: mcpNext('article.conflict'),
+    });
   } finally {
     k.takarit();
   }

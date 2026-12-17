@@ -21,6 +21,7 @@ import { PUBLIC_CODE_ROUTES } from '../nav/public-code-routes.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import { MissingCapabilityError, UnconfirmedDestructiveError, requireCapability, requireConfirmedDestructive } from './authz.ts';
 import { withAudit, type AuditContext } from './audit/index.ts';
+import { storeErrorSentence } from './store-error.ts';
 import type { Subject } from './types.ts';
 import type { MentesValasz } from './lap-mentes.ts';
 
@@ -160,6 +161,6 @@ export async function mentNavot(
         uzenet: resolveCopy('studio.navSave.conflict', {}, f.lang),
       };
     }
-    return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
+    return { ok: false, hiba: 'mentes_sikertelen', uzenet: storeErrorSentence(err, f.lang) ?? (err instanceof Error ? err.message : String(err)) };
   }
 }

@@ -51,6 +51,7 @@ import {
   requireConfirmedDestructive,
 } from './authz.ts';
 import { withAudit } from './audit/index.ts';
+import { storeErrorSentence } from './store-error.ts';
 import type { AjtoValasz } from './ajto.ts';
 import type { MentesFuggosegek, MentesValasz } from './lap-mentes.ts';
 
@@ -126,7 +127,7 @@ function valaszHibabol(err: unknown, lang: CopyLang) {
   if (err instanceof ContentStoreConflictError) {
     return hiba('konfliktus', k('storeChanged', lang, { paths: err.contendedPaths.join(', ') }));
   }
-  return hiba('mentes_sikertelen', err instanceof Error ? err.message : String(err));
+  return hiba('mentes_sikertelen', storeErrorSentence(err, lang) ?? (err instanceof Error ? err.message : String(err)));
 }
 
 /**

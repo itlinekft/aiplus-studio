@@ -292,6 +292,20 @@ test('the sheet: catalogue sentences in both languages, and the foreign-text fix
     assert.doesNotMatch(sheet, /<script|<img src=x|<\/document>|<\/title><\/html>|href="(?!file:)/);
     for (const f of FIXTURES) assert.ok(sheet.includes(escapeHtml(f.text)), f.id);
   }
+  // the list shows the texts; pictures and links are only counted, their internal keys never print
+  const kinds = { ...summaryOf(pageRows(1, '/', [])), replacements: [
+    { kind: 'text', design: 'Minta Kertészet', live: 'Kertpróba Kft.', used: true }, { kind: 'text', design: 'Minta cím', live: 'Saját cím', used: true },
+    { kind: 'picture', design: HASH('a'), live: `${HASH('b')}.jpg`, used: true }, { kind: 'link', design: '/minta', live: '/kapcsolat', used: true }, { kind: 'link', design: '/minta2', live: '/arlap', used: true }] };
+  for (const lang of LANGS) {
+    const sheet = renderSheet(kinds, '/tmp/out', { lang });
+    assert.ok(sheet.includes(escapeHtml(msg('sheetReplacements', { count: 2 }, lang, 'design'))), lang);
+    assert.ok(sheet.includes('Minta Kertészet → Kertpróba Kft.') && sheet.includes('Minta cím → Saját cím'), lang);
+    assert.ok(sheet.includes(escapeHtml(msg('sheetReplacementsOther', { pictures: 1, links: 2 }, lang, 'design'))), lang);
+    assert.ok(!sheet.includes(HASH('a')) && !sheet.includes('/minta') && !sheet.includes('/arlap'), 'no internal path or hash on the sheet');
+    assert.equal(sheet.split('<li>').length - 1, 2, 'only the two texts are list items');
+  }
+  const textOnly = renderSheet({ ...kinds, replacements: kinds.replacements.slice(0, 2) }, '/tmp/out', { lang: 'hu' });
+  assert.ok(!textOnly.includes(escapeHtml(msg('sheetReplacementsOther', { pictures: 0, links: 0 }, 'hu', 'design'))), 'no counting line without a picture or link');
   // every kind of finding has its sentence in both languages (a missing catalogue key throws)
   const every = FINDING_KINDS.map((kind) => ({ run: 'carry', kind, side: 'live', ref: '/x', status: 404, text: 't', target: '/t', label: 'l', picture: 'p', before: 'b', after: 'a', embed: 'map:google', fields: ['nev:text'], scrollWidth: 500, viewport: 390, role: 'heading', design: '#000000', preview: '#ffffff', section: 1 }));
   for (const lang of LANGS) assert.equal(renderSheet(summaryOf(pageRows(1, '/', every)), '/tmp/out', { lang }).split('<li>').length - 1, FINDING_KINDS.length * 2);

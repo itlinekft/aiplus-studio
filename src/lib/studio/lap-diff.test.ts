@@ -92,6 +92,16 @@ test('DIFF-PLACE-EN: the block part of a row place is translated with a translat
   assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'hu')), '/p (hu) · blokk „faq" · a');
 });
 
+test('DIFF-PLACE-ITEM: a bare list-item address is dropped from the place, a field under an item keeps its key', () => {
+  const at = (mezo: string) => ({ fajta: 'elem-uj', lap: 'p', nyelv: 'hu', blokk: 'faq', mezo }) as never;
+  assert.equal(diffSorHely(at('props.items[uj-elem]')), '/p (hu) · blokk „faq"');
+  assert.equal(diffSorHely(at('items[uj-elem]')), '/p (hu) · blokk „faq"');
+  assert.equal(diffSorHely(at('faq.items[k2]')), '/p (hu) · blokk „faq"');
+  assert.equal(diffSorHely(at('items[k2].a')), '/p (hu) · blokk „faq" · items[k2].a');
+  assert.equal(diffSorHely(at('props.title')), '/p (hu) · blokk „faq" · title');
+  assert.match(diffSorSzoveg(at('items[k2]')), /items\[k2\]/, 'the agent door keeps the address');
+});
+
 test('the pane shows a new form field as its texts, not as raw JSON', () => {
   assert.equal(ertekSzoveg({ key: 'datum', fajta: 'datum', cimke: 'Mikorra kéri a felmérést?' }), 'datum · Mikorra kéri a felmérést?');
   assert.equal(ertekSzoveg({ key: 'r1', fajta: 'radio', cimke: 'Mikor?', kotelezo: true, opciok: ['Reggel', 'Este'] }), 'radio · Mikor? · Reggel, Este');

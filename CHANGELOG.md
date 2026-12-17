@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## v0.14.40
+
+### Saving
+
+- **A passing GitHub error no longer loses a save:** when GitHub answers a page, article, menu or snapshot save with
+  an internal error, the Studio waits two seconds and tries once more, but only when the site's history shows the
+  first write did not land. When it cannot tell, it says so in Hungarian and asks the editor to reload before saving
+  again. The raw English error text no longer reaches the editor.
+
+### Publishing
+
+- **The confirm panel names places the editor knows:** a new or changed list item is named by its section, without
+  its internal address.
+
+### Self-hosted design (studio-design skill)
+
+- **The export is found where the browser saved it:** when the given path does not exist, the skill looks in the
+  computer's real Downloads folder (a moved Downloads on another drive too), takes the newest copy of the file, and
+  refuses one older than the run.
+- **The comparison sheet lists the editor's texts** that the new design replaces, with pictures and links only as
+  counts.
+- **The hand-over gives an order the Studio accepts:** pages, then the menu, then going live, then the company data
+  and the frame.
+- **The export steps name the canvas's own „Share” button**, then „Export” and „HTML”.
+- **Every line to the editor is in the editor's language**, the progress lines between two steps too.
+- A Windows crash dump (`*.stackdump`) in the site folder no longer blocks a design run.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32. The design brief's new hand-over text
+for self-hosted sites (ask the Studio's guide first, then hand over the build steps) ships in the next plugin version.
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.39
 
 ### Studio (both views)

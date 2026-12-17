@@ -177,9 +177,13 @@ export function kiemeles(regiErtek: unknown, ujErtek: unknown, kontextus = 40): 
   return { elotag: eleje, regi: a.slice(e, a.length - v), uj: b.slice(e, b.length - v), utotag: vege };
 }
 
-/** A sor HELYE emberi alakban: lap, nyelv, blokk, mező (a `props.` előtag nélkül). */
+/** A bare list-item address (`items[uj-elem]`, `faq.items[k2]`) is an internal key, not a place the person knows. */
+const BARE_ITEM_ADDRESS = /^[\w.]+\[[^\]]+\]$/;
+
+/** A sor HELYE emberi alakban: lap, nyelv, blokk, mező (a `props.` előtag nélkül, list-item cím nélkül). */
 export function diffSorHely(s: DiffSor, tr?: (key: string, vars?: Record<string, string | number>) => string): string {
-  const mezo = s.mezo?.replace(/^props\./, '');
+  const field = s.mezo?.replace(/^props\./, '');
+  const mezo = field !== undefined && BARE_ITEM_ADDRESS.test(field) ? undefined : field;
   const blokk = (id: string) => tr?.('studio.actionBar.diffBlockAt', { id }) ?? `blokk „${id}"`;
   return `/${s.lap} (${s.nyelv})${s.blokk ? ` · ${blokk(s.blokk)}` : ''}${mezo ? ` · ${mezo}` : ''}`;
 }

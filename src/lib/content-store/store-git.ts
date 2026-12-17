@@ -36,6 +36,7 @@ import { createHash } from 'node:crypto';
 import {
   ContentHistoryTruncatedError,
   ContentStoreConflictError,
+  ContentStoreOutcomeUnknownError,
   type CommitOptions,
   type ContentDoc,
   type ContentStore,
@@ -78,6 +79,8 @@ export type GitStoreConfig = {
    * L. a `createGitStore` „GYORSÍTÓTÁR" jegyzetét.
    */
   readonly headTtlMs?: number;
+  /** The wait before the one retry after a host internal error, in ms (2000 when left out; tests pass 0). */
+  readonly retryDelayMs?: number;
   /** Az idő forrása — a selftest injektálja, várakozás nélkül. */
   readonly now?: () => number;
 };
@@ -91,6 +94,10 @@ const CACHE_PLAFON = 1000;
 export const COMPARE_FILE_CAP = 300;
 
 const DEFAULT_MAX_RETRIES = 3;
+/** `selfhost-design-handover-fixes` D1: long enough for a short GitHub hiccup, short enough for a waiting person. */
+const DEFAULT_RETRY_DELAY_MS = 2000;
+/** The gateway answers that mean „the host failed”, never „the write was refused”. */
+const HOST_INTERNAL_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 
 /**
  * Elavult-horgony hiba felismerése.
@@ -108,6 +115,18 @@ export function isStaleAnchorError(err: unknown): boolean {
   return /expected .*head|expected branch to point to|\bis at [0-9a-f]{7,40}\b.*\bexpected [0-9a-f]{7,40}\b|stale|not a fast[- ]forward|head oid/i.test(msg);
 }
 
+/**
+ * A host-side internal error (`selfhost-design-handover-fixes` D1): GitHub's GraphQL „Something went wrong while
+ * executing your query”, or HTTP 502/503/504 on the transport error. Narrow on purpose, like `isStaleAnchorError`: a
+ * token, permission or rate-limit answer is never one. The write it answers may have landed.
+ */
+export function isHostInternalError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const { status } = err as Error & { status?: unknown };
+  if (typeof status === 'number' && HOST_INTERNAL_STATUSES.has(status)) return true;
+  return /something went wrong while executing your query/i.test(err.message);
+}
+
 function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');
 }
@@ -115,6 +134,7 @@ function toBase64(bytes: Uint8Array): string {
 export function createGitStore(config: GitStoreConfig): ContentStore {
   const { repo, branch, transport } = config;
   const maxRetries = config.maxRetries ?? DEFAULT_MAX_RETRIES;
+  const retryDelayMs = config.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
 
   /* ── KULCS ↔ REPÓ-ÚT ────────────────────────────────────────────────────────
    * A szerződés KULCSOKKAL dolgozik (a tartalom-gyökérhez képest); a GitHub
@@ -377,31 +397,63 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
         .map(toRepo)
         .sort();
 
+      const send = async (at: ContentVersion): Promise<ContentVersion> => {
+        const data = (await transport.graphql(
+          `mutation($input:CreateCommitOnBranchInput!){
+             createCommitOnBranch(input:$input){ commit{ oid } }
+           }`,
+          {
+            input: {
+              branch: { repositoryNameWithOwner: repo, branchName: branch },
+              message: { headline: options.message },
+              expectedHeadOid: at.oid,
+              fileChanges: { additions, deletions },
+            },
+          },
+        )) as { createCommitOnBranch?: { commit?: { oid?: string } } };
+        const oid = data?.createCommitOnBranch?.commit?.oid;
+        if (typeof oid !== 'string' || oid.length === 0) {
+          throw new Error('[content-store] a commit válasza nem tartalmaz oid-ot');
+        }
+        // ⚠ A SAJÁT írás azonnal a fej: a mentés utáni renderelés nem láthatja a régit.
+        fejKep = { version: { oid }, at: now() };
+        return { oid };
+      };
+
+      /**
+       * The one retry after a host internal error (`selfhost-design-handover-fixes` D1). It always ends the commit: a
+       * result or a throw, so it runs at most once per call and never enters the stale-anchor loop.
+       *
+       * ⚠ `classify` is never asked here. The first attempt may have landed, and the compare would then name our own
+       * commit on our own paths as a foreign change: a false conflict. The CAS itself rules out a double write.
+       */
+      const retryAfterInternalError = async (at: ContentVersion, cause: unknown): Promise<ContentVersion> => {
+        if (retryDelayMs > 0) await new Promise<void>((r) => setTimeout(r, retryDelayMs));
+        let fresh: ContentVersion;
+        try {
+          fresh = await head(true);
+        } catch {
+          throw new ContentStoreOutcomeUnknownError({ cause });
+        }
+        if (fresh.oid !== at.oid) throw new ContentStoreOutcomeUnknownError({ cause });
+        // The head just read may be a lagging replica's: whatever the retry ends with, the next read asks again.
+        fejKep = null;
+        try {
+          return await send(at);
+        } catch (err) {
+          // A second internal error may have landed too, like the first: its outcome is not known either.
+          if (isHostInternalError(err) || isStaleAnchorError(err)) throw new ContentStoreOutcomeUnknownError({ cause });
+          throw err;
+        }
+      };
+
       let anchor = options.expectedVersion ?? (await head());
 
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
         try {
-          const data = (await transport.graphql(
-            `mutation($input:CreateCommitOnBranchInput!){
-               createCommitOnBranch(input:$input){ commit{ oid } }
-             }`,
-            {
-              input: {
-                branch: { repositoryNameWithOwner: repo, branchName: branch },
-                message: { headline: options.message },
-                expectedHeadOid: anchor.oid,
-                fileChanges: { additions, deletions },
-              },
-            },
-          )) as { createCommitOnBranch?: { commit?: { oid?: string } } };
-          const oid = data?.createCommitOnBranch?.commit?.oid;
-          if (typeof oid !== 'string' || oid.length === 0) {
-            throw new Error('[content-store] a commit válasza nem tartalmaz oid-ot');
-          }
-          // ⚠ A SAJÁT írás azonnal a fej: a mentés utáni renderelés nem láthatja a régit.
-          fejKep = { version: { oid }, at: now() };
-          return { oid };
+          return await send(anchor);
         } catch (err) {
+          if (isHostInternalError(err)) return await retryAfterInternalError(anchor, err);
           // ⚠ Csak az ELAVULT HORGONY ág próbál újra. Minden más hiba felszáll — a
           // „hátha elmúlik" újrapróbálás kvótát éget, és elrejti a valódi hibát.
           if (!isStaleAnchorError(err)) throw err;

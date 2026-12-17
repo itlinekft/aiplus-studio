@@ -34,7 +34,7 @@
  * 3 no browser, 4 refused.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -42,6 +42,7 @@ import { gunzipSync, inflateRawSync } from 'node:zlib';
 
 import { EXIT } from '../studio-admin/exit.mjs';
 import { listTree } from './content-paths.mjs';
+import { downloadsDir } from './downloads.mjs';
 import { assertRunFolder, ownOrigin, refuseOtherHost } from './preview.mjs';
 
 const TAG = '[design-source]';
@@ -63,7 +64,7 @@ const MAX_SCREENS = 200;
  * The catalogue sentence (`design.<say>`) of a refusal the person must hear, by result key; the result line names it.
  * Each of the three means the same to the person: nothing was taken, and a standalone HTML export is the way on.
  */
-export const SOURCE_SAY = Object.freeze({ 'archive-unreadable': 'sourceAskStandalone', 'content-only': 'sourceContentOnly', 'not-renderable': 'sourceAskStandalone', 'unsafe-path': 'sourceAskStandalone' });
+export const SOURCE_SAY = Object.freeze({ 'archive-unreadable': 'sourceAskStandalone', 'content-only': 'sourceContentOnly', 'not-renderable': 'sourceAskStandalone', 'export-stale': 'sourceAskStandalone', 'unsafe-path': 'sourceAskStandalone' });
 
 /** A refusal: `key` is the closed result key, `detail` holds kinds, counts and file names of ours. */
 export class SourceStop extends Error {
@@ -494,17 +495,74 @@ export function readScreens(runDir) {
   }
 }
 
+/** The start of the run, in ms, from its record; `null` when there is none (or it holds no date). Read-only. */
+function runStartedAt(runDir) {
+  try {
+    const t = Date.parse(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))?.startedAt);
+    return Number.isFinite(t) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The named export in the person's real Downloads folder (selfhost-design-handover-fixes D6), for a path that is not
+ * there. Only the file name of `from` counts (never a directory part, so `..` leads nowhere); the file itself and its
+ * browser copies (`name (1).html`) match; the newest wins; one older than the run's start is `export-stale`.
+ * Returns the path to take, or `null` when nothing matches.
+ */
+export function findInDownloads({ from, dir, startedAt = null }) {
+  const name = String(from).split(/[\\/]/).pop();
+  if (!dir || !name || name === '.' || name === '..') return null;
+  const dot = name.lastIndexOf('.');
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  const escaped = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${escaped(stem)}(?: \\(\\d+\\))?${escaped(ext)}$`, 'i');
+  let best = null;
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return null;
+  }
+  for (const entry of names) {
+    if (!pattern.test(entry)) continue;
+    const path = join(dir, entry);
+    let stat;
+    try {
+      stat = lstatSync(path);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) continue;
+    if (best === null || stat.mtimeMs > best.mtimeMs) best = { path, mtimeMs: stat.mtimeMs };
+  }
+  if (best === null) return null;
+  // No readable run start means no proof the file is this run's: refuse rather than take an old export silently.
+  if (startedAt === null || best.mtimeMs < startedAt) throw new SourceStop('export-stale', { file: best.path });
+  return best.path;
+}
+
 /**
  * Takes the design in. `check` is the render check (injected by the tests that need no browser). On anything but a
- * reference that rendered, `<run>/source/` is left exactly as it was.
+ * reference that rendered, `<run>/source/` is left exactly as it was. When `from` does not exist, the Downloads folder
+ * (`downloads()`, injected by the tests) is searched for the file of that name; the path taken is then `takenFrom`.
  */
-export async function takeSource({ runDir, from, replace = false, check = renderCheck }) {
+export async function takeSource({ runDir, from, replace = false, check = renderCheck, downloads = () => downloadsDir() }) {
+  let takenFrom;
+  if (!existsSync(from)) {
+    const found = findInDownloads({ from, dir: downloads(), startedAt: runStartedAt(runDir) });
+    if (found !== null) {
+      from = found;
+      takenFrom = found;
+    }
+  }
   const plan = planSource(from);
   if (plan.kind === 'artifact-read') {
     const dir = join(runDir, SOURCE_READ_DIR);
     rmSync(dir, { recursive: true, force: true });
     writeTree(dir, plan.files);
-    return { key: 'content-only', kind: plan.kind, files: plan.files.length, dropped: plan.dropped, screens: [], needsExport: true };
+    return { key: 'content-only', kind: plan.kind, files: plan.files.length, dropped: plan.dropped, screens: [], needsExport: true, ...(takenFrom ? { takenFrom } : {}) };
   }
   const target = join(runDir, SOURCE_DIR);
   if (existsSync(target) && !replace) throw new SourceStop('source-exists', {}, EXIT.USAGE);
@@ -519,7 +577,7 @@ export async function takeSource({ runDir, from, replace = false, check = render
     writeFileSync(join(staging, SCREENS_FILE), `${JSON.stringify(record, null, 2)}\n`);
     rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
-    return { key: 'taken', kind: plan.kind, files: plan.files.length, dropped: plan.dropped, screens: screenNames(plan.screens), needsExport: false };
+    return { key: 'taken', kind: plan.kind, files: plan.files.length, dropped: plan.dropped, screens: screenNames(plan.screens), needsExport: false, ...(takenFrom ? { takenFrom } : {}) };
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }

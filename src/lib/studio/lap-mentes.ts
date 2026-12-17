@@ -62,6 +62,7 @@ import { noticeAfterWrite } from './schedule-notice.ts';
 import { ScheduleTimeError, formatScheduleTime, normaliseScheduleTime } from '../pages/schedule-time.ts';
 import { assertContentWriteScope } from './content-scope.ts';
 import { applyActorTrace } from './actor-trace.ts';
+import { storeErrorSentence } from './store-error.ts';
 import {
   MissingCapabilityError,
   UnconfirmedDestructiveError,
@@ -322,7 +323,7 @@ export function valaszHibabol(err: unknown, lang?: CopyLang): MentesValasz {
   if (err instanceof PageOpError) {
     return hiba('nem_tamogatott', err.message.replace(/^\[page\] /, ''));
   }
-  return hiba('mentes_sikertelen', err instanceof Error ? err.message : String(err));
+  return hiba('mentes_sikertelen', storeErrorSentence(err, lang) ?? (err instanceof Error ? err.message : String(err)));
 }
 
 /**
@@ -589,7 +590,7 @@ export type ValtozasValasz = AjtoValasz<{ sorok: DiffSor[] }>;
  * Olvasás, `content.read` elég — de a dialógus CSAK ezzel a listával nyílhat meg.
  */
 export async function lapValtozasai(
-  f: Pick<MentesFuggosegek, 'store'>,
+  f: Pick<MentesFuggosegek, 'store' | 'lang'>,
   input: { page: string; locales?: readonly Locale[] },
 ): Promise<ValtozasValasz> {
   try {
@@ -600,7 +601,7 @@ export async function lapValtozasai(
     }
     return { ok: true, sorok };
   } catch (err) {
-    return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
+    return { ok: false, hiba: 'mentes_sikertelen', uzenet: storeErrorSentence(err, f.lang) ?? (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -1008,7 +1009,7 @@ export async function kotegesAlkalmaz(
           );
     return await lanc(0);
   } catch (err) {
-    return valaszHibabol(err);
+    return valaszHibabol(err, f.lang);
   }
 }
 

@@ -6,10 +6,11 @@ import { test } from 'node:test';
 
 import { createFileStore } from './store-file.ts';
 
-import { ContentStoreConflictError } from './contract.ts';
+import { ContentStoreConflictError, ContentStoreOutcomeUnknownError } from './contract.ts';
 import {
   COMPARE_FILE_CAP,
   createGitStore,
+  isHostInternalError,
   isStaleAnchorError,
   type GitTransport,
 } from './store-git.ts';
@@ -569,4 +570,120 @@ test('SHA ⚠ CSONKOLT fán a hiány NEM nem-létezés: a read a commit:út alak
   const doc = await g.s.read('pages/masik.json');
   assert.notEqual(doc, null, 'a csonkolt fa hiánya nem-létezésnek számított');
   assert.equal(g.blob(), 1);
+});
+
+// ── `selfhost-design-handover-fixes` D1: one safe retry after a host internal error ─────────
+
+const INTERNAL_TEXT =
+  'Something went wrong while executing your query on 2026-12-17T10:11:12Z. Please include `C746:1A2B3C:4D5E6F:7A8B9C:67612345` when reporting this issue.';
+const withFields = (message: string, fields: Record<string, unknown>) => Object.assign(new Error(message), fields);
+
+/** A store whose n-th write is answered by `writes[n]` (an error to throw, or `'ok'`), and whose head read by `headAnswer`. */
+function internalErrorStore(writes: readonly (Error | 'ok')[], headAnswer: string | Error = 'head-1') {
+  const anchors: string[] = [];
+  let heads = 0;
+  let compares = 0;
+  const transport: GitTransport = {
+    async graphql(query, variables) {
+      if (query.includes('createCommitOnBranch')) {
+        const answer = writes[anchors.length];
+        anchors.push((variables as { input: { expectedHeadOid: string } }).input.expectedHeadOid);
+        if (answer === undefined) throw new Error('unexpected write');
+        if (answer !== 'ok') throw answer;
+        return { createCommitOnBranch: { commit: { oid: 'new-oid' } } };
+      }
+      heads += 1;
+      if (headAnswer instanceof Error) throw headAnswer;
+      return { repository: { ref: { target: { oid: headAnswer } } } };
+    },
+    async rest() {
+      compares += 1;
+      return { files: [{ filename: 'pages/lap.json' }] };
+    },
+  };
+  const s = createGitStore({ repo: 'minta-ceg/minta-tartalom', branch: 'main', transport, retryDelayMs: 0 });
+  const save = (options: { strict?: boolean } = {}) =>
+    s.commit([{ op: 'put', path: 'pages/lap.json', bytes: enc('v2') }], { message: 'm', expectedVersion: { oid: 'head-1' }, ...options });
+  return { save, anchors, heads: () => heads, compares: () => compares };
+}
+
+test('D1 an internal error with an unmoved head is retried once, with the same anchor', async () => {
+  for (const error of [new Error(INTERNAL_TEXT), withFields('not JSON', { status: 502 }), withFields('x', { status: 503 }), withFields('x', { status: 504 })]) {
+    const k = internalErrorStore([error, 'ok']);
+    assert.deepEqual(await k.save(), { oid: 'new-oid' });
+    assert.deepEqual(k.anchors, ['head-1', 'head-1']);
+    assert.equal(k.heads(), 1, 'the head is read fresh before the retry');
+  }
+});
+
+test('D1 a moved head after an internal error is outcome-unknown: no second write, no classification', async () => {
+  const k = internalErrorStore([new Error(INTERNAL_TEXT), 'ok'], 'head-2');
+  await assert.rejects(k.save(), ContentStoreOutcomeUnknownError);
+  assert.equal(k.anchors.length, 1);
+  assert.equal(k.compares(), 0, 'our own commit could be read as a foreign change');
+});
+
+test('D1 a head that cannot be read after an internal error is outcome-unknown, with no second write', async () => {
+  const k = internalErrorStore([new Error(INTERNAL_TEXT), 'ok'], new Error('network'));
+  await assert.rejects(k.save(), ContentStoreOutcomeUnknownError);
+  assert.equal(k.anchors.length, 1);
+});
+
+test('D1 a retry refused as stale is outcome-unknown, never a conflict: the first write may have landed late', async () => {
+  for (const strict of [false, true]) {
+    const k = internalErrorStore([new Error(INTERNAL_TEXT), new Error('Expected branch to point to "head-1" but it did not. Pull and try again.')]);
+    await assert.rejects(k.save({ strict }), ContentStoreOutcomeUnknownError);
+    assert.equal(k.anchors.length, 2);
+    assert.equal(k.compares(), 0);
+  }
+});
+
+test('D1 a second internal error is outcome-unknown, not retried again: one retry per commit', async () => {
+  const second = withFields('second', { status: 502 });
+  const k = internalErrorStore([new Error(INTERNAL_TEXT), second, 'ok']);
+  await assert.rejects(k.save(), (e) => e instanceof ContentStoreOutcomeUnknownError);
+  assert.equal(k.anchors.length, 2);
+});
+
+test('D1 a token, permission or rate-limit answer is not an internal error and is not retried', async () => {
+  for (const error of [
+    withFields('[content-store] GitHub HTTP 401', { status: 401 }),
+    withFields('[content-store] GitHub HTTP 403', { status: 403 }),
+    withFields('[content-store] GitHub HTTP 403: secondary rate limit', { status: 403, rateLimited: true }),
+    withFields('rate limit', { graphqlType: 'RATE_LIMITED', rateLimited: true }),
+  ]) {
+    assert.equal(isHostInternalError(error), false);
+    const k = internalErrorStore([error, 'ok']);
+    await assert.rejects(k.save(), (e) => e === error);
+    assert.equal(k.anchors.length, 1);
+    assert.equal(k.heads(), 0);
+  }
+});
+
+test('D1 a `strict` write with an unmoved head is retried too', async () => {
+  const k = internalErrorStore([new Error(INTERNAL_TEXT), 'ok']);
+  assert.deepEqual(await k.save({ strict: true }), { oid: 'new-oid' });
+  assert.equal(k.anchors.length, 2);
+});
+
+test('D1 an internal error after a technical conflict is retried with the fresh anchor', async () => {
+  let writes = 0;
+  const anchors: string[] = [];
+  const transport: GitTransport = {
+    async graphql(query, variables) {
+      if (!query.includes('createCommitOnBranch')) return { repository: { ref: { target: { oid: 'head-2' } } } };
+      anchors.push((variables as { input: { expectedHeadOid: string } }).input.expectedHeadOid);
+      writes += 1;
+      if (writes === 1) throw new Error('Expected branch head oid head-1 but got head-2');
+      if (writes === 2) throw new Error(INTERNAL_TEXT);
+      return { createCommitOnBranch: { commit: { oid: 'new-oid' } } };
+    },
+    async rest() {
+      return { files: [{ filename: 'pages/mas.json' }] };
+    },
+  };
+  const s = createGitStore({ repo: 'minta-ceg/minta-tartalom', branch: 'main', transport, retryDelayMs: 0 });
+  const v = await s.commit([{ op: 'put', path: 'pages/lap.json', bytes: enc('v2') }], { message: 'm', expectedVersion: { oid: 'head-1' } });
+  assert.equal(v.oid, 'new-oid');
+  assert.deepEqual(anchors, ['head-1', 'head-2', 'head-2']);
 });

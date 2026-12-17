@@ -148,7 +148,8 @@ test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; sin
     assert.ok(d.ok && 'steps' in d);
     assert.deepEqual(d.skills, []);
     assert.deepEqual(d.tools, []);
-    assert.match(d.steps, /Export as standalone HTML/);
+    assert.match(d.steps, lang === 'hu' ? /saját „Share”[^\n]*„Export”[^\n]*„HTML”/ : /own “Share”[^\n]*“Export”[^\n]*“HTML”/);
+    assert.doesNotMatch(d.steps, /Export as standalone HTML/);
     assert.match(d.steps, /Építsd be az új dizájnt/);
     assert.doesNotMatch(d.steps, /design-valtoztatas|tervezesi-brief|üzemeltető|operator/i);
 

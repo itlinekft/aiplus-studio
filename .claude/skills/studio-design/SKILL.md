@@ -44,7 +44,8 @@ the connector the setup walk added in Claude. When a step needs one and you do n
 
 ## The sentences
 
-**Answer in the person's language.** Pass it as `--lang hu` or `--lang en` to `run.mjs`, `push.mjs`, `compare.mjs`
+**Answer in the person's language**, every line: the progress lines between tool calls too, never an English line to a
+Hungarian person, and no skill or script name in them. Pass the language as `--lang hu` or `--lang en` to `run.mjs`, `push.mjs`, `compare.mjs`
 and `preview.mjs`; `source.mjs`, `drafts.mjs` and `install-kit.mjs` do not take it (they answer `usage`, exit 2).
 
 Every fixed sentence is a key of the `design` object in `messages/mag/<lang>.json`; say its text, never your own
@@ -143,6 +144,10 @@ All commands are `node scripts/design/<name>.mjs …`, run in the site folder.
        them aside on a branch as above, or takes them live first, outside this skill.
 2. **Take the design in:** `source.mjs --run <run> --from <file or folder>`. It takes a standalone HTML export, a
    project `.zip`, or the unpacked folder of one, and it must render by itself.
+   Pass the path or file name the person gave even when you cannot see the file: when it is not there, `source.mjs`
+   looks in the person's real Downloads folder (on Windows it may be redirected, e.g. to `D:\Downloads`), takes the
+   newest copy of that name, and refuses one older than the run (`export-stale`, `design.sourceAskStandalone`). Name
+   the file it took to the person.
    - `taken`: `screens` lists the design's screens; their file names are in `<run>/source/screens.json`.
    - `content-only` (exit 0, `needsExport: true`): the folder is what Claude Code read from a Design artifact's link.
      It can be read (`<run>/source-read/`) but not rendered, so there is nothing to compare with yet, and a
@@ -303,8 +308,9 @@ All commands are `node scripts/design/<name>.mjs …`, run in the site folder.
       is still there.
 8. **The person publishes.** Say `design.publishHandoff` and give a link per page, to the Studio and never to the
    live site: `<studio>/studio/?lap=<page>`, where `<page>` is the draft's `path` (`landing` for the front page).
-   Name the new pages (`newPages`): each needs „Élesítés” after „Publikálás…”, or it stays hidden. Then the menu and
-   company proposals and the frame, in this order, in the Studio (`<studio>/studio/`).
+   The order is: publish the pages, then save the menu with the new pages, then „Élesítés” on each new page
+   (`newPages`; until then it stays hidden, and the Studio refuses go-live of a page that is not in the menu), then the
+   company proposals and the frame (`<studio>/studio/`).
    - When they say „kész”: `git pull` in `<content>` and look at the paths `<run>/content-written.json` lists as
      `written`. Still to do: a `pages-draft/…` file, `oldal-keret-draft.<locale>.json` or `ceg-javaslat.json` that
      is still there; a `design/menu-javaslat.<locale>.json` without `alkalmazva`; a `pages/…` file of the run whose

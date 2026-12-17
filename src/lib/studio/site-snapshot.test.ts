@@ -7,11 +7,13 @@ import { test } from 'node:test';
 import {
   ContentHistoryTruncatedError,
   ContentStoreConflictError,
+  ContentStoreOutcomeUnknownError,
   type ContentStore,
   type ContentVersion,
   type ContentWrite,
 } from '../content-store/contract.ts';
 import { TESZT_TAR, TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
+import { failingWrites, githubInternalError } from './__fixtures__/store-host-error.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import {
@@ -29,6 +31,7 @@ import {
   snapshotKey,
   type SnapshotDeps,
 } from './site-snapshot.ts';
+import { mcpNext } from './mcp-copy.ts';
 import { createSiteSnapshotAnswer, listSiteSnapshotsAnswer, restoreSiteSnapshotAnswer } from './site-snapshot-mcp.ts';
 import type { Subject } from './types.ts';
 
@@ -700,4 +703,20 @@ test('3.2c the MCP plan answer carries no top-level `live` (a plan writes nothin
   // A v0.13.24 Cowork run: Claude called the published heading a draft from its memory of the conversation.
   assert.match(String(applied.nextStep), /`changes`.*`layer`/);
   assert.match(String(plan.nextStep), /most mért|measured now/);
+});
+
+// ── `selfhost-design-handover-fixes` 1.5: a failed store write reaches the person as a catalogue sentence ──
+
+test('RD-1 a snapshot and a restore show the store sentence, and the next step never claims that nothing was written', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { m, f, id } = await scenario();
+  const created = await createSiteSnapshot({ ...f, store: failingWrites(m.store, githubInternalError()) }, { name: 'próba' });
+  assert.deepEqual(created, { ok: false, error: 'iras_sikertelen', message: resolveCopy('studio.save.storeFailed', null, 'hu') });
+  assert.equal(createSiteSnapshotAnswer(created).nextStep, mcpNext('siteSnapshot.list'));
+
+  const plan = await restoreSiteSnapshot(f, { id });
+  assert.ok(plan.ok && plan.phase === 'plan');
+  const restored = await restoreSiteSnapshot({ ...f, store: failingWrites(m.store, new ContentStoreOutcomeUnknownError()) }, { id, planId: plan.planId });
+  assert.deepEqual(restored, { ok: false, error: 'iras_sikertelen', message: resolveCopy('studio.save.storeOutcomeUnknown', null, 'hu') });
+  assert.equal(restoreSiteSnapshotAnswer(restored).nextStep, mcpNext('siteSnapshot.conflict'));
 });

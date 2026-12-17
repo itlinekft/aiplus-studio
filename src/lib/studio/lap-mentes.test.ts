@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import { ContentStoreConflictError, type ContentStore, type ContentVersion } from '../content-store/contract.ts';
+import { ContentStoreConflictError, ContentStoreOutcomeUnknownError, type ContentStore, type ContentVersion } from '../content-store/contract.ts';
+import { failingWrites, githubInternalError } from './__fixtures__/store-host-error.ts';
+import { resolveCopy } from '../copy-resolver.ts';
+import { PageOpError } from '../pages/lifecycle.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import { EDITORS_KEY } from './content-scope.ts';
@@ -14,6 +17,7 @@ import { allowFor } from '../blocks/templates.ts';
 import {
   draftKulcs,
   elvetDraftot,
+  kotegesAlkalmaz,
   kozzeteszDraftot,
   kozzeteszEsElesit,
   lapValtozasai,
@@ -21,6 +25,7 @@ import {
   lapKulcs,
   mentLapot,
   overrideList,
+  valaszHibabol,
   visszavonLapot,
   type MentesFuggosegek,
 } from './lap-mentes.ts';
@@ -758,4 +763,49 @@ test('PO-03 only the two listed gates can be overridden; anything else is droppe
   assert.deepEqual(overrideList(['privacy', 'guidance', 'seo', 'placeholder', 'x']), ['placeholder', 'privacy']);
   assert.deepEqual(overrideList('placeholder'), []);
   assert.deepEqual(overrideList(undefined), []);
+});
+
+// ── `selfhost-design-handover-fixes` 1.5: a failed store write reaches the person as a catalogue sentence ──
+
+test('RD-1 a page save and publish show the store sentence, never GitHub’s English text', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const k = kornyezet();
+  try {
+    const save = await mentLapot({ ...k.f, store: failingWrites(k.store, githubInternalError()) }, { lap: LAP(), locale: 'hu', expectedVersion: await k.store.head() });
+    assert.deepEqual(save, { ok: false, hiba: 'mentes_sikertelen', uzenet: resolveCopy('studio.save.storeFailed', null, 'hu') });
+
+    await mentLapot(k.f, { lap: LAP(), locale: 'hu', expectedVersion: await k.store.head() });
+    const unknown = failingWrites(k.store, new ContentStoreOutcomeUnknownError());
+    const publish = await kozzeteszDraftot({ ...k.f, store: unknown }, { page: 'megoldasok/proba', expectedVersion: await k.store.head() });
+    assert.deepEqual(publish, { ok: false, hiba: 'mentes_sikertelen', uzenet: resolveCopy('studio.save.storeOutcomeUnknown', null, 'hu') });
+  } finally {
+    k.takarit();
+  }
+});
+
+test('RD-1 the batch and the change list answer in the editor’s language too', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const k = kornyezet();
+  try {
+    await publikal(k.store, LAP());
+    const sentence = resolveCopy('studio.save.storeFailed', null, 'en');
+    const batch = await kotegesAlkalmaz(
+      { ...k.f, lang: 'en', store: failingWrites(k.store, githubInternalError()) },
+      { fajta: 'visszavonas', lapok: ['megoldasok/proba'], horgony: (await k.store.head()).oid, tervAzonosito: 'terv-1' },
+    );
+    assert.deepEqual(batch, { ok: false, hiba: 'mentes_sikertelen', uzenet: sentence });
+    const unreadable: ContentStore = { ...k.store, read: () => Promise.reject(githubInternalError()) };
+    assert.deepEqual(await lapValtozasai({ store: unreadable, lang: 'en' }, { page: 'megoldasok/proba' }), { ok: false, hiba: 'mentes_sikertelen', uzenet: sentence });
+  } finally {
+    k.takarit();
+  }
+});
+
+test('RD-1 a planner’s refusal and a conflict keep their own sentences', () => {
+  assert.deepEqual(valaszHibabol(new PageOpError('[page] nincs ilyen lap')), { ok: false, hiba: 'nem_tamogatott', uzenet: 'nincs ilyen lap' });
+  assert.deepEqual(valaszHibabol(new ContentStoreConflictError(['pages/a.hu.json'])), {
+    ok: false,
+    hiba: 'konfliktus',
+    uzenet: resolveCopy('studio.save.conflict', { utak: 'pages/a.hu.json' }, 'hu'),
+  });
 });

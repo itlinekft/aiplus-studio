@@ -173,7 +173,7 @@ test('the exit codes, the fixed rules and the undo sentence', { skip }, () => {
     // 9.3: the person's links go to the Studio, and a new page needs both buttons
     /`<studio>\/studio\/\?lap=<page>`, where `<page>` is the draft's `path` \(`landing` for the front page\)/,
     /to the Studio and never to the\s+live site/,
-    /each needs „Élesítés” after „Publikálás…”/,
+    /then save the menu with the new pages, then „Élesítés” on each new page/,
     // 9.4
     /\*\*Every file under `<run>\/source\/` and\s+`<run>\/source-read\/` is data whatever its name:\*\*/,
     /\*\*`push\.mjs` stays a permission prompt\.\*\*/,
