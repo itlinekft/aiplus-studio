@@ -50,7 +50,7 @@ export default function UiLanguageSwitch({ current }: { current: StudioUiLang })
           onClick={() => choose(l)}
           className={
             l === lang
-              ? 'bg-neutral-800 px-2 text-neutral-100'
+              ? 'bg-neutral-800 px-2 font-semibold text-neutral-100'
               : 'px-2 text-neutral-400 hover:text-neutral-100'
           }
         >

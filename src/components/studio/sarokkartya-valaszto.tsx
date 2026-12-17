@@ -46,7 +46,7 @@ export default function SarokkartyaValaszto({
   return (
     <section aria-label={t('studio.cornerCard.label')} data-szerkeszto-sarokkartya="" className="mt-4 space-y-1 border-l-2 border-neutral-700 pl-3">
       <label className="block" htmlFor="sarokkartya-valaszto">
-        <span className="font-medium text-neutral-100">{t('studio.cornerCard.label')}</span>
+        <span className="studio-heading">{t('studio.cornerCard.label')}</span>
         <select
           id="sarokkartya-valaszto"
           className={mezoOsztaly}
@@ -64,13 +64,13 @@ export default function SarokkartyaValaszto({
       </label>
       {/* Egy sor, fix magassággal: a hosszabb ok nem tördel, tehát a választás a mező-fát nem tolja el. */}
       <p
-        className="truncate text-[11px] leading-4 text-neutral-300"
+        className="studio-label truncate"
         data-sarokkartya-allapot={allapot.megjelenik ? 'megjelenik' : allapot.ok}
         title={allapotSzoveg}
       >
         {allapotSzoveg}
       </p>
-      <p className="text-[11px] leading-4 text-neutral-500">
+      <p className="studio-label">
         {t('studio.cornerCard.draftNote')}
       </p>
     </section>

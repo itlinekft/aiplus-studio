@@ -20,7 +20,7 @@ export default function AgentAttekintesFej({ nev, allapot, szoveg, belepok }: Ag
   return (
     <section className="studio-kartya" aria-label={szoveg.aria} data-studio-oldal-kartya="">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold text-neutral-50">{nev}</h2>
+        <h2 className="studio-heading text-neutral-50">{nev}</h2>
         <span className="studio-jelveny" data-jelveny={a.kind} data-oldal-allapot={allapot}>
           {szoveg.jelveny}
         </span>
@@ -32,7 +32,7 @@ export default function AgentAttekintesFej({ nev, allapot, szoveg, belepok }: Ag
             key={b.tab}
             href={b.href}
             data-studio-agent-belepo={b.tab}
-            className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-neutral-500 hover:text-neutral-50"
+            className="studio-button"
           >
             {b.cimke}
           </a>

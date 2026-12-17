@@ -26,7 +26,15 @@ import UiLanguageSwitch from './ui-language-switch';
  * do not render `StudioHatter`, so they stay under the site's provider and locale, and no public page gets `studio`.
  * The wrapper carries `lang` for screen readers and the browser's translate prompt; `<html lang>` stays the site's.
  */
-export default async function StudioHatter({ children, tema = null }: { children: ReactNode; tema?: StudioTema | null }) {
+export default async function StudioHatter({
+  children,
+  tema = null,
+  look = null,
+}: {
+  children: ReactNode;
+  tema?: StudioTema | null;
+  look?: 'full' | null;
+}) {
   const lang = await studioUiLang();
   const site = pickNamespaces((await getMessages()) as Record<string, unknown>, GLOBAL_CLIENT_NAMESPACES);
   /*
@@ -34,12 +42,18 @@ export default async function StudioHatter({ children, tema = null }: { children
    * `agent-tema.css` keys on it) and the switch sits in the flow above the content, never over a header.
    * `studio-i18n-en` D1: the row is always there, because the language switch is; the theme switch joins it in the
    * agent view.
+   * `studio-calm-ui` D1: the full editor view passes `look="full"` instead. It reaches the same layer, always on the
+   * dark tokens: no theme attribute and no switch, whatever the cookie says. The sign-in and invitation pages pass
+   * neither and keep the plain dark frame: the frame root keeps its own dark utilities for that reason.
+   * Below 640 px the language/theme row (`data-studio-ui-sor`) grows to fit the 40 px controls: the rule is in
+   * `agent-tema.css`, so it reaches both themed views and leaves the plain frame as it was.
    */
   return (
     <NextIntlClientProvider locale={intlLocale(lang)} messages={studioProviderMessages(site, lang) as Record<string, never>}>
       <div
         className="min-h-screen bg-neutral-950 text-neutral-100"
         data-studio-tema={tema ?? undefined}
+        data-studio-look={look ?? undefined}
         data-studio-ui-lang={lang}
         lang={lang}
       >

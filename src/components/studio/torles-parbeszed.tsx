@@ -51,6 +51,11 @@ export type TorlesParbeszedProps = {
   kerdes?: string;
   igenSzoveg?: string;
   muveletNev?: string;
+  /**
+   * The tint of the frame: `danger` (default, red: an archive or a discard) or `neutral` (a step that only gives
+   * something back, as the restore). A role class cannot be recoloured by a utility, so the tint is an inline style.
+   */
+  tone?: 'danger' | 'neutral';
 };
 
 /**
@@ -63,7 +68,7 @@ export type TorlesParbeszedProps = {
 function Hatokor({ terv }: { terv: AjtoTerv }) {
   const t = useTranslations();
   return (
-    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] text-red-200/90">
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-red-200/90">
       <dt className="font-semibold">{t('studio.deleteDialog.scopeLanguages')}</dt>
       <dd>{terv.nyelvek.length === 0 ? t('studio.deleteDialog.scopeNoDocsOnPath') : terv.nyelvek.join(', ')}</dd>
       <dt className="font-semibold">{t('studio.deleteDialog.scopeMenuPoints')}</dt>
@@ -72,7 +77,7 @@ function Hatokor({ terv }: { terv: AjtoTerv }) {
       <dd>
         {terv.erintettUtak.length === 0 ? '—' : t('studio.deleteDialog.scopeDocumentCount', { count: terv.erintettUtak.length })}
         {terv.erintettUtak.length === 0 ? null : (
-          <span className="block font-mono text-[10px] text-red-200/70">{terv.erintettUtak.join(' · ')}</span>
+          <span className="block font-mono text-xs text-red-200/70">{terv.erintettUtak.join(' · ')}</span>
         )}
       </dd>
       <dt className="font-semibold">{t('studio.deleteDialog.scopeReturn')}</dt>
@@ -92,12 +97,21 @@ export default function TorlesParbeszed({
   kerdes,
   igenSzoveg,
   muveletNev,
+  tone = 'danger',
 }: TorlesParbeszedProps) {
   const t = useTranslations();
   const nev = muveletNev ?? t('studio.deleteDialog.defaultAction');
   return (
     <div
-      className={osztaly ?? 'm-3 border border-red-500/60 bg-red-500/10 p-3 text-xs text-red-100'}
+      className={`studio-box ${osztaly ?? 'm-3 text-xs text-red-100'}`}
+      style={
+        tone === 'danger'
+          ? {
+              borderColor: 'color-mix(in oklab, var(--studio-danger) 60%, transparent)',
+              background: 'color-mix(in oklab, var(--studio-danger) 10%, var(--studio-kartya))',
+            }
+          : undefined
+      }
       data-torles-megerosites
       role="group"
       aria-label={t('studio.deleteDialog.groupLabel', { page: lap, action: nev.toLowerCase() })}
@@ -137,7 +151,8 @@ export default function TorlesParbeszed({
         <button
           type="button"
           disabled={fut || terv === null}
-          className="rounded border border-red-400 px-2 py-1 font-semibold text-red-100 hover:bg-red-500/20 disabled:opacity-50"
+          className="studio-button"
+          data-variant="danger"
           data-torles-igen
           onClick={() => terv !== null && megerosit(terv.tervAzonosito)}
         >
@@ -145,7 +160,8 @@ export default function TorlesParbeszed({
         </button>
         <button
           type="button"
-          className="rounded border border-neutral-600 px-2 py-1 text-neutral-300"
+          className="studio-button"
+          data-variant="quiet"
           data-torles-megse
           onClick={megse}
         >

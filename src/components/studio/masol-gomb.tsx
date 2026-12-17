@@ -14,7 +14,7 @@ export default function MasolGomb({ szoveg, felirat }: { szoveg: string; felirat
   return (
     <button
       type="button"
-      className="ml-2 border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200 hover:border-neutral-500"
+      className="studio-button ml-2"
       data-masol-gomb=""
       onClick={async () => {
         setAllapot((await copyText(szoveg)) ? 'kesz' : 'nem-ment');

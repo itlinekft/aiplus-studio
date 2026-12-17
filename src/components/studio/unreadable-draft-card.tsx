@@ -49,9 +49,8 @@ export default function UnreadableDraftCard({ page, draftLocales, hasPublished, 
     }
   };
 
-  const button = 'rounded border border-neutral-500 px-3 py-1.5 text-sm text-neutral-100 hover:bg-neutral-800 disabled:opacity-50';
   return (
-    <section className="border border-amber-500/60 bg-amber-500/10 px-3 py-3 text-sm text-amber-100" data-studio-draft-unreadable={page}>
+    <section className="rounded-[var(--studio-radius-card,10px)] border border-amber-500/60 bg-amber-500/10 px-3 py-3 text-sm text-amber-100" data-studio-draft-unreadable={page}>
       <p className="font-semibold">{t('studio.home.draftUnreadableTitle', { lap: page })}</p>
       <p className="mt-1">{t('studio.home.draftUnreadableWhy')}</p>
       <p className="mt-1">
@@ -60,20 +59,20 @@ export default function UnreadableDraftCard({ page, draftLocales, hasPublished, 
       {!canPublish ? (
         <p className="mt-2">{t('studio.home.draftUnreadableNeedsRight')}</p>
       ) : asking ? (
-        <div className="mt-3 border border-neutral-500 bg-neutral-900 p-3 text-neutral-100" role="alertdialog" data-studio-draft-unreadable-confirm="1">
+        <div className="studio-box mt-3 text-neutral-100" role="alertdialog" data-studio-draft-unreadable-confirm="1">
           <p className="font-semibold">{t('studio.actionBar.discardTitle', { page })}</p>
           <p className="mt-1">{t('studio.actionBar.discardLose', { languages: draftLocales.join(', ') })}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className={button} disabled={running} onClick={() => void discard()} data-studio-draft-unreadable-yes="1">
+            <button type="button" className="studio-button" data-variant="danger" disabled={running} onClick={() => void discard()} data-studio-draft-unreadable-yes="1">
               {t('studio.actionBar.discardYes')}
             </button>
-            <button type="button" className={button} disabled={running} onClick={() => setAsking(false)}>
+            <button type="button" className="studio-button" disabled={running} onClick={() => setAsking(false)}>
               {t('studio.actionBar.cancel')}
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className={`mt-3 ${button}`} onClick={() => setAsking(true)} data-studio-draft-unreadable-discard="1">
+        <button type="button" className="studio-button mt-3" data-variant="danger" onClick={() => setAsking(true)} data-studio-draft-unreadable-discard="1">
           {t('studio.actionBar.discardEllipsis')}
         </button>
       )}

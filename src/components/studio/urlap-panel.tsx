@@ -33,8 +33,8 @@ const FAJTA_KULCS = {
   datum: 'studio.form.kind.date',
 } as const satisfies Readonly<Record<MezoFajta, string>>;
 
-const mezoCls = 'w-full rounded border border-neutral-800 bg-transparent px-2 py-1 text-xs text-neutral-200';
-const gombCls = 'rounded border border-neutral-700 px-2 py-0.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-40';
+const mezoCls = 'studio-field w-full';
+const gombCls = 'studio-button';
 
 export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urlap: Urlap | undefined; tar: SzerkesztoTar; zar?: string }) {
   const t = useTranslations();
@@ -63,10 +63,10 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
 
   if (!urlap) {
     return (
-      <div data-urlap-panel={blokkId} className="rounded border border-neutral-800 p-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-          <span className="uppercase tracking-wide">{t('studio.form.title')}</span>
-          <span className="text-neutral-600">{t('studio.form.noForm')}</span>
+      <div data-urlap-panel={blokkId} className="studio-box">
+        <div className="studio-label flex flex-wrap items-center gap-2">
+          <span className="studio-heading">{t('studio.form.title')}</span>
+          <span>{t('studio.form.noForm')}</span>
           <button type="button" data-urlap-hozzaad="" className={gombCls} disabled={zar !== undefined} title={zar} onClick={() => ir({ mezok: ALAP_MEZOK })}>
             {t('studio.form.addForm')}
           </button>
@@ -78,9 +78,9 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
 
   const adatkezeles = helyi?.adatkezeles;
   return (
-    <div data-urlap-panel={blokkId} className="space-y-2 rounded border border-neutral-800 p-2">
-      <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-        <span className="uppercase tracking-wide">{t('studio.form.title')}</span>
+    <div data-urlap-panel={blokkId} className="studio-box space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="studio-heading">{t('studio.form.title')}</span>
         <button type="button" data-urlap-eltavolit="" className={gombCls} disabled={zar !== undefined} title={zar} onClick={() => ir(null)}>
           {t('studio.form.removeForm')}
         </button>
@@ -88,12 +88,12 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
 
       <ol className="space-y-2">
         {mezok.map((m, i) => (
-          <li key={m.key ?? `${m.fajta}-${i}`} data-urlap-mezo={i} className="space-y-1 rounded border border-neutral-900 p-1.5">
+          <li key={m.key ?? `${m.fajta}-${i}`} data-urlap-mezo={i} className="studio-box space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label={t('studio.form.fieldKindLabel', { n: i + 1 })}
                 data-urlap-fajta=""
-                className="rounded border border-neutral-800 bg-neutral-950 px-1 py-0.5 text-xs text-neutral-200"
+                className="studio-field"
                 value={m.fajta}
                 disabled={zar !== undefined}
                 onChange={(e) => {
@@ -107,7 +107,7 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
                   </option>
                 ))}
               </select>
-              <label className="flex items-center gap-1 text-xs text-neutral-400">
+              <label className="studio-label flex items-center gap-1">
                 <input type="checkbox" data-urlap-kotelezo="" checked={m.kotelezo === true} onChange={(e) => ir(valt(i, { kotelezo: e.target.checked }))} />
                 {t('studio.form.required')}
               </label>
@@ -172,7 +172,7 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
         <select
           aria-label={t('studio.form.newFieldKind')}
           data-urlap-uj-fajta=""
-          className="rounded border border-neutral-800 bg-neutral-950 px-1 py-0.5 text-xs text-neutral-200"
+          className="studio-field"
           value={ujFajta}
           onChange={(e) => setUjFajta(e.target.value as MezoFajta)}
         >
@@ -194,7 +194,7 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
         </button>
       </div>
 
-      <label className="block text-xs text-neutral-400">
+      <label className="studio-label block">
         {t('studio.form.buttonText')}
         <input
           data-urlap-gomb=""
@@ -208,7 +208,7 @@ export function UrlapPanel({ blokkId, urlap, tar, zar }: { blokkId: string; urla
       </label>
 
       <fieldset className="space-y-1">
-        <legend className="text-xs text-neutral-400">{t('studio.form.privacyTitle')}</legend>
+        <legend className="studio-label">{t('studio.form.privacyTitle')}</legend>
         <input
           aria-label={t('studio.form.privacyHrefLabel')}
           data-urlap-adatkezeles-href=""

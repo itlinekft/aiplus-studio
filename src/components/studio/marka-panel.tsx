@@ -37,8 +37,8 @@ const JOB_ERROR_KEY = {
   futtato_megszakadt: 'studio.brand.jobError.futtato_megszakadt',
 } as const satisfies Record<MarkaHibaKod, string>;
 
-const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
-const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
+const GOMB = 'studio-button';
+const FO_GOMB = 'studio-button studio-elsodleges';
 
 const ido = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'hu' ? 'hu-HU' : 'en-GB', { timeZone: 'Europe/Budapest', dateStyle: 'medium', timeStyle: 'short' });
 
@@ -123,8 +123,8 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
 
   if (!k) {
     return (
-      <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-marka data-allapot="nincs">
-        <p className="text-sm text-neutral-100">{t('studio.brand.title')}</p>
+      <div className="studio-box mt-4" data-marka data-allapot="nincs">
+        <p className="studio-heading">{t('studio.brand.title')}</p>
         <p className="mt-1 text-xs text-neutral-400">
           {t('studio.brand.noKit')}
         </p>
@@ -158,8 +158,8 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
 
   const el = adat.forras === 'elo' || adat.piszkozatEl;
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-marka data-allapot={m?.allapot ?? 'nincs-munka'}>
-      <p className="text-sm text-neutral-100">
+    <div className="studio-box mt-4" data-marka data-allapot={m?.allapot ?? 'nincs-munka'}>
+      <p className="studio-heading">
         {t('studio.brand.title')}{' '}
         <span className={`ml-1 text-xs ${el ? 'text-emerald-300' : 'text-amber-200'}`} data-marka-el={el ? 'igen' : 'nem'}>
           {el ? t('studio.brand.live') : adat.vanElo ? t('studio.brand.draftOldLive') : t('studio.brand.draftNotLive')}

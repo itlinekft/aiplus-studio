@@ -59,9 +59,12 @@ export function NavigaciosToltes() {
       <div className="h-0.5 w-full overflow-hidden bg-neutral-800">
         <div className="h-full w-1/3 bg-success motion-safe:animate-[studio-toltes_1.2s_ease-in-out_infinite]" />
       </div>
-      <p className="ml-auto mt-1 mr-3 flex w-fit items-center gap-2 rounded border border-neutral-700 bg-neutral-950/95 px-2 py-1 text-xs text-neutral-200">
-        <Porgo /> {t('studio.loading.loading')} <span className="max-w-48 truncate text-neutral-500">{cel}</span>
-      </p>
+      {/* the badge role in the themed views; the utilities keep the same note on the sign-in and invitation pages */}
+      <div className="mr-3 mt-1 flex justify-end">
+        <p className="studio-jelveny flex w-fit items-center gap-2 rounded border border-neutral-700 bg-neutral-950/95 px-2 py-1 text-xs text-neutral-200">
+          <Porgo /> {t('studio.loading.loading')} <span className="max-w-48 truncate text-neutral-500">{cel}</span>
+        </p>
+      </div>
       <style>{'@keyframes studio-toltes{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}'}</style>
     </div>
   );

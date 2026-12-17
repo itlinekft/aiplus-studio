@@ -32,12 +32,12 @@ function Pontok({ cim, pontok, sulyos }: { cim: string; pontok: readonly Ellenor
   if (pontok.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs font-semibold text-neutral-100">{cim}</p>
+      <p className="studio-heading">{cim}</p>
       <ul className={`mt-1 space-y-1 border-l-2 pl-2 text-xs ${sulyos ? 'border-amber-500 text-amber-200' : 'border-neutral-700 text-neutral-300'}`}>
         {pontok.map((p) => (
           <li key={p.kod} data-indulas-pont={p.kod}>
             {p.uzenet}
-            {p.hol?.length ? <span className="mt-0.5 block font-mono text-[11px] text-neutral-400">{p.hol.join(', ')}</span> : null}
+            {p.hol?.length ? <span className="mt-0.5 block font-mono text-xs text-neutral-400">{p.hol.join(', ')}</span> : null}
           </li>
         ))}
       </ul>
@@ -68,7 +68,7 @@ export default function IndulasPanel({ adat }: { adat: IndulasAdat }) {
   }
 
   return (
-    <div className="border border-neutral-800 bg-neutral-950 p-3" data-indulas data-allapot={adat.allapot}>
+    <div className="studio-box" data-indulas data-allapot={adat.allapot}>
       <p className="text-sm text-neutral-100">
         {adat.allapot === 'elo'
           ? adat.elesitve
@@ -110,7 +110,7 @@ export default function IndulasPanel({ adat }: { adat: IndulasAdat }) {
             <button
               type="button"
               /* `studio-elsodleges`: the overview's one primary step in the agent view (agent-tema.css); inert elsewhere */
-              className="studio-elsodleges rounded-md border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className="studio-button studio-elsodleges" data-variant="primary"
               disabled={!mayGoLive || !adat.publikalhat || fut}
               onClick={elesit}
               data-elesites-gomb

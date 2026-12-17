@@ -64,7 +64,7 @@ export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa }: StudioK
       {ismeretlen === null ? null : (
         <p
           role="status"
-          className="mb-4 border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200"
+          className="mb-4 rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200"
         >
           {(() => {
             const u = ismeretlenModUzenet(ismeretlen);
@@ -85,11 +85,11 @@ export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa }: StudioK
 
       {/* 3.4 — a belső linkek megtartják a módot. */}
       {/* Agent-nézetben a felső sáv viszi a „← Studio"-t — itt a panel alján csak zaj volna. */}
-      <nav hidden={panel} className="mt-8 border-t border-neutral-800 pt-3 text-xs">
-        <a className="text-neutral-400 hover:text-neutral-200" href={modotMegorzo('/studio/', mod)}>
+      <nav hidden={panel} className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-neutral-800 pt-3 text-xs">
+        <a className="studio-button" data-variant="quiet" href={modotMegorzo('/studio/', mod)}>
           {t('studio.chrome.backToStudio')}
         </a>
-        <span className="ml-3 text-neutral-600">
+        <span className="text-neutral-600">
           {t('studio.chrome.viewLabel', { mod })}
           {mod === ALAP_MOD ? '' : t('studio.chrome.panelSuffix')}
         </span>

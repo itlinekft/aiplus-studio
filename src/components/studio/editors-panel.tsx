@@ -122,18 +122,18 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
   };
 
   const passwordField = (
-    <label className="block text-xs text-neutral-300">
+    <label className="studio-label block">
       {t('password')}
       <input
         type="password"
         autoComplete="new-password"
         name="invite-step-up"
         ref={passwordRef}
-        className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-100"
+        className="studio-field mt-1 block w-full"
         onInput={(e) => setHasPassword(e.currentTarget.value !== '')}
         data-invite-password
       />
-      <span className="mt-1 block text-[11px] text-neutral-500">{t('passwordHelp')}</span>
+      <span className="mt-1 block text-xs text-neutral-500">{t('passwordHelp')}</span>
     </label>
   );
 
@@ -209,8 +209,8 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
   };
 
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-editors-panel>
-      <p className="text-sm text-neutral-100">{t('title')}</p>
+    <div className="studio-box mt-4" data-editors-panel>
+      <p className="studio-heading">{t('title')}</p>
       <p className="mt-1 text-xs text-neutral-400">{t('intro')}</p>
       <ul className="mt-2 space-y-1 text-xs text-neutral-200" data-editors-list>
         {rows.map((e) => (
@@ -239,12 +239,12 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
                         setConfirmReissue(null);
                         void run(() => reissueInvitationAction(e.id, typed));
                       }}
-                      className="border border-neutral-300 px-2 text-neutral-100"
+                      className="studio-button" data-variant="primary"
                       data-editor-reissue-confirm
                     >
                       {t('reissueConfirm')}
                     </button>
-                    <button type="button" disabled={busy} onClick={cancelConfirm} className="border border-neutral-700 px-2 text-neutral-400">
+                    <button type="button" disabled={busy} onClick={cancelConfirm} className="studio-button" data-variant="quiet">
                       {t('cancel')}
                     </button>
                   </span>
@@ -257,7 +257,7 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
                     cancelConfirm();
                     setConfirmReissue(e.id);
                   }}
-                  className="border border-neutral-700 px-2 text-neutral-200"
+                  className="studio-button"
                   data-editor-reissue
                 >
                   {t('reissue')}
@@ -267,15 +267,15 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
             {e.status !== 'revoked' && e.id !== selfId ? (
               confirmRevoke === e.id ? (
                 <span className="flex gap-1">
-                  <button type="button" disabled={busy} onClick={() => revoke(e.id)} className="border border-red-500 px-2 text-red-300" data-editor-revoke-confirm>
+                  <button type="button" disabled={busy} onClick={() => revoke(e.id)} className="studio-button" data-variant="danger" data-editor-revoke-confirm>
                     {t('revokeConfirm', { name: e.displayName })}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setConfirmRevoke(null)} className="border border-neutral-700 px-2 text-neutral-400">
+                  <button type="button" disabled={busy} onClick={() => setConfirmRevoke(null)} className="studio-button" data-variant="quiet">
                     {t('cancel')}
                   </button>
                 </span>
               ) : (
-                <button type="button" disabled={busy} onClick={() => setConfirmRevoke(e.id)} className="border border-neutral-700 px-2 text-neutral-400" data-editor-revoke>
+                <button type="button" disabled={busy} onClick={() => setConfirmRevoke(e.id)} className="studio-button" data-variant="quiet" data-editor-revoke>
                   {t('revoke')}
                 </button>
               )
@@ -285,18 +285,18 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
       </ul>
 
       <div className="mt-3 space-y-2" data-editors-invite>
-        <p className="text-xs text-neutral-300">{t('inviteTitle')}</p>
-        <label className="block text-xs text-neutral-300">
+        <p className="studio-label">{t('inviteTitle')}</p>
+        <label className="studio-label block">
           {t('name')}
-          <input className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-100" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-invite-name disabled={confirmMake !== null} />
+          <input className="studio-field mt-1 block w-full" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-invite-name disabled={confirmMake !== null} />
         </label>
-        <label className="block text-xs text-neutral-300">
+        <label className="studio-label block">
           {t('email')}
-          <input type="email" className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-100" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} data-invite-email disabled={confirmMake !== null} />
+          <input type="email" className="studio-field mt-1 block w-full" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} data-invite-email disabled={confirmMake !== null} />
         </label>
-        <label className="block text-xs text-neutral-300">
+        <label className="studio-label block">
           {t('roleLabel')}
-          <select className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-100" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={confirmMake !== null} data-invite-role>
+          <select className="studio-field mt-1 block w-full" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={confirmMake !== null} data-invite-role>
             {ROLE_ORDER.map((r) => (
               <option key={r} value={r}>
                 {t(`role.${r}`)} — {t(`roleHelp.${r}`)}
@@ -304,7 +304,7 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
             ))}
           </select>
         </label>
-        <p className="text-[11px] text-neutral-500">{t('adminNote')}</p>
+        <p className="text-xs text-neutral-500">{t('adminNote')}</p>
         {confirmMake ? (
           <span className="block space-y-1">
             {passwordField}
@@ -318,12 +318,12 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
                   setConfirmMake(null);
                   void run(() => inviteColleagueAction({ ...request, password: typed }));
                 }}
-                className="border border-neutral-300 px-3 py-1 text-xs text-neutral-100"
+                className="studio-button" data-variant="primary"
                 data-invite-confirm
               >
                 {t('makeConfirm', { email: confirmMake.email, role: t(`role.${confirmMake.role}`) })}
               </button>
-              <button type="button" disabled={busy} onClick={cancelConfirm} className="border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
+              <button type="button" disabled={busy} onClick={cancelConfirm} className="studio-button" data-variant="quiet">
                 {t('cancel')}
               </button>
             </span>
@@ -347,7 +347,7 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
               cancelConfirm();
               setConfirmMake({ displayName: trimmedName, email: trimmedEmail, role });
             }}
-            className="border border-neutral-600 px-3 py-1 text-xs text-neutral-100 hover:border-neutral-300"
+            className="studio-button"
             data-invite-make
           >
             {t('makeLink')}
@@ -356,16 +356,16 @@ export default function EditorsPanel({ editors, selfId, autoConnect }: { editors
       </div>
 
       {link ? (
-        <div className="mt-3 border border-neutral-700 p-2 text-xs text-neutral-200" data-invitation-shown>
+        <div className="studio-box mt-3 text-xs text-neutral-200" data-invitation-shown>
           <p>{t('linkFor', { name: link.who })}</p>
-          <p className="mt-1 break-all border border-neutral-700 bg-neutral-900 px-2 py-1 font-mono text-[11px] text-neutral-100" data-invitation-link>
+          <p className="studio-field mt-1 break-all font-mono" data-invitation-link>
             {link.shown}
           </p>
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={copy} disabled={link.url === null} className="border border-neutral-300 px-3 py-1 text-neutral-100 disabled:opacity-60" data-invitation-copy>
+            <button type="button" onClick={copy} disabled={link.url === null} className="studio-button" data-variant="primary" data-invitation-copy>
               {copied ? t('copied') : t('copy')}
             </button>
-            <button type="button" onClick={() => setLink(null)} className="border border-neutral-700 px-3 py-1 text-neutral-400">
+            <button type="button" onClick={() => setLink(null)} className="studio-button" data-variant="quiet">
               {t('close')}
             </button>
           </div>
@@ -415,34 +415,34 @@ function AutoConnectRow({ initial }: { initial: AutoConnectView }) {
 
   return (
     <div className="mt-4 border-t border-neutral-800 pt-3" data-auto-connect>
-      <p className="text-sm text-neutral-100">{t('title')}</p>
+      <p className="studio-heading">{t('title')}</p>
       <p className="mt-1 text-xs text-neutral-400">{t('intro')}</p>
       <p className="mt-2 text-xs text-neutral-200" data-auto-connect-state={state.enabled ? 'on' : 'off'}>
         {state.enabled ? t('on') : t('off')}
         {state.issuers.length === 0 ? ` ${t('noIssuers')}` : ''}
       </p>
       {state.updatedAt && state.updatedBy ? (
-        <p className="mt-1 text-[11px] text-neutral-500" data-auto-connect-updated>
+        <p className="mt-1 text-xs text-neutral-500" data-auto-connect-updated>
           {t('updated', { at: state.updatedAt, by: state.updatedBy })}
         </p>
       ) : null}
-      <label className="mt-2 block text-xs text-neutral-300">
+      <label className="studio-label mt-2 block">
         {t('issuersLabel')}
         <textarea
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={busy}
-          className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 font-mono text-[11px] text-neutral-100"
+          className="studio-field mt-1 block w-full font-mono"
           data-auto-connect-issuers
         />
-        <span className="mt-1 block text-[11px] text-neutral-500">{t('issuersHelp')}</span>
+        <span className="mt-1 block text-xs text-neutral-500">{t('issuersHelp')}</span>
       </label>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={() => void send({ issuers: lines() })} className="border border-neutral-600 px-3 py-1 text-xs text-neutral-100 hover:border-neutral-300" data-auto-connect-save>
+        <button type="button" disabled={busy} onClick={() => void send({ issuers: lines() })} className="studio-button" data-auto-connect-save>
           {t('save')}
         </button>
-        <button type="button" disabled={busy} onClick={() => void send({ enabled: !state.enabled })} className="border border-neutral-700 px-3 py-1 text-xs text-neutral-200" data-auto-connect-toggle>
+        <button type="button" disabled={busy} onClick={() => void send({ enabled: !state.enabled })} className="studio-button" data-auto-connect-toggle>
           {state.enabled ? t('turnOff') : t('turnOn')}
         </button>
       </div>

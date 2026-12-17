@@ -24,8 +24,9 @@ import { CEG_MEZO_KULCS as MEZO_KULCS, CEG_NAP_KULCS as NAP_KULCS, cegHibakSzove
 /** A site with an English version needs the English texts too: a sample left there blocks the go-live. */
 const HAS_ENGLISH = (routing.locales as readonly string[]).includes('en');
 
-const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
-const MEZO_JELOLT = 'mt-1 w-full border border-amber-400 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
+const MEZO = 'studio-field mt-1 w-full';
+/* a suggested field: the role class owns the border, so the amber mark is a ring beside it */
+const MEZO_JELOLT = 'studio-field mt-1 w-full ring-1 ring-amber-400';
 
 type NapIdo = { nyit: string; zar: string };
 
@@ -106,16 +107,16 @@ function urlapBol(c: CegAdat | null): Urlap {
 
 function Jel() {
   const t = useTranslations();
-  return <span className="ml-2 border border-amber-400 px-1 text-[10px] font-semibold text-amber-200">{t('studio.company.suggestionBadge')}</span>;
+  return <span className="studio-jelveny ml-2" data-jelveny="figyelem">{t('studio.company.suggestionBadge')}</span>;
 }
 
 function Mezo({ cim, nev, ertek, set, sugo, jelolt, kikapcsolva }: { cim: string; nev: string; ertek: string; set: (v: string) => void; sugo?: string; jelolt?: boolean; kikapcsolva?: boolean }) {
   return (
-    <label className="block text-xs text-neutral-300">
+    <label className="studio-label block">
       {cim}
       {jelolt ? <Jel /> : null}
       <input className={jelolt ? MEZO_JELOLT : MEZO} name={nev} value={ertek} disabled={kikapcsolva} onChange={(e) => set(e.target.value)} data-ceg-mezo={nev} data-ceg-jelolt={jelolt ? '' : undefined} />
-      {sugo ? <span className="mt-1 block text-[11px] text-neutral-500">{sugo}</span> : null}
+      {sugo ? <span className="mt-1 block text-xs text-neutral-500">{sugo}</span> : null}
     </label>
   );
 }
@@ -245,7 +246,7 @@ export default function CegPanel({
   }
 
   return (
-    <div className="space-y-3 border border-neutral-800 bg-neutral-950 p-3" data-ceg-panel>
+    <div className="studio-box space-y-3" data-ceg-panel>
       <p className="text-xs text-neutral-400">
         {/* `ceg.json` drives the live footer, contact page and public MCP directly on save (`BH-8`). */}
         {elo
@@ -254,7 +255,7 @@ export default function CegPanel({
       </p>
       {javaslat !== null ? (
         <div
-          className={`space-y-2 border p-2 text-xs ${aktiv ? 'border-amber-400 text-amber-100' : 'border-red-400 text-red-100'}`}
+          className={`space-y-2 rounded-[10px] border p-3 text-xs ${aktiv ? 'border-amber-400 text-amber-100' : 'border-red-400 text-red-100'}`}
           data-ceg-javaslat={javaslat.id}
           data-ceg-javaslat-allapot={aktiv ? 'betoltve' : 'elavult'}
         >
@@ -267,14 +268,14 @@ export default function CegPanel({
               {t('studio.company.suggestionStale', { fields: mezoLista(javaslat.mezok), changed: mezoLista(javaslat.elavult) })}
             </p>
           )}
-          <p className="text-[11px] text-neutral-400">{t('studio.company.preparedAt', { time: javaslat.ido })}</p>
+          <p className="text-xs text-neutral-400">{t('studio.company.preparedAt', { time: javaslat.ido })}</p>
           <div className="flex gap-2">
             {aktiv ? null : (
-              <button type="button" className="border border-neutral-500 px-2 py-1 text-neutral-100 disabled:opacity-40" disabled={fut} onClick={betolt} data-ceg-javaslat-betolt>
+              <button type="button" className="studio-button" disabled={fut} onClick={betolt} data-ceg-javaslat-betolt>
                 {t('studio.company.loadSuggestion')}
               </button>
             )}
-            <button type="button" className="border border-neutral-500 px-2 py-1 text-neutral-100 disabled:opacity-40" disabled={fut} onClick={elvet} data-ceg-javaslat-elvet>
+            <button type="button" className="studio-button" data-variant="quiet" disabled={fut} onClick={elvet} data-ceg-javaslat-elvet>
               {t('studio.company.dismissSuggestion')}
             </button>
           </div>
@@ -283,7 +284,7 @@ export default function CegPanel({
       <Mezo cim={t('studio.company.labelPhone')} nev="telefon" ertek={u.telefon} set={allit('telefon')} jelolt={jelolt('telefon')} />
       <Mezo cim={t('studio.company.labelEmail')} nev="email" ertek={u.email} set={allit('email')} jelolt={jelolt('email')} />
       <Mezo cim={t('studio.company.labelTaxNumber')} nev="adoszam" ertek={u.noTaxNumber ? '' : u.adoszam} set={allit('adoszam')} jelolt={jelolt('adoszam')} kikapcsolva={u.noTaxNumber} />
-      <label className="flex items-center gap-2 text-xs text-neutral-300">
+      <label className="studio-label flex items-center gap-2">
         <input type="checkbox" checked={u.noTaxNumber} onChange={(e) => setU((r) => ({ ...r, noTaxNumber: e.target.checked }))} data-ceg-no-tax-number />
         {t('studio.company.noTaxNumber')}
       </label>
@@ -308,45 +309,45 @@ export default function CegPanel({
         jelolt={jelolt('terulet')}
         sugo={t('studio.company.areaHint')}
       />
-      <label className="block text-xs text-neutral-300">
+      <label className="studio-label block">
         {t('studio.company.labelDescription')}
         {jelolt('leiras') ? <Jel /> : null}
         <textarea className={jelolt('leiras') ? MEZO_JELOLT : MEZO} rows={3} value={u.leirasHu} onChange={(e) => allit('leirasHu')(e.target.value)} data-ceg-mezo="leiras" />
       </label>
       {HAS_ENGLISH ? (
-        <label className="block text-xs text-neutral-300">
+        <label className="studio-label block">
           {t('studio.company.labelDescriptionEn')}
           {jelolt('leiras') ? <Jel /> : null}
           <textarea className={jelolt('leiras') ? MEZO_JELOLT : MEZO} rows={3} value={u.leirasEn} onChange={(e) => allit('leirasEn')(e.target.value)} data-ceg-mezo="leiras-en" />
         </label>
       ) : null}
-      <label className="block text-xs text-neutral-300">
+      <label className="studio-label block">
         {t('studio.company.labelServices')}
         {jelolt('szolgaltatasok') ? <Jel /> : null}
         <textarea className={jelolt('szolgaltatasok') ? MEZO_JELOLT : MEZO} rows={4} value={u.szolgHu} onChange={(e) => servicesChange('szolgHu')(e.target.value)} data-ceg-mezo="szolgaltatasok" />
-        <span className="mt-1 block text-[11px] text-neutral-500">{t('studio.company.servicesHint')}</span>
+        <span className="mt-1 block text-xs text-neutral-500">{t('studio.company.servicesHint')}</span>
       </label>
       {HAS_ENGLISH ? (
-        <label className="block text-xs text-neutral-300">
+        <label className="studio-label block">
           {t('studio.company.labelServicesEn')}
           <textarea className={jelolt('szolgaltatasok') ? MEZO_JELOLT : MEZO} rows={4} value={u.szolgEn} onChange={(e) => servicesChange('szolgEn')(e.target.value)} data-ceg-mezo="szolgaltatasok-en" />
         </label>
       ) : null}
-      <label className="block text-xs text-neutral-300">
+      <label className="studio-label block">
         {t('studio.company.labelProfiles')}
         {jelolt('profilok') ? <Jel /> : null}
         <textarea className={jelolt('profilok') ? MEZO_JELOLT : MEZO} rows={3} value={u.profilok} onChange={(e) => allit('profilok')(e.target.value)} data-ceg-mezo="profilok" />
-        <span className="mt-1 block text-[11px] text-neutral-500">
+        <span className="mt-1 block text-xs text-neutral-500">
           {t('studio.company.profilesHint')}
         </span>
       </label>
-      <fieldset className="text-xs text-neutral-300" data-ceg-mezo="nyitvatartas">
+      <fieldset className="studio-label" data-ceg-mezo="nyitvatartas">
         <legend>
           {t('studio.company.labelOpeningHours')}
           {jelolt('nyitvatartas') ? <Jel /> : null}
         </legend>
         {u.tobbes ? (
-          <p className="mt-1 text-[11px] text-amber-200">
+          <p className="mt-1 text-xs text-amber-200">
             {aktiv !== null && aktiv.mezok.includes('nyitvatartas')
               ? t('studio.company.twoIntervalsSuggestion')
               : t('studio.company.twoIntervalsSaved')}
@@ -375,20 +376,20 @@ export default function CegPanel({
             </div>
           ))}
         </div>
-        <span className="mt-1 block text-[11px] text-neutral-500">
+        <span className="mt-1 block text-xs text-neutral-500">
           {t('studio.company.closedDayHint')}
         </span>
       </fieldset>
       <button
         type="button"
-        className="border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-neutral-950 disabled:opacity-40"
+        className="studio-button studio-elsodleges" data-variant="primary"
         disabled={fut || (elo && !publikalhat)}
         onClick={ment}
         data-ceg-mentes
       >
         {t('studio.company.save')}
       </button>
-      {elo && !publikalhat ? <p className="text-[11px] text-neutral-500" data-ceg-jog-hiany>{t('studio.company.saveNeedsRight')}</p> : null}
+      {elo && !publikalhat ? <p className="text-xs text-neutral-500" data-ceg-jog-hiany>{t('studio.company.saveNeedsRight')}</p> : null}
       {allapot ? (
         <p role="status" className="text-xs text-neutral-200">
           {allapot}

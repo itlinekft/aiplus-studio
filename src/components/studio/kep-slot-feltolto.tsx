@@ -70,9 +70,9 @@ export function KepSlotFeltolto({
   }
 
   return (
-    <div data-kep-feltolto={`${blokkId}:${kep.ut}`} className="rounded border border-neutral-800 p-2">
-      <div className="flex items-center gap-2 text-xs text-neutral-400">
-        <span className="uppercase tracking-wide">{t('studio.imageSlot.imageLabel')}</span>
+    <div data-kep-feltolto={`${blokkId}:${kep.ut}`} className="studio-box">
+      <div className="studio-label flex items-center gap-2">
+        <span>{t('studio.imageSlot.imageLabel')}</span>
         {kep.van && kep.url ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -80,7 +80,7 @@ export function KepSlotFeltolto({
             <span className="truncate text-neutral-500">{kep.alt}</span>
           </>
         ) : (
-          <span className="text-neutral-600">{t('studio.imageSlot.notSet')}</span>
+          <span className="text-neutral-500">{t('studio.imageSlot.notSet')}</span>
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -98,14 +98,14 @@ export function KepSlotFeltolto({
           placeholder={t('studio.imageSlot.altPlaceholder')}
           aria-label={t('studio.imageSlot.altAriaLabel')}
           data-kep-alt=""
-          className="min-w-[12rem] flex-1 rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-100 focus:border-neutral-400 focus:outline-none"
+          className="studio-field min-w-[12rem] flex-1"
           onChange={(e) => setAlt(e.target.value)}
         />
         <button
           type="button"
           data-kep-gomb=""
           disabled={fajl === null || alt.trim() === '' || fut}
-          className="rounded border border-neutral-700 px-2 py-0.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-40"
+          className="studio-button"
           onClick={beallit}
         >
           {fut ? t('studio.imageSlot.uploading') : t('studio.imageSlot.uploadAndSet')}

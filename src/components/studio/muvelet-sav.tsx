@@ -181,7 +181,7 @@ const BEKERULT = 'border-l-2 border-success bg-success/10 text-success';
 
 function Sor({ jel, osztaly, children }: { jel: '−' | '+' | '↕'; osztaly: string; children: React.ReactNode }) {
   return (
-    <div className={`flex gap-2 whitespace-pre-wrap break-words px-2 py-0.5 font-mono text-[11px] ${osztaly}`}>
+    <div className={`flex gap-2 whitespace-pre-wrap break-words px-2 py-0.5 font-mono text-xs ${osztaly}`}>
       <span aria-hidden className="select-none font-bold">
         {jel}
       </span>
@@ -241,13 +241,14 @@ function DiffSorNezet({ sor }: { sor: DiffSor }) {
   }
   return (
     <li data-diff-fajta={sor.fajta}>
-      <p className="mb-0.5 font-mono text-[10px] text-neutral-500">{diffSorHely(sor, (key, vars) => (t as unknown as (k: string, v?: Record<string, string | number>) => string)(key, vars))}</p>
+      <p className="mb-0.5 font-mono text-xs text-neutral-500">{diffSorHely(sor, (key, vars) => (t as unknown as (k: string, v?: Record<string, string | number>) => string)(key, vars))}</p>
       {torzs}
     </li>
   );
 }
 
-const GOMB = 'rounded border px-3 py-1.5 text-sm disabled:opacity-50';
+// The look is the shared `studio-button` role class (`agent-tema.css`); the variants set the colour only.
+const GOMB = 'studio-button';
 
 /** A sáv fölé lebegő panel alapja: TÖMÖR háttér (a lap fölött olvasható), árnyék, kattintható. */
 const LEBEGO = 'pointer-events-auto border bg-neutral-950 p-3 text-xs shadow-lg shadow-black/60';
@@ -501,7 +502,7 @@ export default function MuveletSav({
   const agent = nezet === 'agent';
   const elso = agent ? elsodlegesMuvelet({ mentetlen, draftVan, lapAllapot, mentesVan }) : null;
   const agentOsztaly = (m: 'ment' | 'kozzetesz' | 'lathatova') =>
-    elso === m ? `${GOMB} studio-elsodleges` : `${GOMB} border-neutral-700 text-neutral-200`;
+    elso === m ? `${GOMB} studio-elsodleges` : GOMB;
 
   /*
    * A TÖRLÉS (ARCHIVÁLÁS) ELSŐ FÁZISA — a párbeszéd MEGNYITÁSA már szerver-hívás.
@@ -716,7 +717,7 @@ export default function MuveletSav({
             <button
               type="button"
               aria-label={t('studio.actionBar.closeMessage')}
-              className="-my-0.5 rounded px-1 text-neutral-400 hover:text-neutral-100"
+              className="studio-button -my-0.5" data-variant="quiet"
               onClick={() => setValasz(null)}
             >
               ×
@@ -762,12 +763,12 @@ export default function MuveletSav({
               <button
                 type="button"
                 disabled={fut || mentetlen || lista === null || !lista.ok}
-                className="rounded border border-neutral-300 px-2 py-1 font-semibold text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
+                className="studio-button" data-variant="publish"
                 onClick={() => futtat(kozzetesz, 'publish')}
               >
                 {felirat('publish', overriding ? t('studio.actionBar.publishAnyway') : t('studio.actionBar.publishConfirm'))}
               </button>
-              <button type="button" className="rounded border border-neutral-600 px-2 py-1 text-neutral-300" onClick={() => setNyitott(null)}>
+              <button type="button" className="studio-button" data-variant="quiet" onClick={() => setNyitott(null)}>
                 {t('studio.actionBar.cancel')}
               </button>
             </div>
@@ -784,12 +785,12 @@ export default function MuveletSav({
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
-                className="rounded border border-red-400 px-2 py-1 font-semibold text-red-100 hover:bg-red-500/20"
+                className="studio-button" data-variant="danger"
                 onClick={() => futtat(elvet, 'discard')}
               >
                 {t('studio.actionBar.discardYes')}
               </button>
-              <button type="button" className="rounded border border-neutral-600 px-2 py-1 text-neutral-300" onClick={() => setNyitott(null)}>
+              <button type="button" className="studio-button" data-variant="quiet" onClick={() => setNyitott(null)}>
                 {t('studio.actionBar.cancel')}
               </button>
             </div>
@@ -815,12 +816,12 @@ export default function MuveletSav({
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
-                className="rounded border border-red-400 px-2 py-1 font-semibold text-red-100 hover:bg-red-500/20"
+                className="studio-button" data-variant="danger"
                 onClick={() => futtat(visszavon, 'hide')}
               >
                 {t('studio.actionBar.hideYes')}
               </button>
-              <button type="button" className="rounded border border-neutral-600 px-2 py-1 text-neutral-300" onClick={() => setNyitott(null)}>
+              <button type="button" className="studio-button" data-variant="quiet" onClick={() => setNyitott(null)}>
                 {t('studio.actionBar.cancel')}
               </button>
             </div>
@@ -834,7 +835,7 @@ export default function MuveletSav({
               {t('studio.actionBar.scheduleField')}
               <input
                 type="datetime-local"
-                className="mt-1 block rounded border border-neutral-600 bg-neutral-900 px-2 py-1 text-neutral-100"
+                className="studio-field mt-1 block"
                 value={idoMezo}
                 onChange={(e) => setIdoMezo(e.target.value)}
                 data-idozites-mezo=""
@@ -847,14 +848,14 @@ export default function MuveletSav({
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
-                className="rounded border border-neutral-400 px-2 py-1 font-semibold text-neutral-100 hover:bg-neutral-800"
+                className="studio-button" data-variant="primary"
                 disabled={idoMezo === ''}
                 data-idozites-igen=""
                 onClick={() => futtat(idozit, 'schedule')}
               >
                 {t('studio.actionBar.scheduleYes')}
               </button>
-              <button type="button" className="rounded border border-neutral-600 px-2 py-1 text-neutral-300" onClick={() => setNyitott(null)}>
+              <button type="button" className="studio-button" data-variant="quiet" onClick={() => setNyitott(null)}>
                 {t('studio.actionBar.cancel')}
               </button>
             </div>
@@ -903,6 +904,7 @@ export default function MuveletSav({
             porog={fut && mi === 'publish'}
             disabled={fut || jogNelkul || !draftVan || mentetlen}
             title={jogCim ?? (!draftVan ? t('studio.actionBar.noDraftTitle') : mentetlen ? t('studio.actionBar.unsavedPublishTitle') : undefined)}
+            data-variant="publish"
             className={agentOsztaly('kozzetesz')}
             data-elsodleges={elso === 'kozzetesz' ? '' : undefined}
             data-kozzetetel-kesz={draftVan ? '' : undefined}
@@ -942,7 +944,8 @@ export default function MuveletSav({
               aria-haspopup="true"
               aria-expanded={tovabbiNyitva}
               data-tovabbiak=""
-              className={`${GOMB} border-neutral-700 text-neutral-300 hover:border-neutral-500`}
+              data-variant="quiet"
+              className={GOMB}
               onClick={() => setTovabbiNyitva((v) => !v)}
             >
               {megjelenes === 'ikon' ? '⋯' : t('studio.actionBar.moreMenu')}
@@ -963,7 +966,8 @@ export default function MuveletSav({
                   porog={false}
                   disabled={fut || jogNelkul || !draftVan}
                   title={jogCim}
-                  className={`${GOMB} border-red-500/70 text-left text-red-300 hover:bg-red-500/10`}
+                  data-variant="danger"
+                  className={GOMB}
                   onClick={() => setNyitott('elvetes')}
                 />
                 {lapAllapot === 'el' || lapAllapot === 'utemezett' ? (
@@ -974,7 +978,8 @@ export default function MuveletSav({
                     porog={fut && mi === 'hide'}
                     disabled={fut || jogNelkul}
                     title={jogCim}
-                    className={`${GOMB} border-red-500/70 text-left text-red-300 hover:bg-red-500/10`}
+                    data-variant="danger"
+                  className={GOMB}
                     onClick={() => setNyitott('visszavonas')}
                   />
                 ) : null}
@@ -985,14 +990,15 @@ export default function MuveletSav({
                   porog={fut && mi === 'archive'}
                   disabled={fut || jogNelkul}
                   title={jogCim}
-                  className={`${GOMB} border-red-500/70 text-left text-red-300 hover:bg-red-500/10`}
+                  data-variant="danger"
+                  className={GOMB}
                   data-torles-gomb=""
                   onClick={torlesNyit}
                 />
               </div>
               {/* The button look (the gear of the full view) lives here in the agent view: one row at 420 px. */}
               <div role="group" aria-label={t('studio.actionBar.buttonLook')} className="mt-2 border-t border-neutral-800 pt-2 text-xs text-neutral-300" data-gomb-beallitas="">
-                <p className="mb-1 px-1 text-[11px] uppercase tracking-wide text-neutral-500">{t('studio.actionBar.buttons')}</p>
+                <p className="studio-label mb-1 px-1">{t('studio.actionBar.buttons')}</p>
                 {GOMB_MEGJELENESEK.map((m) => (
                   <label key={m} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-neutral-800">
                     <input
@@ -1021,7 +1027,8 @@ export default function MuveletSav({
           /* A mentetlen munka jele A GOMBON — pötty a sarokban, helyet nem foglal. */
           jel={mentetlen ? <span aria-hidden data-mentes-potty="" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-neutral-950" /> : null}
           aria-describedby={mentetlen ? 'mentetlen-magyarazat' : undefined}
-          className={`${GOMB} border-neutral-500 bg-neutral-100 font-semibold text-neutral-900`}
+          data-variant="primary"
+          className={GOMB}
           onClick={() => futtat(ment, 'save')}
         />
         <SavGomb
@@ -1034,6 +1041,7 @@ export default function MuveletSav({
           title={jogCim ?? (!draftVan ? t('studio.actionBar.noDraftTitle') : mentetlen ? t('studio.actionBar.unsavedPublishTitle') : undefined)}
           /* ⚠ ZÖLD, ha van mit közzétenni (szabály): a „mentett, nem közzétett" állapot
              következő lépése — a lista-színekkel egy nyelven (`success` = ami bekerül). */
+          data-variant="publish"
           className={`${GOMB} ${draftVan ? 'border-success bg-success/15 font-semibold text-success hover:bg-success/25' : 'border-neutral-600 text-neutral-400'}`}
           data-kozzetetel-kesz={draftVan ? '' : undefined}
           onClick={kozzetetelNyit}
@@ -1046,7 +1054,8 @@ export default function MuveletSav({
           porog={false}
           disabled={fut || jogNelkul || !draftVan}
           title={jogCim}
-          className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
+          data-variant="danger"
+              className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
           onClick={() => setNyitott('elvetes')}
         />
 
@@ -1060,6 +1069,7 @@ export default function MuveletSav({
               porog={fut && mi === 'hide'}
               disabled={fut || jogNelkul}
               title={jogCim}
+              data-variant="danger"
               className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
               onClick={() => setNyitott('visszavonas')}
             />
@@ -1071,7 +1081,7 @@ export default function MuveletSav({
               porog={fut && mi === 'goLive'}
               disabled={fut || jogNelkul || draftVan}
               title={jogCim ?? goLiveTitle}
-              className={`${GOMB} border-neutral-600 text-neutral-200`}
+              className={GOMB}
               onClick={() => futtat(elesit, 'goLive')}
             />
           )}
@@ -1083,7 +1093,7 @@ export default function MuveletSav({
               porog={fut && mi === 'schedule'}
               disabled={fut || jogNelkul || draftVan}
               title={jogCim ?? goLiveTitle}
-              className={`${GOMB} border-neutral-600 text-neutral-200`}
+              className={GOMB}
               data-idozites=""
               onClick={idozitesNyit}
             />
@@ -1097,6 +1107,7 @@ export default function MuveletSav({
               porog={fut && mi === 'hide'}
               disabled={fut || jogNelkul}
               title={jogCim}
+              data-variant="danger"
               className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
               data-idozites-visszavonas=""
               onClick={() => setNyitott('visszavonas')}
@@ -1118,7 +1129,8 @@ export default function MuveletSav({
             porog={fut && mi === 'archive'}
             disabled={fut || jogNelkul}
             title={jogCim}
-            className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
+            data-variant="danger"
+              className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
             data-torles-gomb=""
             onClick={torlesNyit}
           />
@@ -1132,7 +1144,7 @@ export default function MuveletSav({
               aria-haspopup="true"
               aria-expanded={beallitasNyitva}
               data-gomb-beallitas=""
-              className="rounded border border-neutral-700 p-1.5 text-neutral-300 hover:border-neutral-500 hover:text-neutral-100"
+              className="studio-button" data-variant="quiet"
               onClick={() => setBeallitasNyitva((v) => !v)}
             >
               <BeallitasIkon />
@@ -1143,7 +1155,7 @@ export default function MuveletSav({
                 aria-label={t('studio.actionBar.buttonLook')}
                 className="absolute bottom-full right-0 mb-2 w-52 rounded border border-neutral-700 bg-neutral-900 p-2 text-xs text-neutral-200 shadow-lg"
               >
-                <p className="mb-1.5 px-1 text-[11px] uppercase tracking-wide text-neutral-500">
+                <p className="studio-label mb-1.5 px-1">
                   {/* The agent view mounts its own arrangement above, so this branch is the editor view. */}
                   {t('studio.actionBar.buttonsEditorView')}
                 </p>

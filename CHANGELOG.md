@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.14.36
+
+A calmer Studio look (`studio-calm-ui`), refined in a Claude Design round for the portrait side pane of Claude Desktop.
+
+### Studio look
+
+- **One theme layer for both views:** the agent view (light or dark) and the full editor view (always dark) share one
+  set of tokens and role classes in `src/components/studio/agent-tema.css`: surfaces, rows, fields, buttons, state
+  badges and tabs. Radius 6 px for controls and 10 px for cards, a 4 px spacing rhythm, 12/13/14/16 px type. Every
+  text shade, tint, the focus ring and the current tab are checked for WCAG 2 contrast (`agent-tema.test.ts`).
+- **Tabs above the preview, work under it:** the current tab is a soft pill with a thin ring and a heavier weight.
+- **Contents list:** the list view shows each page or article as a card in one frame: type, title and status on top,
+  the details under them, the actions last. Status pills have a constant width, at most 12 letters, with the full
+  text as a tooltip („módosítva”, „még nem élő”, „hibás vázlat”).
+- **Preview source bar:** a draft is shown on a soft amber bar, the live page on a soft green one.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.35
 
 Live-QA follow-up fixes for multi-row MCP editing, self-hosted design guide output, and zero-noise tenant updates.

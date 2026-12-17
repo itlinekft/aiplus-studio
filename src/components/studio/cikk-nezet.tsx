@@ -147,14 +147,14 @@ export default function CikkNezet({ cikk, stamp, anchor, elonezetUrl, panel, stu
 
   return (
     <section aria-label={t('studio.article.viewLabel')} className="text-sm" data-cikk-nezet={cikk.szlug}>
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <a className="text-xs text-neutral-400 underline-offset-2 hover:text-neutral-100 hover:underline" href={studioHref}>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a className="studio-button" data-variant="quiet" href={studioHref}>
           {t('studio.chrome.backToStudio')}
         </a>
-        <span className="rounded border border-neutral-700 px-1.5 font-mono text-[10px] uppercase tracking-wide text-neutral-400">
+        <span className="studio-jelveny">
           {t('studio.article.badge')}
         </span>
-        <h2 className="text-base font-semibold text-neutral-100" data-user-content>{cikk.cim}</h2>
+        <h2 className="studio-heading" data-user-content>{cikk.cim}</h2>
         <span className="font-mono text-xs text-neutral-500">{cikk.url}</span>
       </div>
       <p className="mb-3 text-xs text-neutral-400">

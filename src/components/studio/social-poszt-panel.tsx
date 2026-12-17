@@ -55,8 +55,8 @@ const ALLAPOT_KULCS = {
   elvetett: 'studio.socialPost.stateDiscarded',
 } as const satisfies Record<SocialPosztAllapot, string>;
 
-const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
-const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
+const GOMB = 'studio-button';
+const FO_GOMB = 'studio-button studio-elsodleges';
 
 type Uzenet = { szoveg: string; hiba: boolean } | null;
 
@@ -131,7 +131,7 @@ function Kepek({
   };
   if (elonezet.kepUrlek.length === 0 && !(draft && rajzolhat)) return null;
   return (
-    <div className="space-y-2 border border-neutral-800 p-2" data-social-kepek={elonezet.kepUrlek.length}>
+    <div className="studio-box space-y-2" data-social-kepek={elonezet.kepUrlek.length}>
       {elonezet.kepUrlek.length > 0 ? (
         <>
           <p className="text-xs text-neutral-300">
@@ -155,15 +155,15 @@ function Kepek({
             {elonezet.kepUrlek.map((url, i) => (
               <li key={url + i} className="space-y-1">
                 {/* eslint-disable-next-line @next/next/no-img-element -- the post's own image, a thumbnail */}
-                <img src={url} alt={t('studio.socialPost.imageAlt', { n: i + 1 })} className="w-full border border-neutral-800" />
+                <img src={url} alt={t('studio.socialPost.imageAlt', { n: i + 1 })} className="w-full rounded-md border border-neutral-800" />
                 {meret(poszt.kepek[i]) ? (
-                  <span className="block text-center text-[11px] text-neutral-400" data-social-kep-meret>
+                  <span className="block text-center text-xs text-neutral-400" data-social-kep-meret>
                     {meret(poszt.kepek[i])}
                   </span>
                 ) : null}
                 {/* `kozossegi-kezi-ut` D5: the image's alt text, to paste where the platform asks for it */}
                 {elonezet.kepAltok[i] ? (
-                  <span className="block space-y-1 text-[11px] text-neutral-300" data-social-alt={i + 1}>
+                  <span className="block space-y-1 text-xs text-neutral-300" data-social-alt={i + 1}>
                     <span className="block break-words">{t('studio.socialPost.altLine', { alt: elonezet.kepAltok[i] ?? '' })}</span>
                     <button
                       type="button"
@@ -176,7 +176,7 @@ function Kepek({
                   </span>
                 ) : null}
                 {poszt.allapot === 'jovahagyva' || poszt.allapot === 'kikuldve' ? (
-                  <a className="block text-center text-[11px] text-neutral-200 underline" href={url} download={`${poszt.id}-${i + 1}${url.slice(url.lastIndexOf('.'))}`} data-social-kep-letoltes>
+                  <a className="block text-center text-xs text-neutral-200 underline" href={url} download={`${poszt.id}-${i + 1}${url.slice(url.lastIndexOf('.'))}`} data-social-kep-letoltes>
                     {t('studio.socialPost.download')}
                   </a>
                 ) : null}
@@ -184,7 +184,7 @@ function Kepek({
             ))}
           </ol>
           {elonezet.grafika ? (
-            <ul className="space-y-0.5 text-[11px] text-neutral-400" data-social-grafika>
+            <ul className="space-y-0.5 text-xs text-neutral-400" data-social-grafika>
               {poszt.grafika?.diak.map((d, i) => (
                 <li key={i}>
                   {i + 1}. {d.cim}
@@ -234,7 +234,7 @@ function Kepek({
             })}
           </div>
           {pendingDrawFormat !== null && hasUploadedPhoto ? (
-            <div className="flex flex-wrap items-center gap-2 border border-neutral-700 bg-neutral-900 p-2 text-xs text-neutral-200" data-social-rajzol-megerosit>
+            <div className="studio-box flex flex-wrap items-center gap-2 text-xs text-neutral-200" data-social-rajzol-megerosit>
               <span>
                 {elonezet.kepUrlek.length > 1
                   ? t('studio.socialPost.drawOverwriteConfirmMany', { count: elonezet.kepUrlek.length })
@@ -441,7 +441,7 @@ function PosztKartya({
   }
 
   return (
-    <article id={poszt.id} className="grid scroll-mt-24 items-start gap-4 rounded-md border border-neutral-700 p-3 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]" data-social-poszt={poszt.id} data-allapot={poszt.allapot}>
+    <article id={poszt.id} className="grid scroll-mt-24 items-start gap-4 rounded-[10px] border border-neutral-800 p-3 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]" data-social-poszt={poszt.id} data-allapot={poszt.allapot}>
       {poszt.platform === 'instagram' ? (
         <InstagramElonezet {...props} />
       ) : poszt.platform === 'facebook' ? (
@@ -452,9 +452,9 @@ function PosztKartya({
         <LinkedinElonezet {...props} />
       )}
 
-      <div className="space-y-3 border border-neutral-800 bg-neutral-950 p-3">
+      <div className="studio-box space-y-3">
         <header className="space-y-1 text-xs text-neutral-400">
-          <p className="font-semibold text-neutral-100">
+          <p className="studio-heading">
             {szabaly.label} · {t(ALLAPOT_KULCS[poszt.allapot])} · {poszt.nyelv.toUpperCase()}
           </p>
           {poszt.cel ? <p>{t('studio.socialPost.goal', { goal: poszt.cel })}</p> : <p>{t('studio.socialPost.noLink')}</p>}
@@ -506,8 +506,8 @@ function PosztKartya({
         <Kepek n={n} rajzolhat={rajzolhat} fut={fut} activeDrawFormat={activeDrawFormat} rajzol={rajzol} masol={masol} />
 
         {terv ? (
-          <div className="space-y-2 border border-neutral-700 p-2" data-social-terv>
-            <p className="text-xs font-semibold text-neutral-100">{t('studio.socialPost.planHeading')}</p>
+          <div className="studio-box space-y-2" data-social-terv>
+            <p className="studio-heading">{t('studio.socialPost.planHeading')}</p>
             {terv.elonezet.youtube ? (
               <p className="text-xs text-neutral-200" data-social-terv-cim>
                 {t('studio.socialPost.planTitle', { title: terv.elonezet.youtube.cim, kind: terv.elonezet.youtube.fajtaCimke, visibility: terv.elonezet.youtube.lathatosagCimke })}
@@ -627,7 +627,7 @@ function PosztKartya({
                   value={kitettLink}
                   onChange={(e) => setKitettLink(e.target.value)}
                   placeholder="https://"
-                  className="w-64 border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-100"
+                  className="studio-field w-64"
                   data-social-kitettem-link
                 />
               </label>
@@ -648,7 +648,7 @@ function PosztKartya({
                   onChange={(e) => setAtirasSzoveg(e.target.value)}
                   maxLength={VISSZAJELZES_MAX}
                   rows={3}
-                  className="border border-neutral-700 bg-neutral-900 p-2 text-neutral-100"
+                  className="studio-field"
                   data-social-atiras-szoveg
                 />
               </label>
@@ -682,14 +682,14 @@ function PosztKartya({
             </span>
           ) : null}
           {poszt.allapot !== 'elvetett' && poszt.allapot !== 'kikuldve' && !elvetKerdes ? (
-            <button type="button" className={GOMB} disabled={fut} onClick={() => setElvetKerdes(true)} data-social-elvet>
+            <button type="button" className={GOMB} data-variant="danger" disabled={fut} onClick={() => setElvetKerdes(true)} data-social-elvet>
               {t('studio.socialPost.discard')}
             </button>
           ) : null}
           {elvetKerdes ? (
             <span className="flex items-center gap-2 text-xs text-neutral-300">
               {t('studio.socialPost.discardConfirm')}
-              <button type="button" className={GOMB} disabled={fut} aria-busy={fut && activeAction === 'discard'} onClick={elvet} data-social-elvet-igen>
+              <button type="button" className={GOMB} data-variant="danger" disabled={fut} aria-busy={fut && activeAction === 'discard'} onClick={elvet} data-social-elvet-igen>
                 {fut && activeAction === 'discard' ? t('studio.socialPost.saving') : t('studio.socialPost.discardYes')}
               </button>
               <button type="button" className={GOMB} disabled={fut} onClick={() => setElvetKerdes(false)}>
@@ -709,7 +709,7 @@ function PosztKartya({
           {uzenet?.szoveg ?? ''}
         </p>
         {kezi !== null ? (
-          <textarea readOnly value={kezi} ref={(el) => el?.select()} rows={6} className="w-full border border-neutral-700 bg-neutral-900 p-2 text-xs text-neutral-100" aria-label={t('studio.socialPost.manualCopyAria')} />
+          <textarea readOnly value={kezi} ref={(el) => el?.select()} rows={6} className="studio-field w-full" aria-label={t('studio.socialPost.manualCopyAria')} />
         ) : null}
       </div>
     </article>
@@ -767,7 +767,7 @@ export default function SocialPosztPanel({
         ))}
       </div>
       {lathato.length === 0 ? (
-        <p className="text-sm text-neutral-300">
+        <p className="studio-empty">
           {posztok.length === 0 ? t('studio.socialPost.emptyAll') : t('studio.socialPost.emptyState')}
         </p>
       ) : (

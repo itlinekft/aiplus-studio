@@ -290,7 +290,7 @@ export default async function StudioHome({
 
   const fejlec = (
     <div className="mb-6">
-      <h1 className="text-2xl font-semibold text-neutral-100">Studio</h1>
+      <h1 className="studio-heading text-neutral-100">Studio</h1>
 
       {/* ⚠ A szerkesztő LÁTJA, kiként dolgozik — a spec kimondott követelménye. */}
       <p className="mt-4 text-sm text-neutral-400">
@@ -332,11 +332,11 @@ export default async function StudioHome({
         {mod === 'agent' ? resolveCopy('studio.home.pickPageAgent', {}, uiLang) : resolveCopy('studio.home.pickPage', {}, uiLang)}
       </p>
       {lapKulcsok.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-500">{resolveCopy('studio.home.noPages', {}, uiLang)}</p>
+        <p className="studio-empty mt-2">{resolveCopy('studio.home.noPages', {}, uiLang)}</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-1.5">
+        <ul className="mt-3 flex flex-col">
           {pickerRows.map(({ key: ut, draftUnreadable: unreadable }) => (
-            <li key={ut}>
+            <li key={ut} className="studio-row">
               <a
                 className="font-mono text-sm text-neutral-300 underline underline-offset-2 hover:text-neutral-100"
                 href={modotMegorzo(`${elotagUrl}/studio/?lap=${ut}`, mod)}
@@ -345,7 +345,7 @@ export default async function StudioHome({
                 {ut}
               </a>
               {unreadable ? (
-                <span className="ml-2 text-xs text-amber-300" data-studio-lapvalaszto-unreadable={ut}>
+                <span className="studio-jelveny ml-2" data-jelveny="figyelem" data-studio-lapvalaszto-unreadable={ut}>
                   {resolveCopy('studio.contents.draftUnreadable', {}, uiLang)}
                 </span>
               ) : null}
@@ -402,7 +402,7 @@ export default async function StudioHome({
     ) : (
       <div data-studio-nincs-cikk={cikkArchivalt ? 'archivalt' : 'ismeretlen'}>
         {cikkArchivalt ? (
-          <div className="border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-200">
+          <div className="studio-box text-sm text-neutral-200">
             <p className="font-semibold text-neutral-100">{resolveCopy('studio.home.articleArchived', { szlug: cikkSzlug }, uiLang)}</p>
             <p className="mt-1 text-neutral-400">
               {resolveCopy('studio.home.contentKeptBefore', {}, uiLang)}
@@ -411,7 +411,7 @@ export default async function StudioHome({
             </p>
           </div>
         ) : (
-          <p className="border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
             {resolveCopy('studio.home.noArticleOnSlug', {}, uiLang)}<code className="font-mono">{cikkSzlug}</code>
           </p>
         )}
@@ -437,7 +437,8 @@ export default async function StudioHome({
         />
         <div className="mt-3">
           <a
-            className="inline-block rounded border border-neutral-500 px-3 py-1.5 text-sm text-neutral-100 hover:bg-neutral-800"
+            className="studio-button"
+            data-variant="quiet"
             href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
             data-studio-kiut="fooldal"
           >
@@ -466,7 +467,7 @@ export default async function StudioHome({
        */
       <div data-studio-nincs-lap={archivalt ? 'archivalt' : 'ismeretlen'}>
         {archivalt ? (
-          <div className="border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-200">
+          <div className="studio-box text-sm text-neutral-200">
             <p className="font-semibold text-neutral-100">
               {resolveCopy('studio.home.pageArchived', { lap: lapUt }, uiLang)}
             </p>
@@ -481,13 +482,14 @@ export default async function StudioHome({
           </div>
         ) : (
           /* ⚠ Kimondva, MELYIK kulcson nincs dokumentum — nem „valami hiba történt". */
-          <p className="border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
             {resolveCopy('studio.home.noDocumentAtKey', {}, uiLang)}<code className="font-mono">{documentKey(lapUt, locale)}</code>
           </p>
         )}
         <div className="mt-3">
           <a
-            className="inline-block rounded border border-neutral-500 px-3 py-1.5 text-sm text-neutral-100 hover:bg-neutral-800"
+            className="studio-button"
+            data-variant="quiet"
             href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
             data-studio-kiut="fooldal"
           >
@@ -626,7 +628,7 @@ export default async function StudioHome({
           })()
         : null;
     return (
-      <StudioHatter tema={agentTema}><main>
+      <StudioHatter tema={agentTema} look={mod === 'agent' ? null : 'full'}><main>
         <StudioKeret mod={mod} ismeretlen={ismeretlen} fejlec={fejlec} mezoFa={attekintes ?? lapTerulet} />
       </main></StudioHatter>
     );
@@ -849,14 +851,14 @@ export default async function StudioHome({
   const agentPanel = agentFul === null ? null : panelek.find((p) => p.id === agentFul);
   if (agentPanel) {
     return (
-      <StudioHatter tema={agentTema}><main>
+      <StudioHatter tema={agentTema} look={mod === 'agent' ? null : 'full'}><main>
         <StudioKeret
           mod={mod}
           ismeretlen={ismeretlen}
           fejlec={fejlec}
           mezoFa={
             <div data-agent-panel={agentFul}>
-              <a className="mb-3 inline-block text-xs text-neutral-400 hover:text-neutral-200" href={`${elotag}/studio/?mod=agent`}>
+              <a className="studio-button mb-3" data-variant="quiet" href={`${elotag}/studio/?mod=agent`}>
                 {resolveCopy('studio.home.overviewLink', {}, uiLang)}
               </a>
               {agentPanel.tartalom}
@@ -868,7 +870,7 @@ export default async function StudioHome({
   }
 
   return (
-    <StudioHatter tema={agentTema}><main>
+    <StudioHatter tema={agentTema} look={mod === 'agent' ? null : 'full'}><main>
       <StudioKeret
         mod={mod}
         ismeretlen={ismeretlen}

@@ -1,14 +1,21 @@
 /*
- * The agent view's theme layer — `studio-agent-view-light` D1.
+ * The Studio's theme layer: the tokens (`studio-agent-view-light` D1) and the shared role classes (`studio-calm-ui` D2).
  *
  * Tailwind 4 compiles every colour utility to `var(--color-<family>-<shade>)` (measured on 4.2.1), so redefining those
- * variables under one attribute recolours every Studio panel in the agent view without touching its class names. The
- * full editor view and the public site never carry the attribute, so nothing here reaches them; the draft preview is
- * an iframe and does not inherit it either.
+ * variables under one attribute recolours every Studio panel without touching its class names.
+ *
+ * Two hooks on the frame (`studio-hatter.tsx`) reach this file:
+ *   - `data-studio-tema="vilagos|sotet"`: the agent view, with its light/dark switch;
+ *   - `data-studio-look="full"`: the full editor view, always on the dark tokens, with no switch (`studio-calm-ui` D1).
+ * The sign-in and invitation pages, the public site and the draft preview (an iframe) carry neither, so nothing here
+ * reaches them.
  *
  * Values: the Studio palette (backgrounds, warning, mechanism blue) and the family console shell C2 (muted text,
- * success green, error red), one colour per meaning. Every text shade is checked for WCAG 2 contrast by
- * `agent-tema.test.ts`, which reads this file.
+ * success green, error red), one colour per meaning. `agent-tema.test.ts` reads this file and checks every text shade,
+ * every tinted surface, the focus ring and the current tab for WCAG 2 contrast.
+ *
+ * ⚠ This file is unlayered and Tailwind's utilities sit in a cascade layer: a role class beats a utility that sets the
+ * same property. Layout utilities (`flex`, `gap-*`, margins, widths) stay on the element; no role class sets them.
  *
  * ⚠ The tenant's `accent` / `success` tokens are redefined too: the changes list and the Publikálás button use them,
  * and a tenant brand colour is chosen for the public site, not for a Studio card.
@@ -19,22 +26,39 @@
 
   /* Studio roles */
   --studio-elsodleges: #0f7b5f;
+  --studio-elsodleges-hover: #0c6a52;
   --studio-elsodleges-szoveg: #ffffff;
   --studio-kartya: #ffffff;
   --studio-vonal: #e6e4dc;
+  --studio-raised: #f4f3ee;
+  --studio-button-line: #cfccc1;
+  --studio-field: #ffffff;
+  --studio-field-line: #8a877d;
+  --studio-focus: #2b59c3;
+  --studio-current: #0f7b5f;
+
+  /* one tint and one text colour per meaning: the tint also draws the border */
+  --studio-ok: #0f7b5f;
+  --studio-ok-text: #0b664e;
+  --studio-warning: #b7791f;
+  --studio-warning-text: #92400e;
+  --studio-danger: #b3261e;
+  --studio-danger-text: #9b1f18;
+  --studio-info: #2b59c3;
+  --studio-info-text: #2b59c3;
 
   /* neutral, inverted: 950 page, 900 card, 800-700 lines, 600 hint, 500-50 text */
   --color-neutral-950: #fbfbf9;
   --color-neutral-900: #ffffff;
   --color-neutral-800: #e6e4dc;
   --color-neutral-700: #d6d3c9;
-  --color-neutral-600: #8a877d;
+  --color-neutral-600: #726f66;
   --color-neutral-500: #67675f;
   --color-neutral-400: #55534c;
   --color-neutral-300: #3a3934;
-  --color-neutral-200: #2a2925;
-  --color-neutral-100: #1b1b19;
-  --color-neutral-50: #16161c;
+  --color-neutral-200: #2e2d29;
+  --color-neutral-100: #23221f;
+  --color-neutral-50: #1b1b19;
 
   /* warning */
   --color-amber-100: #92400e;
@@ -48,11 +72,11 @@
   --color-red-300: #b3261e;
   --color-red-400: #b3261e;
 
-  /* success */
-  --color-emerald-100: #0f7b5f;
-  --color-emerald-200: #0f7b5f;
-  --color-emerald-300: #0f7b5f;
-  --color-emerald-400: #0f7b5f;
+  /* success: a step darker than the primary fill, so it also reads on its own tint */
+  --color-emerald-100: #0b664e;
+  --color-emerald-200: #0b664e;
+  --color-emerald-300: #0b664e;
+  --color-emerald-400: #0b664e;
 
   /* link and mechanism */
   --color-sky-100: #2b59c3;
@@ -61,89 +85,415 @@
   --color-violet-400: #2b59c3;
 
   /* the tenant tokens, in Studio roles */
-  --color-success: #0f7b5f;
+  --color-success: #0b664e;
   --color-accent: #b3261e;
   --color-accent-hover: #b3261e;
 }
 
-[data-studio-tema='sotet'] {
+[data-studio-tema='sotet'],
+[data-studio-look='full'] {
   color-scheme: dark;
 
   --studio-elsodleges: #40c49a;
+  --studio-elsodleges-hover: #5bcfaa;
   --studio-elsodleges-szoveg: #0b1b16;
-  --studio-kartya: #1d1d25;
-  --studio-vonal: #2f2f3d;
+  --studio-kartya: #1e1e26;
+  --studio-vonal: #2a2a35;
+  --studio-raised: #262630;
+  --studio-button-line: #3d3d4b;
+  --studio-field: #16161c;
+  --studio-field-line: #6f6f7e;
+  --studio-focus: #8fb4f5;
+  --studio-current: #40c49a;
 
+  --studio-ok: #40c49a;
+  --studio-ok-text: #6fd1ac;
+  --studio-warning: #e0a030;
+  --studio-warning-text: #e2bd6d;
+  --studio-danger: #f07a70;
+  --studio-danger-text: #ef9d95;
+  --studio-info: #6ea8e6;
+  --studio-info-text: #93c0ea;
+
+  /* 950 page, 900 card, 800-700 lines, 600 hint, 500-50 text; body text is off-white, never pure white */
   --color-neutral-950: #16161c;
-  --color-neutral-900: #1d1d25;
-  --color-neutral-800: #2f2f3d;
-  /* lifted for the lighter dark page: 500 is body-muted text, 600 a hint */
-  --color-neutral-600: #7e7e8a;
-  --color-neutral-500: #9a9aa6;
+  --color-neutral-900: #1e1e26;
+  --color-neutral-800: #2a2a35;
+  --color-neutral-700: #393946;
+  --color-neutral-600: #8c8c99;
+  --color-neutral-500: #9c9ca8;
+  --color-neutral-400: #adadb8;
+  --color-neutral-300: #c3c3cc;
+  --color-neutral-200: #cfcfd7;
+  --color-neutral-100: #d9d9e0;
+  --color-neutral-50: #ececf1;
+
+  /* warning, danger, success, mechanism: the same hues as Tailwind's, less saturated for long reading */
+  --color-amber-100: #f0dfb4;
+  --color-amber-200: #e8cf95;
+  --color-amber-300: #e2bd6d;
+  --color-amber-400: #dcae52;
+
+  --color-red-100: #f3cfcb;
+  --color-red-200: #f0b6b0;
+  --color-red-300: #ef9d95;
+  --color-red-400: #f07a70;
+
+  --color-emerald-100: #c5ecdd;
+  --color-emerald-200: #9fdfc6;
+  --color-emerald-300: #6fd1ac;
+  --color-emerald-400: #40c49a;
+
+  --color-sky-100: #d3e4f5;
+  --color-sky-300: #93c0ea;
+  --color-violet-200: #cfc8ee;
+  --color-violet-400: #a79be0;
 
   --color-success: #40c49a;
   --color-accent: #f07a70;
   --color-accent-hover: #f07a70;
 }
 
-/* The page itself: the frame paints `bg-neutral-950`, which the blocks above redefine. */
-[data-studio-tema] {
+/* The scales both views share (D3), and the page's own font. The page colour is the frame's `bg-neutral-950`. */
+:is([data-studio-tema], [data-studio-look]) {
+  /* radius: controls and cards */
+  --studio-radius-control: 6px;
+  --studio-radius-card: 10px;
+  /* spacing: a 4 px rhythm, 16 px inside a panel, 12 px between items */
+  --studio-space-1: 4px;
+  --studio-space-2: 8px;
+  --studio-space-3: 12px;
+  --studio-space-4: 16px;
+  /* type: 12 hint and badge, 13 control, 14 heading and body, 16 page title */
+  --studio-text-hint: 12px;
+  --studio-text-control: 13px;
+  --studio-text-body: 14px;
+  --studio-text-title: 16px;
+
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* A section card of the overview (D4). */
-[data-studio-tema] .studio-kartya {
+/* ── Surfaces ─────────────────────────────────────────────────────────────── */
+
+/* `studio-kartya`: a section card of the agent overview. `studio-box`: a panel on any tab. */
+:is([data-studio-tema], [data-studio-look]) :is(.studio-kartya, .studio-box) {
   background: var(--studio-kartya);
   border: 1px solid var(--studio-vonal);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: var(--studio-radius-card);
+  padding: var(--studio-space-4);
 }
-[data-studio-tema] .studio-kartya + .studio-kartya {
-  margin-top: 12px;
+:is([data-studio-tema], [data-studio-look]) .studio-kartya + .studio-kartya {
+  margin-top: var(--studio-space-3);
 }
-/* A panel that is a card's direct child keeps its content but drops its own frame. */
-[data-studio-tema] .studio-kartya > :is([data-indulas], [data-kinezet], [data-marka], [data-measurement-panel], [data-kereso-konzol]) {
+/* A box inside a box steps back to the page colour, so nesting reads as depth and not as another frame. */
+:is([data-studio-tema], [data-studio-look]) :is(.studio-kartya, .studio-box) .studio-box {
+  background: var(--color-neutral-950);
+  border-radius: var(--studio-radius-control);
+  padding: var(--studio-space-3);
+}
+/* A panel that is a card's direct child keeps its content but drops its own frame (after the nested-box rule: it wins). */
+:is([data-studio-tema], [data-studio-look]) .studio-kartya > :is([data-indulas], [data-kinezet], [data-marka], [data-measurement-panel], [data-kereso-konzol]) {
   background: transparent;
   border: 0;
   padding: 0;
   margin: 0;
 }
 
-/* The one primary button of the agent action bar (D5). */
-[data-studio-tema] .studio-elsodleges {
-  background: var(--studio-elsodleges);
-  color: var(--studio-elsodleges-szoveg);
-  border-color: var(--studio-elsodleges);
+/* A row of a list or a table: a line between rows, none after the last one. */
+:is([data-studio-tema], [data-studio-look]) .studio-row {
+  border-bottom: 1px solid var(--studio-vonal);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-row:last-child {
+  border-bottom: 0;
+}
+:is([data-studio-tema], [data-studio-look]) :is(.studio-row:not(tr), .studio-row > :is(td, th)) {
+  padding: var(--studio-space-2);
+}
+
+/* Nothing to show yet: says so quietly, in the place where the content will be. */
+:is([data-studio-tema], [data-studio-look]) .studio-empty {
+  border: 1px dashed var(--studio-button-line);
+  border-radius: var(--studio-radius-card);
+  padding: var(--studio-space-4);
+  font-size: var(--studio-text-control);
+  line-height: 20px;
+  color: var(--color-neutral-400);
+}
+
+/* ── Text and fields ──────────────────────────────────────────────────────── */
+
+:is([data-studio-tema], [data-studio-look]) .studio-heading {
+  font-size: var(--studio-text-body);
   font-weight: 600;
+  line-height: 20px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-neutral-100);
 }
-[data-studio-tema] .studio-elsodleges:hover:not(:disabled) {
-  filter: brightness(1.08);
+:is([data-studio-tema], [data-studio-look]) h1.studio-heading {
+  font-size: var(--studio-text-title);
+  line-height: 24px;
 }
-[data-studio-tema] .studio-elsodleges:disabled {
+
+:is([data-studio-tema], [data-studio-look]) .studio-label {
+  font-size: var(--studio-text-hint);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--color-neutral-400);
+}
+
+/* An input, select or textarea. Its border is what shows where to type, so it keeps 3:1 on the card and on the page. */
+:is([data-studio-tema], [data-studio-look]) .studio-field {
+  background: var(--studio-field);
+  border: 1px solid var(--studio-field-line);
+  border-radius: var(--studio-radius-control);
+  padding: 5px 10px;
+  font-size: var(--studio-text-control);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--color-neutral-100);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-field::placeholder {
+  color: var(--color-neutral-600);
+  opacity: 1;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-field:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+
+/* The default button; also a link that acts as one. The variants below change colour only, never size. */
+:is([data-studio-tema], [data-studio-look]) .studio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--studio-button-line);
+  border-radius: var(--studio-radius-control);
+  background: transparent;
+  font-size: var(--studio-text-control);
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  color: var(--color-neutral-200);
+  cursor: pointer;
+}
+:is([data-studio-tema], [data-studio-look]) .studio-button:hover:not(:disabled) {
+  background: var(--studio-raised);
+  color: var(--color-neutral-100);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* Inside a row the buttons are denser, so a row of actions does not outgrow its text. */
+:is([data-studio-tema], [data-studio-look]) .studio-row .studio-button {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: var(--studio-text-hint);
+}
+
+/* quiet: navigation and secondary steps, no frame until pointed at */
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='quiet'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-neutral-300);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='quiet']:hover:not(:disabled) {
+  background: var(--studio-raised);
+  color: var(--color-neutral-100);
+}
+
+/* danger: discard, hide, archive, delete */
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='danger'] {
+  border-color: color-mix(in oklab, var(--studio-danger) 55%, transparent);
+  background: transparent;
+  color: var(--studio-danger-text);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='danger']:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--studio-danger) 12%, transparent);
+  color: var(--studio-danger-text);
+}
+
+/*
+ * publish: green when there is something to publish, i.e. when it can be pressed, or when the bar marks a waiting draft
+ * (`data-kozzetetel-kesz`) while unsaved work or a running action holds the button. Otherwise it is a default button.
+ * The agent bar is left out: there the one recommended step is green (`studio-elsodleges`), whichever step that is.
+ */
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='publish']:is(:not(:disabled), [data-kozzetetel-kesz]):not([data-agent-sav] *) {
+  border-color: var(--studio-ok);
+  background: color-mix(in oklab, var(--studio-ok) 15%, transparent);
+  font-weight: 600;
+  color: var(--studio-ok-text);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-button[data-variant='publish']:hover:not(:disabled):not([data-agent-sav] *) {
+  background: color-mix(in oklab, var(--studio-ok) 25%, transparent);
+  color: var(--studio-ok-text);
+}
+
+/* primary: the one main step of a panel; `studio-elsodleges` is the same look on the agent bar's recommended step */
+:is([data-studio-tema], [data-studio-look]) :is(.studio-elsodleges, .studio-button[data-variant='primary']) {
+  border-color: var(--studio-elsodleges);
+  background: var(--studio-elsodleges);
+  font-weight: 600;
+  color: var(--studio-elsodleges-szoveg);
+}
+:is([data-studio-tema], [data-studio-look]) :is(.studio-elsodleges, .studio-button[data-variant='primary']):hover:not(:disabled) {
+  border-color: var(--studio-elsodleges-hover);
+  background: var(--studio-elsodleges-hover);
+  color: var(--studio-elsodleges-szoveg);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-elsodleges:disabled {
   opacity: 0.55;
 }
 
-/* State badges (overview card, action bar). */
-[data-studio-tema] .studio-jelveny {
+/* ── State badges ─────────────────────────────────────────────────────────── */
+
+:is([data-studio-tema], [data-studio-look]) .studio-jelveny {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--studio-space-1);
+  border: 1px solid var(--studio-vonal);
   border-radius: 999px;
   padding: 1px 8px;
-  font-size: 11px;
+  background: var(--studio-raised);
+  font-size: var(--studio-text-hint);
   font-weight: 600;
   line-height: 18px;
-  border: 1px solid var(--studio-vonal);
-  background: var(--color-neutral-900);
+  white-space: nowrap;
   color: var(--color-neutral-300);
 }
-[data-studio-tema] .studio-jelveny[data-jelveny='ok'] {
-  border-color: color-mix(in oklab, var(--color-success) 45%, transparent);
-  background: color-mix(in oklab, var(--color-success) 12%, transparent);
-  color: var(--color-emerald-300);
+:is([data-studio-tema], [data-studio-look]) .studio-jelveny[data-jelveny='ok'] {
+  border-color: color-mix(in oklab, var(--studio-ok) 45%, transparent);
+  background: color-mix(in oklab, var(--studio-ok) 12%, transparent);
+  color: var(--studio-ok-text);
 }
-[data-studio-tema] .studio-jelveny[data-jelveny='figyelem'] {
-  border-color: color-mix(in oklab, var(--color-amber-500) 55%, transparent);
-  background: color-mix(in oklab, var(--color-amber-500) 12%, transparent);
-  color: var(--color-amber-300);
+:is([data-studio-tema], [data-studio-look]) .studio-jelveny[data-jelveny='figyelem'] {
+  border-color: color-mix(in oklab, var(--studio-warning) 55%, transparent);
+  background: color-mix(in oklab, var(--studio-warning) 12%, transparent);
+  color: var(--studio-warning-text);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jelveny[data-jelveny='draft'] {
+  border-color: color-mix(in oklab, var(--studio-info) 45%, transparent);
+  background: color-mix(in oklab, var(--studio-info) 12%, transparent);
+  color: var(--studio-info-text);
+}
+:is([data-studio-tema], [data-studio-look]) .studio-jelveny[data-jelveny='error'] {
+  border-color: color-mix(in oklab, var(--studio-danger) 55%, transparent);
+  background: color-mix(in oklab, var(--studio-danger) 12%, transparent);
+  color: var(--studio-danger-text);
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+
+:is([data-studio-tema], [data-studio-look]) [role='tab'] {
+  min-height: 32px;
+  border-radius: var(--studio-radius-control);
+  padding: 5px 12px;
+  font-size: var(--studio-text-control);
+  line-height: 20px;
+}
+/*
+ * The current tab (Claude Design round, 9.1): a soft pill with a thin ring and a heavier weight, so it is not told by
+ * colour alone (D4b). The tabs wrap above the preview in the portrait side pane; a pill reads there, an underline does not.
+ */
+:is([data-studio-tema], [data-studio-look]) [role='tab'][aria-selected='true'] {
+  background: color-mix(in oklab, var(--studio-current) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--studio-current) 45%, transparent);
+  font-weight: 600;
+  color: var(--studio-ok-text);
+}
+
+/* ── The agent action bar ─────────────────────────────────────────────────── */
+
+/* The „Továbbiak” list: its buttons fill the column and read from the left. */
+:is([data-studio-tema], [data-studio-look]) [data-agent-sav] [data-tovabbiak-lista] {
+  border-color: var(--studio-vonal);
+  border-radius: var(--studio-radius-card);
+}
+:is([data-studio-tema], [data-studio-look]) [data-agent-sav] [data-tovabbiak-lista] .studio-button {
+  justify-content: flex-start;
+}
+
+/* ── Keyboard focus ───────────────────────────────────────────────────────── */
+
+:is([data-studio-tema], [data-studio-look]) :is(a, button, input, select, textarea, summary, [role='tab'], [tabindex='0']):focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+/* These sit in a box that clips its overflow: the ring is drawn inside the control, or it would be cut off. */
+:is([data-studio-tema], [data-studio-look]) :is([data-ui-lang], [data-mentetlen-jel]):focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── Touch size below 640 px (Tailwind's `sm`) ────────────────────────────── */
+
+@media (max-width: 639.98px) {
+  /* `.studio-row .studio-button` is listed for its weight: without it the denser row button would keep its 28 px */
+  :is([data-studio-tema], [data-studio-look]) :is(.studio-button, .studio-row .studio-button, .studio-field, [role='tab'], [data-ui-lang]) {
+    min-height: 40px;
+  }
+  /* centred like a button, also where the exit is a plain link (an inline box takes no height) */
+  :is([data-studio-tema], [data-studio-look]) [data-studio-kiut] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  :is([data-studio-tema], [data-studio-look]) [data-tema-valto] {
+    width: 40px;
+    height: 40px;
+  }
+  /* the row and the language switch have a fixed height on a wide screen */
+  :is([data-studio-tema], [data-studio-look]) :is([data-studio-ui-sor], [data-ui-lang-switch]) {
+    height: auto;
+    min-height: 40px;
+  }
+}
+
+/* The contents list: a pill holds at most 12 letters at a constant width, so the status column lines up. */
+/* only the status pills: the type pill (lap / cikk) keeps its own width */
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-allapot] .studio-jelveny {
+  justify-content: center;
+  width: 6.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-muveletek] .studio-button {
+  justify-content: flex-start;
+}
+
+/*
+ * The list view as stacked cards in one frame (Claude Design round, 9.1): in the portrait side pane a row reads as
+ * type · title · status on top, the details under it, the actions last. The row's children, in order: the type pill,
+ * the title, the details, the status pills, the actions (`tartalom-jegyzek.tsx`).
+ */
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] {
+  background: var(--studio-kartya);
+  border: 1px solid var(--studio-vonal);
+  border-radius: var(--studio-radius-card);
+}
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--studio-space-1) var(--studio-space-2);
+  padding: var(--studio-space-3);
+}
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(3) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(4) {
+  grid-column: 3;
+  grid-row: 1;
+  justify-content: flex-end;
+}
+:is([data-studio-tema], [data-studio-look]) [data-jegyzek-nezet='lista'] > .studio-row > :nth-child(5) {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin-left: 0;
 }

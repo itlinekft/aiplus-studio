@@ -27,10 +27,13 @@ import { useState, type ReactNode } from 'react';
 export default function BongeszoLink({
   href,
   className,
+  variant,
   children,
 }: {
   href: string;
   className?: string;
+  /** The `studio-button` variant, when `className` is that role class. */
+  variant?: 'quiet';
   children: ReactNode;
 }) {
   const [elnyelve, setElnyelve] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export default function BongeszoLink({
         target="_blank"
         rel="noopener noreferrer"
         className={className}
+        data-variant={variant}
         data-bongeszo-link=""
         onClick={(e) => {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -64,7 +68,7 @@ export default function BongeszoLink({
       {elnyelve === null ? null : (
         <span
           role="status"
-          className="absolute right-0 top-full z-40 mt-1 block w-80 rounded border border-amber-500/60 bg-neutral-950 p-2 text-left text-xs text-neutral-300 shadow-lg"
+          className="absolute right-0 top-full z-40 mt-1 block w-80 rounded-lg border border-amber-500/60 bg-neutral-950 p-3 text-left text-xs text-neutral-300 shadow-lg"
         >
           {t('studio.browser.panelNote')}
           <span className="mt-1 flex items-center gap-2">
@@ -73,7 +77,7 @@ export default function BongeszoLink({
             </code>
             <button
               type="button"
-              className="rounded border border-neutral-600 px-1.5 text-neutral-200"
+              className="studio-button"
               onClick={() => {
                 void copyText(elnyelve).then(setMasolva);
               }}
@@ -83,7 +87,8 @@ export default function BongeszoLink({
             <button
               type="button"
               aria-label={t('studio.browser.close')}
-              className="text-neutral-500 hover:text-neutral-200"
+              className="studio-button"
+              data-variant="quiet"
               onClick={() => setElnyelve(null)}
             >
               ×

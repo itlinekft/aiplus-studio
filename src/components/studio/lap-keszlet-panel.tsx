@@ -41,9 +41,9 @@ export type LapKeszletPanelProps = {
   elotag: string;
 };
 
-const GOMB = 'rounded border border-neutral-600 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-50';
-const FO_GOMB = 'rounded border border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-100 hover:bg-neutral-700 disabled:opacity-50';
-const MEZO = 'w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 font-mono text-xs text-neutral-100';
+// The look is the Studio role classes (`agent-tema.css`): `data-variant="primary"` marks the main step.
+const GOMB = 'studio-button';
+const MEZO = 'studio-field w-full font-mono';
 
 export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, alapNyelv, elotag }: LapKeszletPanelProps) {
   const t = useTranslations();
@@ -106,7 +106,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
       <p className="font-semibold text-neutral-100">
         {t('studio.pages.willCreate', { lap: terv.lap, nyelvek: terv.nyelvek.join(', ') })}
       </p>
-      <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[11px] text-neutral-300">
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-xs text-neutral-300">
         {terv.dokumentumok.map((d) => (
           <li key={d} data-user-content>{d}</li>
         ))}
@@ -145,9 +145,9 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
   const kesz = terv?.ok ? terv.terv : null;
 
   return (
-    <div className="mb-4 border border-neutral-800 bg-neutral-950 p-3" data-lap-keszlet>
+    <div className="studio-box mb-4" data-lap-keszlet>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-neutral-500">{t('studio.pages.pagesLabel')}</span>
+        <span className="studio-label">{t('studio.pages.pagesLabel')}</span>
         <button type="button" className={GOMB} onClick={() => nyit('letrehozas')} data-keszlet-gomb="letrehozas">
           {t('studio.pages.newPage')}
         </button>
@@ -160,7 +160,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
 
       {nyitott === 'letrehozas' ? (
         <div className="mt-3 space-y-2 text-xs text-neutral-300">
-          <label className="block">
+          <label className="studio-label block">
             {t('studio.pages.sourcePage')}
             <select className={`${MEZO} mt-1`} value={forras} onChange={(e) => (setForras(e.target.value), setTerv(null))}>
               {lapok.map((l) => (
@@ -170,7 +170,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
               ))}
             </select>
           </label>
-          <label className="block">
+          <label className="studio-label block">
             {t('studio.pages.newPath')}
             <input
               className={`${MEZO} mt-1`}
@@ -185,7 +185,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
               {t('studio.pages.plan')}
             </button>
             {kesz ? (
-              <button type="button" className={FO_GOMB} disabled={fut} onClick={() => vegrehajt(kesz)} data-keszlet-vegrehajt>
+              <button type="button" className={GOMB} data-variant="primary" disabled={fut} onClick={() => vegrehajt(kesz)} data-keszlet-vegrehajt>
                 {t('studio.pages.create')}
               </button>
             ) : null}
@@ -196,7 +196,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
 
       {nyitott === 'nyelvi-valtozat' ? (
         <div className="mt-3 space-y-2 text-xs text-neutral-300">
-          <label className="block">
+          <label className="studio-label block">
             {t('studio.pages.newLanguage', { nyelv: alapNyelv })}
             <select className={`${MEZO} mt-1`} value={nyelv} onChange={(e) => (setNyelv(e.target.value), setTerv(null))}>
               {hianyzoNyelvek.map((n) => (
@@ -211,7 +211,7 @@ export default function LapKeszletPanel({ aktualisLap, lapok, hianyzoNyelvek, al
               {t('studio.pages.plan')}
             </button>
             {kesz ? (
-              <button type="button" className={FO_GOMB} disabled={fut} onClick={() => vegrehajt(kesz)} data-keszlet-vegrehajt>
+              <button type="button" className={GOMB} data-variant="primary" disabled={fut} onClick={() => vegrehajt(kesz)} data-keszlet-vegrehajt>
                 {t('studio.pages.create')}
               </button>
             ) : null}

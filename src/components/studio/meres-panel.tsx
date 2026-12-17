@@ -86,8 +86,8 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
   };
 
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-measurement-panel data-measurement-on={row.on ? 'yes' : 'no'}>
-      <p className="text-sm text-neutral-100">{t('studio.measurement.title')}</p>
+    <div className="studio-box mt-4" data-measurement-panel data-measurement-on={row.on ? 'yes' : 'no'}>
+      <p className="studio-heading">{t('studio.measurement.title')}</p>
       <p className="mt-1 text-xs text-neutral-400">
         {t('studio.measurement.statusLine', { label: row.label, state: row.on ? 'on' : 'off', source: row.source === 'tenant' ? 'tenant' : 'studio' })}{' '}
         {t('studio.measurement.consentNote')}
@@ -103,7 +103,7 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
           {t('studio.measurement.unreadable')}
         </p>
       ) : null}
-      <p className="mt-1 text-[11px] text-neutral-500">{t('studio.measurement.webAnalytics', { state: data.vercelWebAnalytics ? 'on' : 'off' })}</p>
+      <p className="mt-1 text-xs text-neutral-500">{t('studio.measurement.webAnalytics', { state: data.vercelWebAnalytics ? 'on' : 'off' })}</p>
       {newsletter ? (
         // read-only: the person's Claude sets the newsletter through set_integration (`studio-newsletter` D4)
         <p className="mt-2 text-xs text-neutral-300" data-newsletter-row data-newsletter-on={newsletter.on ? 'yes' : 'no'}>
@@ -118,26 +118,26 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
       ) : null}
       {canPublish ? (
         <div className="mt-3 space-y-2">
-          <label className="flex items-center gap-2 text-xs text-neutral-300">
+          <label className="studio-label flex items-center gap-2">
             <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); setPlan(null); }} data-measurement-toggle />
             {t('studio.measurement.ga4Toggle')}
           </label>
-          <label className="block text-xs text-neutral-300">
+          <label className="studio-label block">
             {t('studio.measurement.fieldMeasurementId')}
             <input
-              className="mt-1 block w-full border border-neutral-700 bg-neutral-900 px-2 py-1 font-mono text-xs text-neutral-100"
+              className="studio-field mt-1 block w-full font-mono"
               value={measurementId}
               placeholder="G-ABC123XYZ"
               onChange={(e) => { setMeasurementId(e.target.value); setPlan(null); }}
               data-measurement-id
             />
-            <span className="mt-1 block text-[11px] text-neutral-500">{t('studio.measurement.fieldMeasurementIdHelp')}</span>
+            <span className="mt-1 block text-xs text-neutral-500">{t('studio.measurement.fieldMeasurementIdHelp')}</span>
           </label>
-          <button type="button" disabled={busy} onClick={review} className="border border-neutral-600 px-3 py-1 text-xs text-neutral-100 hover:border-neutral-300" data-measurement-review>
+          <button type="button" disabled={busy} onClick={review} className="studio-button" data-measurement-review>
             {t('studio.measurement.review')}
           </button>
           {plan ? (
-            <div className="border border-neutral-700 p-2 text-xs text-neutral-200" data-measurement-plan>
+            <div className="studio-box text-xs text-neutral-200" data-measurement-plan>
               <ul className="list-disc pl-4">
                 {plan.changes.map((c) => (
                   <li key={c.field}>
@@ -147,10 +147,10 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
               </ul>
               <p className="mt-2 text-neutral-400">{plan.reminder}</p>
               <div className="mt-2 flex gap-2">
-                <button type="button" disabled={busy} onClick={save} className="border border-neutral-300 px-3 py-1 text-neutral-100" data-measurement-save>
+                <button type="button" disabled={busy} onClick={save} className="studio-button studio-elsodleges" data-variant="primary" data-measurement-save>
                   {t('studio.measurement.save')}
                 </button>
-                <button type="button" disabled={busy} onClick={() => setPlan(null)} className="border border-neutral-700 px-3 py-1 text-neutral-400">
+                <button type="button" disabled={busy} onClick={() => setPlan(null)} className="studio-button" data-variant="quiet">
                   {t('studio.measurement.cancel')}
                 </button>
               </div>
@@ -158,7 +158,7 @@ export default function MeresPanel({ data, canPublish }: { data: IntegrationRows
           ) : null}
         </div>
       ) : (
-        <p className="mt-2 text-[11px] text-neutral-500">{t('studio.measurement.needsPublishRight')}</p>
+        <p className="mt-2 text-xs text-neutral-500">{t('studio.measurement.needsPublishRight')}</p>
       )}
       {message ? <p role="status" className="mt-2 text-xs text-neutral-300" data-measurement-message>{message}</p> : null}
     </div>

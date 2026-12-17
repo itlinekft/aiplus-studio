@@ -22,8 +22,8 @@ import { ALLAPOT_SZOVEG, discardBlocked, jobErrorText, keptPagesShown, requestPe
 import type { ElesitesTerv, ElvetesTerv } from '@/lib/design-munka/tar';
 import type { JobFindings } from '@/lib/design-munka/findings';
 
-const GOMB = 'border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
-const FO_GOMB = 'border border-neutral-600 bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-40';
+const GOMB = 'studio-button';
+const FO_GOMB = 'studio-button studio-elsodleges';
 /** How often the panel re-reads a job whose request waits for the worker. */
 const REREAD_MS = 15_000;
 
@@ -44,7 +44,7 @@ function Atvetel({ m }: { m: DesignMunka }) {
           <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 text-amber-100" data-kinezet-nem-atvitt>
             {a.nemAtvitt.map((n, i) => (
               <li key={`${n.lap}-${n.blokk}-${n.mezo}-${i}`}>
-                <span className="font-mono text-[11px] text-neutral-400">
+                <span className="font-mono text-xs text-neutral-400">
                   {n.lap}
                   {n.blokk ? ` › ${n.blokk}` : ''} › {n.mezo}
                 </span>{' '}
@@ -72,7 +72,7 @@ function KeptPages({ m }: { m: DesignMunka }) {
   return (
     <div className="mt-3 text-xs" data-kinezet-kept>
       <p className="text-amber-200">{t('studio.appearance.keptTitle')}</p>
-      <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 font-mono text-[11px] text-amber-100">
+      <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 font-mono text-xs text-amber-100">
         {kept.map((p) => (
           <li key={`${p.path}.${p.lang}`}>
             {p.path} ({p.lang})
@@ -114,8 +114,8 @@ export default function KinezetPanel({
 
   if (!munka) {
     return (
-      <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-kinezet data-allapot="nincs">
-        <p className="text-sm text-neutral-100">{t('studio.appearance.title')}</p>
+      <div className="studio-box mt-4" data-kinezet data-allapot="nincs">
+        <p className="studio-heading">{t('studio.appearance.title')}</p>
         <p className="mt-1 text-xs text-neutral-400">
           {t('studio.appearance.noJob')}
         </p>
@@ -175,8 +175,8 @@ export default function KinezetPanel({
   }
 
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-kinezet data-allapot={m.allapot}>
-      <p className="text-sm text-neutral-100">{t('studio.appearance.title')}</p>
+    <div className="studio-box mt-4" data-kinezet data-allapot={m.allapot}>
+      <p className="studio-heading">{t('studio.appearance.title')}</p>
       <p className="mt-1 text-xs text-neutral-300" data-kinezet-allapot>
         {ALLAPOT_SZOVEG[m.allapot]} <span className="text-neutral-500">{t('studio.appearance.startedAt', { started: ido(m.kerve, lang), changed: ido(m.frissitve, lang) })}</span>
       </p>
@@ -204,7 +204,7 @@ export default function KinezetPanel({
           <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 text-amber-100">
             {findings.findings.map((f, i) => (
               <li key={`${f.gate}-${i}`}>
-                <span className="font-mono text-[11px] text-neutral-400">{f.gate}</span> {f.message}
+                <span className="font-mono text-xs text-neutral-400">{f.gate}</span> {f.message}
               </li>
             ))}
           </ul>

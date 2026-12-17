@@ -17,8 +17,8 @@ import type { SzerkesztoTar } from '@/lib/studio/ajto-allapot';
 
 const AJANLOTT = { title: 60, description: 160 } as const;
 
-const mezo =
-  'mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100 focus:border-neutral-400 focus:outline-none';
+// The look and the focus ring come from the shared `studio-field` role class (`agent-tema.css`).
+const mezo = 'studio-field mt-1 w-full';
 
 export default function LapSeoSzerkeszto({ tar, tartalekCim }: { tar: SzerkesztoTar; tartalekCim?: string }) {
   const t = useTranslations();
@@ -40,11 +40,11 @@ export default function LapSeoSzerkeszto({ tar, tartalekCim }: { tar: Szerkeszto
 
   return (
     <section aria-label="SEO" className="max-w-2xl space-y-4 text-sm">
-      <p className="text-xs text-neutral-500">
+      <p className="studio-label">
         {t('studio.seo.note')}
       </p>
       <label className="block" htmlFor="seo-title">
-        <span className="flex justify-between text-[11px] text-neutral-400">
+        <span className="studio-label flex justify-between">
           <span>{t('studio.seo.titleLabel')}</span>
           <Szamlalo k="title" />
         </span>
@@ -58,7 +58,7 @@ export default function LapSeoSzerkeszto({ tar, tartalekCim }: { tar: Szerkeszto
         />
       </label>
       <label className="block" htmlFor="seo-description">
-        <span className="flex justify-between text-[11px] text-neutral-400">
+        <span className="studio-label flex justify-between">
           <span>{t('studio.seo.descriptionLabel')}</span>
           <Szamlalo k="description" />
         </span>
@@ -72,7 +72,7 @@ export default function LapSeoSzerkeszto({ tar, tartalekCim }: { tar: Szerkeszto
         />
       </label>
       <label className="block" htmlFor="seo-ogImage">
-        <span className="text-[11px] text-neutral-400">{t('studio.seo.ogImageLabel')}</span>
+        <span className="studio-label">{t('studio.seo.ogImageLabel')}</span>
         <input
           id="seo-ogImage"
           data-seo-mezo="ogImage"
@@ -82,7 +82,7 @@ export default function LapSeoSzerkeszto({ tar, tartalekCim }: { tar: Szerkeszto
         />
       </label>
       <label className="block" htmlFor="seo-canonical">
-        <span className="text-[11px] text-neutral-400">{t('studio.seo.canonicalLabel')}</span>
+        <span className="studio-label">{t('studio.seo.canonicalLabel')}</span>
         <input
           id="seo-canonical"
           data-seo-mezo="canonical"

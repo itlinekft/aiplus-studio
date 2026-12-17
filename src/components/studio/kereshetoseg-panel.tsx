@@ -37,15 +37,15 @@ export default async function KereshetosegPanel({ store }: { store: ContentStore
     // Diagnostics never break the Studio (principle 8): the panel says it could not measure, the rest renders.
     console.warn(`[kereshetoseg-panel] WARNING a mérés nem futott le (${err instanceof Error ? err.name : 'hiba'})`);
     return (
-      <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400" data-kereshetoseg data-kereshetoseg-hiba>
+      <div className="studio-box mt-4 text-xs text-neutral-400" data-kereshetoseg data-kereshetoseg-hiba>
         {resolveCopy('studio.findability.measureFailed', {}, uiLang)}
       </div>
     );
   }
   const sorok = studioSorok(eredmeny);
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-kereshetoseg data-pontszam={eredmeny.score}>
-      <p className="text-sm text-neutral-100">
+    <div className="studio-box mt-4" data-kereshetoseg data-pontszam={eredmeny.score}>
+      <p className="studio-heading">
         {resolveCopy('studio.findability.title', {}, uiLang)}{' '}<span className="font-semibold">{eredmeny.score}</span>/100
       </p>
       <p className="mt-1 text-xs text-neutral-400">
@@ -62,7 +62,7 @@ export default async function KereshetosegPanel({ store }: { store: ContentStore
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11px] text-neutral-500" data-indexnow>
+      <p className="mt-3 text-xs text-neutral-500" data-indexnow>
         {resolveCopy('studio.findability.indexNowNote', {}, uiLang)}
       </p>
     </div>

@@ -23,18 +23,18 @@ export default function JegyzekNezetValto({ most, hrefek }: { most: JegyzekNezet
     router.replace(href, { scroll: false });
   };
   return (
-    <nav aria-label={t('studio.list.layoutNav')} className="flex gap-1 text-xs">
+    <nav aria-label={t('studio.list.layoutNav')} className="flex gap-1">
       {JEGYZEK_NEZETEK.map((n) => (
         <a
           key={n}
           href={hrefek[n]}
           aria-current={n === most ? 'page' : undefined}
           onClick={(e) => kattint(e, hrefek[n])}
-          className={
-            n === most
-              ? 'rounded bg-neutral-800 px-2 py-0.5 text-neutral-100'
-              : 'rounded px-2 py-0.5 text-neutral-400 hover:text-neutral-100'
-          }
+          // the quiet button; the current layout takes the raised surface and a heavier weight (not colour alone). A
+          // role class beats a utility, so these two come as inline style
+          className="studio-button"
+          data-variant="quiet"
+          style={n === most ? { background: 'var(--studio-raised)', fontWeight: 600 } : undefined}
         >
           {t(NEZET_CIMKE_KOD[n])}
         </a>

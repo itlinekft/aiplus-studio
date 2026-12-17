@@ -61,9 +61,9 @@ function visszaALapra(lap: string) {
   window.location.assign(u.toString());
 }
 
-const INPUT =
-  'w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-sm text-neutral-100 focus:border-neutral-400 focus:outline-none';
-const GOMB = 'rounded border border-neutral-700 px-1.5 text-xs text-neutral-300 hover:border-neutral-500 disabled:opacity-30';
+// The look comes from the Studio role classes (`agent-tema.css`); the focus ring is the shared `:focus-visible` one.
+const INPUT = 'studio-field w-full';
+const GOMB = 'studio-button';
 
 const byOrder = (a: NavEntry, b: NavEntry) => a.order - b.order;
 
@@ -302,7 +302,7 @@ export default function NavSzerkeszto({
               onChange={(ev) => muvelet((d) => renameEntry(d, cel(e), { en: ev.target.value }))}
             />
           )}
-          <span className="min-w-0 font-mono text-[11px] text-neutral-500" title={e.href}>
+          <span className="min-w-0 font-mono text-xs text-neutral-500" title={e.href}>
             <span className="block truncate">{e.planned ? t('studio.navEditor.planned') : e.href}</span>
             {e.href !== undefined && sehova.includes(e.href) ? (
               <span className="block font-sans text-amber-300" data-menu-sehova={e.href} title={t('studio.navEditor.pointsNowhereTitle')}>
@@ -315,7 +315,7 @@ export default function NavSzerkeszto({
               onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i - 1 }))}>↑</button>
             <button type="button" className={GOMB} aria-label={t('studio.navEditor.moveDown', { label: e.label })} disabled={i === testverek.length - 1}
               onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i + 1 }))}>↓</button>
-            <button type="button" className={`${GOMB} hover:border-red-500/70 hover:text-red-300`} aria-label={t('studio.navEditor.remove', { label: e.label })}
+            <button type="button" className={GOMB} data-variant="danger" aria-label={t('studio.navEditor.remove', { label: e.label })}
               onClick={() => muvelet((d) => removeEntry(d, cel(e)))}>×</button>
           </span>
         </div>
@@ -399,7 +399,7 @@ export default function NavSzerkeszto({
           {celLap.menupontok.length > 0 ? t('studio.navEditor.placedIn', { items: celLap.menupontok.join(', ') }) : <>{' '}{t('studio.navEditor.placedByTable')}</>}.
         </p>
       )}
-      <div className={VAN_ANGOL ? "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500" : "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 text-[11px] uppercase tracking-wide text-neutral-500"}>
+      <div className={VAN_ANGOL ? "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 studio-label" : "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 studio-label"}>
         <span>{t('studio.navEditor.headerHu')}</span>
         {VAN_ANGOL && <span>{t('studio.navEditor.headerEn')}</span>}
         <span>{t('studio.navEditor.headerTarget')}</span>
@@ -410,7 +410,7 @@ export default function NavSzerkeszto({
       </ul>
 
       <fieldset className="mt-6 grid gap-2 border-t border-neutral-800 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <legend className="mb-2 text-xs text-neutral-400">{t('studio.navEditor.newItem')}</legend>
+        <legend className="studio-label mb-2">{t('studio.navEditor.newItem')}</legend>
         <select aria-label={t('studio.navEditor.newItemPageAria')} className={INPUT} value={uj.href} onChange={(ev) => setUj({ ...uj, href: ev.target.value })}>
           <option value="">{t('studio.navEditor.plannedOption')}</option>
           {lapok.map((l) => (
@@ -458,14 +458,15 @@ export default function NavSzerkeszto({
         <button
           type="button"
           disabled={!mentetlen || fut}
-          className="rounded bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-950 disabled:opacity-40"
+          className="studio-button"
+          data-variant="primary"
           onClick={mentes}
         >
           {celMenuben ? t('studio.navEditor.saveAndPublish') : t('studio.navEditor.saveMenu')}
         </button>
-        {mentetlen ? <span className="rounded border border-amber-500/60 px-1.5 text-xs text-amber-300">{t('studio.navEditor.unsaved')}</span> : null}
+        {mentetlen ? <span className="studio-jelveny" data-jelveny="figyelem">{t('studio.navEditor.unsaved')}</span> : null}
         {mentetlen || followNote === 'changedKeptEdits' ? (
-          <button type="button" className="text-xs text-neutral-400 hover:text-neutral-100" disabled={fut} onClick={discard}>
+          <button type="button" className="studio-button" data-variant="quiet" disabled={fut} onClick={discard}>
             {t('studio.navEditor.discard')}
           </button>
         ) : null}

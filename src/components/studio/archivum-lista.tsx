@@ -77,20 +77,20 @@ export default function ArchivumLista({ lapok, visszaallithat, elotag, mod }: Ar
 
   return (
     <section className="mt-6" aria-label={t('studio.archive.label')} data-archivum-lista>
-      <h3 className="text-sm font-semibold text-neutral-300">{t('studio.archive.label')}</h3>
+      <h3 className="studio-heading">{t('studio.archive.label')}</h3>
       {lapok.length === 0 ? (
-        <p className="mt-1 text-sm text-neutral-500">{t('studio.archive.empty')}</p>
+        <p className="studio-empty mt-2">{t('studio.archive.empty')}</p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="studio-box mt-2">
           {lapok.map(({ lap, nyelvek }) => (
-            <li key={lap} data-archivum-sor={lap}>
+            <li key={lap} data-archivum-sor={lap} className="studio-row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm text-neutral-300" data-user-content>{lap}</span>
-                <span className="text-xs text-neutral-500">{nyelvek.join(', ')}</span>
+                <span className="studio-label">{nyelvek.join(', ')}</span>
                 {visszaallithat ? (
                   <button
                     type="button"
-                    className="rounded border border-neutral-500 px-2 py-0.5 text-xs text-neutral-100 hover:bg-neutral-800"
+                    className="studio-button"
                     data-archivum-visszaallit={lap}
                     disabled={fut}
                     onClick={() => void nyit(lap)}
@@ -114,7 +114,8 @@ export default function ArchivumLista({ lapok, visszaallithat, elotag, mod }: Ar
                   }
                   igenSzoveg={t('studio.archive.confirmYes')}
                   muveletNev={t('studio.archive.actionName')}
-                  osztaly="mt-2 border border-neutral-500 bg-neutral-900 p-3 text-xs text-neutral-100"
+                  osztaly="mt-2 text-xs"
+                  tone="neutral"
                 />
               ) : null}
             </li>

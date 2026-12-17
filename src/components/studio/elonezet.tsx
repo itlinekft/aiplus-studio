@@ -174,10 +174,11 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
   return (
     <div>
       <div hidden={agent} className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xs uppercase tracking-wide text-neutral-500">{t('studio.preview.heading')}</h3>
+        <h3 className="studio-heading">{t('studio.preview.heading')}</h3>
         {/* ⚠ 5.4 — VALÓDI horgony. L. a fejlécet. */}
         <a
-          className="text-xs text-neutral-400 underline hover:text-neutral-200"
+          className="studio-button"
+          data-variant="quiet"
           href={url}
           target="_blank"
           rel="noopener noreferrer"
@@ -186,7 +187,7 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
         </a>
       </div>
 
-      <ul hidden={agent} className="mb-2 space-y-0.5 text-xs text-neutral-500">
+      <ul hidden={agent} className="studio-label mb-2 space-y-0.5">
         {uzenetek.map((u) => (
           <li key={u}>{u}</li>
         ))}

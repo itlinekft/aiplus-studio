@@ -713,18 +713,18 @@ export default function LapSzerkeszto({
       */}
       <div hidden={panel || nezet !== 'lapok'} className="max-w-3xl">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-neutral-800 pb-3">
-        <h2 className="font-mono text-neutral-100">{allapot.lap}</h2>
-        <span className="text-xs text-neutral-500">
+        <h2 className="studio-heading font-mono">{allapot.lap}</h2>
+        <span className="studio-label">
           {t('studio.editor.blockCountDoor', { blokkSzam: allapot.blokkok.length, verzio: allapot.verzio })}
         </span>
         {allapot.mentetlen ? (
-          <span className="rounded border border-amber-500/60 px-1.5 py-0.5 text-xs text-amber-300">
+          <span className="studio-jelveny" data-jelveny="figyelem">
             {t('studio.editor.unsavedBadge')}
           </span>
         ) : null}
         {allapot.eredet === 'machine' ? (
           /* ⚠ A szerkesztő LÁTJA, hogy gép nyúlt a laphoz — a napló ezt fogja vinni. */
-          <span className="rounded border border-neutral-600 px-1.5 py-0.5 text-xs text-neutral-300">
+          <span className="studio-jelveny">
             {t('studio.editor.machineTouched')}
           </span>
         ) : null}
@@ -743,7 +743,7 @@ export default function LapSzerkeszto({
         <div
           role="status"
           data-helyi-draft-ajanlat=""
-          className="fixed bottom-24 right-4 z-40 max-w-sm border border-amber-500/60 bg-neutral-950 p-3 text-xs text-amber-100 shadow-lg shadow-black/50"
+          className="fixed bottom-24 right-4 z-40 max-w-sm rounded-lg border border-amber-500/60 bg-neutral-950 p-3 text-xs text-amber-100 shadow-lg shadow-black/50"
         >
           <p>
             {t('studio.editor.draftOffer', {
@@ -753,7 +753,7 @@ export default function LapSzerkeszto({
           <div className="mt-2 flex gap-2">
             <button
               type="button"
-              className="rounded border border-amber-400 px-2 py-1 font-semibold"
+              className="studio-button" data-variant="primary"
               onClick={() => {
                 tar.visszatoltDraftot(draftAjanlat.dokumentum);
                 setDraftAjanlat(null);
@@ -763,7 +763,7 @@ export default function LapSzerkeszto({
             </button>
             <button
               type="button"
-              className="rounded border border-neutral-600 px-2 py-1 text-neutral-300"
+              className="studio-button" data-variant="quiet"
               onClick={() => {
                 torolDraftot(window.localStorage, lap.path, locale);
                 setDraftAjanlat(null);
@@ -776,16 +776,16 @@ export default function LapSzerkeszto({
       )}
 
       {zarIndok === undefined ? null : (
-        <p className="mt-4 border border-neutral-700 p-2 text-xs text-neutral-400">{zarIndok}</p>
+        <p className="studio-empty mt-4">{zarIndok}</p>
       )}
 
       {/* A FEJLÉC (hero) — dokumentum-szintű, nem blokk: a `fejIr` írja. A lap FŐCÍME itt van. */}
       {allapot.fej.length === 0 ? null : (
         <section aria-label={t('studio.editor.headerSection')} data-szerkeszto-fej="" className="mt-4 space-y-2 border-l-2 border-neutral-700 pl-3">
-          <p className="font-medium text-neutral-100">{t('studio.editor.headerSection')}</p>
+          <p className="studio-heading">{t('studio.editor.headerSection')}</p>
           {allapot.fej.map(({ mezo, ertek }) => (
             <label key={mezo} className="block" htmlFor={`fej:${mezo}`}>
-              <span className="text-[11px] text-neutral-400">{t(FEJ_CIMKE[mezo])}</span>
+              <span className="studio-label">{t(FEJ_CIMKE[mezo])}</span>
               <input
                 id={`fej:${mezo}`}
                 data-szerkeszto-fej-mezo={mezo}
@@ -829,14 +829,14 @@ export default function LapSzerkeszto({
                   ↓
                 </IkonGomb>
               </span>
-              <span className="font-medium text-neutral-100">{blokkCimke(blokk, berloTipusCimkek, cimkek)}</span>
+              <span className="studio-heading">{blokkCimke(blokk, berloTipusCimkek, cimkek)}</span>
               <span className="ml-auto flex items-center gap-2">
                 {torlendo === blokk.id ? (
                   <>
                     <span className="text-xs text-red-300">{t('studio.editor.deleteConfirmQuestion')}</span>
                     <button
                       type="button"
-                      className="rounded border border-red-500 px-2 py-0.5 text-xs text-red-300 hover:bg-red-500/10"
+                      className="studio-button" data-variant="danger"
                       onClick={() => {
                         tar.blokkTorol(blokk.id);
                         setTorlendo(null);
@@ -863,7 +863,7 @@ export default function LapSzerkeszto({
               </span>
             </div>
             {/* A nyers típus és id MÁSODLAGOSAN — az ajtót hívó agent és a fejlesztő ezt használja. */}
-            <p className="mt-0.5 font-mono text-[11px] text-neutral-600">
+            <p className="mt-0.5 font-mono text-xs text-neutral-500">
               {blokk.tipus} · {blokk.id}
             </p>
 
@@ -889,7 +889,7 @@ export default function LapSzerkeszto({
                 />
               ) : null}
               {blokk.mezok.length === 0 && blokk.tombok.length === 0 && (blokk.kepek ?? []).length === 0 && !KAPCSOLAT_TIPUSOK.includes(blokk.tipus) ? (
-                <p className="text-xs text-neutral-600">{t('studio.editor.noEditableText')}</p>
+                <p className="studio-label">{t('studio.editor.noEditableText')}</p>
               ) : null}
             </div>
           </li>
@@ -897,12 +897,12 @@ export default function LapSzerkeszto({
       </ol>
 
       <div className="mt-6 border-t border-neutral-800 pt-3">
-        <h3 className="text-xs uppercase tracking-wide text-neutral-500">{t('studio.editor.addBlockHeading')}</h3>
+        <h3 className="studio-heading">{t('studio.editor.addBlockHeading')}</h3>
         {zarIndok !== undefined ? (
-          <p className="mt-1 text-xs text-neutral-600">{zarIndok}</p>
+          <p className="studio-label mt-1">{zarIndok}</p>
         ) : allapot.felvehetoTipusok.length === 0 ? (
           /* ⚠ Kimondjuk, MIÉRT üres — nem hagyjuk üres listaként. */
-          <p className="mt-1 text-xs text-neutral-600">{t('studio.editor.noAddableTypes')}</p>
+          <p className="studio-label mt-1">{t('studio.editor.noAddableTypes')}</p>
         ) : (
           <div className="mt-1 flex flex-wrap gap-1.5">
             {allapot.felvehetoTipusok.map((tipus) => (
@@ -910,7 +910,7 @@ export default function LapSzerkeszto({
                 key={tipus}
                 type="button"
                 title={tipus}
-                className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-300 hover:border-neutral-500"
+                className="studio-button"
                 onClick={() => tar.blokkFelvesz(tipus)}
               >
                 + {tipusCimke(tipus, berloTipusCimkek, cimkek)}
@@ -984,9 +984,8 @@ function IkonGomb({
       title={title ?? cimke}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded border font-mono text-xs disabled:cursor-not-allowed disabled:opacity-30 ${
-        rombolo ? 'border-red-500/70 text-red-300 hover:bg-red-500/10' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'
-      }`}
+      className="studio-button font-mono"
+      data-variant={rombolo ? 'danger' : undefined}
     >
       {children}
     </button>
@@ -1008,8 +1007,7 @@ const FEJ_CIMKE = {
   cta: 'studio.editor.fejCta',
 } as const satisfies Record<FejMezo, string>;
 
-const mezoOsztaly =
-  'mt-0.5 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-100';
+const mezoOsztaly = 'studio-field mt-0.5 w-full';
 
 /**
  * A MEZŐ-FA rekurzív nézete (`studio-editor-fields` 6.2, 6.3). Minden írás a TÁR
@@ -1050,7 +1048,7 @@ function MezoSzamlalo({ ertek, keret }: { ertek: string; keret: IranymutatasVala
     <span
       data-mezo-szamlalo={a.tullepve ? 'tullepve' : 'rendben'}
       title={a.cim}
-      className={`pointer-events-none absolute right-1.5 top-0 -translate-y-1/2 rounded bg-neutral-900 px-1 font-mono text-[10px] leading-none ${
+      className={`pointer-events-none absolute right-1.5 top-0 -translate-y-1/2 rounded bg-neutral-900 px-1 font-mono text-xs leading-none ${
         a.tullepve ? 'text-amber-300' : 'text-neutral-500'
       }`}
     >
@@ -1084,7 +1082,7 @@ function Mezo({
     if (!n.szerkesztheto) {
       if (n.mezo === 'key' || n.mezo === 'id') return null;
       return (
-        <p className="text-[11px] text-neutral-500">
+        <p className="studio-label">
           {felirat}: <span className="font-mono">{n.ertek}</span>
         </p>
       );
@@ -1094,7 +1092,7 @@ function Mezo({
     if (n.ertekek !== undefined) {
       return (
         <label className="block" htmlFor={id}>
-          <span className="text-[11px] text-neutral-400">{felirat}</span>
+          <span className="studio-label">{felirat}</span>
           <select
             id={id}
             data-szerkeszto-mezo={utSzoveg(n.ut)}
@@ -1114,7 +1112,7 @@ function Mezo({
     const fajta = szovegMezoFajta(n.mezo, n.ertek);
     return (
       <label className="block" htmlFor={id}>
-        <span className="text-[11px] text-neutral-400">{felirat}</span>
+        <span className="studio-label">{felirat}</span>
         <span className="relative block">
           {fajta === 'textarea' ? (
             <textarea
@@ -1142,7 +1140,7 @@ function Mezo({
 
   if (n.fajta === 'technikai') {
     return (
-      <p className="text-[11px] text-neutral-500">
+      <p className="studio-label">
         {felirat}: <span className="font-mono">{n.ertek}</span> <em>{t('studio.editor.notEditable')}</em>
       </p>
     );
@@ -1151,7 +1149,7 @@ function Mezo({
   if (n.fajta === 'csoport') {
     return (
       <fieldset className="space-y-2 border-l border-neutral-800 pl-3">
-        <legend className="text-[11px] uppercase tracking-wide text-neutral-500">{felirat}</legend>
+        <legend className="studio-label">{felirat}</legend>
         <MezoFaNezet csomopontok={n.gyerekek} blokkId={blokkId} tar={tar} zar={zar} keretek={keretek} />
       </fieldset>
     );
@@ -1161,7 +1159,7 @@ function Mezo({
     const prozaSor = szovegMezoFajta(n.mezo, '') === 'textarea';
     return (
       <fieldset className="space-y-1">
-        <legend className="text-[11px] text-neutral-400">{felirat}</legend>
+        <legend className="studio-label">{felirat}</legend>
         {n.elemek.map((elem, i) => (
           <div key={utSzoveg(elem.ut)} className="flex items-start gap-1">
             <div className="relative w-full min-w-0">
@@ -1193,7 +1191,7 @@ function Mezo({
         {n.rogzitett ? null : <button
           type="button"
           aria-label={t('studio.editor.addRowTo', { felirat })}
-          className="rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-100"
+          className="studio-button" data-variant="quiet"
           onClick={() => tar.elemFelvesz(blokkId, n.ut)}
         >
           {t('studio.editor.addRowShort')}
@@ -1205,11 +1203,11 @@ function Mezo({
   // kártyák
   return (
     <fieldset className="space-y-2">
-      <legend className="text-[11px] text-neutral-400">{felirat}</legend>
+      <legend className="studio-label">{felirat}</legend>
       {n.elemek.map((kartya, i) => (
-        <div key={kartya.kulcs ?? utSzoveg(kartya.ut)} className="rounded border border-neutral-800 p-2">
+        <div key={kartya.kulcs ?? utSzoveg(kartya.ut)} className="studio-box">
           <div className="mb-1 flex items-center gap-1">
-            <span className="font-mono text-[11px] text-neutral-500">{i + 1}.</span>
+            <span className="studio-label font-mono">{i + 1}.</span>
             {n.rogzitett ? null : (
               <ElemGombok ut={n.ut} i={i} darab={n.elemek.length} felirat={felirat} fajta="card" blokkId={blokkId} tar={tar} zar={zar} />
             )}
@@ -1221,13 +1219,13 @@ function Mezo({
       ))}
       {n.rogzitett ? (
         /* ⚠ Kimondva, miért nincs gomb — egy hiányzó gomb hibának látszana. */
-        <p className="text-[11px] text-neutral-600">{t('studio.editor.fixedStructureNote')}</p>
+        <p className="studio-label">{t('studio.editor.fixedStructureNote')}</p>
       ) : <button
         type="button"
         aria-label={t('studio.editor.addCardTo', { felirat })}
         disabled={zar !== undefined}
         title={zar}
-        className="rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
+        className="studio-button" data-variant="quiet"
         onClick={() => tar.elemFelvesz(blokkId, n.ut)}
       >
         {t('studio.editor.addCardShort')}
@@ -1316,35 +1314,37 @@ function AgentFelsoSav({
   const t = useTranslations();
   const cel = (nyelv: string, mod: string) =>
     `${nyelv === routing.defaultLocale ? '' : `/${nyelv}`}/studio/?lap=${encodeURIComponent(lap)}&mod=${mod}`;
-  const link = 'text-neutral-400 underline-offset-2 hover:text-neutral-100 hover:underline';
+  // Every control of the bar is a quiet `studio-button`: the same 40 px floor and focus ring as the other buttons (D4b).
+  const link = 'studio-button';
   return (
     <div className="sticky top-0 z-30 -mx-4 mb-2 border-b border-neutral-800 bg-neutral-950/95 px-4 py-1.5 text-xs backdrop-blur">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a className={link} href={`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/?mod=agent`}>
+        <a className={link} data-variant="quiet" href={`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/?mod=agent`}>
           {t('studio.chrome.backToStudio')}
         </a>
         <span className="font-mono text-neutral-100">{lap}</span>
         <span className="flex gap-1">
           {routing.locales.map((l) =>
             l === locale ? (
-              <span key={l} className="rounded bg-neutral-800 px-1.5 text-neutral-100">
+              <span key={l} className="studio-jelveny">
                 {l}
               </span>
             ) : (
-              <a key={l} className={`${link} px-1.5`} href={cel(l, 'agent')}>
+              <a key={l} className={link} data-variant="quiet" href={cel(l, 'agent')}>
                 {l}
               </a>
             ),
           )}
         </span>
         {mentetlen ? (
-          <span className="rounded border border-amber-500/60 px-1.5 text-amber-300">{t('studio.editor.unsavedBadge')}</span>
+          <span className="studio-jelveny" data-jelveny="figyelem">{t('studio.editor.unsavedBadge')}</span>
         ) : null}
-        {gep ? <span className="rounded border border-neutral-600 px-1.5 text-neutral-300">{t('studio.editor.machineTouched')}</span> : null}
+        {gep ? <span className="studio-jelveny">{t('studio.editor.machineTouched')}</span> : null}
         <span className="ml-auto flex items-center gap-3">
           <button
             type="button"
             className={link}
+            data-variant="quiet"
             onClick={() => window.dispatchEvent(new Event(ELONEZET_FRISSITES))}
           >
             {t('studio.editor.refreshPreview')}
@@ -1352,7 +1352,7 @@ function AgentFelsoSav({
           {/* `studio-ai-guide` 9.1: the SEO fields in the pane itself, without leaving the agent view */}
           <button
             type="button"
-            className="rounded border border-neutral-600 px-1.5 text-neutral-200 hover:bg-neutral-800"
+            className="studio-button"
             aria-pressed={seoNyitva}
             data-agent-seo-valto={seoNyitva ? 'elonezet' : 'seo'}
             onClick={() => valtNezet(seoNyitva ? 'elonezet' : 'seo')}
@@ -1361,14 +1361,15 @@ function AgentFelsoSav({
           </button>
           {/* ⚠ Tulajdonosi döntés 2026-09-25: a Teljes nézet a LAPOT nyitja a böngészőben (menüvel,
               ahogy a látogató látja), NEM a Studio teljes módját — Coworkön belül csak agent-nézet. */}
-          <BongeszoLink className={link} href={elonezetUrl}>
+          <BongeszoLink className={link} variant="quiet" href={elonezetUrl}>
             {t('studio.editor.fullView')}
           </BongeszoLink>
           <button
             type="button"
             aria-expanded={nyitva}
             aria-label={nyitva ? t('studio.editor.topBarCollapse') : t('studio.editor.topBarExpand')}
-            className="rounded border border-neutral-700 px-1.5 text-neutral-300"
+            className="studio-button"
+            data-variant="quiet"
             onClick={() => setNyitva((n) => !n)}
           >
             {nyitva ? '▴' : '▾'}
@@ -1381,7 +1382,7 @@ function AgentFelsoSav({
         </p>
         <p>
           {t('studio.editor.agentStructureNote')}{' '}
-          <BongeszoLink className={link} href={cel(locale, 'teljes')}>
+          <BongeszoLink className={link} variant="quiet" href={cel(locale, 'teljes')}>
             {t('studio.editor.studioInBrowser')}
           </BongeszoLink>
         </p>

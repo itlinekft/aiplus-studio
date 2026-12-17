@@ -36,7 +36,7 @@ function Tabla({ cim, sorok, fejlec, lang }: { cim: string; sorok: readonly Telj
   return (
     <div className="mt-3">
       <p className="text-xs text-neutral-300">{cim}</p>
-      <table className="mt-1 w-full text-left text-[11px] text-neutral-300">
+      <table className="mt-1 w-full text-left text-xs text-neutral-300">
         <thead className="text-neutral-500">
           <tr>
             <th className="font-normal">{fejlec}</th>
@@ -46,7 +46,7 @@ function Tabla({ cim, sorok, fejlec, lang }: { cim: string; sorok: readonly Telj
         </thead>
         <tbody>
           {sorok.map((s) => (
-            <tr key={s.kulcs} className="border-t border-neutral-900">
+            <tr key={s.kulcs} className="studio-row">
               <td className="max-w-0 truncate py-0.5 pr-2" title={s.kulcs}>
                 {s.kulcs}
               </td>
@@ -75,15 +75,15 @@ export default async function KeresoKonzolPanel() {
   }
   if (a === null) {
     return (
-      <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400" data-kereso-konzol data-allapot="hiba">
+      <div className="studio-box mt-4 text-xs text-neutral-400" data-kereso-konzol data-allapot="hiba">
         {allapotSzoveg('nem-erheto-el', lang)}
       </div>
     );
   }
   const t = a.allapot === 'kapcsolodva' ? await searchConsoleTeljesitmeny(28).catch(() => null) : null;
   return (
-    <div className="mt-4 border border-neutral-800 bg-neutral-950 p-3" data-kereso-konzol data-allapot={a.allapot}>
-      <p className="text-sm text-neutral-100">{tr('title')}</p>
+    <div className="studio-box mt-4" data-kereso-konzol data-allapot={a.allapot}>
+      <p className="studio-heading">{tr('title')}</p>
       <p className="mt-1 text-xs text-neutral-400">{allapotSzoveg(a.allapot, lang)}</p>
       {a.szolgaltatasFiok && a.allapot !== 'kapcsolodva' && a.allapot !== 'nincs-bekapcsolva' ? (
         <p className="mt-2 text-xs text-neutral-200" data-kereso-konzol-fiok>
@@ -92,7 +92,7 @@ export default async function KeresoKonzolPanel() {
         </p>
       ) : null}
       {a.allapot !== 'nincs-bekapcsolva' ? (
-        <p className="mt-2 text-[11px] text-neutral-500" data-kereso-konzol-tulajdonsag>
+        <p className="mt-2 text-xs text-neutral-500" data-kereso-konzol-tulajdonsag>
           {tr('property')} <span className="select-all font-mono">{a.tulajdonsag ?? a.tulajdonsagUrl.urlElotag}</span>
           {a.tulajdonsag === null ? <> <span className="font-mono">{tr('orWholeDomain', { domain: a.tulajdonsagUrl.domain })}</span></> : null}
         </p>
@@ -112,7 +112,7 @@ export default async function KeresoKonzolPanel() {
           </p>
           <Tabla cim={tr('topQueries')} fejlec={tr('query')} sorok={t.lekerdezesek} lang={lang} />
           <Tabla cim={tr('topPages')} fejlec={tr('page')} sorok={t.oldalak} lang={lang} />
-          <p className="mt-3 text-[11px] text-neutral-500">
+          <p className="mt-3 text-xs text-neutral-500">
             {tr('delayNote')}
           </p>
         </div>

@@ -97,11 +97,9 @@ export default function StudioTabok({
               aria-controls={lapFul(id) ? 'studio-panel-lap' : `studio-panel-${id}`}
               tabIndex={ez ? 0 : -1}
               onClick={() => valt(id)}
-              className={
-                ez
-                  ? 'rounded bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-950'
-                  : 'rounded px-3 py-1 text-xs text-neutral-400 hover:text-neutral-100'
-              }
+              // `agent-tema.css` draws every tab (size, radius) and the current one (underline, weight, colour):
+              // only the colour of a tab that is not current stays here
+              className={ez ? undefined : 'text-neutral-400 hover:text-neutral-100'}
             >
               {t(TAB_LABEL_KEY[id])}
             </button>

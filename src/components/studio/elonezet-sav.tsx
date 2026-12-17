@@ -27,9 +27,12 @@ const MONDAT_KULCS: Readonly<Record<ElonezetForras, string>> = {
   published: 'studio.previewBar.published',
 };
 
+// Claude Design round (9.1): a draft is amber, the live page green, the same meanings as the status pills.
+// This bar renders outside the Studio frame (D4), so the shades show at Tailwind's own values: a soft amber or green
+// ground under near-black text, both far above 4.5:1.
 const SZIN: Readonly<Record<ElonezetForras, string>> = {
-  draft: 'bg-violet-600 text-white',
-  published: 'bg-neutral-800 text-neutral-100',
+  draft: 'bg-amber-100 text-neutral-900',
+  published: 'bg-emerald-100 text-neutral-900',
 };
 
 export default async function ElonezetSav({ forras }: { forras: ElonezetForras }): Promise<ReactElement> {

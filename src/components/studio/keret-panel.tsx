@@ -15,8 +15,8 @@ import type { ContentVersion } from '@/lib/content-store/contract';
 import { KERET_KORLAT, linkKulcs, type KeretUt, type LablecLink, type OldalKeret } from '@/lib/oldal-keret/keret';
 import { changedFrameFields, keretHibaMezoCimke, keretHibakSzoveg, type KeretFordito } from '@/lib/studio/keret-hiba-cimke';
 
-const MEZO = 'mt-1 w-full border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm text-neutral-100';
-const GOMB = 'border border-neutral-600 px-3 py-1.5 text-sm disabled:opacity-40';
+const MEZO = 'studio-field mt-1 w-full';
+const GOMB = 'studio-button';
 
 export type KeretNyelv = {
   /** The base the editor shows: the draft if there is one, else the published frame. */
@@ -63,7 +63,7 @@ function LinkLista({ elotag, linkek, set, max }: { elotag: string; linkek: LinkS
 function Mezo({ cim, ertek, set, max, sorok, nev }: { cim: string; ertek: string; set: (v: string) => void; max: number; sorok?: number; nev: string }) {
   const t = useTranslations();
   return (
-    <label className="block text-xs text-neutral-300">
+    <label className="studio-label block">
       {cim} <span className="text-neutral-500">{t('studio.frame.maxChars', { max })}</span>
       {sorok ? (
         <textarea className={MEZO} rows={sorok} value={ertek} maxLength={max} onChange={(e) => set(e.target.value)} data-keret-mezo={nev} />
@@ -189,36 +189,36 @@ function NyelvSzerkeszto({
 
   return (
     <div className="space-y-3" data-keret-nyelv={locale}>
-      <fieldset className="space-y-2 border border-neutral-800 p-2">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.barTitle')}</legend>
+      <fieldset className="studio-box space-y-2">
+        <legend className="studio-heading px-1">{t('studio.frame.barTitle')}</legend>
         <Mezo cim={t('studio.frame.text')} nev="savbar.szoveg" ertek={savbar} set={setSavbar} max={KERET_KORLAT.savbarSzoveg} sorok={2} />
         <div className="grid grid-cols-2 gap-2">
           <Mezo cim={t('studio.frame.linkLabel')} nev="savbar.link.cimke" ertek={savbarCimke} set={setSavbarCimke} max={KERET_KORLAT.cimke} />
           <Mezo cim={t('studio.frame.linkTarget')} nev="savbar.link.href" ertek={savbarHref} set={setSavbarHref} max={KERET_KORLAT.href} />
         </div>
       </fieldset>
-      <fieldset className="space-y-2 border border-neutral-800 p-2">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.footerTitle')}</legend>
+      <fieldset className="studio-box space-y-2">
+        <legend className="studio-heading px-1">{t('studio.frame.footerTitle')}</legend>
         <Mezo cim={t('studio.frame.text')} nev="lablec.szoveg" ertek={lablec} set={setLablec} max={KERET_KORLAT.lablecSzoveg} sorok={2} />
         <LinkLista elotag="lablec.linkek" linkek={linkek} set={setLinkek} max={KERET_KORLAT.linkek} />
       </fieldset>
-      <fieldset className="space-y-2 border border-neutral-800 p-2">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.contactTitle')}</legend>
+      <fieldset className="studio-box space-y-2">
+        <legend className="studio-heading px-1">{t('studio.frame.contactTitle')}</legend>
         <Mezo cim={t('studio.frame.intro')} nev="kapcsolat.bevezeto" ertek={bevezeto} set={setBevezeto} max={KERET_KORLAT.bevezeto} sorok={3} />
       </fieldset>
-      <fieldset className="space-y-2 border border-neutral-800 p-2">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.headerTitle')}</legend>
+      <fieldset className="studio-box space-y-2">
+        <legend className="studio-heading px-1">{t('studio.frame.headerTitle')}</legend>
         <Mezo cim={t('studio.frame.contactButtonLabel')} nev="fejlec.gomb" ertek={gomb} set={setGomb} max={KERET_KORLAT.gomb} />
       </fieldset>
-      <fieldset className="space-y-2 border border-neutral-800 p-2">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.notFoundTitle')}</legend>
+      <fieldset className="studio-box space-y-2">
+        <legend className="studio-heading px-1">{t('studio.frame.notFoundTitle')}</legend>
         <p className="text-xs text-neutral-400">{t('studio.frame.notFoundHint')}</p>
         <Mezo cim={t('studio.frame.notFoundHeading')} nev="notFound.title" ertek={nfCim} set={setNfCim} max={KERET_KORLAT.notFoundTitle} />
         <Mezo cim={t('studio.frame.text')} nev="notFound.text" ertek={nfSzoveg} set={setNfSzoveg} max={KERET_KORLAT.notFoundText} sorok={2} />
         <LinkLista elotag="notFound.links" linkek={nfLinkek} set={setNfLinkek} max={KERET_KORLAT.notFoundLinks} />
       </fieldset>
-      <fieldset className="space-y-2 border border-neutral-800 p-2" data-frame-redirects="">
-        <legend className="px-1 text-xs font-semibold text-neutral-200">{t('studio.frame.redirectsTitle')}</legend>
+      <fieldset className="studio-box space-y-2" data-frame-redirects="">
+        <legend className="studio-heading px-1">{t('studio.frame.redirectsTitle')}</legend>
         <p className="text-xs text-neutral-400">{t('studio.frame.redirectsHint', { max: KERET_KORLAT.redirects })}</p>
         {(k.redirects?.list ?? []).length === 0 ? (
           <p className="text-xs text-neutral-500">{t('studio.frame.redirectsNone')}</p>
@@ -233,7 +233,7 @@ function NyelvSzerkeszto({
           </ul>
         )}
       </fieldset>
-      <button type="button" className={`${GOMB} bg-neutral-100 font-semibold text-neutral-950`} disabled={fut} aria-busy={fut} onClick={ment} data-keret-mentes>
+      <button type="button" className={`${GOMB} studio-elsodleges`} data-variant="primary" disabled={fut} aria-busy={fut} onClick={ment} data-keret-mentes>
         {fut ? t('studio.frame.saving') : t('studio.frame.saveDraft')}
       </button>
       {allapot ? (
@@ -302,7 +302,7 @@ export default function KeretPanel({
   }
 
   return (
-    <div className="space-y-3 border border-neutral-800 bg-neutral-950 p-3" data-keret-panel>
+    <div className="studio-box space-y-3" data-keret-panel>
       <p className="text-xs text-neutral-400">
         {t('studio.frame.overview')}
       </p>
@@ -312,7 +312,7 @@ export default function KeretPanel({
       {nyelvek.length > 1 ? (
         <div className="flex gap-2" role="tablist" aria-label={t('studio.frame.languageTabs')}>
           {nyelvek.map((l) => (
-            <button key={l} type="button" role="tab" aria-selected={l === nyelv} className={`${GOMB} ${l === nyelv ? 'bg-neutral-800' : ''}`} onClick={() => setNyelv(l)}>
+            <button key={l} type="button" role="tab" aria-selected={l === nyelv} className={GOMB} onClick={() => setNyelv(l)}>
               {l.toUpperCase()}
             </button>
           ))}
@@ -324,7 +324,8 @@ export default function KeretPanel({
           !publishConfirmOpen ? (
             <button
               type="button"
-              className={`${GOMB} border-emerald-600 text-emerald-200`}
+              className={GOMB}
+              data-variant="publish"
               disabled={fut || !vanDraft}
               onClick={() => {
                 setDiscardConfirmOpen(false);
@@ -341,7 +342,8 @@ export default function KeretPanel({
         {vanDraft && !discardConfirmOpen ? (
           <button
             type="button"
-            className={`${GOMB} border-neutral-600 text-neutral-200`}
+            className={GOMB}
+            data-variant="danger"
             disabled={fut}
             onClick={() => {
               setPublishConfirmOpen(false);
@@ -354,8 +356,8 @@ export default function KeretPanel({
         ) : null}
       </div>
       {publishConfirmOpen && vanDraft ? (
-        <div className="space-y-2 border border-neutral-700 bg-neutral-900 p-2.5 text-xs text-neutral-200" data-keret-publikalas-terv>
-          <p className="font-semibold text-neutral-100">{t('studio.frame.publishConfirmHeading')}</p>
+        <div className="studio-box space-y-2 text-xs text-neutral-200" data-keret-publikalas-terv>
+          <p className="studio-heading">{t('studio.frame.publishConfirmHeading')}</p>
           <ul className="list-disc space-y-1 pl-4 text-neutral-300">
             {draftLocales.map((loc) => {
               const entry = adat[loc];
@@ -380,7 +382,8 @@ export default function KeretPanel({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={`${GOMB} border-emerald-600 font-semibold text-emerald-200`}
+              className={GOMB}
+              data-variant="publish"
               disabled={fut}
               aria-busy={fut && activeAction === 'publish'}
               onClick={publikal}
@@ -395,12 +398,13 @@ export default function KeretPanel({
         </div>
       ) : null}
       {discardConfirmOpen && vanDraft ? (
-        <div className="space-y-2 border border-neutral-700 bg-neutral-900 p-2.5 text-xs text-neutral-200" data-keret-elvet-terv>
+        <div className="studio-box space-y-2 text-xs text-neutral-200" data-keret-elvet-terv>
           <p>{t('studio.frame.discardConfirm')}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={`${GOMB} border-neutral-600 font-semibold text-amber-200`}
+              className={GOMB}
+              data-variant="danger"
               disabled={fut}
               aria-busy={fut && activeAction === 'discard'}
               onClick={elvet}
