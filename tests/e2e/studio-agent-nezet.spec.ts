@@ -62,7 +62,11 @@ test.describe('REQ-STUDIO-AGENT-LIGHT-003: the overview opens with the site card
     const allapot = await jelveny.getAttribute('data-oldal-allapot');
     expect(allapot).toMatch(/^(epul|elo)$/);
     await expect(jelveny).toHaveText(allapot === 'elo' ? 'Él' : 'Épül');
-    await expect(kartya.locator('[data-studio-agent-belepo]')).toHaveCount(3);
+    // `studio-agent-pane-layout` D1: the entries are the tab row's, above the card; the overview is the current one.
+    const sor = page.locator('nav[data-studio-agent-belepok]');
+    await expect(kartya.locator('[data-studio-agent-belepo]')).toHaveCount(0);
+    await expect(sor.locator('[data-studio-agent-belepo]')).toHaveCount(6);
+    await expect(sor.locator('[aria-current="page"]')).toHaveAttribute('data-studio-agent-belepo', 'attekintes');
     await expect(page.locator('[data-studio-attekintes] .studio-kartya')).toHaveCount(7);
     // The Search Console section is in the pane's overview (its state, or the unreadable notice).
     await expect(page.locator('[data-studio-attekintes] [data-kereso-konzol]')).toHaveCount(1);

@@ -464,6 +464,7 @@
       "ceg": "Cégadatok",
       "keret": "Keret",
       "kozossegi": "Közösségi",
+      "overview": "Áttekintés",
       "listLabel": "Studio szakaszok"
     },
     "chrome": {
@@ -863,7 +864,6 @@
       "searchabilityMeasuring": "A kereshetőség mérése folyik…",
       "searchConsoleReading": "A Search Console adatainak olvasása folyik…",
       "desktopStart": "Az oldal felépítése a Claude asztali alkalmazásban kezdődik: nyisd meg, és írd be neki, hogy „kezdjük”.",
-      "overviewLink": "← Áttekintés",
       "menuPlanBroken": "Claude menü-terve nem tölthető be (hibás link). A mostani menüt látod; kérd meg Claude-ot, hogy adjon új tervet.",
       "homePageName": "Főoldal",
       "siteLive": "Él",

@@ -31,7 +31,8 @@ import { listArchivedPages } from '@/lib/pages/lifecycle';
 import { scheduleSuggestion } from '@/lib/pages/schedule-suggestion';
 import { listArchivedArticleRows } from '@/lib/cms/article-lifecycle';
 import NavSzerkeszto from '@/components/studio/nav-szerkeszto';
-import { ELHELYEZ_KULCS, LAP_TABOK, MENU_TERV_KULCS, TAB_KULCS, agentBelepok, agentPanelTab, aktivTab, menuTervOlvas } from '@/lib/studio/studio-tab';
+import { ELHELYEZ_KULCS, LAP_TABOK, MENU_TERV_KULCS, TAB_KULCS, agentPaneCurrent, agentPaneEntries, agentPanelTab, aktivTab, menuTervOlvas } from '@/lib/studio/studio-tab';
+import AgentPaneTabs from '@/components/studio/agent-pane-tabs';
 import { menuElokeszites } from '@/lib/studio/menu-muvelet';
 import { menuCelLap } from '@/lib/studio/menu-cel';
 import {
@@ -306,7 +307,7 @@ export default async function StudioHome({
    * A LAP-VÁLASZTÓ — ⚠ MÉRVE 2026-09-26 (Cowork átvételi teszt, B1).
    *
    * Itt korábban EGY MONDAT állt: „Válassz lapot a Tartalmak fülön." Agent-nézetben ez
-   * ZSÁKUTCA: ott SZÁNDÉKOSAN nincs fül-sor (l. lent, `mod === 'agent'`), tehát a mondat
+   * ZSÁKUTCA: ott akkor nem volt fül-sor (2026-12-17 óta van: `studio-agent-pane-layout`), tehát a mondat
    * olyan felületre küldött, ami abban a nézetben nem létezik. A szerkesztő megnyitotta a
    * Studiót — „nyisd meg a weboldal szerkesztőt", `?lap=` nélkül — és nem tudott továbbmenni.
    *
@@ -580,6 +581,15 @@ export default async function StudioHome({
             return null;
           })
       : null;
+  // `studio-agent-pane-layout` D1: the agent view's tab row, on every agent screen, with its current entry.
+  const agentTabs =
+    mod === 'agent' ? (
+      <AgentPaneTabs
+        entries={agentPaneEntries(elotagUrl).map((e) => ({ id: e.id, href: e.href, label: resolveCopy(e.labelKey, {}, uiLang) }))}
+        current={agentPaneCurrent(agentFul, lapUt, cikkSzlug)}
+        label={resolveCopy('studio.tabs.listLabel', {}, uiLang)}
+      />
+    ) : undefined;
   if (mod === 'agent' && agentFul === null) {
     // With no page or article chosen, the agent view lands on the overview (the site's state, the design job, the brand)
     // with the page list under it — not on the bare page list (measured 2026-11-07: Claude's built-in browser opened
@@ -605,9 +615,8 @@ export default async function StudioHome({
             const { indulas, kinezetMunka, kinezetForras, kinezetLeletek } = adat;
             return (
               <div data-studio-attekintes="1">
-                {/* The person-step panels are reachable from here, not only through Claude's links */}
                 {/* `studio-agent-view-light` D4: the site card first, then each section as a card */}
-                <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} belepok={agentBelepok(elotagUrl).map((b) => ({ ...b, cimke: resolveCopy(b.cimkeKod, {}, uiLang) }))} />
+                <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} />
                 <div className="studio-kartya mt-3"><IndulasPanel adat={indulas} /></div>
                 <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} /></div>
                 <div className="studio-kartya"><MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} /></div>
@@ -629,7 +638,7 @@ export default async function StudioHome({
         : null;
     return (
       <StudioHatter tema={agentTema} look={mod === 'agent' ? null : 'full'}><main>
-        <StudioKeret mod={mod} ismeretlen={ismeretlen} fejlec={fejlec} mezoFa={attekintes ?? lapTerulet} />
+        <StudioKeret mod={mod} ismeretlen={ismeretlen} fejlec={fejlec} mezoFa={attekintes ?? lapTerulet} agentTabs={agentTabs} />
       </main></StudioHatter>
     );
   }
@@ -847,7 +856,8 @@ export default async function StudioHome({
               },
             ];
 
-  // `agent-view-person-steps`: the agent view shows the one requested panel, no tab row, a way back to the overview.
+  // `agent-view-person-steps`: the agent view shows the one requested panel under the agent tab row, whose Áttekintés
+  // entry is the way back (`studio-agent-pane-layout` D2).
   const agentPanel = agentFul === null ? null : panelek.find((p) => p.id === agentFul);
   if (agentPanel) {
     return (
@@ -856,14 +866,8 @@ export default async function StudioHome({
           mod={mod}
           ismeretlen={ismeretlen}
           fejlec={fejlec}
-          mezoFa={
-            <div data-agent-panel={agentFul}>
-              <a className="studio-button mb-3" data-variant="quiet" href={`${elotag}/studio/?mod=agent`}>
-                {resolveCopy('studio.home.overviewLink', {}, uiLang)}
-              </a>
-              {agentPanel.tartalom}
-            </div>
-          }
+          agentTabs={agentTabs}
+          mezoFa={<div data-agent-panel={agentFul}>{agentPanel.tartalom}</div>}
         />
       </main></StudioHatter>
     );

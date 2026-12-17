@@ -128,3 +128,26 @@ export function agentBelepok(elotag: string): { tab: StudioTab; cimkeKod: `studi
   const alap = elotag.replace(/\/+$/, '');
   return AGENT_PANEL_TABOK.map((tab) => ({ tab, cimkeKod: TAB_LABEL_KEY[tab], href: `${alap}/studio/?${TAB_KULCS}=${tab}&mod=agent` }));
 }
+
+/**
+ * THE AGENT VIEW'S TAB ROW — `studio-agent-pane-layout` D1. The row's entries in its order: the overview first, then the
+ * person-step panels with Tartalmak leading. `attekintes` is not a `StudioTab`, so the full view's row never sees it.
+ */
+export type AgentPaneId = 'attekintes' | StudioTab;
+
+/** The panel tabs in the row's order; the same set as `AGENT_PANEL_TABOK` (a unit test holds them together). */
+export const AGENT_PANE_ORDER: readonly StudioTab[] = ['cikkek', 'menu', 'kozossegi', 'ceg', 'keret'];
+
+export function agentPaneEntries(elotag: string): { id: AgentPaneId; labelKey: string; href: string }[] {
+  const alap = elotag.replace(/\/+$/, '');
+  return [
+    { id: 'attekintes', labelKey: 'studio.tabs.overview', href: `${alap}/studio/?mod=agent` },
+    ...AGENT_PANE_ORDER.map((tab) => ({ id: tab, labelKey: TAB_LABEL_KEY[tab], href: `${alap}/studio/?${TAB_KULCS}=${tab}&mod=agent` })),
+  ];
+}
+
+/** The current entry: an open page or article belongs to Tartalmak, even with a `?tab=`; else the panel; else the overview. */
+export function agentPaneCurrent(agentFul: StudioTab | null, lapUt: string | null, cikkSzlug: string | null): AgentPaneId {
+  if (lapUt !== null || cikkSzlug !== null) return 'cikkek';
+  return agentFul ?? 'attekintes';
+}

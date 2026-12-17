@@ -38,9 +38,11 @@ export type StudioKeretProps = {
   fejlec: ReactNode;
   /** A mező-fa panel. SOHA nem rejtőzik el és SOHA nem unmountolódik. */
   mezoFa: ReactNode;
+  /** The agent view's tab row (`studio-agent-pane-layout` D2); the page passes it only in the agent branches. */
+  agentTabs?: ReactNode;
 };
 
-export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa }: StudioKeretProps) {
+export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa, agentTabs }: StudioKeretProps) {
   /*
    * 3.4 — a mód a MUNKAMENETBEN emlékszik. ⚠ A `sessionStorage` privát ablakban dobhat;
    * az `irjModot` ezt elnyeli, és a felület e nélkül is működik.
@@ -75,6 +77,10 @@ export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa }: StudioK
 
       {/* ⚠ `hidden`, NEM feltételes renderelés — l. a fájl fejlécét. */}
       <div hidden={panel}>{fejlec}</div>
+
+      {/* The agent tab row: above the screen, so on a page it sits above the sticky page bar. A plain wrapper carries
+          `hidden`, because a display utility on the row itself could defeat it. */}
+      {agentTabs === undefined ? null : <div hidden={!panel}>{agentTabs}</div>}
 
       {/*
         A mező-fa: az ajtó innen regisztrál. Mindig mountolva, mindig látszik.

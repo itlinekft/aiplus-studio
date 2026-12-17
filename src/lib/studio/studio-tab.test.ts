@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { resolveCopy } from '../copy-resolver.ts';
-import { AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPanelTab, aktivTab, postArchiveUrl } from './studio-tab.ts';
+import { AGENT_PANE_ORDER, AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPaneCurrent, agentPaneEntries, agentPanelTab, aktivTab, postArchiveUrl } from './studio-tab.ts';
 
 // SELFTEST — `studio-menu-structure` 1.1.
 
@@ -57,4 +57,26 @@ test('BH-15: postArchiveUrl leaves the archived page/article and preserves view 
     postArchiveUrl('https://x.hu/en/studio/?lap=about&tab=elonezet', 'szerkeszto'),
     'https://x.hu/en/studio/?mod=teljes&tab=cikkek',
   );
+});
+
+test('studio-agent-pane-layout D1: the agent tab row lists the overview, then Tartalmak and the person steps', () => {
+  const e = agentPaneEntries('https://x.hu/');
+  assert.deepEqual(e.map((x) => x.id), ['attekintes', 'cikkek', 'menu', 'kozossegi', 'ceg', 'keret']);
+  assert.deepEqual(e.map((x) => resolveCopy(x.labelKey, {}, 'hu')), ['Áttekintés', 'Tartalmak', 'Menü', 'Közösségi', 'Cégadatok', 'Keret']);
+  assert.deepEqual(e.map((x) => resolveCopy(x.labelKey, {}, 'en')), ['Overview', 'Contents', 'Menu', 'Social', 'Company details', 'Frame']);
+  assert.equal(e[0]?.href, 'https://x.hu/studio/?mod=agent');
+  for (const x of e.slice(1)) {
+    assert.equal(x.href, `https://x.hu/studio/?tab=${x.id}&mod=agent`);
+    assert.equal(agentPanelTab(new URL(x.href).searchParams.get('tab')), x.id, 'the page renders it as a panel');
+  }
+  assert.deepEqual([...AGENT_PANE_ORDER].sort(), [...AGENT_PANEL_TABOK].sort(), 'the row and the panels are the same set');
+  assert.equal(agentPaneEntries('/en')[0]?.href, '/en/studio/?mod=agent');
+  assert.equal((STUDIO_TABOK as readonly string[]).includes('attekintes'), false, 'the full view never gets the overview tab');
+});
+
+test('studio-agent-pane-layout D1: the current entry', () => {
+  assert.equal(agentPaneCurrent(null, null, null), 'attekintes');
+  assert.equal(agentPaneCurrent('menu', null, null), 'menu');
+  assert.equal(agentPaneCurrent(null, 'rolunk', null), 'cikkek', 'an open page belongs to Tartalmak, also with ?tab=menu');
+  assert.equal(agentPaneCurrent(null, null, 'hir'), 'cikkek', 'an open article belongs to Tartalmak');
 });

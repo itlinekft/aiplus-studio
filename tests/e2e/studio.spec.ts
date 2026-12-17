@@ -885,6 +885,15 @@ test.describe('REQ-STUDIO-029: Lap nélkül a Studio lap-listát ad, nem nem lé
     await linkek.first().click();
     await varjAjtora(page);
     expect((await ajtoAllapot(page)).lap, 'a kiválasztott lap nem nyílt meg szerkesztésre').toBeTruthy();
+    // `studio-agent-pane-layout` D1, D2: on an open page the tab row is there with Tartalmak current, above the sticky
+    // page bar (the sticky bar that holds the preview/SEO switch).
+    const sor = page.locator('nav[data-studio-agent-belepok]');
+    await expect(sor.locator('[aria-current="page"]')).toHaveAttribute('data-studio-agent-belepo', 'cikkek');
+    const sorElobb = await sor.evaluate((nav) => {
+      const sav = document.querySelector('[data-agent-seo-valto]')?.closest('.sticky');
+      return sav !== null && sav !== undefined && Boolean(nav.compareDocumentPosition(sav) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(sorElobb, 'the tab row comes before the sticky page bar').toBe(true);
   });
 });
 

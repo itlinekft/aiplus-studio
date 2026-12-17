@@ -464,6 +464,7 @@
       "ceg": "Company details",
       "keret": "Frame",
       "kozossegi": "Social",
+      "overview": "Overview",
       "listLabel": "Studio sections"
     },
     "chrome": {
@@ -863,7 +864,6 @@
       "searchabilityMeasuring": "Measuring searchability…",
       "searchConsoleReading": "Reading the Search Console data…",
       "desktopStart": "The site gets built in the Claude desktop app: open it, and tell it \"let's begin\".",
-      "overviewLink": "← Overview",
       "menuPlanBroken": "Claude's menu plan cannot be loaded (broken link). You see the current menu; ask Claude for a new plan.",
       "homePageName": "Home",
       "siteLive": "Live",

@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## v0.14.37
+
+The agent view, the Studio in Claude Desktop's side pane, gets one tab row (`studio-agent-pane-layout`).
+
+### Studio agent view (`?mod=agent`)
+
+- **One tab row on every agent screen:** Áttekintés, Tartalmak, Menü, Közösségi, Cégadatok, Keret, as links that keep
+  the agent view. The current one is the green pill. While a page or an article is open, Tartalmak is current.
+- **Above the preview:** on an open page the row sits above the page's sticky bar; the preview spans the pane with
+  nothing beside it, and the work stays under it. The action bar with Publikálás… stays at the bottom.
+- **The overview card** keeps the site's name and state; its entry buttons moved into the tab row (the same
+  `data-studio-agent-belepo` attributes). A person-step panel's „← Áttekintés” link is gone: the Áttekintés tab replaces it.
+- The full view (`?mod=teljes`) is unchanged.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.32 (1.0.31 remains compatible).
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.36
 
 A calmer Studio look (`studio-calm-ui`), refined in a Claude Design round for the portrait side pane of Claude Desktop.

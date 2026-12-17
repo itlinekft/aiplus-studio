@@ -209,7 +209,7 @@ test('TEMA-CSS-07: every shared role class, variant and badge state exists, for 
 test('TEMA-CSS-08: below 640 px the D4b controls are at least 40 px high', () => {
   const floor = RULES.filter((r) => r.media === '@media (max-width: 639.98px)' && ['min-height', 'height'].some((p) => r.decls.get(p) === '40px'));
   const selectors = floor.flatMap((r) => r.selectors).join(' ');
-  const controls = ['.studio-button', '.studio-row .studio-button', '.studio-field', "[role='tab']", '[data-studio-kiut]', '[data-ui-lang]', '[data-tema-valto]'];
+  const controls = ['.studio-button', '.studio-row .studio-button', '.studio-field', "[role='tab']", '.studio-pane-tab', '[data-studio-kiut]', '[data-ui-lang]', '[data-tema-valto]'];
   assert.deepEqual(controls.filter((c) => !selectors.includes(c)), []);
 });
 
@@ -281,6 +281,8 @@ test('TEMA-CSS-11: the focus ring and the current tab use those tokens, and the 
   const current = RULES.find((r) => r.selectors.includes(`${ROOT} [role='tab'][aria-selected='true']`));
   assert.match(current?.decls.get('box-shadow') ?? '', /var\(--studio-current\)/);
   assert.equal(current?.decls.get('font-weight'), '600');
+  // the agent view's tab row (`studio-agent-pane-layout` D1) shares the same current-tab rule
+  assert.ok(current?.selectors.includes(`${ROOT} .studio-pane-tab[aria-current='page']`), 'the pane tab row has no current pill');
 });
 
 // ── The literals outside the colour families (`studio-calm-ui` 7.1) ───────────
