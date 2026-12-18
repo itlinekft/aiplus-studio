@@ -460,7 +460,12 @@ blockTypes: [
 A type may be allowed on a core template (\`l1-landing\`) and on a tenant template. A theme's own types arrive
 through \`src/tenant/tema.ts\` and are read together with these; the same name in both is an error.
 
-${tabla(['Type', 'Studio label', 'Allowed on', 'Renderer'], m.blockTypes.map((t) => [kod(t.type), t.label, t.templates.map(kod).join(', '), t.renderer ? kod(t.renderer) : '—']), 'No tenant block type yet.')}
+**Starter sample (optional):** \`samples: { hu: { … } }\` is the props of one filled instance per language, in that
+language. The Studio offers a type with a sample for the page's language even when no page holds an instance yet, and
+inserts the sample as written (a sample borrowed from another page is emptied instead). \`check:extensions\` fails,
+naming the type, when a sample is not a plain JSON object or a one-block page with it fails \`validatePage\`.
+
+${tabla(['Type', 'Studio label', 'Allowed on', 'Renderer', 'Sample'], m.blockTypes.map((t) => [kod(t.type), t.label, t.templates.map(kod).join(', '), t.renderer ? kod(t.renderer) : '—', Object.keys(t.samples ?? {}).join(', ') || '—']), 'No tenant block type yet.')}
 ## Templates — \`templates\`
 
 **For:** a page type of its own (a product-family page, a training page): a renderer and an allow list. Store

@@ -75,7 +75,9 @@ test('EL-04 with the guard file present, a core-only draft still publishes', asy
       ],
       { message: 'seed' },
     );
-    const r = await kozzetetelIrasok(store, 'megoldasok/proba', ['hu']);
+    // `live-block-types` D3: a page with core types only never asks the live build
+    const neverAsked = { memo: new Map(), fetchImpl: (async () => assert.fail('the live build was asked')) as unknown as typeof fetch };
+    const r = await kozzetetelIrasok(store, 'megoldasok/proba', ['hu'], [], undefined, neverAsked);
     assert.equal(r.ok, true);
   } finally {
     takarit();

@@ -6,7 +6,8 @@ import { KIT_BLOCK_SAMPLES } from '../blocks/kit-samples.ts';
 import type { AjtoValasz } from './ajto.ts';
 import { letrehozSzerkesztoTar } from './ajto-allapot.ts';
 import { kepSlotok } from './lap-kep.ts';
-import { withKitSamples, type MintaPropok } from './minta-propok.ts';
+import { withDeclaredSamples, withKitSamples, type MintaPropok } from './minta-propok.ts';
+import type { TenantBlockType } from '../tenant-szerzodes.ts';
 
 // `block-type-sample` 3.2: a new block carries no text from another page, and a declared lean-kit type with no
 // instance can be added. Invented documents only; no tenant file is read.
@@ -141,4 +142,60 @@ test('BTS-06 a list-type kit sample adds a further card with a fresh key', () =>
   assert.equal(items.length, 2);
   assert.notEqual(items[0].key, items[1].key);
   assert.deepEqual(KIT_BLOCK_SAMPLES['berlo-table'].items, [{ key: 'elem-1', title: '', value: '' }], 'the table changed');
+});
+
+// `live-block-types` 4.3: a type's own declared sample, offered before any instance exists and inserted as written.
+
+const MERETTABLA: TenantBlockType = {
+  type: 'tenant-size-chart',
+  label: 'Mérettáblázat',
+  templates: ['l1-landing'],
+  samples: {
+    hu: { title: 'Méretek', columns: ['Méret', 'Mellbőség'], rows: [{ key: 'sor-1', cells: ['S', '88 cm'] }] },
+  },
+};
+
+function tarDeklaralt(locale: 'hu' | 'en', allow: string[]) {
+  const { samples, declaredTypes } = withDeclaredSamples({}, [MERETTABLA], locale);
+  return {
+    t: letrehozSzerkesztoTar({ lap: LAP(allow), mintaPropsok: samples, deklaraltTipusok: declaredTypes, ment: async () => ({ ok: true }) }),
+    declaredTypes,
+  };
+}
+
+test('BTS-D1 a declared hu sample with no instance is offered on a hu page and inserted with its labels', () => {
+  const { t, declaredTypes } = tarDeklaralt('hu', ['tenant-text', 'tenant-size-chart']);
+  assert.deepEqual(declaredTypes, ['tenant-size-chart']);
+  assert.deepEqual(t.allapot().felvehetoTipusok, ['tenant-size-chart']);
+  const id = blokkId(t.blokkFelvesz('tenant-size-chart'));
+  const props = t.lapMost().blocks.find((b) => b.id === id)?.props;
+  assert.deepEqual(props, MERETTABLA.samples!.hu, 'the declared labels and rows arrive unemptied');
+  assert.notEqual(props, MERETTABLA.samples!.hu, 'a clone, not the declared object');
+  (props!.columns as string[]).push('x');
+  assert.equal((MERETTABLA.samples!.hu!.columns as string[]).length, 2, 'the declaration is not aliased');
+});
+
+test('BTS-D2 an en page without an en sample does not offer the type; an undeclared type with no instance is not offered', () => {
+  const en = tarDeklaralt('en', ['tenant-text', 'tenant-size-chart']);
+  assert.deepEqual(en.declaredTypes, []);
+  assert.deepEqual(en.t.allapot().felvehetoTipusok, []);
+  assert.equal(en.t.blokkFelvesz('tenant-size-chart').ok, false);
+  const undeclared = withDeclaredSamples({}, [{ type: 'tenant-size-chart', label: 'x', templates: [] } as TenantBlockType], 'hu');
+  assert.deepEqual(undeclared.samples, {});
+  assert.deepEqual(undeclared.declaredTypes, []);
+});
+
+test('BTS-D3 a collected sample is still emptied; a declared sample beats a collected one', () => {
+  const kollektalt: MintaPropok = { 'tenant-size-chart': { title: 'Másik lap', columns: ['Régi'], rows: [] } };
+  const nemDeklaralt = withDeclaredSamples(kollektalt, [{ type: 'tenant-size-chart', label: 'x', templates: [] } as TenantBlockType], 'hu');
+  const t1 = letrehozSzerkesztoTar({ lap: LAP(['tenant-size-chart']), mintaPropsok: nemDeklaralt.samples, deklaraltTipusok: nemDeklaralt.declaredTypes, ment: async () => ({ ok: true }) });
+  const id1 = blokkId(t1.blokkFelvesz('tenant-size-chart'));
+  assert.equal(t1.lapMost().blocks.find((b) => b.id === id1)?.props.title, '', 'the borrowed text is emptied');
+
+  const both = withDeclaredSamples(kollektalt, [MERETTABLA], 'hu');
+  assert.deepEqual(both.samples['tenant-size-chart'], MERETTABLA.samples!.hu);
+  assert.deepEqual(kollektalt['tenant-size-chart']!.columns, ['Régi'], 'the collected sample is not mutated');
+  const t2 = letrehozSzerkesztoTar({ lap: LAP(['tenant-size-chart']), mintaPropsok: both.samples, deklaraltTipusok: both.declaredTypes, ment: async () => ({ ok: true }) });
+  const id2 = blokkId(t2.blokkFelvesz('tenant-size-chart'));
+  assert.deepEqual(t2.lapMost().blocks.find((b) => b.id === id2)?.props, MERETTABLA.samples!.hu);
 });

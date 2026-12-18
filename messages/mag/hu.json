@@ -762,6 +762,10 @@
       "emptyImageWarning": " Figyelem: üres képhely maradt a lapon, és az élő oldalon ott kép helyett a téma helyőrzője látszhat. Tegyél bele képet, vagy kérd meg Claude-ot, hogy tegyen bele.",
       "emptyImageSlots": " Helyek: {helyek}",
       "emptyImageMore": " és még {szam}",
+      "slot": {
+        "block": "a(z) {nev} szakasz képe",
+        "item": "a(z) {nev} szakasz {n}. elemének képe"
+      },
       "menuKivetelReadOnly": "A `menuKivetel` mentéssel nem írható: a menü-kivételt a dedikált művelet rögzíti (`menuKivetel`), a szerkesztő döntéseként, naplózva. Hagyd ki a mezőt a mentésből.",
       "structureLocked": "A(z) {nyelv} nyelvű mentés megváltoztatná a szerkezetet ({hol}), ami nyelvenként azonos. Szerkezetet a(z) {alap} lapon változtass — mentéskor ez a nyelv is igazodik.",
       "savedToDraft": "A lap mentve a draftba.",
@@ -1917,6 +1921,11 @@
       "ruleMaxSor": "sor",
       "ruleSortores": "sortörés",
       "newDesignNotLive": "Ez a lap az új design blokkjait használja, és az élő oldal még a régi designnal fut. Előbb az új designt kell élesíteni, utána a lapot.",
+      "notLiveYetSelfHost": "A(z) {label} szakasz kódja még nincs fent az élő oldalon, ezért a lap még nem élesíthető. Kérd meg Claude-ot, hogy töltse fel az ellenőrzött kódot az élő ágra. Ha a telepítés elkészült, próbáld újra.",
+      "notLiveYetHosted": "A(z) {label} szakasz kódja még nincs fent az élő oldalon, ezért a lap még nem élesíthető. Szólj az üzemeltetőnek, hogy tegye élesre, utána próbáld újra.",
+      "liveTooOldSelfHost": "Az élő oldal a Studio egy régebbi kiadásán fut, ezért nem derül ki, fent van-e már a(z) {label} szakasz. Kérd meg Claude-ot, hogy frissítse a Studiót az élő oldalon is, utána próbáld újra.",
+      "liveTooOldHosted": "Az élő oldal a Studio egy régebbi kiadásán fut, ezért nem derül ki, fent van-e már a(z) {label} szakasz. Szólj az üzemeltetőnek, hogy frissítse, utána próbáld újra.",
+      "liveUnreachable": "Az élő oldal most nem válaszol, ezért nem derül ki, fent van-e már a(z) {label} szakasz. Próbáld újra pár perc múlva.",
       "newsletterOff": "A lapon hírlevél-feliratkozás van, de a hírlevél ki van kapcsolva, így a látogató címe nem jutna el a listára. Kérd meg a Claude-odat, hogy kapcsolja be a hírlevelet (a set_integration eszközzel, a newsletter modulon), vagy hogy vegye le a feliratkozást a blokkról. Semmi nem íródott.",
       "newsletterNotReady": "A lapon hírlevél-feliratkozás van, de a hírlevél még nincs készen, hiányzik: {missing}. Kérd meg a Claude-odat, hogy nézze meg a hírlevél állapotát, és pótolja a beállítást a set_integration eszközzel, a newsletter modulon. A kulcs nem a chatbe való: az oldal környezetébe kerül STUDIO_NEWSLETTER_API_KEY néven, saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető teszi be. Semmi nem íródott."
     },

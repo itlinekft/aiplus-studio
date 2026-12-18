@@ -119,3 +119,13 @@ test('BT-10 a tenant- template and a tenant- type allowed on a core template: re
   assert.match(e.nemEngedett.hiba, /Fölös: content-section/);
   assert.match(e.ismeretlenSablon.hiba, /unknown tenant template: "tenant-l4-training"/);
 });
+
+test('BT-S1 a declared sample must be a plain object per language and pass validatePage (live-block-types D6)', () => {
+  const ok: TenantBlockType = { ...GALERIA, samples: { hu: { title: 'Galéria', items: [] } } };
+  assert.deepEqual(ell([ok]), [ok]);
+  assert.throws(() => ell([{ ...GALERIA, samples: { hu: [] as unknown as Record<string, unknown> } }]), /tenant-galeria.*not a plain JSON object/);
+  assert.throws(() => ell([{ ...GALERIA, samples: { hu: 'text' as unknown as Record<string, unknown> } }]), /tenant-galeria/);
+  assert.throws(() => ell([{ ...GALERIA, samples: { fr: { title: 'x' } } as unknown as TenantBlockType['samples'] }]), /tenant-galeria.*"fr"/);
+  assert.throws(() => ell([{ ...GALERIA, samples: [] as unknown as TenantBlockType['samples'] }]), /tenant-galeria/);
+  assert.throws(() => ell([{ ...GALERIA, samples: { hu: { title: () => 'x' } } }]), /tenant-galeria.*plain JSON object/);
+});

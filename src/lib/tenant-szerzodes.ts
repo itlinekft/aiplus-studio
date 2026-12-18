@@ -222,6 +222,13 @@ export type TenantBlockType = {
   templates: readonly string[];
   /** The renderer file relative to the repo root (`src/tenant/…`) — when given, `check:extensions` checks it exists. */
   renderer?: string;
+  /**
+   * The type's own starter sample (`live-block-types` D6): the props of ONE filled instance per language. The Studio
+   * offers a type that declares a sample for the page's language even before any page holds an instance, and
+   * inserts the sample as written (its labels and rows are the type's own text, so it is not emptied). `check:extensions`
+   * fails, naming the type, when a sample is not a plain object or a one-block page with it fails `validatePage`.
+   */
+  samples?: Partial<Record<Locale, Record<string, unknown>>>;
 };
 
 /**

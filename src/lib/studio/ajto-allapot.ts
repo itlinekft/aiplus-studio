@@ -91,6 +91,11 @@ export type SzerkesztoTarConfig = {
    */
   mintaPropsok: Readonly<Record<string, Record<string, unknown>>>;
   /**
+   * `live-block-types` D6: the types whose sample in `mintaPropsok` is the type's OWN declared sample for this page's
+   * language. `blokkFelvesz` inserts those as written (a structured clone), not emptied. Missing: none is declared.
+   */
+  deklaraltTipusok?: readonly string[];
+  /**
    * A mentés. A tár a HÍVÁS pillanatának lapját és az eredetet adja át.
    *
    * ⚠ Az eredet nem paraméter a hívó felől — l. `jelolGepEredet`.
@@ -682,10 +687,12 @@ export function letrehozSzerkesztoTar(config: SzerkesztoTarConfig): SzerkesztoTa
        * links and closed values stay. It returns fresh objects, so the stored sample is not aliased; the sample itself
        * stays raw, because `mintaSzovegLista` reads the shape of its arrays.
        */
+      // `live-block-types` D6: a declared sample is the type's own starter text, so it arrives as written.
+      const sajatMinta = config.deklaraltTipusok?.includes(tipus) === true;
       const uj: BlockInstance = {
         id: blokkId,
         type: tipus,
-        props: uritSzovegeket(minta) as Record<string, unknown>,
+        props: sajatMinta ? (structuredClone(minta) as Record<string, unknown>) : (uritSzovegeket(minta) as Record<string, unknown>),
       };
       irj({ ...lap, blocks: [...lap.blocks, uj] });
       return { ok: true, blokkId };

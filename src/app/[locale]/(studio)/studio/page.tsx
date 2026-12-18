@@ -15,7 +15,7 @@ import { lapAllapot } from '@/lib/studio/lap-allapot';
 import type { PageDocument } from '@/lib/blocks/block-model';
 import { MOD_KULCS, STUDIO_MOD_COOKIE, feloldMod, modEmlekbol, modotMegorzo } from '@/lib/studio/mod';
 import { STUDIO_TEMA_COOKIE, feloldTema } from '@/lib/studio/tema';
-import { gyujtMintaPropokat, withKitSamples, type MintaPropok } from '@/lib/studio/minta-propok';
+import { gyujtMintaPropokat, withDeclaredSamples, type MintaPropok } from '@/lib/studio/minta-propok';
 import { urlFor } from '@/lib/site-map';
 import { routing, type Locale } from '@/i18n/routing';
 import StudioKeret from '@/components/studio/studio-keret';
@@ -124,7 +124,7 @@ const PAGES_PREFIX = 'pages/';
  * PURE marad, hogy a selftestje tár és környezet nélkül fusson. A gyűjtés szabálya ott
  * van, a beolvasás itt.
  */
-async function olvasMintaPropokat(locale: Locale): Promise<MintaPropok> {
+async function olvasMintaPropokat(locale: Locale): Promise<{ samples: MintaPropok; declaredTypes: readonly string[] }> {
   const { store } = contentStore();
   const kulcsok = await store.list(PAGES_PREFIX);
   const vegzodes = `.${locale}.json`;
@@ -148,7 +148,8 @@ async function olvasMintaPropokat(locale: Locale): Promise<MintaPropok> {
       }),
   );
   // block-type-sample D3: a declared lean-kit type with no instance on the site gets the core's kit sample.
-  return withKitSamples(gyujtMintaPropokat(olvasott.filter((d): d is PageDocument => d !== null)), berloBlokkTipusok());
+  // live-block-types D6: a type's own declared sample for this language beats both, and is inserted unemptied.
+  return withDeclaredSamples(gyujtMintaPropokat(olvasott.filter((d): d is PageDocument => d !== null)), berloBlokkTipusok(), locale);
 }
 
 export default async function StudioHome({
@@ -220,7 +221,8 @@ export default async function StudioHome({
   const feloldott = draftUnreadable ? null : (editorRead?.page ?? null);
   const lap = feloldott?.doc ?? null;
   const publikalt = lapUt === null ? null : await readDocument(lapUt, locale);
-  const mintaPropok = lap === null ? {} : await olvasMintaPropokat(locale);
+  const { samples: mintaPropok, declaredTypes } =
+    lap === null ? { samples: {} as MintaPropok, declaredTypes: [] as readonly string[] } : await olvasMintaPropokat(locale);
   // Csak ha a bérlő deklarál saját típust: egy üres térkép is a lap RSC-adatába kerülne
   // (mérve: `check:azonossag` A1 három Studio-lapon), a referencia-bérlőé pedig üres.
   const cimkek = berloTipusCimkek();
@@ -508,6 +510,7 @@ export default async function StudioHome({
         locale={locale}
         expectedVersion={tarFej}
         mintaPropok={mintaPropok}
+        {...(declaredTypes.length > 0 ? { deklaraltTipusok: declaredTypes } : {})}
         {...vanBerloTipus}
         {...vanKepMinta}
         sarokkartyak={sarokkartyak}

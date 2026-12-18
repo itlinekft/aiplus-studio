@@ -399,6 +399,7 @@ export const BELSO_HIBA_KODOK = {
   ido: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
   berlo: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
   payload: "The signed console query (`oldal-allapot`, `indexnow-keres`): read by the operator console's client, which logs it.",
+  'bad-types': "The public presence route `/api/block-types/` (`live-block-types`): read only by the Studio's own live-type probe, which turns it into the plan's sentence.",
 } as const;
 
 /** Every code a person or a client can meet, by surface: each needs a troubleshooting entry. */

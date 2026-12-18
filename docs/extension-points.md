@@ -48,6 +48,11 @@ blockTypes: [
 A type may be allowed on a core template (`l1-landing`) and on a tenant template. A theme's own types arrive
 through `src/tenant/tema.ts` and are read together with these; the same name in both is an error.
 
+**Starter sample (optional):** `samples: { hu: { … } }` is the props of one filled instance per language, in that
+language. The Studio offers a type with a sample for the page's language even when no page holds an instance yet, and
+inserts the sample as written (a sample borrowed from another page is emptied instead). `check:extensions` fails,
+naming the type, when a sample is not a plain JSON object or a one-block page with it fails `validatePage`.
+
 _No tenant block type yet._
 
 ## Templates — `templates`

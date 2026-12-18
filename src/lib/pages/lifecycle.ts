@@ -18,7 +18,7 @@ import { assertContentWriteScope } from '../studio/content-scope.ts';
 import { newsletterPrivacyMissing } from '../newsletter/block.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
 import { NEWSLETTER_PRIVACY_KEY } from '../studio/urlap-kapu.ts';
-import { eloBlokkTipusok, eloTipusHiba } from '../studio/elo-tipusok.ts';
+import { eloBlokkTipusok, freshLiveProbe, liveTypeRefusal, type LiveProbe } from '../studio/elo-tipusok.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { routing } from '../../i18n/routing.ts';
 import {
@@ -240,6 +240,7 @@ async function planPublishState(
   next: string | null | undefined,
   op: 'publish' | 'withdraw',
   lang?: CopyLang,
+  liveProbe: LiveProbe = freshLiveProbe(),
 ): Promise<PagePlan> {
   if (op === 'withdraw') refuseLanding(page, 'vonható vissza');
   const targets = locales ?? (await existingLocales(store, page));
@@ -254,10 +255,10 @@ async function planPublishState(
   const draftKeys = op === 'publish' ? (locales ?? routing.locales).map((l) => draftDocumentKey(page, l)) : [];
   const waiting = op === 'publish' ? await waitingDraftRefusal(store, page, locales, lang) : null;
   if (waiting !== null) throw new PageOpError(`[page] ${waiting}`);
-  // `selfhost-design-recipe` D6: while a design waits for its go-live (`design/elo.json`), a page with a block type the
-  // live code does not know is not made live and not scheduled, as the draft publish already refuses it. A withdrawal
-  // is never gated.
-  const liveTypes = op === 'publish' ? await eloBlokkTipusok(store) : null;
+  // `selfhost-design-recipe` D6, `live-block-types` D2: a page with a tenant block type the live build cannot be shown
+  // to have is not made live and not scheduled, as the draft publish already refuses it: the live build is asked, and
+  // a pending design install (`design/elo.json`) must pass too. A withdrawal is never gated.
+  const designLiveTypes = op === 'publish' ? await eloBlokkTipusok(store) : null;
 
   for (const locale of targets) {
     const doc = await readPage(store, page, locale);
@@ -276,8 +277,8 @@ async function planPublishState(
     // és a hiba a legrosszabb helyen jön elő. MÉRVE 2026-09-26 élőn: `megoldasok/becsles`.
     // A visszavonás NEM kapuzott: egy hibás lapot mindig lehessen levenni.
     if (op === 'publish') {
-      const liveTypeRefusal = eloTipusHiba(updated, liveTypes, page, locale);
-      if (liveTypeRefusal !== null) throw new PageOpError(`[page] ${liveTypeRefusal}`);
+      const liveRefusal = await liveTypeRefusal(updated, designLiveTypes, page, locale, lang, liveProbe);
+      if (liveRefusal !== null) throw new PageOpError(`[page] ${liveRefusal}`);
       const hiany = seoHianyLathatohoz(updated);
       if (hiany !== null) throw new PageOpError(`[page] ${seoHianyUzenet(hiany, page, locale)}`);
       // `studio-newsletter` D6: a signup going live needs its privacy link and a ready newsletter; no override here
@@ -315,8 +316,15 @@ async function planPublishState(
  * `scheduled-publish` D1: with `at` (a UTC ISO time already checked by `normaliseScheduleTime`) the field is set to
  * that time instead, and the page is live from then on. The gates are the same: a scheduled page must be fit to show.
  */
-export const planPublish = (store: ContentStore, page: string, locales?: readonly Locale[], at?: string, lang?: CopyLang) =>
-  planPublishState(store, page, locales, at, 'publish', lang);
+export const planPublish = (
+  store: ContentStore,
+  page: string,
+  locales?: readonly Locale[],
+  at?: string,
+  lang?: CopyLang,
+  /** `live-block-types` D3: the plan's probe seat; absent, a fresh one asking through the global `fetch`. */
+  liveProbe?: LiveProbe,
+) => planPublishState(store, page, locales, at, 'publish', lang, liveProbe);
 
 /** Visszavonás: `publishAt: null` — draft, nem jelenik meg a nyilvános oldalon. */
 export const planWithdraw = (store: ContentStore, page: string, locales?: readonly Locale[]) =>

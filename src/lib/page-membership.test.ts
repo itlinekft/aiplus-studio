@@ -41,7 +41,24 @@ test('⚠ a visszavont (mindkét nyelven nem publikált) tárbeli lap kiesik', {
   assert.equal((await nyilvanosLapok()).some((l) => l.path === '/oktatas'), false);
 });
 
-// ── The connector page (`/mcp`) is a page only while its document is published ──────────────────
+// `live-block-types` 2.2 (D5): the page stays a member with a tenant block the running build does not have.
+test('a published store page with an unknown tenant block stays in the sitemap membership', { skip: TEST_STORE_SKIP }, async () => {
+  const withUnknown = lap('uj-lap');
+  withUnknown.blocks = [...withUnknown.blocks, { id: 'made-up-block', type: 'tenant-not-built-here', props: {} }];
+  await tar({ 'uj-lap.hu': withUnknown });
+  const lines: string[] = [];
+  const real = console.warn;
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
+  try {
+    const uj = (await nyilvanosLapok()).find((l) => l.path === '/uj-lap');
+    assert.ok(uj, 'the page dropped out of the membership');
+    assert.deepEqual(uj.locales, ['hu']);
+  } finally {
+    console.warn = real;
+  }
+  assert.ok(lines.some((l) => l.includes('unknown-tenant-block-skipped') && l.includes('path=uj-lap ')));
+});
+
 
 test('MEMBERSHIP-MCP a store with no mcp document lists no /mcp; withdrawn, it is out; published, it is in', async () => {
   const { tagsagBol } = await import('./page-membership.ts');

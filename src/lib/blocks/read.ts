@@ -49,6 +49,9 @@ const fileBase = (path: string): string => path.replace(/\//g, '__');
  * listáját kapja; a blokkok ellenőrzése nem lazul: egy blokk, amelynek típusát a téma nem ismeri, a `validatePage`-ben
  * továbbra is dob, és élesítés előtt a publikálási őr (`content/design/elo.json`) nem enged ilyet publikálni.
  * A mag-típusok eltérése (egy lap-modell migráció) változatlanul dob, névvel.
+ *
+ * Since `live-block-types` D5 the PUBLIC read removes such a tenant block before `validatePage` and logs it
+ * (`withoutUnknownTenantBlocks`); the Studio read and the draft write still throw on it.
  */
 export function allowIgazitas(doc: PageDocument, path: string, locale: string, expected: readonly string[]): PageDocument {
   const mag = (l: readonly string[]) => l.filter((t) => !isTenantName(t));
@@ -170,7 +173,62 @@ async function readKey(
   // design knows (the design installer's hidden copies on a site being built), and the public build never shows it
   // (measured on a demo tenant, v0.10.11 — the main build stopped on „Ismeretlen blokktípus: tenant-gallery").
   if (publicAt && !isPublished(doc, publicAt)) return null;
-  return validateStoredDocument(doc, path, locale);
+  // Only the public read is tolerant, and only of tenant blocks; the Studio read and the draft write stay strict.
+  return validateStoredDocument(publicAt ? withoutUnknownTenantBlocks(doc, path, locale) : doc, path, locale);
+}
+
+/** The log code of a tenant block the public read left out (`live-block-types` D5). */
+export const UNKNOWN_TENANT_BLOCK_SKIPPED = 'unknown-tenant-block-skipped';
+
+/** The shape of a tenant type name, as the presence route takes it: a name outside it is not written to the log. */
+const LOGGED_TYPE_NAME = /^tenant-[a-z0-9-]{1,60}$/;
+const MAX_LOGGED_TYPE_NAMES = 20;
+
+/**
+ * Pure: the document without the blocks whose type is a `tenant-*` name that the build does not register
+ * (`registered`) or the page's template does not allow (`allowed`) — `live-block-types` D5. `dropped` holds the type of
+ * each removed block, in document order. The same object comes back when nothing is removed.
+ *
+ * Only a tenant name is ever removed: an unknown core type (a typo) stays in, so `validatePage` still throws on it. A
+ * block that is not an object, or has no string `type`, stays in too, for the same reason.
+ */
+export function dropUnknownTenantBlocks(
+  doc: PageDocument,
+  registered: readonly string[],
+  allowed: readonly string[],
+): { doc: PageDocument; dropped: string[] } {
+  const dropped: string[] = [];
+  const blocks = doc.blocks.filter((b) => {
+    const type: unknown = (b as { type?: unknown } | null)?.type;
+    if (typeof type !== 'string' || !isTenantName(type)) return true;
+    if (registered.includes(type) && allowed.includes(type)) return true;
+    dropped.push(type);
+    return false;
+  });
+  return dropped.length === 0 ? { doc, dropped } : { doc: { ...doc, blocks }, dropped };
+}
+
+/**
+ * The public read's tolerant step (`live-block-types` D5, measured MN-10 on 2026-12-18): the Studio build may know a
+ * tenant block type the live build does not have yet, and one such block made the whole published page answer 500.
+ * The page is returned without that block, and one log line records it: a code, the page, a count and type names,
+ * never content. Every other fault is left for `validateStoredDocument` to throw on.
+ */
+function withoutUnknownTenantBlocks(doc: PageDocument, path: string, locale: string): PageDocument {
+  // A document without a block list, or without a tenant block, is passed on untouched: validation names its faults.
+  if (!Array.isArray(doc.blocks)) return doc;
+  if (!doc.blocks.some((b) => typeof b?.type === 'string' && isTenantName(b.type))) return doc;
+
+  // `allowForBerlo` throws on an unknown template, exactly as it does inside `validateStoredDocument`.
+  const { doc: kept, dropped } = dropUnknownTenantBlocks(doc, osszesBlokkTipus(), allowForBerlo(doc.template));
+  if (dropped.length === 0) return doc;
+
+  const names = [...new Set(dropped.map((t) => (LOGGED_TYPE_NAME.test(t) ? t : 'tenant-(malformed)')))];
+  const listed = names.slice(0, MAX_LOGGED_TYPE_NAMES).join(',') + (names.length > MAX_LOGGED_TYPE_NAMES ? ',…' : '');
+  console.warn(
+    `[blocks.read] WARNING: ${UNKNOWN_TENANT_BLOCK_SKIPPED} path=${path} locale=${locale} count=${dropped.length} types=${listed}`,
+  );
+  return kept;
 }
 
 /**
@@ -236,6 +294,8 @@ export async function isUnpublishedDocument(
   // decided on the raw document, like the public reader: a hidden page is not validated here (see `readKey`)
   const raw = parseStored(key, found.bytes);
   if (!isPublished(raw, now)) return true;
+  // Strict on purpose, unlike the public read (`live-block-types` D5): a caller asks this only after the public read
+  // returned null, and a published page with an unknown tenant block is returned there, so it never gets here.
   validateStoredDocument(raw, path, locale);
   return false;
 }

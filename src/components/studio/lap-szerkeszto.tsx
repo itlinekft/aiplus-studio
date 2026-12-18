@@ -119,6 +119,8 @@ export type LapSzerkesztoProps = {
   /** A tár-fej, amiből a szerkesztő dolgozik. Ez a mentés CAS-horgonya. */
   expectedVersion: ContentVersion;
   mintaPropok: MintaPropok;
+  /** `live-block-types` D6: the types whose sample in `mintaPropok` is their own declared sample (inserted unemptied). */
+  deklaraltTipusok?: readonly string[];
   /** A bérlő-saját blokktípusok címkéi (`hosted-tenants` 5.4a); a mag-típusoké a `mezo-cimkek`-ben. */
   berloTipusCimkek?: Readonly<Record<string, string>>;
   /** design-import-complete 4.1: the tenant's image-slot patterns, so its own block types' slots are editable. */
@@ -180,6 +182,7 @@ export default function LapSzerkeszto({
   locale,
   expectedVersion,
   mintaPropok,
+  deklaraltTipusok,
   berloTipusCimkek,
   kepMintak,
   sarokkartyak,
@@ -311,6 +314,7 @@ export default function LapSzerkeszto({
         const alap = letrehozSzerkesztoTar({
           lap: snapshot.doc,
           mintaPropsok: mintaPropok,
+          ...(deklaraltTipusok ? { deklaraltTipusok } : {}),
           szerkezetZar: zarIndok,
           ...(kepMintak ? { kepMintak } : {}),
           ...(sarokkartyak ? { sarokkartyak } : {}),

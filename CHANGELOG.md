@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## v0.14.46
+
+### A site's own block types and the live site
+
+- **A page never breaks on a block type the live site does not know yet:** when the Studio already knows a site's own
+  block type but the live site's build does not (its code is not deployed yet), the live site now leaves that one
+  section out and shows the rest of the page, instead of answering with an error. Only the site's own types are left
+  out; any other fault in a page still stops it as before.
+- **Publishing asks the live site first:** before a page that uses one of the site's own block types is published or
+  made visible (one page, several pages, or a go-live), the Studio asks the live site whether its build has that type.
+  When it does not, nothing is written, and one sentence names the section and the way out: on a self-hosted site, get
+  the checked code onto the live branch and wait for the deploy; on a hosted site, ask the operator. When the live site
+  cannot be asked (it is older than this release, or does not answer), only the types the last design install recorded
+  as live pass; any other is refused.
+- **A new block type can carry a starter sample:** a site's own block type may declare `samples`, one filled instance per
+  language. The Studio then offers the type before any page holds one, and inserts it with the sample's texts to edit.
+  `check:extensions` names a sample that does not pass the page check.
+
+### Words
+
+- **Empty picture slots are named in words:** the warning about an empty picture on a visible page names the section
+  (and the item's number in a list) instead of an internal path.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32. Version 1.0.34 (not yet in the
+marketplace) carries the matching skill lines: a site's own type with a sample arrives filled, and a request for a new
+block type asks for the sample and for the deploy before publishing.
+
+### Bérlő-teendő
+
+None for a hosted site: roll out as usual, the live build gets the new address with the release. A self-hosted site with
+its own block types updates its live site to this version before publishing a page that uses such a type: until then
+the Studio cannot ask the live site, and the first publish of such a page is refused with a sentence that says so.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.45
 
 ### Menu

@@ -199,3 +199,21 @@ test('MP-03 exact paths only, and a mounted host decides first', () => {
   }
   assert.deepEqual(proxyPathStep('api.example.test', '/studio/belepes/', false, all, MCP_POST).kind, 'mounted');
 });
+
+// live-block-types 1.2: the presence route is public and slashed; the proxy leaves it alone on the main host.
+test('/api/block-types/ passes the proxy untouched on a normal host, and a mounted host answers as hosztDontes decides', async () => {
+  const { readFileSync } = await import('node:fs');
+  const proxy = readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8');
+  const m = /const INTL_UT =\s*(\/\^.*\/);/.exec(proxy);
+  assert.ok(m, 'INTL_UT not found in src/proxy.ts');
+  const intl = (0, eval)(m[1]) as RegExp;
+  assert.equal(intl.test('/api/block-types/'), false, 'no locale or Studio-tree step on the api path');
+
+  assert.deepEqual(proxyPathStep('www.example.test', '/api/block-types/', false, all), { kind: 'continue' });
+  assert.deepEqual(proxyPathStep('www.example.test', '/api/block-types/', true, all), { kind: 'continue' });
+
+  // A mounted host serves it only as its own tree decides: rewritten under the prefix, or 404 on an allow-list.
+  assert.deepEqual(hosztDontes('app.example.test', '/api/block-types/', all), { kind: 'atir', csatolas: app, ut: '/app/api/block-types/' });
+  assert.deepEqual(hosztDontes('api.example.test', '/api/block-types/', all), { kind: 'nincs' });
+  assert.equal(proxyPathStep('api.example.test', '/api/block-types/', false, all).kind, 'mounted');
+});

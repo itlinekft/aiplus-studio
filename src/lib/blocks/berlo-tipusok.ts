@@ -25,6 +25,8 @@
 import { berlo } from '../../tenant/index.ts';
 import { readTenantExtensions } from '../tenant-extensions.ts';
 import type { BerloAdat, TenantBlockType, TenantTemplate } from '../tenant-szerzodes.ts';
+import { routing } from '../../i18n/routing.ts';
+import { validatePage } from './block-model.ts';
 import { KNOWN_TYPES } from './registry.ts';
 import { TEMPLATES, allowFor } from './templates.ts';
 import { isTenantName } from './tenant-names.ts';
@@ -56,8 +58,49 @@ export function ellenorizBerloTipusokat(
     if (ismeretlen.length > 0) {
       throw new Error(`${LABEL} „${t.type}": ismeretlen sablon(ok): ${ismeretlen.join(', ')}. Ismert: ${sablonKulcsok.join(', ')}.`);
     }
+    if (t.samples !== undefined) ellenorizMintakat(t, magTipusok);
   }
   return lista;
+}
+
+const sima = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+
+/** Is the value JSON data all the way down (no function, undefined, symbol, bigint, class instance, cycle-free by depth)? */
+const jsonAdat = (v: unknown, melyseg = 0): boolean => {
+  if (melyseg > 50) return false;
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (Array.isArray(v)) return v.every((x) => jsonAdat(x, melyseg + 1));
+  return sima(v) && Object.values(v).every((x) => jsonAdat(x, melyseg + 1));
+};
+
+/**
+ * `live-block-types` D6: a declared sample is a plain JSON object, under a language of the site, and a one-block page
+ * with it passes `validatePage` (type, allow list, id, the shapes it knows — no props schema exists at runtime).
+ */
+function ellenorizMintakat(t: TenantBlockType, magTipusok: readonly string[]): void {
+  if (!sima(t.samples)) throw new Error(`${LABEL} „${t.type}": samples is an object keyed by language.`);
+  for (const [nyelv, minta] of Object.entries(t.samples)) {
+    if (!(routing.locales as readonly string[]).includes(nyelv)) {
+      throw new Error(`${LABEL} „${t.type}": samples names the language "${nyelv}", which the site does not serve (${routing.locales.join(', ')}).`);
+    }
+    if (t.templates.length === 0) throw new Error(`${LABEL} „${t.type}": a type with samples names at least one template.`);
+    if (!sima(minta) || !jsonAdat(minta)) throw new Error(`${LABEL} „${t.type}": the "${nyelv}" sample is not a plain JSON object.`);
+    try {
+      validatePage(
+        {
+          path: 'sample-check',
+          template: t.templates[0] as never,
+          allow: [t.type],
+          blocks: [{ id: 'sample', type: t.type, props: structuredClone(minta) }],
+        },
+        [...magTipusok, t.type],
+      );
+    } catch (e) {
+      throw new Error(`${LABEL} „${t.type}": the "${nyelv}" sample fails validatePage: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+    }
+  }
 }
 
 /**

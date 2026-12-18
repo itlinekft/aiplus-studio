@@ -25,8 +25,20 @@ check:extensions` fails when it is stale).
 1. Write the renderer under `src/tenant/` (usually `src/tenant/layout/components/blocks/`) and add it to the tenant's
    `BLOCK_COMPONENTS` table.
 2. Declare it in `src/tenant/extensions.ts` under `blockTypes`: `type` (`tenant-<word>`), `label`, the `templates` it
-   is allowed on, the `renderer` path.
+   is allowed on, the `renderer` path, and `samples`: one filled instance (its props) per language, at least in the
+   site's own language. The sample is the type's starter: the Studio offers the type from it before any page holds
+   one, and inserts it as written, with real labels and rows to edit. Without `samples` the type is offered only once
+   a page already holds an instance, so a brand new type cannot be started in the Studio.
+   `check:extensions` fails, naming the type, when a sample is not a plain object or a one-block page with it does not
+   pass the page check.
 3. Run `npm run tenant:extensions -- --doc` and `npm run check`. The Studio then offers the type on those templates.
+4. Put the code on the live branch (`main`) and wait until the deploy has finished, **before** a page that uses the
+   type is published or made visible. The live site renders with its own build, and the Studio asks that build
+   whether it has the type. A page whose type is missing there is refused with a sentence that says so; it is not
+   published, because a live site that lacks the code would answer that page with an error. If a page with an unknown
+   tenant block reaches the live store anyway, the live site leaves that block out and still shows the rest of the page,
+   until the code is deployed. A site whose live build is older than this check cannot be asked: the first publish
+   of a page with a tenant type is refused until the live site is updated.
 
 ## How to redirect an old address
 

@@ -36,7 +36,7 @@ import type { AssetStore, ContentStore, ContentVersion, ContentWrite } from '../
 import { ContentStoreConflictError } from '../content-store/contract.ts';
 import { goLiveMessage, goLiveNote, scheduledMessage } from './golive-message.ts';
 import { resolveCopy, type CopyLang, type CopyVars } from '../copy-resolver.ts';
-import { eloBlokkTipusok, eloTipusHiba } from './elo-tipusok.ts';
+import { eloBlokkTipusok, freshLiveProbe, liveTypeRefusal, type LiveProbe } from './elo-tipusok.ts';
 import { adatkezelesHiba } from './urlap-kapu.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
 import { requiredHeaderRefusal } from '../blocks/required-header.ts';
@@ -76,8 +76,8 @@ import { igazitNyelvet, szerkezetiElteresek } from './nyelvi-igazitas.ts';
 import { diffPage, type DiffSor } from './lap-diff.ts';
 import { MenuHelyKellHiba, assertElhelyezve, elerhetosegUtoirat } from './elerhetoseg.ts';
 import { kepekOre } from './kep-or.ts';
-import { kepSlotok } from './lap-kep.ts';
-import { berloKepMintak } from '../blocks/berlo-tipusok.ts';
+import { kepSlotok, type KepSlot } from './lap-kep.ts';
+import { berloKepMintak, berloTipusCimkek } from '../blocks/berlo-tipusok.ts';
 import { KNOWN_TYPES } from '../blocks/registry.ts';
 import { ujSzovegHibak } from '../copy-rules/engine.ts';
 import { tombKulcsHibaUzenet } from './tomb-kulcsok.ts';
@@ -103,6 +103,12 @@ export type MentesFuggosegek = {
   jsonLdKornyezet?: () => Promise<readonly { readonly hol: string; readonly node: unknown }[]>;
   /** `link-target-edit` D3: the site's own hosts (`sajatHostok()`); absent, the own-domain warning does not fire. */
   sajatHostok?: readonly string[];
+  /**
+   * `live-block-types` D3: the probe seat of the live-type gate, so one plan asks the live build once per distinct
+   * type set. The plan entry points fill it for their own call; a test sets it to inject a stubbed `fetch`. Absent,
+   * each publish builder asks on its own through the global `fetch`.
+   */
+  liveProbe?: LiveProbe;
 };
 
 /**
@@ -210,23 +216,46 @@ export function warnedImagePatterns(
   return Object.fromEntries(Object.entries(patterns).filter(([type]) => !core.has(type)));
 }
 
+/**
+ * An empty picture slot named in words (`live-block-types` D7, keys `studio.save.slot.*`): the block's own heading,
+ * else the type's Studio label (the catalogue's for a core type, the declared one for a tenant type), and for a slot
+ * inside a list the card's number. Never an internal path.
+ */
+function slotInWords(doc: PageDocument, slot: KepSlot, lang?: CopyLang): string {
+  const props = doc.blocks.find((b) => b.id === slot.blokkId)?.props as Record<string, unknown> | undefined;
+  const heading = typeof props?.title === 'string' ? props.title.trim() : '';
+  const typeLabel = (KNOWN_TYPES as readonly string[]).includes(slot.blokkTipus)
+    ? resolveCopy(`studio.blockType.${slot.blokkTipus}`, {}, lang)
+    : (berloTipusCimkek()[slot.blokkTipus] ?? slot.blokkTipus);
+  const nev = heading !== '' ? heading : typeLabel;
+  const index = slot.mezoUt.split('/').find((r) => /^\d+$/.test(r));
+  return index === undefined
+    ? resolveCopy('studio.save.slot.block', { nev }, lang)
+    : resolveCopy('studio.save.slot.item', { nev, n: Number(index) + 1 }, lang);
+}
+
 /** The same check over the published documents themselves (the page go-live path writes through a plan). */
 export function uresKepFigyelmeztetesDokbol(
   docs: readonly PageDocument[],
   lang?: CopyLang,
 ): { readonly mondat: string; readonly slotok: string[] } | null {
   try {
-    const slotok = new Set<string>();
+    // path → the words that name the slot (`live-block-types` D7); the log and `slotok` keep the paths
+    const slotok = new Map<string, string>();
     for (const doc of docs) {
       if (!isPublished(doc)) continue;
-      for (const s of kepSlotok(doc, warnedImagePatterns())) if (!s.van) slotok.add(s.ut);
+      for (const s of kepSlotok(doc, warnedImagePatterns())) {
+        if (s.van || slotok.has(s.ut)) continue;
+        slotok.set(s.ut, slotInWords(doc, s, lang));
+      }
     }
     if (slotok.size === 0) return null;
-    const lista = [...slotok];
+    const lista = [...slotok.keys()];
+    const szavak = [...new Set(slotok.values())];
     console.warn(`[lap-mentes] WARNING empty image slot(s) on a visible page: ${lista.length} (${lista.slice(0, 8).join(', ')}) — published anyway`);
     const mondat =
-      `${resolveCopy(URES_KEP_MONDAT_KULCS, {}, lang)}${resolveCopy('studio.save.emptyImageSlots', { helyek: lista.slice(0, 8).join(', ') }, lang)}` +
-      `${lista.length > 8 ? resolveCopy('studio.save.emptyImageMore', { szam: lista.length - 8 }, lang) : ''}.`;
+      `${resolveCopy(URES_KEP_MONDAT_KULCS, {}, lang)}${resolveCopy('studio.save.emptyImageSlots', { helyek: szavak.slice(0, 8).join(', ') }, lang)}` +
+      `${szavak.length > 8 ? resolveCopy('studio.save.emptyImageMore', { szam: szavak.length - 8 }, lang) : ''}.`;
     return { mondat, slotok: lista };
   } catch (err) {
     console.warn(`[lap-mentes] WARNING empty-image check did not run (${err instanceof Error ? err.name : 'error'}) — published anyway`);
@@ -524,7 +553,7 @@ async function allapotMuvelet(
         if (fajta === 'publish') await assertElhelyezve(f.store, [input.page]);
         const terv =
           fajta === 'publish'
-            ? await planPublish(f.store, input.page, input.locales, at, f.lang)
+            ? await planPublish(f.store, input.page, input.locales, at, f.lang, f.liveProbe)
             : await planWithdraw(f.store, input.page, input.locales);
         const verzio = await confirm(f.store, terv);
         // ⚠ A SZERKESZTŐNEK MONDAT JÁR, nem a commit-üzenet (éjszakai E2E, 2026-09-27: a sáv
@@ -645,6 +674,8 @@ export async function kozzetetelIrasok(
   locales?: readonly Locale[],
   override: readonly OverridableGate[] = [],
   lang?: CopyLang,
+  /** `live-block-types` D3: the plan's probe seat; absent, a fresh one asking through the global `fetch`. */
+  liveProbe: LiveProbe = freshLiveProbe(),
 ): Promise<LapIrasok> {
   const nyelvek = await draftNyelvek(store, page, locales);
   if (nyelvek.length === 0) return lapHiba('nincs_draft', resolveCopy('studio.save.noDraftToPublish', { lap: page }, lang));
@@ -659,7 +690,8 @@ export async function kozzetetelIrasok(
         ? draft
         : ({ ...tartalom, ...('publishAt' in publikalt ? { publishAt: publikalt.publishAt } : {}) } as PageDocument);
     validateStoredDocument(uj, page, l);
-    const eloHiba = eloTipusHiba(uj, elo, page, l, lang);
+    // `live-block-types` D2: the live build is asked, and a pending design install (`design/elo.json`) must pass too.
+    const eloHiba = await liveTypeRefusal(uj, elo, page, l, lang, liveProbe);
     if (eloHiba !== null) return lapHiba('nem_tamogatott', eloHiba);
     // `check:lap-szerkezet` H2, the same measurer: a draft that passes here must pass the next rollout's gate.
     const kulcsHiba = tombKulcsHibaUzenet(uj, page, l, lang);
@@ -695,7 +727,13 @@ export async function kozzetetelIrasok(
  * A PUBLIKÁLÁS + ÉLESÍTÉS írásai: nyelvenként a draft (ha van, különben a publikált), `publishAt`
  * nélkül (látható), a draft törlésével. A SEO-kapu a KELETKEZŐ dokumentumon mér.
  */
-export async function kozzetetelElesitesIrasok(store: ContentStore, page: string, lang?: CopyLang): Promise<LapIrasok> {
+export async function kozzetetelElesitesIrasok(
+  store: ContentStore,
+  page: string,
+  lang?: CopyLang,
+  /** `live-block-types` D3: the plan's probe seat; absent, a fresh one asking through the global `fetch`. */
+  liveProbe: LiveProbe = freshLiveProbe(),
+): Promise<LapIrasok> {
   const draftosak = await draftNyelvek(store, page);
   if (draftosak.length === 0) {
     return lapHiba('nincs_draft', resolveCopy('studio.save.noDraftToGolive', { lap: page }, lang));
@@ -712,7 +750,8 @@ export async function kozzetetelElesitesIrasok(store: ContentStore, page: string
     const { publishAt: _elhagyott, ...lathato } = alap;
     const uj = lathato as PageDocument;
     validateStoredDocument(uj, page, l);
-    const eloHiba = eloTipusHiba(uj, elo, page, l, lang);
+    // `live-block-types` D2: the live build is asked, and a pending design install (`design/elo.json`) must pass too.
+    const eloHiba = await liveTypeRefusal(uj, elo, page, l, lang, liveProbe);
     if (eloHiba !== null) return lapHiba('nem_tamogatott', eloHiba);
     // `check:lap-szerkezet` H2, the same measurer: a draft that passes here must pass the next rollout's gate.
     const kulcsHiba = tombKulcsHibaUzenet(uj, page, l, lang);
@@ -738,6 +777,38 @@ export async function kozzetetelElesitesIrasok(store: ContentStore, page: string
     if (draft !== null) irasok.push({ op: 'delete', path: draftKulcs(page, l) });
   }
   return { ok: true, irasok, dependentPaths: [], nyelvek, menupontok: [] };
+}
+
+/**
+ * THE LIVE-TYPE GATE AT THE PLAN PHASE of the two single-page draft publishes (`live-block-types` D3). Their plans
+ * only list paths, so without this the refusal would come after the person's yes. It looks at the same documents the
+ * builders would write (the draft; for `kozzetetel-elesites` the published one where a language has no draft) and
+ * asks only the live-type gate: every other gate still answers at the confirm, as before. A document that cannot be
+ * read is left to the builder, which names the fault.
+ */
+export async function publishLiveTypeRefusal(
+  store: ContentStore,
+  page: string,
+  fajta: 'kozzetetel' | 'kozzetetel-elesites',
+  lang?: CopyLang,
+  liveProbe: LiveProbe = freshLiveProbe(),
+): Promise<string | null> {
+  const drafted = await draftNyelvek(store, page);
+  if (drafted.length === 0) return null;
+  const nyelvek = fajta === 'kozzetetel' ? drafted : [...new Set([...(await existingLocales(store, page)), ...drafted])];
+  const elo = await eloBlokkTipusok(store);
+  for (const l of nyelvek) {
+    let doc: PageDocument | null;
+    try {
+      doc = (await olvasDraft(store, page, l)) ?? (fajta === 'kozzetetel' ? null : await olvasPublikalt(store, page, l));
+    } catch {
+      continue;
+    }
+    if (doc === null || !Array.isArray(doc.blocks)) continue;
+    const refusal = await liveTypeRefusal(doc, elo, page, l, lang, liveProbe);
+    if (refusal !== null) return refusal;
+  }
+  return null;
 }
 
 /**
@@ -774,7 +845,7 @@ export async function kozzeteszDraftot(
       { action, resource: input.page, tervAzonosito: input.tervAzonosito },
       f.audit,
       async () => {
-        const r = await kozzetetelIrasok(f.store, input.page, input.locales, override, f.lang);
+        const r = await kozzetetelIrasok(f.store, input.page, input.locales, override, f.lang, f.liveProbe);
         if (!r.ok) return r;
         const { irasok, nyelvek } = r;
         assertContentWriteScope(irasok.map((i) => i.path));
@@ -824,7 +895,7 @@ export async function kozzeteszEsElesit(
       f.audit,
       async () => {
         await assertElhelyezve(f.store, [input.page]);
-        const r = await kozzetetelElesitesIrasok(f.store, input.page, f.lang);
+        const r = await kozzetetelElesitesIrasok(f.store, input.page, f.lang, f.liveProbe);
         if (!r.ok) return r;
         const { irasok, nyelvek } = r;
         assertContentWriteScope(irasok.map((i) => i.path));
@@ -926,12 +997,23 @@ const KOTEGES_KESZ: Record<KotegesFajta, `studio.save.batchKind.${KotegesFajta}`
  * `planWithdraw`, `planArchive`, a két draft-építő). A tervezési hiba (`PageOpError`: nincs lap, hiányzó
  * SEO, főoldal) NEVESÍTETT válasz, nem dobás.
  */
-export async function lapIrasai(store: ContentStore, fajta: KotegesFajta, lap: string, lang?: CopyLang): Promise<LapIrasok> {
+export async function lapIrasai(
+  store: ContentStore,
+  fajta: KotegesFajta,
+  lap: string,
+  lang?: CopyLang,
+  /** `live-block-types` D3: the batch passes ONE seat for all its pages, so it asks once per distinct type set. */
+  liveProbe: LiveProbe = freshLiveProbe(),
+): Promise<LapIrasok> {
   try {
-    if (fajta === 'kozzetetel') return await kozzetetelIrasok(store, lap, undefined, [], lang);
-    if (fajta === 'kozzetetel-elesites') return await kozzetetelElesitesIrasok(store, lap, lang);
+    if (fajta === 'kozzetetel') return await kozzetetelIrasok(store, lap, undefined, [], lang, liveProbe);
+    if (fajta === 'kozzetetel-elesites') return await kozzetetelElesitesIrasok(store, lap, lang, liveProbe);
     const terv =
-      fajta === 'lathatova' ? await planPublish(store, lap, undefined, undefined, lang) : fajta === 'visszavonas' ? await planWithdraw(store, lap) : await planArchive(store, lap);
+      fajta === 'lathatova'
+        ? await planPublish(store, lap, undefined, undefined, lang, liveProbe)
+        : fajta === 'visszavonas'
+          ? await planWithdraw(store, lap)
+          : await planArchive(store, lap);
     return { ok: true, irasok: [...terv.writes], dependentPaths: [...terv.dependentPaths], nyelvek: [...terv.locales], menupontok: [...terv.menuEntries], menuOnlySub: terv.menuOnlySub };
   } catch (err) {
     if (err instanceof PageOpError) return lapHiba('ervenytelen_ut', err.message.replace(/^\[page\] /, ''));
@@ -963,8 +1045,9 @@ export async function kotegesAlkalmaz(
       const irasok: ContentWrite[] = [];
       const fuggo = new Set<string>();
       const nyelvek = new Set<string>();
+      const liveProbe = f.liveProbe ?? freshLiveProbe();
       for (const lap of input.lapok) {
-        const r = await lapIrasai(f.store, input.fajta, lap, f.lang);
+        const r = await lapIrasai(f.store, input.fajta, lap, f.lang, liveProbe);
         if (!r.ok) return hiba(r.hiba, resolveCopy('studio.save.batchItemFailed', { lap, uzenet: r.uzenet }, f.lang));
         irasok.push(...r.irasok);
         for (const d of r.dependentPaths) fuggo.add(d);

@@ -762,6 +762,10 @@
       "emptyImageWarning": " Warning: an empty image slot is left on the page; on the live site the theme's placeholder may show there instead of a picture. Put an image in, or ask Claude to do it.",
       "emptyImageSlots": " Slots: {helyek}",
       "emptyImageMore": " and {szam} more",
+      "slot": {
+        "block": "the picture of the {nev} section",
+        "item": "the picture of item {n} in the {nev} section"
+      },
       "menuKivetelReadOnly": "`menuKivetel` cannot be written with a save: the menu exemption is recorded by the dedicated action (`menuKivetel`), as the editor's decision, and it is logged. Leave the field out of the save.",
       "structureLocked": "Saving in {nyelv} would change the structure ({hol}), which must stay the same in every language. Change the structure on the {alap} page — on save, this language follows it.",
       "savedToDraft": "The page is saved to the draft.",
@@ -1917,6 +1921,11 @@
       "ruleMaxSor": "lines",
       "ruleSortores": "line breaks",
       "newDesignNotLive": "This page uses the new design’s blocks, and the live site still runs the old design. Put the new design live first, then the page.",
+      "notLiveYetSelfHost": "The code of the {label} section is not on the live site yet, so the page can’t go live. Ask Claude to push the checked code to the live branch. Once the deployment has finished, try again.",
+      "notLiveYetHosted": "The code of the {label} section is not on the live site yet, so the page can’t go live. Tell the operator to put it live, then try again.",
+      "liveTooOldSelfHost": "The live site runs an older release of the Studio, so there is no telling whether the {label} section is up there yet. Ask Claude to update the Studio on the live site too, then try again.",
+      "liveTooOldHosted": "The live site runs an older release of the Studio, so there is no telling whether the {label} section is up there yet. Tell the operator to update it, then try again.",
+      "liveUnreachable": "The live site is not answering right now, so there is no telling whether the {label} section is up there yet. Try again in a few minutes.",
       "newsletterOff": "The page carries a newsletter sign-up, but the newsletter is switched off, so a visitor's address would not reach the list. Ask your Claude to switch the newsletter on (with set_integration, on the newsletter module) or to take the sign-up off the block. Nothing was written.",
       "newsletterNotReady": "The page carries a newsletter sign-up, but the newsletter is not ready yet; missing: {missing}. Ask your Claude to check the newsletter status and complete the settings with set_integration, on the newsletter module. The key does not belong in the chat: it goes into the site's environment as STUDIO_NEWSLETTER_API_KEY, set by the editor on their own Vercel account, by the operator on a hosted site. Nothing was written."
     },

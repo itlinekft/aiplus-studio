@@ -32,7 +32,27 @@ test('a visible page with empty image slots gets the warning, naming the slots',
   assert.ok(r);
   assert.deepEqual([...(r?.slotok ?? [])].sort(), ['esetek.items/1/kep', 'proza.kep']);
   assert.ok(r?.mondat.startsWith(URES_KEP_MONDAT));
-  assert.match(r?.mondat ?? '', /Helyek: .*proza\.kep/);
+  // `live-block-types` D7: the sentence names the slots in words; the paths stay in `slotok` (the log)
+  assert.match(r?.mondat ?? '', /Helyek: a\(z\) Cím szakasz képe, a\(z\) Esetek szakasz 2\. elemének képe/);
+  assert.doesNotMatch(r?.mondat ?? '', /\.kep|items\/|\//);
+});
+
+test('a block slot without a heading is named by the type label; an item slot carries the card number', () => {
+  const lap = {
+    path: 'x',
+    template: 'l2-solution',
+    allow: ['solution-prose', 'solution-cases'],
+    blocks: [
+      { id: 'proza', type: 'solution-prose', props: { paragraphs: ['a'] } },
+      { id: 'esetek', type: 'solution-cases', props: { title: 'Nézz körül tovább', items: [{ title: 'A' }, { title: 'B', kep: KEP }] } },
+    ],
+  } as unknown as PageDocument;
+  const hu = uresKepFigyelmeztetesDokbol([lap], 'hu');
+  assert.match(hu?.mondat ?? '', /a\(z\) .+ szakasz képe/);
+  assert.match(hu?.mondat ?? '', /a\(z\) Nézz körül tovább szakasz 1\. elemének képe/);
+  assert.deepEqual([...(hu?.slotok ?? [])].sort(), ['esetek.items/0/kep', 'proza.kep']);
+  const en = uresKepFigyelmeztetesDokbol([lap], 'en');
+  assert.match(en?.mondat ?? '', /the picture of item 1 in the Nézz körül tovább section/);
 });
 
 test('a hidden page, or one with every slot filled, gets no warning', () => {

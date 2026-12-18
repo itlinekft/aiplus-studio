@@ -182,6 +182,11 @@ All commands are `node scripts/design/<name>.mjs …`, run in the site folder.
      `src/tenant/tartalmi-iranymutatas.ts`. The undo knows a block file only by these paths: it keeps them and takes
      back everything else. So never put a new type into an existing component, and never put a block's styles into
      another style file: a block left without its file or styles makes a page unreadable.
+     The type also declares `samples`: one filled instance (its props) in the site's language, so the Studio can
+     offer it and insert it filled before any page holds one (`docs/guide/extension-points.md`). Its code goes to
+     the live branch and the deploy finishes **before** a page that uses it is published or made visible: the Studio
+     asks the live build whether it has the type and refuses the publish with a sentence when it does not. Say that
+     sentence unchanged and do the step it names.
    - **Every text, link and picture is a content field.** Lay the drafts in `<run>/drafts/` under the names the
      header of `drafts.mjs` lists. A page draft is `pages-draft/<page>.<locale>.json`:
      `{ "path", "template", "allow": [block types], "seo": { "title", "description" }, "header": { ... }, "blocks": [ { "id", "type", "props" } ] }`.

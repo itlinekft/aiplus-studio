@@ -16,10 +16,14 @@
  *
  * `block-type-sample` D3: the one exception is a type the tenant declares with the lean kit's renderer. For it, the
  * core's kit sample stands in (`withKitSamples`). An instance on the site still wins.
+ *
+ * `live-block-types` D6: a type may also declare its OWN sample per language (`TenantBlockType.samples`). For the
+ * page's language it beats a collected instance and the kit (`withDeclaredSamples`), and it is inserted unemptied.
  */
 import type { PageDocument } from '../blocks/block-model.ts';
 import { isKitRenderer, KIT_BLOCK_SAMPLES } from '../blocks/kit-samples.ts';
 import { LEGACY_TENANT_PREFIX, TENANT_PREFIX } from '../blocks/tenant-names.ts';
+import type { Locale } from '../../i18n/routing.ts';
 import type { TenantBlockType } from '../tenant-szerzodes.ts';
 
 const mapTenantToLegacy = (t: string): string => (t.startsWith(TENANT_PREFIX) ? `${LEGACY_TENANT_PREFIX}${t.slice(TENANT_PREFIX.length)}` : t);
@@ -75,3 +79,25 @@ export function withKitSamples(
 
 /** The kit's picture block, under either spelling of its type name. */
 const isPictureType = (type: string): boolean => type === 'tenant-image' || type === 'berlo-image';
+
+/**
+ * The samples the Studio offers for a page of `locale` (`live-block-types` D6): the declared sample of that locale >
+ * a collected instance (emptied on insert) > the kit sample. Returns the merged samples and the types whose sample is
+ * declared for the locale, which the insert uses as written. A type with no sample for the locale behaves as
+ * `withKitSamples` says. Pure; the declared sample is cloned, so the type's own object is never aliased.
+ */
+export function withDeclaredSamples(
+  collected: MintaPropok,
+  declared: readonly Pick<TenantBlockType, 'type' | 'renderer' | 'samples'>[],
+  locale: Locale,
+): { samples: MintaPropok; declaredTypes: readonly string[] } {
+  const base = withKitSamples(collected, declared);
+  const own: Record<string, Record<string, unknown>> = {};
+  for (const t of declared) {
+    const sample = t.samples !== undefined && Object.hasOwn(t.samples, locale) ? t.samples[locale] : undefined;
+    if (sample === undefined || own[t.type] !== undefined) continue;
+    own[t.type] = structuredClone(sample);
+  }
+  const declaredTypes = Object.keys(own);
+  return { samples: declaredTypes.length === 0 ? base : { ...base, ...own }, declaredTypes };
+}

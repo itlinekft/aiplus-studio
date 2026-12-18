@@ -52,12 +52,14 @@ import {
   kozzeteszEsElesit,
   lapIrasai,
   lathatovaTeszLapot,
+  publishLiveTypeRefusal,
   visszavonLapot,
   type KotegesFajta,
   type MentesFuggosegek,
   type MentesValasz,
 } from './lap-mentes.ts';
 import { draftDocumentKey, documentKey } from '../blocks/document-key.ts';
+import { freshLiveProbe } from './elo-tipusok.ts';
 import { publicState, type PublicState } from './golive-message.ts';
 import { nextStepOffersOn } from './skill-supplements.ts';
 import { nextStepField, type NextStepOffer, type StepReader } from './mcp-register/step-hint.ts';
@@ -403,8 +405,17 @@ export async function destruktivMuvelet(
   aiLang: CopyLang = 'hu',
   readStep?: StepReader,
 ): Promise<DestruktivEredmeny> {
+  // `live-block-types` D3: one probe seat for this call, shared by the plan phase and the executors it calls, so the
+  // live build is asked once per distinct type set. The confirm is its own call and asks again.
+  const liveProbe = f.liveProbe ?? freshLiveProbe();
+  f = { ...f, liveProbe };
   const { store } = f;
   const lap = muvelet.cel.ut;
+  /** The live-type refusal of a single-page draft publish, at the plan phase: before the person's yes. */
+  const liveRefusal = async (fajta: 'kozzetetel' | 'kozzetetel-elesites'): Promise<DestruktivEredmeny | null> => {
+    const uzenet = await publishLiveTypeRefusal(store, lap, fajta, aiLang, liveProbe);
+    return uzenet === null ? null : { fazis: 'hiba', valasz: { ok: false, hiba: 'nem_tamogatott', uzenet } };
+  };
 
   // `scheduled-publish` D2: a time is checked before any plan is built, and only `lathatova` takes one. The normalised
   // value replaces the caller's, so two spellings of the same minute give the same plan id.
@@ -443,6 +454,8 @@ export async function destruktivMuvelet(
     hatokor = { locales: cikkTerv.nyelvek, menuEntries: [] };
     alkalmaz = async (tervId) => cikkMuvelet(f, { fajta: muvelet.fajta, slug: lap, tervAzonosito: tervId, idopont: at });
   } else if (muvelet.fajta === 'kozzetetel-elesites') {
+    const refused = await liveRefusal('kozzetetel-elesites');
+    if (refused !== null) return refused;
     // A hatókör: a Publikálás útjai (draft + publikált kulcs) ÉS minden más, már publikált nyelv
     // dokumentuma — az Élesítés mindegyiket láthatóvá teszi (D2).
     const { utak, nyelvek: drafted } = await kozzetetelUtak(store, lap);
@@ -475,6 +488,8 @@ export async function destruktivMuvelet(
         ? async (tervId) => menuKivetelRogzit(f, { page: lap, indok: 'kampany', tervAzonosito: tervId })
         : async (tervId) => menuKivetelVisszavon(f, { page: lap, tervAzonosito: tervId });
   } else if (muvelet.fajta === 'kozzetetel') {
+    const refused = await liveRefusal('kozzetetel');
+    if (refused !== null) return refused;
     const { utak, nyelvek } = await kozzetetelUtak(store, lap);
     erintettUtak = utak;
     hatokor = { locales: nyelvek, menuEntries: [] };
@@ -487,7 +502,7 @@ export async function destruktivMuvelet(
     try {
       lapTerv =
         muvelet.fajta === 'lathatova'
-          ? await planPublish(store, lap, undefined, at, aiLang)
+          ? await planPublish(store, lap, undefined, at, aiLang, liveProbe)
           : muvelet.fajta === 'visszaallitas'
             ? await planRestore(store, lap, undefined, f.lang ?? aiLang)
             : await epito(store, lap);
@@ -625,13 +640,17 @@ export async function kotegesMuvelet(
   const argHiba = kotegUtakHibaja(keres.utak, f.lang);
   if (argHiba !== null) return { fazis: 'hiba', valasz: { ok: false, hiba: 'rossz_argumentum', uzenet: argHiba } };
   const utak = keres.utak.map((u) => u.trim().replace(/^\/+|\/+$/g, ''));
+  // `live-block-types` D3: one probe seat for the whole batch (the plan and the executor of this call), so the live
+  // build is asked once per distinct type set, not once per page.
+  const liveProbe = f.liveProbe ?? freshLiveProbe();
+  f = { ...f, liveProbe };
 
   // A hatókör LAPONKÉNT, a végrehajtóval AZONOS építőkből — az érintett utak pontosan azok, amiket a
   // commit írna. Egy lap nemet mond → a terv sem készül el: a szerkesztő az igen ELŐTT tudja meg.
   const lapok: { ut: string; nyelvek: string[]; menupontok: string[]; menuOnlySub: boolean; elhelyezes: Elhelyezes | null }[] = [];
   const erintett = new Set<string>();
   for (const ut of utak) {
-    const r = await lapIrasai(f.store, keres.fajta, ut, aiLang);
+    const r = await lapIrasai(f.store, keres.fajta, ut, aiLang, liveProbe);
     if (!r.ok) return { fazis: 'hiba', valasz: { ok: false, hiba: r.hiba, uzenet: `/${ut}: ${r.uzenet}` } };
     lapok.push({
       ut,

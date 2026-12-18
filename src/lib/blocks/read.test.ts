@@ -18,7 +18,11 @@ import {
   readPublishedPagePaths,
   readDraftDocument,
   resolvePage,
+  dropUnknownTenantBlocks,
+  UNKNOWN_TENANT_BLOCK_SKIPPED,
+  validateStoredDocument,
 } from './read.ts';
+import { parsePageDocument } from './parse-page.ts';
 import { contentStore } from '../content-store/server.ts';
 
 // Every temp dir this file makes is removed when its tests end; they used to pile up in /tmp (2026-12-05).
@@ -273,7 +277,7 @@ test('1.3 a NYILVÁNOS út draftos lapon 0 `pages-draft/` olvasást indít (AC-3
   assert.deepEqual(naplo.filter((k) => k.startsWith('pages-draft/')), [], 'a nyilvános út draftot olvasott');
 });
 
-test('HP-01 a hidden page is not validated on the public path; the editor path and a published page still throw', async () => {
+test('HP-01 a hidden page is not validated on the public path; the editor path still throws', async () => {
   // the design installer's hidden copy on a site being built: block types only the unreleased design knows
   const hidden = { ...validDoc(), path: 'rejtett', publishAt: null, blocks: [{ id: 'a', type: 'tenant-ismeretlen', props: {} }] };
   const published = { ...validDoc(), path: 'kint', blocks: [{ id: 'a', type: 'tenant-ismeretlen', props: {} }] };
@@ -285,12 +289,163 @@ test('HP-01 a hidden page is not validated on the public path; the editor path a
   assert.equal(await readPublishedDocument('rejtett', 'hu'), null);
   assert.equal(await isUnpublishedDocument('rejtett', 'hu'), true);
   await assert.rejects(readDocument('rejtett', 'hu'), /tenant-ismeretlen/);
-  await assert.rejects(readPublishedDocument('kint', 'hu'), /tenant-ismeretlen/);
+  // `live-block-types` D5: the PUBLISHED page with the same block no longer fails the public read (it is returned
+  // without the block, measured below); the editor path and `isUnpublishedDocument` stay strict.
+  await assert.rejects(readDocument('kint', 'hu'), /tenant-ismeretlen/);
   await assert.rejects(isUnpublishedDocument('kint', 'hu'), /tenant-ismeretlen/);
-  await assert.rejects(readPublishedPagePaths('hu'), /tenant-ismeretlen/);
-  await storeWith({
-    [documentKey('rejtett', 'hu')]: JSON.stringify(hidden),
-    [documentKey('megoldasok/proba', 'hu')]: JSON.stringify(validDoc()),
+  const warnings = await capturedWarnings(async () => {
+    assert.deepEqual((await readPublishedDocument('kint', 'hu'))?.blocks, []);
+    assert.deepEqual(await readPublishedPagePaths('hu'), ['kint', 'megoldasok/proba']);
   });
-  assert.deepEqual(await readPublishedPagePaths('hu'), ['megoldasok/proba']);
+  assert.equal(warnings.length, 2);
+});
+
+// ── LBT = live-block-types 2.2 (design D5): the public read drops unknown tenant blocks, and nothing else ──────────────
+//
+// What this measures: a published page whose stored document holds a tenant block the running build does not have
+// (the Studio build knows it, the live build not yet) is returned WITHOUT that block, with one log line. Everything
+// 3.5 says stays true: an unknown core type, broken JSON, an allow-list drift and a duplicate id still throw, and the
+// Studio read and the draft write do not tolerate the block. Type names and texts here are made up.
+
+/** Runs `run` with `console.warn` captured; the lines it wrote come back, and the real one is put back. */
+async function capturedWarnings(run: () => Promise<void>): Promise<string[]> {
+  const lines: string[] = [];
+  const real = console.warn;
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
+  try {
+    await run();
+  } finally {
+    console.warn = real;
+  }
+  return lines;
+}
+
+const KEY = 'pages/megoldasok__proba.hu.json';
+const known = (id: string) => ({ id, type: 'solution-definition', props: { title: 'Known section' } });
+const unknownTenant = (id: string, type = 'tenant-meretek') => ({ id, type, props: { title: 'Invented size chart text' } });
+
+test('LBT-2.2 an unknown tenant block is dropped on the public read, the rest is returned, one log line says so', async () => {
+  // The Studio build stored the page with its own allow list, the tenant type included.
+  const doc = { ...validDoc(), allow: [...validDoc().allow, 'tenant-meretek'], blocks: [known('a'), unknownTenant('b'), known('c'), unknownTenant('d')] };
+  await storeWith({ [KEY]: JSON.stringify(doc) });
+  const warnings = await capturedWarnings(async () => {
+    const read = await readPublishedDocument('megoldasok/proba', 'hu', NOW);
+    assert.deepEqual(read?.blocks.map((b) => b.id), ['a', 'c']);
+    assert.ok(!(read?.allow as readonly string[]).includes('tenant-meretek'), "the allow list is the running build's");
+  });
+  assert.equal(warnings.length, 1, 'one line per read, not one per block');
+  assert.ok(warnings[0].includes(UNKNOWN_TENANT_BLOCK_SKIPPED));
+  assert.match(warnings[0], /path=megoldasok\/proba locale=hu count=2 types=tenant-meretek$/);
+  assert.ok(!warnings[0].includes('Invented'), 'the log line carries no content of the block');
+});
+
+test('LBT-2.2 a page without a tenant block is returned as before, with no log line', async () => {
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a')] }) });
+  const warnings = await capturedWarnings(async () => {
+    assert.deepEqual((await readPublishedDocument('megoldasok/proba', 'hu', NOW))?.blocks.map((b) => b.id), ['a']);
+  });
+  assert.deepEqual(warnings, []);
+});
+
+test('LBT-2.2 a legacy `berlo-` name is mapped first, then dropped and logged under its `tenant-` name', async () => {
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('b', 'berlo-meretek')] }) });
+  const warnings = await capturedWarnings(async () => {
+    assert.deepEqual((await readPublishedDocument('megoldasok/proba', 'hu', NOW))?.blocks.map((b) => b.id), ['a']);
+  });
+  assert.match(warnings[0], /count=1 types=tenant-meretek$/);
+});
+
+test('LBT-2.2 a type name outside the tenant name shape is dropped too, and never written to the log', async () => {
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('b', 'tenant-Invented Free Text')] }) });
+  const warnings = await capturedWarnings(async () => {
+    assert.deepEqual((await readPublishedDocument('megoldasok/proba', 'hu', NOW))?.blocks.map((b) => b.id), ['a']);
+  });
+  assert.match(warnings[0], /count=1 types=tenant-\(malformed\)$/);
+  assert.ok(!warnings[0].includes('Invented'));
+});
+
+test('LBT-2.2 a tenant type the build registers but the template does not allow is dropped; a registered and allowed one stays', () => {
+  // Pure, with its own lists: the reference tenant registers no tenant type, so the store path cannot produce this case.
+  const doc = parsePageDocument(
+    JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('b', 'tenant-size-chart'), unknownTenant('c', 'tenant-gallery'), unknownTenant('d', 'tenant-nowhere')] }),
+  );
+  const registered = [...validDoc().allow, 'tenant-size-chart', 'tenant-gallery'];
+  const allowed = [...validDoc().allow, 'tenant-gallery'];
+  const { doc: kept, dropped } = dropUnknownTenantBlocks(doc, registered, allowed);
+  assert.deepEqual(kept.blocks.map((b) => b.id), ['a', 'c']);
+  assert.deepEqual(dropped, ['tenant-size-chart', 'tenant-nowhere']);
+  // Nothing to drop: the same object comes back.
+  const clean = parsePageDocument(JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('c', 'tenant-gallery')] }));
+  assert.equal(dropUnknownTenantBlocks(clean, registered, allowed).doc, clean);
+});
+
+test('LBT-2.2 an unknown CORE type is never dropped: pure and on the public read it still throws', async () => {
+  const typo = { id: 'b', type: 'solution-faqq', props: {} };
+  const pure = parsePageDocument(JSON.stringify({ ...validDoc(), blocks: [known('a'), typo] }));
+  assert.equal(dropUnknownTenantBlocks(pure, validDoc().allow, validDoc().allow).doc, pure);
+
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a'), typo] }) });
+  await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW), /Ismeretlen blokktípus: "solution-faqq"/);
+  await assert.rejects(() => readPublishedPagePaths('hu', NOW), /solution-faqq/);
+
+  // Next to an unknown tenant block too: the tenant block goes, the typo still fails the page.
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('t'), typo] }) });
+  await capturedWarnings(async () => {
+    await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW), /solution-faqq/);
+  });
+});
+
+test('LBT-2.2 every other fault still throws on the public read: broken JSON, allow drift, a duplicate id', async () => {
+  await storeWith({ [KEY]: '{ this is not json' });
+  await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW), /nem értelmezhető JSON/);
+  await assert.rejects(() => readPublishedPagePaths('hu', NOW), /nem értelmezhető JSON/);
+
+  const drift = { ...validDoc(), allow: [...validDoc().allow, 'solution-branch-cards'], blocks: [unknownTenant('t')] };
+  await storeWith({ [KEY]: JSON.stringify(drift) });
+  await capturedWarnings(async () => {
+    await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW), /Fölös: solution-branch-cards/);
+  });
+
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [known('a'), unknownTenant('t'), known('a')] }) });
+  await capturedWarnings(async () => {
+    await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW), /ÜTKÖZŐ blokk-azonosító: "a"/);
+  });
+
+  // A block that is not an object is not this step's to judge: the read throws, it does not return a page.
+  await storeWith({ [KEY]: JSON.stringify({ ...validDoc(), blocks: [null, unknownTenant('t')] }) });
+  await capturedWarnings(async () => {
+    await assert.rejects(() => readPublishedDocument('megoldasok/proba', 'hu', NOW));
+  });
+});
+
+test('LBT-2.2 the Studio read and the draft write stay strict on the same document', async () => {
+  const doc = { ...validDoc(), blocks: [known('a'), unknownTenant('b')] };
+  await storeWith({ [KEY]: JSON.stringify(doc), 'pages-draft/megoldasok__proba.hu.json': JSON.stringify(doc) });
+  const warnings = await capturedWarnings(async () => {
+    await assert.rejects(() => readDocument('megoldasok/proba', 'hu'), /Ismeretlen blokktípus: "tenant-meretek"/);
+    await assert.rejects(() => readDraftDocument('megoldasok/proba', 'hu'), /Ismeretlen blokktípus: "tenant-meretek"/);
+    await assert.rejects(() => resolvePage('megoldasok/proba', 'hu', { draft: false }), /tenant-meretek/);
+    // the draft write runs this same validation
+    assert.throws(() => validateStoredDocument(parsePageDocument(JSON.stringify(doc)), 'megoldasok/proba', 'hu'), /tenant-meretek/);
+  });
+  assert.deepEqual(warnings, [], 'a strict read drops nothing, so it logs no drop');
+});
+
+test('LBT-2.2 the published path list keeps the page; `isUnpublishedDocument` stays strict', async () => {
+  const c = (path: string, extra: object = {}) => JSON.stringify({ ...validDoc(), path, ...extra });
+  await storeWith({
+    'pages/megoldasok__a.hu.json': c('megoldasok/a', { blocks: [known('a'), unknownTenant('b')] }),
+    'pages/megoldasok__b.hu.json': c('megoldasok/b'),
+    // hidden: decided before the tolerant step, so nothing is dropped or logged for it
+    'pages/megoldasok__c.hu.json': c('megoldasok/c', { publishAt: null, blocks: [unknownTenant('b')] }),
+  });
+  const warnings = await capturedWarnings(async () => {
+    assert.deepEqual(await readPublishedPagePaths('hu', NOW), ['megoldasok/a', 'megoldasok/b']);
+    assert.deepEqual(await readPublishedDocumentSlugs('megoldasok', 'hu', NOW), ['a', 'b']);
+  });
+  assert.equal(warnings.length, 2);
+  assert.ok(warnings.every((w) => w.includes('path=megoldasok/a ')));
+  // It is asked only after the public read returned null, which it does not for this page; asked anyway, it throws.
+  await assert.rejects(() => isUnpublishedDocument('megoldasok/a', 'hu', NOW), /tenant-meretek/);
+  assert.equal(await isUnpublishedDocument('megoldasok/c', 'hu', NOW), true);
 });
