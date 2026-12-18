@@ -193,6 +193,28 @@ test('LETR-SZULO a szülő csak egyértelmű találatra becsült; egyszegmensű 
   assert.deepEqual(szuloBecsles('egyszegmens', nav), { szulo: null, forras: 'gyoker' });
 });
 
+test('LETR-SZULO-MELY a guessed parent on the third level falls back to the nearest ancestor with room', () => {
+  const nav: NavDocument = {
+    entries: [
+      { href: '/polok', label: 'Pólók', order: 1 },
+      { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+      { href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 },
+    ],
+  };
+  // Second level: it can take a child, so it is the guess.
+  assert.deepEqual(szuloBecsles('polok/gyerek/x', nav), { szulo: '/polok/gyerek', forras: 'becsult' });
+  // Third level: a child would be a fourth level, so the guess moves up to the second-level entry.
+  assert.deepEqual(szuloBecsles('polok/gyerek/kapucnis/csikos', nav), { szulo: '/polok/gyerek', forras: 'becsult' });
+  // A stored cycle ends at the top level instead of looping.
+  const cycle: NavDocument = {
+    entries: [
+      { href: '/a', label: 'A', parent: '/b', order: 1 },
+      { href: '/b', label: 'B', parent: '/a', order: 1 },
+    ],
+  };
+  assert.deepEqual(szuloBecsles('a/x', cycle), { szulo: null, forras: 'gyoker' });
+});
+
 test('PAGE-CREATE-EN: the field refusals are English, and the Hungarian is pinned byte for byte', () => {
   const t = (key: string, lang: 'hu' | 'en', v: Record<string, string> = {}) => resolveCopy(`mcp.pageCreate.${key}`, v, lang);
   assert.equal(t('unknownLang', 'hu', { langs: 'xx' }), 'ismeretlen nyelv: xx');

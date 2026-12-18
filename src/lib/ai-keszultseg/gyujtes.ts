@@ -135,7 +135,7 @@ export async function aiBemenetGyujt(store: ContentStore, o: GyujtesOpciok): Pro
   const navok = new Map<string, NavDocument>();
   for (const n of o.nyelvek) {
     const raw = await store.read(`nav.${n}.json`);
-    navok.set(n, raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${n}.json`));
+    navok.set(n, raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${n}.json`, { tolerant: true }));
   }
   const menu = o.nyelvek.flatMap((n) =>
     navok

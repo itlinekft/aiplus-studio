@@ -38,5 +38,5 @@ export async function readNavDocument(locale: string): Promise<NavDocument> {
   } catch (err) {
     throw new Error(`[nav] a nav-dokumentum nem értelmezhető JSON — ${key}: ${(err as Error).message}`);
   }
-  return validateNavDocument(parsed, key);
+  return validateNavDocument(parsed, key, { tolerant: true });
 }

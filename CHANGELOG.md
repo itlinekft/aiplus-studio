@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## v0.14.41
+
+### Menu
+
+- **The menu has a third level on the live site:** an entry under a second-level entry now shows on desktop in a
+  side panel next to its parent, and in the mobile menu nested under it. Until now the Menü tab could save a third
+  level, but the site's header left it out without a word. The sitemap and `llms.txt` order includes the third level too.
+- **A fourth level and a loop are refused with the way out:** adding or moving an entry onto a fourth level, or moving
+  an entry under its own child, is refused with a sentence saying where it can go. Nothing is changed.
+- **The Menü tab says the menu has at most three levels.**
+- **A saved menu that is already too deep stays readable:** the site and the Studio show its first three levels, and a
+  change to it names the entry to move first.
+- **A new page under a third-level page still gets its menu entry**, at the nearest level that has room.
+- **Unpublished entries keep their old behaviour:** below the top level, an entry whose page is not yet published stays
+  out of the header, unless a published page hangs under it; then it is shown without a link, so its children can be
+  reached.
+- The side panel opens on hover and on a tap or Enter; Escape closes only the side panel, and the toggles have their own
+  name for screen readers. The current page highlights its second-level row too.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32.
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.40
 
 ### Saving

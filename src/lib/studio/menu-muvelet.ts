@@ -92,7 +92,7 @@ export type MenuTerv = {
   figyelmeztetes: string;
 };
 
-/** A referencia-Studio `MenuHibaKod`-jai (a `melyseg` itt a `sav-plafon`) + a helyi `nincs-lap`. */
+/** A referencia-Studio `MenuHibaKod`-jai (a `melyseg` a három szintes korlát) + a helyi `nincs-lap`. */
 export type MenuHibaKod = MenuOpKod | 'hianyzo-felirat';
 
 export type MenuElutasitasKod = MenuHibaKod | 'nincs-jog' | 'elavult-terv' | 'utkozes';
@@ -304,7 +304,7 @@ async function olvasMenut(store: ContentStore): Promise<NavDocs> {
   const egy = async (l: Locale): Promise<NavDocument> => {
     const raw = await store.read(navDocumentKey(l));
     if (raw === null) return { entries: [] };
-    return validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`);
+    return validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`, { tolerant: true });
   };
   return Object.fromEntries(await Promise.all(LOCALES.map(async (l) => [l, await egy(l)] as const)));
 }

@@ -16,7 +16,7 @@
  */
 import { LINK_MEZOK } from './mezo-fa.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
-import { validateNavDocument, type NavDocument } from '../nav/nav-document.ts';
+import { MENU_DEPTH_LIMIT, validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
 import { navDocumentKey } from '../nav/nav-read.ts';
 import { routing, type Locale } from '../../i18n/routing.ts';
 import { utNormal } from '../pages/ut-or.ts';
@@ -175,13 +175,29 @@ export function uritLapot(doc: PageDocument): PageDocument {
 /**
  * A szülő becslése: a szülő-útra PONTOSAN egy menüpont mutat → az; különben a gyökér.
  * A referencia `szuloBecsles`-e; a válasz a `parentSource`-ban kimondja, melyik történt.
+ *
+ * The menu has at most `MENU_DEPTH_LIMIT` levels: when the guessed parent already sits on the last one, the page goes
+ * under the nearest ancestor with room (a second-level entry, in the three-level menu), so it still gets a menu entry
+ * instead of a refused insert. A parent chain that does not end (a stored cycle) falls back to the top level.
  */
 export function szuloBecsles(ut: string, nav: NavDocument): { szulo: string | null; forras: SzuloForras } {
   const szegmensek = utNormal(ut).split('/');
   if (szegmensek.length < 2) return { szulo: null, forras: 'gyoker' };
   const href = `/${szegmensek.slice(0, -1).join('/')}`;
   const talalat = nav.entries.filter((e) => e.href === href);
-  return talalat.length === 1 ? { szulo: href, forras: 'becsult' } : { szulo: null, forras: 'gyoker' };
+  if (talalat.length !== 1) return { szulo: null, forras: 'gyoker' };
+
+  // The guessed parent and its ancestors, nearest first; the last one is a top entry.
+  const lanc: NavEntry[] = [];
+  const latott = new Set<string>();
+  for (let cur: NavEntry | undefined = talalat[0]; cur !== undefined; cur = cur.parent === undefined ? undefined : nav.entries.find((e) => e.href === cur!.parent)) {
+    if (cur.href === undefined || latott.has(cur.href)) return { szulo: null, forras: 'gyoker' };
+    latott.add(cur.href);
+    lanc.push(cur);
+  }
+  // `lanc[i]` sits at level `lanc.length - i`; it can take a child while that level is below the limit.
+  const hely = lanc.find((_, i) => lanc.length - i < MENU_DEPTH_LIMIT);
+  return hely?.href === undefined ? { szulo: null, forras: 'gyoker' } : { szulo: hely.href, forras: 'becsult' };
 }
 
 /** `ejszakai-demo` → `Ejszakai demo` — a végső tartalék-felirat. */
@@ -235,7 +251,7 @@ export async function letrehozLapot(
 
   // ── a menü TERVE (D4) — a lap már létezik, tehát a `nincs-lap` szabály átengedi ──
   const nyers = await f.store.read(navDocumentKey(routing.defaultLocale));
-  const nav: NavDocument = nyers === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(nyers.bytes)), 'nav');
+  const nav: NavDocument = nyers === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(nyers.bytes)), 'nav', { tolerant: true });
   const becsult = szuloBecsles(ut, nav);
   const szulo = keres.menu.szulo !== undefined ? keres.menu.szulo : becsult.szulo;
   const parentSource: SzuloForras = keres.menu.szulo !== undefined ? 'megadott' : becsult.forras;

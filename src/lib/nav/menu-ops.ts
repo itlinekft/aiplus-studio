@@ -1,6 +1,6 @@
 import { NAV_SEAT_LIMIT, siteMap } from '../site-map.ts';
 import { defaultLocale, locales } from '../../tenant/nyelvek.ts';
-import { horgonyBontas, menuFor, validateNavDocument, type NavDocument, type NavEntry } from './nav-model.ts';
+import { MENU_DEPTH_LIMIT, MenuDepthError, horgonyBontas, menuFor, validateNavDocument, type NavDocument, type NavEntry } from './nav-model.ts';
 import { PUBLIC_CODE_ROUTES } from './public-code-routes.ts';
 
 // MENÜ-MŰVELETEK — `menu-and-page-lifecycle` 2. csoport.
@@ -74,6 +74,7 @@ export type MenuOpKod =
   | 'ketertelmu-cel'
   | 'gyerekes-torles'
   | 'ciklus'
+  | 'melyseg'
   | 'sav-plafon'
   | 'nincs-lap'
   | 'nincs-blokk';
@@ -81,6 +82,21 @@ export type MenuOpKod =
 export type MenuOpCopy = { readonly key: string; readonly vars: Readonly<Record<string, string | number>> };
 
 const copy = (key: string, vars: Record<string, string | number> = {}): MenuOpCopy => ({ key: `studio.menuOps.${key}`, vars });
+
+/**
+ * The strict write-path check. A stored document that is already too deep or cyclic (saved before the limit existed)
+ * is refused with the person-facing way out, not a raw developer error (menu-third-level review, W3).
+ */
+function validateWritten(doc: unknown, where: string): NavDocument {
+  try {
+    return validateNavDocument(doc, where);
+  } catch (err) {
+    if (err instanceof MenuDepthError) {
+      throw new MenuOpError(err.message, 'melyseg', copy('savedTooDeep', { label: err.label, limit: MENU_DEPTH_LIMIT }));
+    }
+    throw err;
+  }
+}
 
 export class MenuOpError extends Error {
   /** ⚠ KÜLÖN mező, nem parameter property: a `--experimental-strip-types` azt nem ismeri (l. `authz.ts`). */
@@ -206,6 +222,34 @@ function renumber(doc: NavDocument, parent: string | undefined): void {
     });
 }
 
+/** The level of an entry: 1 for a top entry, 2 for its child, 3 for a grandchild. */
+function levelOf(doc: NavDocument, key: string): number {
+  let level = 1;
+  const seen = new Set<string>();
+  for (let cur = entryByKey(doc, key); cur?.parent !== undefined && !seen.has(cur.parent); cur = entryByKey(doc, cur.parent)) {
+    seen.add(cur.parent);
+    level += 1;
+  }
+  return level;
+}
+
+/** How many levels lie below an entry: 0 for a leaf. Bounded, so an unvalidated cyclic document cannot loop it. */
+function heightBelow(doc: NavDocument, key: string, guard = MENU_DEPTH_LIMIT + 1): number {
+  if (guard <= 0) return 0;
+  const kids = childrenOf(doc, key);
+  return kids.length === 0 ? 0 : 1 + Math.max(...kids.map((k) => heightBelow(doc, keyOf(k), guard - 1)));
+}
+
+/** Whether `key` is `ancestor` or sits anywhere below it. */
+function isSelfOrBelow(doc: NavDocument, key: string, ancestor: string): boolean {
+  const seen = new Set<string>();
+  for (let cur: string | undefined = key; cur !== undefined && !seen.has(cur); cur = entryByKey(doc, cur)?.parent) {
+    if (cur === ancestor) return true;
+    seen.add(cur);
+  }
+  return false;
+}
+
 /**
  * A fejléc-sáv jelenlegi ülésszáma + a Kapcsolat horgony.
  *
@@ -259,6 +303,14 @@ export function insertEntry(docs: NavDocs, spec: InsertSpec, tarLapok: ReadonlyS
     if (spec.parent !== undefined && entryByKey(doc, spec.parent) === undefined) {
       throw new MenuOpError(`[menu] nincs ilyen szülő: ${spec.parent}`, 'nincs-cel', copy('noParent', { parent: spec.parent }));
     }
+    // The menu has at most `MENU_DEPTH_LIMIT` levels: a new entry goes one level below its parent.
+    if (spec.parent !== undefined && levelOf(doc, spec.parent) + 1 > MENU_DEPTH_LIMIT) {
+      throw new MenuOpError(
+        `[menu] '${spec.labels[KANONIKUS] ?? label}' would be at a fourth level; the menu has at most ${MENU_DEPTH_LIMIT} levels.`,
+        'melyseg',
+        copy('tooDeep', { label: spec.labels[KANONIKUS] ?? label, limit: MENU_DEPTH_LIMIT }),
+      );
+    }
     const siblings = doc.entries.filter((e) => e.parent === spec.parent);
     doc.entries.push({
       ...(spec.href !== undefined ? { href: spec.href } : {}),
@@ -268,7 +320,7 @@ export function insertEntry(docs: NavDocs, spec: InsertSpec, tarLapok: ReadonlyS
       ...(spec.planned ? { planned: true as const } : {}),
     });
     renumber(doc, spec.parent);
-    validateNavDocument(doc, `insert/${loc}`);
+    validateWritten(doc, `insert/${loc}`);
   }
 
   // A plafont a beszúrás UTÁN mérjük, és csak a legfelső szintre: a lenyíló nem ül a sávban.
@@ -296,7 +348,7 @@ export function renameEntry(
     const entry = entryByKey(navDoc(next, loc), key);
     if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
     entry.label = label;
-    validateNavDocument(navDoc(next, loc), `rename/${loc}`);
+    validateWritten(navDoc(next, loc), `rename/${loc}`);
   }
   return next;
 }
@@ -322,8 +374,22 @@ export function moveEntry(
       if (newParent !== undefined && entryByKey(doc, newParent) === undefined) {
         throw new MenuOpError(`[menu] nincs ilyen szülő: ${newParent}`, 'nincs-cel', copy('noParent', { parent: newParent }));
       }
-      if (newParent !== undefined) entry.parent = newParent;
-      else delete entry.parent;
+      if (newParent !== undefined) {
+        const name = entryByKey(navDoc(next, KANONIKUS), key)?.label ?? entry.label;
+        // Under itself or under its own descendant would cut the entry and its subtree loose from the menu.
+        if (isSelfOrBelow(doc, newParent, key)) {
+          throw new MenuOpError(`[menu] '${name}' cannot be moved under its own descendant.`, 'ciklus', copy('underDescendant', { label: name }));
+        }
+        // The entry's whole subtree moves with it, so its depth below counts as well.
+        if (levelOf(doc, newParent) + 1 + heightBelow(doc, key) > MENU_DEPTH_LIMIT) {
+          throw new MenuOpError(
+            `[menu] '${name}' would reach a fourth level; the menu has at most ${MENU_DEPTH_LIMIT} levels.`,
+            'melyseg',
+            copy('tooDeep', { label: name, limit: MENU_DEPTH_LIMIT }),
+          );
+        }
+        entry.parent = newParent;
+      } else delete entry.parent;
     }
 
     const siblings = doc.entries.filter((e) => e.parent === entry.parent && e !== entry).sort(byOrder);
@@ -333,7 +399,7 @@ export function moveEntry(
       e.order = i + 1;
     });
     if (oldParent !== entry.parent) renumber(doc, oldParent);
-    validateNavDocument(doc, `move/${loc}`);
+    validateWritten(doc, `move/${loc}`);
   }
 
   if (seatsUsed(navDoc(next, KANONIKUS)) > NAV_SEAT_LIMIT) {
@@ -372,7 +438,7 @@ export function removeEntry(docs: NavDocs, target: Target): NavDocs {
     const parent = entry.parent;
     doc.entries = doc.entries.filter((e) => e !== entry);
     renumber(doc, parent);
-    validateNavDocument(doc, `remove/${loc}`);
+    validateWritten(doc, `remove/${loc}`);
   }
   return next;
 }

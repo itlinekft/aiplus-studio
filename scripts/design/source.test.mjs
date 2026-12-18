@@ -427,7 +427,7 @@ test('downloadsDir reads the Windows known folder with an argument list, expands
   assert.equal(downloadsDir({ platform: 'win32', env, run: reg('%NOT_THERE%\\Downloads') }), 'C:\\Users\\Anna\\Downloads');
   assert.equal(downloadsDir({ platform: 'win32', env, run: () => ({ status: 1, stdout: '' }) }), 'C:\\Users\\Anna\\Downloads');
   assert.equal(downloadsDir({ platform: 'win32', env, run: () => { throw new Error('no reg'); } }), 'C:\\Users\\Anna\\Downloads');
-  assert.equal(downloadsDir({ platform: 'linux', env: { HOME: '/home/anna' }, run: () => assert.fail('no reg off Windows') }), '/home/anna/Downloads');
+  assert.equal(downloadsDir({ platform: 'linux', env: { HOME: '/home/user' }, run: () => assert.fail('no reg off Windows') }), '/home/user/Downloads');
 });
 
 test('a missing export is taken from the Downloads folder: the newest copy, never one older than the run, and never by a path', async () => {

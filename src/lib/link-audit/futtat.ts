@@ -295,7 +295,7 @@ export async function linkAuditFuttat(
       if (!nyelvOk(n)) continue;
       const raw = await szamol('read', store.read(`nav.${n}.json`));
       if (raw === null) continue;
-      forrasok.push(...linkekMenubol(validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${n}.json`), n));
+      forrasok.push(...linkekMenubol(validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${n}.json`, { tolerant: true }), n));
     }
     // A publikált oldalkeret saját linkjei (golive-dead-links D1): a renderelő `urlFor`-ral rakja ki őket.
     for (const n of kor.nyelvek) {

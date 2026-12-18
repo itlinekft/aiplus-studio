@@ -136,6 +136,7 @@ async function menuEntriesFor(store: ContentStore, page: string): Promise<string
     const nav: NavDocument = validateNavDocument(
       JSON.parse(dec.decode(raw.bytes)),
       `nav.${locale}.json`,
+      { tolerant: true },
     );
     for (const e of nav.entries) if (e.href === href) keys.add(keyOf(e));
   }

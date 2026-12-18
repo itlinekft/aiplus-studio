@@ -330,6 +330,7 @@ export default function NavSzerkeszto({
 
   return (
     <section aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
+      <p data-menu-depth-note className="mb-3 text-xs text-neutral-400">{t('studio.navEditor.depthNote')}</p>
       {followNote !== null ? (
         <p role="status" data-menu-follow={followNote} className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
           {t(`studio.navEditor.${followNote}`)}

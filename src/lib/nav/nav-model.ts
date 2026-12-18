@@ -36,6 +36,12 @@ export type NavEntry = {
 export type NavDocument = { entries: NavEntry[] };
 
 /**
+ * How many levels the live menu shows: a top entry, its child, its grandchild. One constant of the menu module, like
+ * `NAV_SEAT_LIMIT` in `site-map.ts`: a deeper menu needs a new header design, so it is not a per-firm setting.
+ */
+export const MENU_DEPTH_LIMIT = 3;
+
+/**
  * A menu target split at `#` — `design-import-complete` 3.1, D4. `/#kalkulator` → `{ ut: '/', blokk: 'kalkulator' }`;
  * a plain path has `blokk: null`. A section target points to a block of a page document.
  */
@@ -64,8 +70,12 @@ export type MenuItem = {
  * Nem „elnéző olvasás": egy hiányzó `label` vagy egy `href`-fel bíró tervezett entry
  * programozói hiba, és némán rossz menüt adna. A kapu a FÁT méri, ez a FUTÁST —
  * ugyanaz a kettősség, amit a `validatePage` fejléce indokol.
+ *
+ * `{ tolerant: true }` is the READ path (the header, the sitemap, the Studio's readers): the depth limit and the parent
+ * cycle are checked only on the write paths, so a document stored before the limit existed (or hand-edited) still
+ * renders — `menuFor`/`menuRank` stop at `MENU_DEPTH_LIMIT` and never reach a cycle.
  */
-export function validateNavDocument(doc: unknown, where: string): NavDocument {
+export function validateNavDocument(doc: unknown, where: string, opts: { tolerant?: true } = {}): NavDocument {
   if (!doc || typeof doc !== 'object' || !Array.isArray((doc as NavDocument).entries)) {
     throw new Error(`[nav] ${where}: a dokumentumnak 'entries' tömböt kell vinnie.`);
   }
@@ -107,7 +117,41 @@ export function validateNavDocument(doc: unknown, where: string): NavDocument {
       );
     }
   }
+
+  if (opts.tolerant !== true) checkMenuDepth(entries, where);
   return { entries };
+}
+
+/** A parent cycle or a too-deep entry in a nav document; the writers turn it into a person-facing refusal. */
+export class MenuDepthError extends Error {
+  readonly label: string;
+  constructor(message: string, label: string) {
+    super(message);
+    this.label = label;
+  }
+}
+
+/**
+ * A parent chain must end at a top entry (no cycle) and stay within the depth limit — a WRITE-path check. Parents are
+ * hrefs, so a planned entry (no href) is never a parent. The cycle check runs first: it also bounds the walk.
+ */
+function checkMenuDepth(entries: readonly NavEntry[], where: string): void {
+  const byHref = new Map<string, NavEntry>();
+  for (const e of entries) if (e.href !== undefined) byHref.set(e.href, e);
+  for (const e of entries) {
+    const chain = new Set<string>(e.href !== undefined ? [e.href] : []);
+    let depth = 1;
+    for (let cur: NavEntry | undefined = e; cur?.parent !== undefined; cur = byHref.get(cur.parent)) {
+      if (chain.has(cur.parent)) {
+        throw new MenuDepthError(`[nav] ${where}: '${e.label}' is its own ancestor (parent cycle at '${cur.parent}').`, e.label);
+      }
+      chain.add(cur.parent);
+      depth += 1;
+    }
+    if (depth > MENU_DEPTH_LIMIT) {
+      throw new MenuDepthError(`[nav] ${where}: '${e.label}' is at level ${depth}; the menu has at most ${MENU_DEPTH_LIMIT} levels.`, e.label);
+    }
+  }
 }
 
 /** Beolvassa és validálja EGY nyelv nav-dokumentumát. */
@@ -166,6 +210,30 @@ export function menuFor(doc: NavDocument, surface: 'nav' | 'footer', opciok: Men
    */
   const rejtettHorgony = (e: NavEntry) => e.href !== undefined && e.href.includes('#') && opciok.elo !== undefined && !opciok.elo(e.href);
 
+  /**
+   * One entry with its children, recursively down to `MENU_DEPTH_LIMIT` levels. The planned and hidden-anchor rules
+   * apply at every level. A planned entry without an `href` cannot be a parent (parents are hrefs), so it has no
+   * children — the old filter on `c.parent === undefined` would have handed it every top entry.
+   */
+  const build = (e: NavEntry, depth: number): MenuItem => {
+    const planned = tervezett(e);
+    const children: MenuItem[] =
+      depth >= MENU_DEPTH_LIMIT || e.href === undefined
+        ? []
+        : doc.entries
+            .filter((c) => c.parent === e.href && !rejtettHorgony(c))
+            .sort(byOrder)
+            .map((c) => build(c, depth + 1));
+    return {
+      href: planned ? undefined : e.href,
+      label: e.label,
+      allLabel: children.length > 0 ? e.allLabel : undefined,
+      match: planned ? undefined : e.href,
+      planned,
+      children,
+    };
+  };
+
   const items: MenuItem[] = [];
   for (const e of tops) {
     if (rejtettHorgony(e)) continue;
@@ -178,28 +246,7 @@ export function menuFor(doc: NavDocument, surface: 'nav' | 'footer', opciok: Men
     // A tervezett tétel csak a fejlécbe kerül: a láblécnek nincs „majd lesz" alakja.
     if (planned ? surface !== 'nav' : role !== surface) continue;
 
-    const children = doc.entries
-      .filter((c) => c.parent === e.href && !rejtettHorgony(c))
-      .sort(byOrder)
-      .map((c) => {
-        const p = tervezett(c);
-        return {
-          href: p ? undefined : c.href,
-          label: c.label,
-          match: p ? undefined : c.href,
-          planned: p,
-          children: [] as MenuItem[],
-        };
-      });
-
-    items.push({
-      href: planned ? undefined : e.href,
-      label: e.label,
-      allLabel: children.length > 0 ? e.allLabel : undefined,
-      match: planned ? undefined : e.href,
-      planned,
-      children,
-    });
+    items.push(build(e, 1));
   }
   return items;
 }
@@ -222,13 +269,14 @@ export function menuFor(doc: NavDocument, surface: 'nav' | 'footer', opciok: Men
 export function menuRank(doc: NavDocument): Map<string, number> {
   const rank = new Map<string, number>();
   let i = 0;
-  for (const top of doc.entries.filter((e) => e.parent === undefined).sort(byOrder)) {
-    if (top.href === undefined) continue;
-    rank.set(top.href, i++);
-    for (const child of doc.entries.filter((c) => c.parent === top.href).sort(byOrder)) {
-      if (child.href !== undefined) rank.set(child.href, i++);
-    }
-  }
+  // Depth-first down to `MENU_DEPTH_LIMIT` levels: an entry, then at once its children, each with its own.
+  const walk = (e: NavEntry, depth: number): void => {
+    if (e.href === undefined) return;
+    rank.set(e.href, i++);
+    if (depth >= MENU_DEPTH_LIMIT) return;
+    for (const child of doc.entries.filter((c) => c.parent === e.href).sort(byOrder)) walk(child, depth + 1);
+  };
+  for (const top of doc.entries.filter((e) => e.parent === undefined).sort(byOrder)) walk(top, 1);
   return rank;
 }
 

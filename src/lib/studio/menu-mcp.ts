@@ -46,6 +46,7 @@ const KIUT_KULCS: Record<MenuElutasitasKod, string> = {
   'ketertelmu-cel': 'ambiguousTarget',
   'gyerekes-torles': 'deleteWithChildren',
   ciklus: 'cycle',
+  melyseg: 'tooDeep',
   'sav-plafon': 'headerFull',
   'nincs-lap': 'noPage',
   'nincs-blokk': 'noBlock',

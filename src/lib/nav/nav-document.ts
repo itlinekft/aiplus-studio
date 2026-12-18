@@ -58,6 +58,6 @@ export function loadNavDocument(locale: string): NavDocument {
   } catch {
     throw new Error(`[nav] a nav-dokumentum nem olvasható: ${file}`);
   }
-  return validateNavDocument(JSON.parse(raw), `nav.${locale}.json`);
+  return validateNavDocument(JSON.parse(raw), `nav.${locale}.json`, { tolerant: true });
 }
 

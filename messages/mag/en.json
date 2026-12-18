@@ -1,4 +1,7 @@
 {
+  "nav": {
+    "openSubmenu": "Open submenu: {label}"
+  },
   "notFound": {
     "title": "Page not found",
     "description": "The page you are looking for does not exist or was moved.",
@@ -1291,6 +1294,7 @@
       "moveDown": "Move {label} down",
       "remove": "Delete {label}",
       "menuAria": "Menu",
+      "depthNote": "The menu has at most three levels.",
       "planSaved": "The menu plan from your assistant is saved; you are seeing the current menu.",
       "changedElsewhere": "The menu changed in the meantime; you are seeing the saved menu as it is now.",
       "changedKeptEdits": "The menu also changed elsewhere in the meantime, so your changes are not saved yet. \"Discard\" loads the current menu.",
@@ -1932,6 +1936,9 @@
       "entryMissing": "{key} is missing from the {locale} document.",
       "ownParent": "A menu entry cannot be its own parent.",
       "moveOverLimit": "The move would go over the bar cap of {limit} seats (brief §13.2).",
+      "tooDeep": "\"{label}\" would land on a fourth level, and the menu has at most {limit} levels. Put it under a higher level or at the top. Nothing was changed.",
+      "underDescendant": "\"{label}\" cannot go under its own child. Pick another parent, or move its child elsewhere first. Nothing was changed.",
+      "savedTooDeep": "In the saved menu, \"{label}\" sits in the wrong place: on a fourth level or under its own child. First move it under a higher level or to the top. Nothing was changed.",
       "hasChildren": "The menu entry {key} has {count} child entries ({keys}). Move or delete them first — a silent cascade is not allowed."
     },
     "menuPlan": {
@@ -4061,6 +4068,7 @@
       "ambiguousTarget": "The address matches more than one item: provide the href or the full label path.",
       "deleteWithChildren": "Move or delete its children first — in the same list, earlier.",
       "cycle": "A menu item cannot be its own parent: choose a different parent.",
+      "tooDeep": "The menu has at most three levels: put the item under a higher level or at the top.",
       "headerFull": "The header bar is full: place it under an existing item (`szulo`), or ask the editor to decide about the bar.",
       "noPage": "The menu cannot advertise a non-existent page: create the page first (in Studio or through the door), then add the menu item.",
       "noBlock": "The part after '#' must be a block ID on the page. Use get_page_layout to list the blocks.",

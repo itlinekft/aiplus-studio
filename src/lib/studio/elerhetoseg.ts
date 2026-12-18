@@ -162,7 +162,7 @@ export async function elerhetoseg(
   for (const l of routing.locales) {
     const raw = await store.read(`nav.${l}.json`);
     if (raw === null) continue;
-    const nav = validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`);
+    const nav = validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`, { tolerant: true });
     for (const e of nav.entries) {
       if (e.href === undefined || kanonikus(e.href) !== cel_) continue;
       const szerep = nodeFor(e.href)?.role;
@@ -278,7 +278,7 @@ export async function menuHelye(store: ContentStore, lap: string): Promise<MenuH
   for (const l of routing.locales) {
     const raw = await store.read(`nav.${l}.json`);
     if (raw === null) continue;
-    const nav = validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`);
+    const nav = validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`, { tolerant: true });
     for (const e of nav.entries) {
       if (e.href === undefined || kanonikus(e.href) !== cel_) continue;
       const szerep = nodeFor(e.href)?.role;
@@ -368,7 +368,7 @@ export const FO_MENUSOR_KOD = 'studio.door.placement.topLevel';
 export async function elhelyezesTerv(store: ContentStore, lap: string, lang: CopyLang = 'hu'): Promise<Elhelyezes | null> {
   if (elhelyezett(lap, await menuHelye(store, lap))) return null;
   const raw = await store.read(`nav.${routing.defaultLocale}.json`);
-  const nav = raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${routing.defaultLocale}.json`);
+  const nav = raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${routing.defaultLocale}.json`, { tolerant: true });
   const felso = nav.entries
     .filter((e) => e.parent === undefined)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))

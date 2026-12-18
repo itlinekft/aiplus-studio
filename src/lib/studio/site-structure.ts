@@ -276,7 +276,7 @@ function olvasJson<T>(bytes: Uint8Array, kulcs: string): T | null {
 async function olvasMenut(store: ContentStore): Promise<Record<Locale, NavDocument>> {
   const egy = async (l: Locale): Promise<NavDocument> => {
     const raw = await store.read(navDocumentKey(l));
-    return raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`);
+    return raw === null ? { entries: [] } : validateNavDocument(JSON.parse(dec.decode(raw.bytes)), `nav.${l}.json`, { tolerant: true });
   };
   return { hu: await egy('hu'), en: await egy('en') };
 }
