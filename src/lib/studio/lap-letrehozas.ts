@@ -177,7 +177,7 @@ export function uritLapot(doc: PageDocument): PageDocument {
  * A referencia `szuloBecsles`-e; a válasz a `parentSource`-ban kimondja, melyik történt.
  *
  * The menu has at most `MENU_DEPTH_LIMIT` levels: when the guessed parent already sits on the last one, the page goes
- * under the nearest ancestor with room (a second-level entry, in the three-level menu), so it still gets a menu entry
+ * under the nearest ancestor with room (a top entry, in the two-level menu), so it still gets a menu entry
  * instead of a refused insert. A parent chain that does not end (a stored cycle) falls back to the top level.
  */
 export function szuloBecsles(ut: string, nav: NavDocument): { szulo: string | null; forras: SzuloForras } {

@@ -26,6 +26,7 @@ export async function menuJavaslatOlvas(store: ContentStore, locale: string): Pr
   if (raw === null) return null;
   try {
     const j = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw.bytes)) as { alkalmazva?: unknown };
+    // Strict on purpose: a proposal is new content, so it must keep to the depth limit (a stored menu is read tolerantly).
     const doc = validateNavDocument(j, kulcs);
     return { ...doc, ...(typeof j.alkalmazva === 'string' ? { alkalmazva: j.alkalmazva } : {}) };
   } catch (err) {

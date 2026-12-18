@@ -23,7 +23,7 @@ import { PAGES_DRAFT_PREFIX, PAGES_PREFIX, documentKey, draftDocumentKey, public
 import { isArticlePublished, type ArticleDocument } from '../cms/article-document.ts';
 import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { LOCALES, keyOf, type Locale } from '../nav/menu-ops.ts';
-import { validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
+import { MENU_DEPTH_LIMIT, validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
 import { navDocumentKey } from '../nav/nav-read.ts';
 import { demoCegAktiv } from '../demo-ceg.ts';
 import { siteMap, type NodeRole } from '../site-map.ts';
@@ -290,17 +290,19 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
   const stat = { maxDepth: 0, live: 0, planned: 0 };
   const insertTargets: SiteStructure['menu']['insertTargets'] = [];
   const epit = (szulo: string | undefined, melyseg: number, ut: string[]): NavCsomopont[] => {
-    stat.maxDepth = Math.max(stat.maxDepth, melyseg);
     return nav.hu.entries
       .filter((e) => e.parent === szulo)
       .sort(sorrend)
       .map((e) => {
+        // Real entries only: an empty level below a leaf is not a level.
+        stat.maxDepth = Math.max(stat.maxDepth, melyseg);
         const kulcs = keyOf(e);
         const labelPath = [...ut, e.label];
         const gyerekek = epit(kulcs, melyseg + 1, labelPath);
         if (e.href !== undefined) stat.live++;
         else if (e.planned) stat.planned++;
-        if (!e.planned) {
+        // Only an entry with room below it can take a child (the writers refuse a level past `MENU_DEPTH_LIMIT`).
+        if (!e.planned && melyseg < MENU_DEPTH_LIMIT) {
           insertTargets.push({
             labelPath: labelPath.join(' > '),
             label: e.label,

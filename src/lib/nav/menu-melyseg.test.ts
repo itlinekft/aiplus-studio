@@ -1,25 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LOCALES, MenuOpError, insertEntry, moveEntry, type NavDocs } from './menu-ops.ts';
+import { LOCALES, MenuOpError, insertEntry, moveEntry, removeEntry, renameEntry, type NavDocs } from './menu-ops.ts';
 import { MENU_DEPTH_LIMIT, menuFor, menuRank, validateNavDocument, type NavDocument } from './nav-model.ts';
 
-// SELFTEST — `menu-third-level` 1.1, 1.2: the live menu has up to three levels; a fourth level and a parent cycle are
-// refused. The pages are store pages (not in the code's page table), so the fixture needs no test store.
+// SELFTEST — `menu-third-level` 1.1, 1.2, 6.1–6.3: the live menu has at most two levels; a third level and a parent
+// cycle are refused for the entry being written only. The pages are store pages, so the fixture needs no test store.
 
-const PAGES = new Set(['/polok/felnott', '/polok', '/polok/gyerek', '/polok/gyerek/kapucnis', '/polok/gyerek/kapucnis/csikos', '/mas']);
+const PAGES = new Set(['/polok/felnott', '/polok', '/polok/gyerek', '/polok/gyerek/kapucnis', '/mas', '/rolam']);
 
-/** Pólók › Gyerek › Kapucnis (three levels) and a lone top entry „Más". */
-const threeLevels = (): NavDocument => ({
+/** Pólók › Gyerek (two levels), a lone top entry „Más" and „Rólam". */
+const twoLevels = (): NavDocument => ({
   entries: [
     { href: '/polok', label: 'Pólók', order: 1 },
     { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
-    { href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 },
     { href: '/mas', label: 'Más', order: 2 },
+    { href: '/rolam', label: 'Rólam', order: 3 },
   ],
 });
 
-const docs = (): NavDocs => Object.fromEntries(LOCALES.map((l) => [l, threeLevels()]));
+/** The same plus a stored third level: Pólók › Gyerek › Kapucnis. */
+const threeLevels = (): NavDocument => {
+  const d = twoLevels();
+  d.entries.push({ href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 });
+  return d;
+};
+
+const docsOf = (make: () => NavDocument): NavDocs => Object.fromEntries(LOCALES.map((l) => [l, make()]));
+const docs = (): NavDocs => docsOf(twoLevels);
+const labelsOf = (label: string) => Object.fromEntries(LOCALES.map((l) => [l, label]));
 
 const refusal = (fn: () => unknown): MenuOpError => {
   try {
@@ -31,37 +40,32 @@ const refusal = (fn: () => unknown): MenuOpError => {
   return assert.fail('no MenuOpError');
 };
 
-test('MD-1 menuFor carries a grandchild', () => {
-  assert.equal(MENU_DEPTH_LIMIT, 3);
-  const polok = menuFor(threeLevels(), 'nav').find((i) => i.label === 'Pólók');
+test('MD-1 menuFor carries the second level and nothing below it', () => {
+  assert.equal(MENU_DEPTH_LIMIT, 2);
+  const polok = menuFor(twoLevels(), 'nav').find((i) => i.label === 'Pólók');
   assert.ok(polok);
-  assert.deepEqual(polok.children.map((c) => c.label), ['Gyerek']);
-  const gyerek = polok.children[0];
-  assert.deepEqual(gyerek.children.map((c) => [c.label, c.href, c.match, c.planned]), [
-    ['Kapucnis', '/polok/gyerek/kapucnis', '/polok/gyerek/kapucnis', false],
-  ]);
-  assert.deepEqual(gyerek.children[0].children, []);
+  assert.deepEqual(polok.children.map((c) => [c.label, c.href, c.match, c.planned]), [['Gyerek', '/polok/gyerek', '/polok/gyerek', false]]);
+  assert.deepEqual(polok.children[0].children, []);
 });
 
-test('MD-2 a planned grandchild shows as planned, without a link; an unpublished one too', () => {
-  const doc = threeLevels();
-  doc.entries.push({ label: 'Hamarosan', parent: '/polok/gyerek', order: 2, planned: true });
-  const grand = menuFor(doc, 'nav').find((i) => i.label === 'Pólók')!.children[0].children;
-  assert.deepEqual(grand.map((c) => [c.label, c.planned, c.href]), [
-    ['Kapucnis', false, '/polok/gyerek/kapucnis'],
+test('MD-2 a planned second-level entry shows as planned, without a link; an unpublished one too', () => {
+  const doc = twoLevels();
+  doc.entries.push({ label: 'Hamarosan', parent: '/polok', order: 2, planned: true });
+  const kids = menuFor(doc, 'nav').find((i) => i.label === 'Pólók')!.children;
+  assert.deepEqual(kids.map((c) => [c.label, c.planned, c.href]), [
+    ['Gyerek', false, '/polok/gyerek'],
     ['Hamarosan', true, undefined],
   ]);
-  // A store page that is not published is planned at the third level as well.
-  const unpublished = menuFor(threeLevels(), 'nav', { elo: (h) => h !== '/polok/gyerek/kapucnis' });
-  const g = unpublished.find((i) => i.label === 'Pólók')!.children[0].children[0];
-  assert.deepEqual([g.label, g.planned, g.href], ['Kapucnis', true, undefined]);
+  const unpublished = menuFor(twoLevels(), 'nav', { elo: (h) => h !== '/polok/gyerek' });
+  const g = unpublished.find((i) => i.label === 'Pólók')!.children[0];
+  assert.deepEqual([g.label, g.planned, g.href], ['Gyerek', true, undefined]);
 });
 
-test('MD-3 a hidden section anchor is left out at the third level', () => {
-  const doc = threeLevels();
-  doc.entries.push({ href: '/polok/gyerek#meret', label: 'Méret', parent: '/polok/gyerek', order: 2 });
+test('MD-3 a hidden section anchor is left out at the second level', () => {
+  const doc = twoLevels();
+  doc.entries.push({ href: '/polok#meret', label: 'Méret', parent: '/polok', order: 2 });
   const menu = menuFor(doc, 'nav', { elo: (h) => !h.includes('#') });
-  assert.deepEqual(menu[0].children[0].children.map((c) => c.label), ['Kapucnis']);
+  assert.deepEqual(menu[0].children.map((c) => c.label), ['Gyerek']);
 });
 
 test('MD-4 a planned top entry without a link has no children (it used to inherit every top entry)', () => {
@@ -74,20 +78,18 @@ test('MD-4 a planned top entry without a link has no children (it used to inheri
   assert.deepEqual(menuFor(doc, 'nav').find((i) => i.label === 'Majd')!.children, []);
 });
 
-test('MD-5 menuRank walks three levels depth-first', () => {
-  const doc = threeLevels();
+test('MD-5 menuRank walks two levels depth-first', () => {
+  const doc = twoLevels();
   doc.entries.push({ href: '/polok/felnott', label: 'Felnőtt', parent: '/polok', order: 2 });
   const rank = menuRank(doc);
   assert.deepEqual(
     [...rank.entries()].sort((a, b) => a[1] - b[1]).map(([href]) => href),
-    ['/polok', '/polok/gyerek', '/polok/gyerek/kapucnis', '/polok/felnott', '/mas'],
+    ['/polok', '/polok/gyerek', '/polok/felnott', '/mas', '/rolam'],
   );
 });
 
-test('MD-6 validateNavDocument refuses a fourth level and a parent cycle', () => {
-  const four = threeLevels();
-  four.entries.push({ href: '/polok/gyerek/kapucnis/csikos', label: 'Csíkos', parent: '/polok/gyerek/kapucnis', order: 1 });
-  assert.throws(() => validateNavDocument(four, 'test'), /Csíkos.*level 4.*at most 3 levels/);
+test('MD-6 validateNavDocument (strict) refuses a third level and a parent cycle', () => {
+  assert.throws(() => validateNavDocument(threeLevels(), 'test'), /Kapucnis.*level 3.*at most 2 levels/);
 
   const cycle: NavDocument = {
     entries: [
@@ -99,68 +101,60 @@ test('MD-6 validateNavDocument refuses a fourth level and a parent cycle', () =>
   const self: NavDocument = { entries: [{ href: '/a', label: 'A', parent: '/a', order: 1 }] };
   assert.throws(() => validateNavDocument(self, 'test'), /its own ancestor/);
 
-  assert.doesNotThrow(() => validateNavDocument(threeLevels(), 'test'));
+  assert.doesNotThrow(() => validateNavDocument(twoLevels(), 'test'));
 });
 
-test('MD-7 insert: a fourth level is refused, nothing is written; the third level is accepted', () => {
+test('MD-7 insert: a third level is refused with limit 2, nothing is written; the second level is accepted', () => {
   const before = JSON.stringify(docs());
   const input = docs();
-  const err = refusal(() =>
-    insertEntry(input, { parent: '/polok/gyerek/kapucnis', href: '/polok/gyerek/kapucnis/csikos', labels: Object.fromEntries(LOCALES.map((l) => [l, 'Csíkos'])) }, PAGES),
-  );
+  const err = refusal(() => insertEntry(input, { parent: '/polok/gyerek', href: '/polok/gyerek/kapucnis', labels: labelsOf('Kapucnis') }, PAGES));
   assert.equal(err.kod, 'melyseg');
-  assert.deepEqual(err.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Csíkos', limit: 3 } });
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Kapucnis', limit: 2 } });
   assert.equal(JSON.stringify(input), before, 'the input documents are untouched');
 
-  const ok = insertEntry(docs(), { parent: '/polok/gyerek', href: '/polok/felnott', labels: Object.fromEntries(LOCALES.map((l) => [l, 'Felnőtt'])) }, PAGES);
-  assert.ok(ok.hu!.entries.some((e) => e.href === '/polok/felnott' && e.parent === '/polok/gyerek'));
+  const ok = insertEntry(docs(), { parent: '/polok', href: '/polok/felnott', labels: labelsOf('Felnőtt') }, PAGES);
+  assert.ok(ok.hu!.entries.some((e) => e.href === '/polok/felnott' && e.parent === '/polok'));
 });
 
-test('MD-8 move: a fourth level is refused, also for an entry that carries children', () => {
+test('MD-8 move: a third level is refused, also for an entry that carries children', () => {
   const input = docs();
-  // „Más" is a top entry; under „Kapucnis" it would be the fourth level.
-  const leaf = refusal(() => moveEntry(input, { href: '/mas' }, { parent: '/polok/gyerek/kapucnis' }));
+  // „Más" is a top entry; under „Gyerek" it would be the third level.
+  const leaf = refusal(() => moveEntry(input, { href: '/mas' }, { parent: '/polok/gyerek' }));
   assert.equal(leaf.kod, 'melyseg');
-  assert.equal(leaf.copy?.key, 'studio.menuOps.tooDeep');
+  assert.deepEqual(leaf.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Más', limit: 2 } });
 
-  // „Gyerek" (with „Kapucnis" below it) under „Más" would put „Kapucnis" on the fourth level once „Más" is under „Pólók".
-  const withKids = moveEntry(input, { href: '/mas' }, { parent: '/polok' });
-  const deepSubtree = refusal(() => moveEntry(withKids, { href: '/polok/gyerek' }, { parent: '/mas' }));
-  assert.equal(deepSubtree.kod, 'melyseg');
+  // „Pólók" carries „Gyerek": under „Más" the child would be on the third level.
+  const withKids = refusal(() => moveEntry(input, { href: '/polok' }, { parent: '/mas' }));
+  assert.equal(withKids.kod, 'melyseg');
 
-  // One level less is fine: „Gyerek" with its child directly under the top entry „Más" is three levels.
-  const fine = moveEntry(input, { href: '/polok/gyerek' }, { parent: '/mas' });
-  assert.equal(fine.hu!.entries.find((e) => e.href === '/polok/gyerek')!.parent, '/mas');
+  // A leaf under a top entry is fine.
+  const fine = moveEntry(input, { href: '/mas' }, { parent: '/polok' });
+  assert.equal(fine.hu!.entries.find((e) => e.href === '/mas')!.parent, '/polok');
   assert.equal(JSON.stringify(input), JSON.stringify(docs()), 'the input documents are untouched');
 });
 
-test('MD-9 move: under its own child or grandchild is refused as a cycle, the menu is unchanged', () => {
+test('MD-9 move: under its own child is refused as a cycle, the menu is unchanged', () => {
   const input = docs();
   const before = JSON.stringify(input);
-  for (const under of ['/polok', '/polok/gyerek', '/polok/gyerek/kapucnis']) {
-    const err = refusal(() => moveEntry(input, { href: '/polok' }, { parent: under }));
-    assert.equal(err.kod, 'ciklus', under);
-  }
-  const own = refusal(() => moveEntry(input, { href: '/polok' }, { parent: '/polok/gyerek' }));
-  assert.deepEqual(own.copy, { key: 'studio.menuOps.underDescendant', vars: { label: 'Pólók' } });
+  const err = refusal(() => moveEntry(input, { href: '/polok' }, { parent: '/polok/gyerek' }));
+  assert.equal(err.kod, 'ciklus');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.underDescendant', vars: { label: 'Pólók' } });
+  assert.equal(refusal(() => moveEntry(input, { href: '/polok' }, { parent: '/polok' })).kod, 'ciklus');
   assert.equal(JSON.stringify(input), before);
 });
 
-test('MD-10 the read path is tolerant: a stored four-level document and a cycle neither throw nor reach past level 3', () => {
-  const four = threeLevels();
-  four.entries.push({ href: '/polok/gyerek/kapucnis/csikos', label: 'Csíkos', parent: '/polok/gyerek/kapucnis', order: 1 });
-  // The write path (the default) still refuses it; the read path takes it.
-  assert.throws(() => validateNavDocument(four, 'test'), /level 4/);
-  const read = validateNavDocument(four, 'test', { tolerant: true });
+test('MD-10 the read path is tolerant: a stored three-level document and a cycle neither throw nor reach past level 2', () => {
+  assert.throws(() => validateNavDocument(threeLevels(), 'test'), /level 3/);
+  const read = validateNavDocument(threeLevels(), 'test', { tolerant: true });
   assert.equal(read.entries.length, 5);
 
   const polok = menuFor(read, 'nav').find((i) => i.label === 'Pólók')!;
-  assert.deepEqual(polok.children[0].children.map((c) => c.label), ['Kapucnis']);
-  assert.deepEqual(polok.children[0].children[0].children, [], 'the fourth level is ignored');
+  assert.deepEqual(polok.children.map((c) => c.label), ['Gyerek']);
+  assert.deepEqual(polok.children[0].children, [], 'the third level is ignored');
   assert.deepEqual(
     [...menuRank(read).entries()].sort((a, b) => a[1] - b[1]).map(([href]) => href),
-    ['/polok', '/polok/gyerek', '/polok/gyerek/kapucnis', '/mas'],
-    'menuRank ignores the fourth level too',
+    ['/polok', '/polok/gyerek', '/mas', '/rolam'],
+    'menuRank ignores the third level too',
   );
 
   // A cycle: its entries hang from no top entry, so they are not in the menu; a top entry next to it still is.
@@ -177,16 +171,96 @@ test('MD-10 the read path is tolerant: a stored four-level document and a cycle 
   assert.deepEqual([...menuRank(cyc).keys()], ['/mas']);
 });
 
-test('MD-11 a stored four-level document: an unrelated write is refused with the person-facing way out, not a raw error', () => {
-  const legacy = (): NavDocs =>
-    Object.fromEntries(
-      LOCALES.map((l) => {
-        const d = threeLevels();
-        d.entries.push({ href: '/polok/gyerek/kapucnis/csikos', label: 'Csíkos', parent: '/polok/gyerek/kapucnis', order: 1 });
-        return [l, d];
-      }),
-    );
-  const err = refusal(() => insertEntry(legacy(), { href: '/polok/felnott', labels: Object.fromEntries(LOCALES.map((l) => [l, 'Felnőtt'])) }, PAGES));
+test('MD-11 a stored three-level document stays editable for unrelated changes; only what is written is checked', () => {
+  // Rename „Rólam" and add a top entry: both succeed although „Kapucnis" is stored on the third level.
+  const renamed = renameEntry(docsOf(threeLevels), { href: '/rolam' }, labelsOf('Rólam mi'));
+  assert.equal(renamed.hu!.entries.find((e) => e.href === '/rolam')!.label, 'Rólam mi');
+  const added = insertEntry(docsOf(threeLevels), { href: '/polok/felnott', labels: labelsOf('Felnőtt') }, PAGES);
+  assert.ok(added.hu!.entries.some((e) => e.href === '/polok/felnott' && e.parent === undefined));
+  // Removing the stored third-level leaf is allowed too.
+  const removed = removeEntry(docsOf(threeLevels), { href: '/polok/gyerek/kapucnis' });
+  assert.ok(!removed.hu!.entries.some((e) => e.href === '/polok/gyerek/kapucnis'));
+
+  // Inserting under a second-level entry is still a third level.
+  const err = refusal(() => insertEntry(docsOf(threeLevels), { parent: '/polok/gyerek', href: '/polok/felnott', labels: labelsOf('Felnőtt') }, PAGES));
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Felnőtt', limit: 2 } });
+});
+
+test('MD-12 savedTooDeep only when the moved entry itself sits under its own child in the stored document', () => {
+  const cyclic = (): NavDocument => ({
+    entries: [
+      { href: '/a', label: 'A', parent: '/b', order: 1 },
+      { href: '/b', label: 'B', parent: '/a', order: 1 },
+      { href: '/mas', label: 'Más', order: 1 },
+    ],
+  });
+  const input = docsOf(cyclic);
+  const err = refusal(() => moveEntry(input, { href: '/a' }, { parent: '/mas' }));
   assert.equal(err.kod, 'melyseg');
-  assert.deepEqual(err.copy, { key: 'studio.menuOps.savedTooDeep', vars: { label: 'Csíkos', limit: 3 } });
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.savedTooDeep', vars: { label: 'A', limit: 2 } });
+  // An unrelated entry moves although the document holds a cycle elsewhere.
+  const free = docsOf(() => ({ entries: [...cyclic().entries, { href: '/rolam', label: 'Rólam', order: 2 }] }));
+  const moved = moveEntry(free, { href: '/rolam' }, { parent: '/mas' });
+  assert.equal(moved.hu!.entries.find((e) => e.href === '/rolam')!.parent, '/mas');
+});
+
+test('MD-13 the first child sets allLabel to the parent label, per locale; an existing allLabel stays', () => {
+  const input: NavDocs = { hu: twoLevels(), en: twoLevels() };
+  input.en!.entries.find((e) => e.href === '/mas')!.label = 'More';
+  // Insert: „Más" has no children and no allLabel.
+  const ins = insertEntry(input, { parent: '/mas', href: '/polok/felnott', labels: { hu: 'Felnőtt', en: 'Adult' } }, PAGES);
+  assert.equal(ins.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
+  assert.equal(ins.en!.entries.find((e) => e.href === '/mas')!.allLabel, 'More');
+  // A second child does not touch it.
+  const second = insertEntry(ins, { parent: '/mas', href: '/rolam2', labels: labelsOf('X') }, new Set([...PAGES, '/rolam2']));
+  assert.equal(second.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
+  // Move: „Rólam" gets its first child.
+  const mv = moveEntry(docs(), { href: '/mas' }, { parent: '/rolam' });
+  assert.equal(mv.hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Rólam');
+  // An existing allLabel is kept; a parent that already has children is not touched.
+  const kept = docs();
+  kept.hu!.entries.find((e) => e.href === '/rolam')!.allLabel = 'Mind';
+  assert.equal(moveEntry(kept, { href: '/mas' }, { parent: '/rolam' }).hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Mind');
+  assert.equal(moveEntry(docs(), { href: '/rolam' }, { parent: '/polok' }).hu!.entries.find((e) => e.href === '/polok')!.allLabel, undefined);
+});
+
+test('MD-14 moving an unrelated entry in a stored three-level document succeeds', () => {
+  const moved = moveEntry(docsOf(threeLevels), { href: '/rolam' }, { parent: '/mas' });
+  for (const l of LOCALES) assert.equal(moved[l]!.entries.find((e) => e.href === '/rolam')!.parent, '/mas');
+  // The stored third level is left as it is.
+  assert.equal(moved.hu!.entries.find((e) => e.href === '/polok/gyerek/kapucnis')!.parent, '/polok/gyerek');
+});
+
+const cyclic = (): NavDocument => ({
+  entries: [
+    { href: '/a', label: 'A', parent: '/b', order: 1 },
+    { href: '/b', label: 'B', parent: '/a', order: 1 },
+    { href: '/mas', label: 'Más', order: 1 },
+  ],
+});
+
+test('MD-15 inserting under a parent inside a stored cycle is refused with tooDeep', () => {
+  const input = docsOf(cyclic);
+  const before = JSON.stringify(input);
+  const err = refusal(() => insertEntry(input, { parent: '/a', href: '/rolam', labels: labelsOf('Rólam') }, PAGES));
+  assert.equal(err.kod, 'melyseg');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Rólam', limit: 2 } });
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('MD-16 moveEntry seeds allLabel per locale, in en with the English label', () => {
+  const input: NavDocs = { hu: twoLevels(), en: twoLevels() };
+  input.en!.entries.find((e) => e.href === '/rolam')!.label = 'About me';
+  const moved = moveEntry(input, { href: '/mas' }, { parent: '/rolam' });
+  assert.equal(moved.en!.entries.find((e) => e.href === '/rolam')!.allLabel, 'About me');
+  assert.equal(moved.hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Rólam');
+});
+
+test('MD-17 moving an entry out of a stored cycle to the top succeeds', () => {
+  const moved = moveEntry(docsOf(cyclic), { href: '/a' }, { parent: null });
+  for (const l of LOCALES) {
+    const a = moved[l]!.entries.find((e) => e.href === '/a')!;
+    assert.equal(a.parent, undefined);
+    assert.equal(moved[l]!.entries.find((e) => e.href === '/b')!.parent, '/a');
+  }
 });

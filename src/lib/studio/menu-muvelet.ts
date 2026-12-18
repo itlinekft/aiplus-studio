@@ -92,7 +92,7 @@ export type MenuTerv = {
   figyelmeztetes: string;
 };
 
-/** A referencia-Studio `MenuHibaKod`-jai (a `melyseg` a három szintes korlát) + a helyi `nincs-lap`. */
+/** A referencia-Studio `MenuHibaKod`-jai (a `melyseg` a szintkorlát, `MENU_DEPTH_LIMIT`) + a helyi `nincs-lap`. */
 export type MenuHibaKod = MenuOpKod | 'hianyzo-felirat';
 
 export type MenuElutasitasKod = MenuHibaKod | 'nincs-jog' | 'elavult-terv' | 'utkozes';

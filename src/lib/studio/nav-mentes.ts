@@ -11,8 +11,8 @@
  */
 import { ContentStoreConflictError, type ContentStore, type ContentVersion } from '../content-store/contract.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
-import { horgonyBontas, validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
-import { KANONIKUS, LOCALES, navDoc, type NavDocs } from '../nav/menu-ops.ts';
+import { MENU_DEPTH_LIMIT, MenuDepthError, checkMenuDepth, horgonyBontas, validateNavDocument, type NavDocument, type NavEntry } from '../nav/nav-document.ts';
+import { KANONIKUS, LOCALES, keyOf, navDoc, type NavDocs } from '../nav/menu-ops.ts';
 import { navDocumentKey } from '../nav/nav-read.ts';
 import { alkalmazvaIrasok } from '../nav/menu-javaslat.ts';
 import { PAGES_PREFIX, documentKey, draftDocumentKey, storePathOf } from '../blocks/document-key.ts';
@@ -39,6 +39,57 @@ export function navElteres(docs: NavDocs, lang?: CopyLang): string | null {
     const bSz = new Set(b.map(szerkezet));
     const hiany = a.find((e) => !bSz.has(szerkezet(e)));
     if (hiany !== undefined) return resolveCopy('studio.navSave.structureMismatch', { label: hiany.label, href: hiany.href ?? 'csoport', lang: l }, lang);
+  }
+  return null;
+}
+
+/** The stored menu of one language, read tolerantly; a missing or unreadable one counts as empty (everything is new). */
+async function tarolt(store: ContentStore, locale: string): Promise<NavDocument> {
+  const raw = await store.read(navDocumentKey(locale));
+  if (raw === null) return { entries: [] };
+  try {
+    return validateNavDocument(JSON.parse(new TextDecoder().decode(raw.bytes)), `nav.${locale}.json`, { tolerant: true });
+  } catch {
+    return { entries: [] };
+  }
+}
+
+/**
+ * Depth and cycles are checked only for what this save writes: an entry that is new, or whose `parent` differs from the
+ * stored document, and the entries below it (they move with it). A menu stored deeper or cyclic earlier stays savable
+ * for a label change or a reorder. Returns the person-facing sentence of the first refusal, or `null`.
+ */
+function melysegHiba(stored: NavDocument, doc: NavDocument, locale: string, lang?: CopyLang): string | null {
+  const before = new Map<string, NavEntry>();
+  for (const e of stored.entries) before.set(keyOf(e), e);
+  const unchanged = (e: NavEntry): boolean => {
+    const old = before.get(keyOf(e)) ?? (e.href === undefined ? stored.entries.find((o) => o.href === undefined && o.parent === e.parent && o.label === e.label) : undefined);
+    return old !== undefined && old.parent === e.parent;
+  };
+  const byHref = new Map<string, NavEntry>();
+  for (const e of doc.entries) if (e.href !== undefined) byHref.set(e.href, e);
+  const affected = (e: NavEntry): boolean => {
+    const seen = new Set<NavEntry>();
+    for (let cur: NavEntry | undefined = e; cur !== undefined && !seen.has(cur); cur = cur.parent === undefined ? undefined : byHref.get(cur.parent)) {
+      if (!unchanged(cur)) return true;
+      seen.add(cur);
+    }
+    return false;
+  };
+  try {
+    checkMenuDepth(doc.entries, `nav.${locale}.json`, affected);
+  } catch (err) {
+    if (!(err instanceof MenuDepthError)) throw err;
+    // A loop this save creates gets the "pick another parent" sentence; only a loop already in the stored menu gets the
+    // "saved menu" one.
+    const named = doc.entries.find((e) => e.label === err.label);
+    const key =
+      err.kind !== 'cycle'
+        ? 'studio.menuOps.tooDeep'
+        : named !== undefined && unchanged(named)
+          ? 'studio.menuOps.savedTooDeep'
+          : 'studio.menuOps.underDescendant';
+    return resolveCopy(key, { label: err.label, limit: MENU_DEPTH_LIMIT }, lang);
   }
   return null;
 }
@@ -115,7 +166,11 @@ export async function mentNavot(
       async () => {
       // A renderelő validátora — ami itt átmegy, azt a fejléc is olvasni tudja.
       // Csak a bérlő nyelvei (F29); egy más nyelvű dokumentum a kérésben nem íródik ki.
-      const docs: NavDocs = Object.fromEntries(LOCALES.map((l) => [l, validateNavDocument(navDoc(input.docs, l), `nav.${l}.json`)]));
+      const docs: NavDocs = Object.fromEntries(LOCALES.map((l) => [l, validateNavDocument(navDoc(input.docs, l), `nav.${l}.json`, { tolerant: true })]));
+      for (const l of LOCALES) {
+        const tooDeep = melysegHiba(await tarolt(f.store, l), navDoc(docs, l), l, f.lang);
+        if (tooDeep !== null) return { ok: false as const, hiba: 'rossz_argumentum' as const, uzenet: tooDeep };
+      }
       const elteres = navElteres(docs, f.lang);
       if (elteres !== null) {
         return { ok: false as const, hiba: 'rossz_argumentum' as const, uzenet: resolveCopy('studio.navSave.menuDiverged', { detail: elteres }, f.lang) };

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import type { NavDocument } from '../nav/nav-document.ts';
+import { MENU_DEPTH_LIMIT, type NavDocument } from '../nav/nav-document.ts';
 import { siteMap } from '../site-map.ts';
 import type { ContentStore } from '../content-store/contract.ts';
 import { LAST_CHANGE_MAX_PAGES, getSiteStructure, lastChangeKind, type PageLastChangeKind } from './site-structure.ts';
@@ -47,7 +47,7 @@ test('SZERK-MENU a fa, a statisztika és a címezhető szülők a valódi menüb
     assert.equal(megoldasok.childCount, valodiNav('hu').entries.filter((e) => e.parent === '/megoldasok').length);
     const cel = s.menu.insertTargets.find((c) => c.href === '/megoldasok');
     assert.deepEqual(cel && { labelPath: cel.labelPath, depth: cel.depth }, { labelPath: 'Megoldások', depth: 1 });
-    assert.ok(s.menu.insertTargets.some((c) => c.labelPath.startsWith('Megoldások > ')), 'a gyerek-szint nincs a címezhetők közt');
+    assert.ok(s.menu.insertTargets.every((c) => c.depth < MENU_DEPTH_LIMIT), 'an entry with no room below it is offered as a parent');
   } finally {
     t.takarit();
   }
@@ -395,6 +395,39 @@ test('BH-26: unused built-in templates such as l4-content are listed with allowe
     assert.equal(l4.note, undefined);
     assert.ok(l4.allowedBlockTypes?.includes('content-table'), JSON.stringify(l4.allowedBlockTypes));
     assert.ok(l4.skeletonBlockTypes?.includes('content-table'), JSON.stringify(l4.skeletonBlockTypes));
+  } finally {
+    t.takarit();
+  }
+});
+
+test('SZERK-MENU-MELYSEG maxDepth counts real entries only: two levels report 2, three levels 3, an empty menu 0', { skip: TEST_STORE_SKIP }, async () => {
+  const mk = (entries: NavDocument['entries']): Record<'hu' | 'en', NavDocument> => ({ hu: { entries }, en: { entries } });
+  const depthOf = async (entries: NavDocument['entries']) => {
+    const t = tar({ nav: mk(entries) });
+    try {
+      return (await getSiteStructure(t.store, MOST)).menu.maxDepth;
+    } finally {
+      t.takarit();
+    }
+  };
+  const top = { href: '/megoldasok', label: 'Megoldások', order: 1 };
+  const child = { href: '/megoldasok/x', label: 'X', parent: '/megoldasok', order: 1 };
+  const grand = { href: '/megoldasok/x/y', label: 'Y', parent: '/megoldasok/x', order: 1 };
+  assert.equal(await depthOf([]), 0);
+  assert.equal(await depthOf([top]), 1);
+  assert.equal(await depthOf([top, child]), 2);
+  assert.equal(await depthOf([top, child, grand]), 3);
+});
+
+test('SZERK-MENU-CELOK insertTargets offers only entries with room below them: a second-level entry is not a parent', { skip: TEST_STORE_SKIP }, async () => {
+  const top = { href: '/megoldasok', label: 'Megoldások', order: 1 };
+  const child = { href: '/megoldasok/x', label: 'X', parent: '/megoldasok', order: 1 };
+  const grand = { href: '/megoldasok/x/y', label: 'Y', parent: '/megoldasok/x', order: 1 };
+  const entries = [top, child, grand];
+  const t = tar({ nav: { hu: { entries }, en: { entries } } });
+  try {
+    const targets = (await getSiteStructure(t.store, MOST)).menu.insertTargets;
+    assert.deepEqual(targets.map((c) => c.href), ['/megoldasok']);
   } finally {
     t.takarit();
   }

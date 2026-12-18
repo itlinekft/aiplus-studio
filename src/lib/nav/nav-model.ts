@@ -36,10 +36,10 @@ export type NavEntry = {
 export type NavDocument = { entries: NavEntry[] };
 
 /**
- * How many levels the live menu shows: a top entry, its child, its grandchild. One constant of the menu module, like
+ * How many levels the live menu shows: a top entry and its child. One constant of the menu module, like
  * `NAV_SEAT_LIMIT` in `site-map.ts`: a deeper menu needs a new header design, so it is not a per-firm setting.
  */
-export const MENU_DEPTH_LIMIT = 3;
+export const MENU_DEPTH_LIMIT = 2;
 
 /**
  * A menu target split at `#` — `design-import-complete` 3.1, D4. `/#kalkulator` → `{ ut: '/', blokk: 'kalkulator' }`;
@@ -125,9 +125,12 @@ export function validateNavDocument(doc: unknown, where: string, opts: { toleran
 /** A parent cycle or a too-deep entry in a nav document; the writers turn it into a person-facing refusal. */
 export class MenuDepthError extends Error {
   readonly label: string;
-  constructor(message: string, label: string) {
+  /** `cycle`: the entry is its own ancestor; `depth`: it sits below `MENU_DEPTH_LIMIT`. */
+  readonly kind: 'cycle' | 'depth';
+  constructor(message: string, label: string, kind: 'cycle' | 'depth' = 'depth') {
     super(message);
     this.label = label;
+    this.kind = kind;
   }
 }
 
@@ -135,15 +138,16 @@ export class MenuDepthError extends Error {
  * A parent chain must end at a top entry (no cycle) and stay within the depth limit — a WRITE-path check. Parents are
  * hrefs, so a planned entry (no href) is never a parent. The cycle check runs first: it also bounds the walk.
  */
-function checkMenuDepth(entries: readonly NavEntry[], where: string): void {
+export function checkMenuDepth(entries: readonly NavEntry[], where: string, only?: (e: NavEntry) => boolean): void {
   const byHref = new Map<string, NavEntry>();
   for (const e of entries) if (e.href !== undefined) byHref.set(e.href, e);
   for (const e of entries) {
+    if (only !== undefined && !only(e)) continue;
     const chain = new Set<string>(e.href !== undefined ? [e.href] : []);
     let depth = 1;
     for (let cur: NavEntry | undefined = e; cur?.parent !== undefined; cur = byHref.get(cur.parent)) {
       if (chain.has(cur.parent)) {
-        throw new MenuDepthError(`[nav] ${where}: '${e.label}' is its own ancestor (parent cycle at '${cur.parent}').`, e.label);
+        throw new MenuDepthError(`[nav] ${where}: '${e.label}' is its own ancestor (parent cycle at '${cur.parent}').`, e.label, 'cycle');
       }
       chain.add(cur.parent);
       depth += 1;

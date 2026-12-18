@@ -159,3 +159,103 @@ test('RD-1 the menu save shows the store sentence; a conflict keeps its own', as
     k.takarit();
   }
 });
+
+// ── menu-third-level 7.1: the save checks depth and cycles only for what it writes ──
+
+const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+
+/** A stored three-level menu (saved before the limit was two) over three pages that exist in the store. */
+async function haromSzintesTar(k: ReturnType<typeof kornyezet>): Promise<NavDocs> {
+  const mk = (a: string, b: string, c: string): NavDocument => ({
+    entries: [
+      { href: '/nm-deep-a', label: a, order: 1 },
+      { href: '/nm-deep-b', label: b, order: 1, parent: '/nm-deep-a' },
+      { href: '/nm-deep-c', label: c, order: 1, parent: '/nm-deep-b' },
+    ],
+  });
+  const docs: NavDocs = { hu: mk('Első', 'Második', 'Harmadik'), en: mk('First', 'Second', 'Third') };
+  await k.store.commit(
+    [
+      ...LOCALES.map((l) => ({ op: 'put' as const, path: `nav.${l}.json`, bytes: enc(navDoc(docs, l)) })),
+      ...['a', 'b', 'c'].map((x) => ({ op: 'put' as const, path: `pages/nm-deep-${x}.hu.json`, bytes: enc({}) })),
+    ],
+    { message: 'seed', expectedVersion: await k.store.head() },
+  );
+  return docs;
+}
+
+const clonoz = (d: NavDocs): NavDocs => JSON.parse(JSON.stringify(d)) as NavDocs;
+
+test('NM-DEPTH-1 a stored three-level menu saves with only a label change or a reorder', async () => {
+  const k = kornyezet();
+  try {
+    const stored = await haromSzintesTar(k);
+    const renamed = clonoz(stored);
+    for (const l of LOCALES) navDoc(renamed, l).entries[2]!.label += ' (új)';
+    const v1 = await mentNavot(k.f, { docs: renamed, expectedVersion: await k.store.head() });
+    assert.equal(v1.ok, true, JSON.stringify(v1));
+    // a reorder: the top entry gets a sibling and the order changes; the deep chain is untouched
+    const reordered = clonoz(renamed);
+    for (const l of LOCALES) navDoc(reordered, l).entries.push({ href: '/nm-deep-b-x', label: `X ${l}`, order: 2 });
+    for (const l of LOCALES) navDoc(reordered, l).entries.find((e) => e.href === '/nm-deep-a')!.order = 3;
+    await k.store.commit(
+      [{ op: 'put', path: 'pages/nm-deep-b-x.hu.json', bytes: enc({}) }],
+      { message: 'page', expectedVersion: await k.store.head() },
+    );
+    const v2 = await mentNavot(k.f, { docs: reordered, expectedVersion: await k.store.head() });
+    // `/nm-deep-b-x` is a new top entry (level 1): refused only for depth would be a failure here
+    assert.equal(v2.ok, true, JSON.stringify(v2));
+  } finally {
+    k.takarit();
+  }
+});
+
+test('NM-DEPTH-2 moving an entry to a third level is refused with the tooDeep sentence, the store unchanged', async () => {
+  const k = kornyezet();
+  try {
+    const stored = await haromSzintesTar(k);
+    const before = await olvas(k, 'hu');
+    const moved = clonoz(stored);
+    for (const l of LOCALES) {
+      const doc = navDoc(moved, l);
+      // top-level entry B → under C (which sits at level 3 already): a fourth level; use a plain move to level 3 instead
+      doc.entries.find((e) => e.href === '/nm-deep-c')!.parent = '/nm-deep-a';
+      doc.entries.find((e) => e.href === '/nm-deep-b')!.parent = '/nm-deep-c';
+    }
+    const v = await mentNavot(k.f, { docs: moved, expectedVersion: await k.store.head() });
+    assert.equal(v.ok, false);
+    const msg = !v.ok ? v.uzenet : '';
+    assert.equal(v.ok === false && v.hiba, 'rossz_argumentum');
+    assert.doesNotMatch(msg, /\[nav\]/, 'a raw developer error reached the person');
+    assert.match(msg, /Második|Harmadik/);
+    assert.deepEqual(await olvas(k, 'hu'), before);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('NM-DEPTH-3 a new entry under a second-level entry is refused; a cycle written now is refused', async () => {
+  const k = kornyezet();
+  try {
+    const stored = await haromSzintesTar(k);
+    const deeper = clonoz(stored);
+    for (const l of LOCALES) navDoc(deeper, l).entries.push({ href: '/nm-deep-b-x', label: `X ${l}`, order: 2, parent: '/nm-deep-a' });
+    // a new second-level entry is fine …
+    await k.store.commit([{ op: 'put', path: 'pages/nm-deep-b-x.hu.json', bytes: enc({}) }], { message: 'page', expectedVersion: await k.store.head() });
+    assert.equal((await mentNavot(k.f, { docs: deeper, expectedVersion: await k.store.head() })).ok, true);
+    // … one under a third-level entry is not
+    const tooDeep = clonoz(deeper);
+    for (const l of LOCALES) navDoc(tooDeep, l).entries.find((e) => e.href === '/nm-deep-b-x')!.parent = '/nm-deep-c';
+    const v = await mentNavot(k.f, { docs: tooDeep, expectedVersion: await k.store.head() });
+    assert.equal(v.ok, false);
+    // a new cycle: the top entry placed under its own descendant
+    const cyc = clonoz(deeper);
+    for (const l of LOCALES) navDoc(cyc, l).entries.find((e) => e.href === '/nm-deep-a')!.parent = '/nm-deep-c';
+    const c = await mentNavot(k.f, { docs: cyc, expectedVersion: await k.store.head() });
+    assert.equal(c.ok, false);
+    assert.doesNotMatch(!c.ok ? c.uzenet : '', /\[nav\]/);
+    assert.match(!c.ok ? c.uzenet : '', /nem kerülhet a saját gyereke alá/, 'a loop this save creates names the way out, not the saved menu');
+  } finally {
+    k.takarit();
+  }
+});

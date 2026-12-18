@@ -193,18 +193,20 @@ test('LETR-SZULO a szülő csak egyértelmű találatra becsült; egyszegmensű 
   assert.deepEqual(szuloBecsles('egyszegmens', nav), { szulo: null, forras: 'gyoker' });
 });
 
-test('LETR-SZULO-MELY a guessed parent on the third level falls back to the nearest ancestor with room', () => {
+test('LETR-SZULO-MELY a guessed parent on the second level falls back to the nearest ancestor with room', () => {
   const nav: NavDocument = {
     entries: [
       { href: '/polok', label: 'Pólók', order: 1 },
       { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
-      { href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 },
     ],
   };
-  // Second level: it can take a child, so it is the guess.
-  assert.deepEqual(szuloBecsles('polok/gyerek/x', nav), { szulo: '/polok/gyerek', forras: 'becsult' });
-  // Third level: a child would be a fourth level, so the guess moves up to the second-level entry.
-  assert.deepEqual(szuloBecsles('polok/gyerek/kapucnis/csikos', nav), { szulo: '/polok/gyerek', forras: 'becsult' });
+  // Top level: it can take a child, so it is the guess.
+  assert.deepEqual(szuloBecsles('polok/x', nav), { szulo: '/polok', forras: 'becsult' });
+  // Second level: a child would be a third level, so the guess moves up to the top entry.
+  assert.deepEqual(szuloBecsles('polok/gyerek/x', nav), { szulo: '/polok', forras: 'becsult' });
+  // A stored third-level entry as the guess also ends at the top entry.
+  const stored: NavDocument = { entries: [...nav.entries, { href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 }] };
+  assert.deepEqual(szuloBecsles('polok/gyerek/kapucnis/csikos', stored), { szulo: '/polok', forras: 'becsult' });
   // A stored cycle ends at the top level instead of looping.
   const cycle: NavDocument = {
     entries: [

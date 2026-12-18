@@ -211,6 +211,7 @@ export function planDrafts({ source, contentRoot, record = {}, now = new Date(),
     } else if (kind === 'menu-proposal') {
       let entries;
       try {
+        // Strict on purpose: a proposal is new content, so it must keep to the depth limit (a stored menu is read tolerantly).
         entries = validateNavDocument(JSON.parse(text), path).entries;
       } catch {
         throw new DraftStop('menu-invalid', { files: [path] });

@@ -1,6 +1,6 @@
 import { NAV_SEAT_LIMIT, siteMap } from '../site-map.ts';
 import { defaultLocale, locales } from '../../tenant/nyelvek.ts';
-import { MENU_DEPTH_LIMIT, MenuDepthError, horgonyBontas, menuFor, validateNavDocument, type NavDocument, type NavEntry } from './nav-model.ts';
+import { MENU_DEPTH_LIMIT, horgonyBontas, menuFor, validateNavDocument, type NavDocument, type NavEntry } from './nav-model.ts';
 import { PUBLIC_CODE_ROUTES } from './public-code-routes.ts';
 
 // MENÜ-MŰVELETEK — `menu-and-page-lifecycle` 2. csoport.
@@ -84,18 +84,20 @@ export type MenuOpCopy = { readonly key: string; readonly vars: Readonly<Record<
 const copy = (key: string, vars: Record<string, string | number> = {}): MenuOpCopy => ({ key: `studio.menuOps.${key}`, vars });
 
 /**
- * The strict write-path check. A stored document that is already too deep or cyclic (saved before the limit existed)
- * is refused with the person-facing way out, not a raw developer error (menu-third-level review, W3).
+ * The structural write-path check (labels, hrefs, parents exist). Depth and cycles are NOT checked on the whole document:
+ * each writer checks only the entry it writes (and the subtree it carries), so a menu stored deeper or cyclic earlier
+ * stays editable for unrelated changes (menu-third-level 6.2).
  */
 function validateWritten(doc: unknown, where: string): NavDocument {
-  try {
-    return validateNavDocument(doc, where);
-  } catch (err) {
-    if (err instanceof MenuDepthError) {
-      throw new MenuOpError(err.message, 'melyseg', copy('savedTooDeep', { label: err.label, limit: MENU_DEPTH_LIMIT }));
-    }
-    throw err;
-  }
+  return validateNavDocument(doc, where, { tolerant: true });
+}
+
+/** A parent with no children yet and no `allLabel` gets its own label as the drop-down's first row (6.3). */
+function seedAllLabel(doc: NavDocument, parentKey: string): void {
+  const parent = entryByKey(doc, parentKey);
+  if (parent === undefined || parent.allLabel !== undefined) return;
+  if (childrenOf(doc, parentKey).length > 0) return;
+  parent.allLabel = parent.label;
 }
 
 export class MenuOpError extends Error {
@@ -311,6 +313,7 @@ export function insertEntry(docs: NavDocs, spec: InsertSpec, tarLapok: ReadonlyS
         copy('tooDeep', { label: spec.labels[KANONIKUS] ?? label, limit: MENU_DEPTH_LIMIT }),
       );
     }
+    if (spec.parent !== undefined) seedAllLabel(doc, spec.parent);
     const siblings = doc.entries.filter((e) => e.parent === spec.parent);
     doc.entries.push({
       ...(spec.href !== undefined ? { href: spec.href } : {}),
@@ -376,6 +379,13 @@ export function moveEntry(
       }
       if (newParent !== undefined) {
         const name = entryByKey(navDoc(next, KANONIKUS), key)?.label ?? entry.label;
+        // The stored document already has this entry under its own descendant: the levels cannot be measured.
+        if (entry.parent !== undefined && isSelfOrBelow(doc, entry.parent, key)) {
+          throw new MenuOpError(
+            `[menu] '${name}' sits under its own child in the stored menu.`, 'melyseg',
+            copy('savedTooDeep', { label: name, limit: MENU_DEPTH_LIMIT }),
+          );
+        }
         // Under itself or under its own descendant would cut the entry and its subtree loose from the menu.
         if (isSelfOrBelow(doc, newParent, key)) {
           throw new MenuOpError(`[menu] '${name}' cannot be moved under its own descendant.`, 'ciklus', copy('underDescendant', { label: name }));
@@ -388,6 +398,7 @@ export function moveEntry(
             copy('tooDeep', { label: name, limit: MENU_DEPTH_LIMIT }),
           );
         }
+        seedAllLabel(doc, newParent);
         entry.parent = newParent;
       } else delete entry.parent;
     }

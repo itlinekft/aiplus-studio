@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## v0.14.42
+
+### Menu
+
+- **The menu has at most two levels:** the top row, and one drop-down level under it. v0.14.41 allowed three, but its
+  third level never reached the header of an existing site (that part of the header belongs to the site itself, and an
+  update does not change it). Now the Menü tab, `edit_menu` and the editor skill all say two levels, and an entry put on
+  a third level is refused with a sentence that names it and says where it can go. Nothing is changed.
+- **A menu saved deeper earlier stays editable:** the site shows its first two levels, and the Menü tab or `edit_menu`
+  can still rename, reorder, add or remove entries. Only the entry being moved or added is checked.
+- **A loop is refused with the way out:** moving an entry under its own child names the entry; a loop already in the
+  saved menu gets its own sentence.
+- **The drop-down's first row is never empty:** when an entry gets its first child, its "all" row takes the entry's own
+  name.
+- The site structure reports the menu's depth correctly, and offers as parents only entries with room under them.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32. The two-level line of the
+`studio-navigacio` skill ships in 1.0.34 (not yet on the marketplace).
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.41
 
 ### Menu

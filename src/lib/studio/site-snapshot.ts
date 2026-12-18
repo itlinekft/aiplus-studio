@@ -394,7 +394,8 @@ export function validateSiteDocument(key: string, bytes: Uint8Array): void {
       validateArticle(raw as ArticleDocument);
       return;
     case 'menu':
-      validateNavDocument(raw, key);
+      // A stored menu: tolerant, so a snapshot of a menu saved deeper earlier still works (depth is a write-path check).
+      validateNavDocument(raw, key, { tolerant: true });
       return;
     case 'company':
       validateCeg(raw, key);

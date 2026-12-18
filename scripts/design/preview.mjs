@@ -264,6 +264,7 @@ export async function applyRunContent({ copy, source, siteLocales, record = {} }
   for (const locale of languages) {
     const j = await menu.menuJavaslatOlvas(store, locale);
     if (j === null || j.alkalmazva) continue;
+    // Strict on purpose: a proposal is new content, so it must keep to the depth limit (a stored menu is read tolerantly).
     const doc = validateNavDocument({ entries: j.entries }, menu.menuJavaslatKulcs(locale));
     const lost = await hianyzoHorgonyok(store, doc);
     if (lost.length > 0) {
