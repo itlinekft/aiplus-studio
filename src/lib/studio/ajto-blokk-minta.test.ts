@@ -155,8 +155,10 @@ const MERETTABLA: TenantBlockType = {
   },
 };
 
-function tarDeklaralt(locale: 'hu' | 'en', allow: string[]) {
-  const { samples, declaredTypes } = withDeclaredSamples({}, [MERETTABLA], locale);
+// `locale` is a plain string: a site that serves only `hu` has no `en` in its Locale type, and this test is
+// type-checked on such sites too (MN-4, v0.14.46 on a hu-only site).
+function tarDeklaralt(locale: string, allow: string[]) {
+  const { samples, declaredTypes } = withDeclaredSamples({}, [MERETTABLA], locale as Parameters<typeof withDeclaredSamples>[2]);
   return {
     t: letrehozSzerkesztoTar({ lap: LAP(allow), mintaPropsok: samples, deklaraltTipusok: declaredTypes, ment: async () => ({ ok: true }) }),
     declaredTypes,

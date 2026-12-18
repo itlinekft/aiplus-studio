@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.14.47
+
+### Update on a Hungarian-only site
+
+- **The update no longer stops on a Hungarian-only site:** v0.14.46 carried a test that assumed an English page, so the
+  type check of a site that serves only Hungarian failed during the update, and nothing was installed. The test now
+  works with any language set. Measured on a Hungarian-only self-hosted site.
+- **The release checks this case itself:** before a release goes out, its own copy is also type-checked and its menu
+  checked as a Hungarian-only site, so the same kind of fault stops the release instead of a site's update.
+
+Everything v0.14.46 brought (a page never breaks on a block type the live site does not know yet; publishing asks the
+live site first; starter samples for a site's own block types; empty picture slots named in words) comes with this
+version: see `v0.14.46.md`.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32 (1.0.34 carries matching skill lines,
+not yet in the marketplace).
+
+### Bérlő-teendő
+
+As in v0.14.46: a self-hosted site with its own block types updates its live site to this version before publishing a
+page that uses such a type. Otherwise none.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.46
 
 ### A site's own block types and the live site
