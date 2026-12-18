@@ -231,7 +231,9 @@ export function menuFor(doc: NavDocument, surface: 'nav' | 'footer', opciok: Men
     return {
       href: planned ? undefined : e.href,
       label: e.label,
-      allLabel: children.length > 0 ? e.allLabel : undefined,
+      // The drop-down's first row links to the parent page; a menu saved without `allLabel` (one built with `edit_menu`
+      // before the writers seeded it) uses the entry's own name, so the row is never empty.
+      allLabel: children.length > 0 ? (e.allLabel ?? e.label) : undefined,
       match: planned ? undefined : e.href,
       planned,
       children,

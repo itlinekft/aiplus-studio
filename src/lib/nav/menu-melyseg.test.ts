@@ -267,3 +267,11 @@ test('MD-17 moving an entry out of a stored cycle to the top succeeds', () => {
     assert.equal(moved[l]!.entries.find((e) => e.href === '/b')!.parent, '/a');
   }
 });
+
+test('MD-18 an entry with children and no stored allLabel gets its own name as the drop-down first row', () => {
+  const kollekcio = menuFor(twoLevels(), 'nav').find((i) => i.children.length > 0)!;
+  assert.equal(kollekcio.allLabel, kollekcio.label);
+  const stored = twoLevels();
+  stored.entries.find((e) => e.href === kollekcio.href)!.allLabel = 'Mind';
+  assert.equal(menuFor(stored, 'nav').find((i) => i.href === kollekcio.href)!.allLabel, 'Mind');
+});

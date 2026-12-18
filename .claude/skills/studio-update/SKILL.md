@@ -15,8 +15,11 @@ change the repository, each one checked.
 walk does. Cowork cannot run it (its shell has no `gh` sign-in for the person's repository, measured for the setup walk
 on 2026-11-21): if you run in Cowork, say so and stop.
 
-**Answer in the person's language** and pass it as `--lang hu` or `--lang en`. Every fixed sentence is a key of the
-`setup` object in `messages/mag/<lang>.json`; say its text, never your own version of it.
+**Answer in the person's language** and pass it as `--lang hu` or `--lang en`. Every line you write is in that
+language, the short progress lines between two commands too („Most beolvasztom”, not "Merging it now"). Every fixed
+sentence is a key of the `setup` object in `messages/mag/<lang>.json`, and the script prints its text: say that printed
+sentence, never your own version of it, and never the key itself. A name like `setup.updateChecksOk` or a script step
+like `update.mjs after` is an id for you, not text for the person.
 
 ## Rules that never bend
 
@@ -84,8 +87,8 @@ on 2026-11-21): if you run in Cowork, say so and stop.
 6. **`push --target preview`**, after their yes. `preview` is the flag's name for `dev`, the Studio branch: the Studio
    runs on it, at its own vercel.app address (`https://<devAlias>/studio/`), so it takes the checked commit first and the Studio and the live site run
    the same core. Vercel builds it. Give them the full `/studio/` address; the person opens the Studio there and checks that it works. Wait for their word.
-7. **`push --target production`**, after a second yes: the live site. Say `setup.updatePushed`, and that the update is
-   done.
+7. **`push --target production`**, after a second yes: the live site. Say the sentence the script printed for `setup.updatePushed`, and that
+   the update is done.
 
 **Undo.** While a merge is open, `abort`. After the merge is committed but before any push, nothing has left the
 machine: the commit before the update is `preMergeHead` in `.studio-setup/update.json`, and going back to it is the

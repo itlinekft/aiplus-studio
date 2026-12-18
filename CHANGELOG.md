@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## v0.14.44
+
+### Menu
+
+- **The drop-down's first row is never empty, on existing menus too:** an entry with children whose menu was saved
+  without an "all" label shows its own name there. v0.14.42 fixed this only for an entry getting its first child.
+
+### Updating the Studio (studio-update skill)
+
+- **The update speaks only the person's language:** the progress lines between two steps too, and it says the
+  printed sentence instead of an internal key such as `setup.updateChecksOk`.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32.
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.43
 
 ### Menu
