@@ -340,6 +340,9 @@ async function rejtettCelok(store: ContentStore, docs: NavDocs, tarLapok: Readon
   return ki;
 }
 
+/** A top-level label longer than this many characters is named in the plan: it may wrap the desktop header (MN-7). */
+export const TOP_LABEL_WARN = 28;
+
 /** The other languages' label line of the warning, by language. */
 const FELIRAT_KULCS: Record<Locale, string> = { hu: 'labelsHu', en: 'labelsEn' };
 
@@ -349,6 +352,8 @@ function figyelmeztetes(
   ujDocs: NavDocs,
   gyokerErintett: boolean,
   lang: CopyLang,
+  /** The menu before the plan: MN-7 names only the top-level labels the plan changes. */
+  oldDocs: NavDocs,
 ): string {
   const hova = (szulo: string | null | undefined) => szulo ?? m('barRoot', lang);
   // The quote marks around a label follow the reader's language (Hungarian low-high, English straight).
@@ -372,6 +377,18 @@ function figyelmeztetes(
   // button. Judged on the menu AFTER the plan, so an insert, a move to the top, a rename and a duplicate the menu
   // already has are all named (the first fix looked only at an inserted exact `/kapcsolat`).
   const contactTwice = contactEntriesOnTop(navDoc(ujDocs, KANONIKUS).entries).map((e) => `${q(e.label)} (${e.href})`);
+  // MN-7 (2026-12-18, win-test): a 79-character top-level label wrapped the desktop header's contact button to a second
+  // row with no word in the plan. The bar's links are `text-sm whitespace-nowrap` (HeaderClient.tsx), about 7.5 px a
+  // character, beside the logo and the contact button in six seats at the `lg` width; past TOP_LABEL_WARN characters one
+  // label takes more than its share, so the plan names it. A warning, not a refusal: the person may still want it.
+  // Only a label this plan puts on the top level (insert, rename, move up) is named, compared by entry key in every
+  // language, so an old long label is not repeated on every plan.
+  const longLabels = LOCALES.flatMap((l) => {
+    const before = new Map(navDoc(oldDocs, l).entries.filter((e) => e.parent === undefined).map((e) => [keyOf(e), e.label]));
+    return navDoc(ujDocs, l)
+      .entries.filter((e) => e.parent === undefined && before.get(keyOf(e)) !== e.label && [...e.label].length > TOP_LABEL_WARN)
+      .map((e) => q(e.label));
+  });
   const tobbi = LOCALES.filter((l) => l !== KANONIKUS).map((l) => ({ l, f: sorok.filter((s) => s.nyelv === l && s.ujFelirat !== undefined).map((s) => q(s.ujFelirat)) }));
   return [
     m(LOCALES.length > 1 ? 'headerAllLocales' : 'headerOneLocale', lang, { count: leiras.length }),
@@ -379,6 +396,7 @@ function figyelmeztetes(
     ...tobbi.filter((x) => x.f.length > 0).map((x) => m(FELIRAT_KULCS[x.l], lang, { labels: x.f.join(', ') })),
     ...(rejtett.length > 0 ? [m('hiddenPages', lang, { pages: rejtett.join(', ') })] : []),
     ...(contactTwice.length > 0 ? [m('contactTwice', lang, { entries: contactTwice.join(', ') })] : []),
+    ...(longLabels.length > 0 ? [m('longTopLabel', lang, { labels: longLabels.join(', '), max: TOP_LABEL_WARN })] : []),
     ...(gyokerErintett
       ? [m('barAfter', lang, { used: menuFor(navDoc(ujDocs, KANONIKUS), 'nav').length + 1, limit: NAV_SEAT_LIMIT })]
       : []),
@@ -427,7 +445,7 @@ export async function menuElokeszites(
     return {
       ok: true,
       ujDocs: t.ujDocs,
-      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang),
+      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs),
     };
   } catch (err) {
     if (docs !== null && marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
@@ -479,7 +497,7 @@ export async function menuSzerkeszt(
   const terv: MenuTerv = {
     nyelvek: [...LOCALES],
     sorok: t.sorok,
-    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang),
+    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs),
   };
 
   const eredmeny = await ketFazisu(

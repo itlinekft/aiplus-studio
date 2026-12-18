@@ -71,3 +71,14 @@ test('6.6 the dialog shows the warning through paneWarning, and offers no joined
   assert.ok(s.includes('paneWarning(terv, partResolver('), 'the dialog does not use paneWarning');
   assert.ok(!/figyelmeztetesReszek\.map\(/.test(s), 'the dialog joins the parts itself again');
 });
+
+test('MN-8 the menu sentence follows the entry level: a sub-entry is said to show nowhere, a top entry as planned', () => {
+  const sub = figyelmeztetes(muvelet, { ...hatokor, menuOnlySub: true }, 'hu');
+  assert.match(sub, /almenüben lévő menüpont mutat/);
+  assert.doesNotMatch(sub, /felső szintjén/);
+  assert.match(figyelmeztetes(muvelet, { ...hatokor, menuOnlySub: true }, 'en'), /A sub-menu item points to the page/);
+  const top = figyelmeztetes(muvelet, { ...hatokor, menuOnlySub: false }, 'hu');
+  assert.match(top, /felső szintjén link nélkül/);
+  const restore = figyelmeztetes({ ...muvelet, fajta: 'visszaallitas' as const }, { ...hatokor, menuOnlySub: true }, 'hu');
+  assert.match(restore, /Az Élesítésig sehol nem látszik/);
+});

@@ -1556,7 +1556,9 @@
         "menuException": "The /{path} page can go live WITHOUT A MENU: a \"campaign page\" exception is put on it, in every language ({langs}), in your name and with today's date, logged. This does NOT make the page live — going live is a separate step. Visitors reach it only by its URL (an ad, a link). It can be undone.",
         "menuExceptionUndo": "The menu exception of the /{path} page is WITHDRAWN, in every language ({langs}). It does not hide the live page; the next go-live needs a menu item.",
         "menuClause": " ⚠ A menu item points to the page ({entries}); the menu item STAYS. While the page is not visible, the header's top level shows it without a link, marked as planned; a sub-menu and the footer do not show it.",
+        "menuClauseSub": " ⚠ A sub-menu item points to the page ({entries}). The menu item STAYS, but while the page is not visible it shows nowhere: not in the sub-menu, not in the footer.",
         "restoreMenuClause": " A menu item points to the page ({entries}); until the page goes live, the header's top level shows it without a link, marked as planned; a sub-menu and the footer do not show it.",
+        "restoreMenuClauseSub": " A sub-menu item points to the page ({entries}). Until the page goes live it shows nowhere: not in the sub-menu, not in the footer.",
         "makeVisibleScheduled": "The /{path} page becomes VISIBLE to visitors in every language ({langs}) at {ido}. It enters the sitemap and `llms.txt` then, and stays hidden until then. Reversible: hiding it also cancels the schedule, and a new time reschedules it."
       },
       "article": {
@@ -1964,6 +1966,7 @@
       "hiddenPages": "⚠ A page that is not visible is in the menu: {pages}. Until someone makes it live, the header's top level shows it WITHOUT a link, marked as planned; a sub-menu and the footer do not show it.",
       "barAfter": "The header bar after the operation: {used}/{limit} seats (with the Contact anchor).",
       "contactTwice": "⚠ The header's Contact button leads where this top-level menu entry leads: {entries}. Contact then shows twice in the header, so this entry is best taken off the top level.",
+      "longTopLabel": "⚠ A long label on the header's top level: {labels}. Over {max} characters a label can push the desktop header onto two rows. A shorter one is better, and the longer text can go on the page.",
       "noDraftLayer": "⚠ The menu has NO draft layer: the save takes effect at once, and on a live site visitors see the new menu IMMEDIATELY. Undo it with another menu operation or in the Studio Menu tab.",
       "alreadySaved": "Claude’s menu plan is already saved; you are seeing the current menu. If you want something else in the menu, ask Claude for a new plan.",
       "broken": "Claude’s menu plan cannot be loaded (broken or outdated link). You are seeing the current menu; ask Claude for a new plan.",
@@ -1983,8 +1986,10 @@
       "notPublished": "The page is not published: until it goes live, visitors do not see it and it is not in the sitemap.",
       "livePage": "The page is published ({locale}): after the delete its path returns 404, and no redirect is made by itself: the frame's redirects (redirects.list) can send the old address to another page.",
       "menuKept": "A menu entry points to the page; the menu entry STAYS. While the page is not visible, the header's top level shows it without a link, marked as planned; a sub-menu and the footer do not show it.",
+      "menuKeptSub": "A sub-menu item points to the page. The menu item STAYS, but while the page is not visible it shows nowhere: not in the sub-menu, not in the footer.",
       "restoredHidden": "The restored page is HIDDEN: its path returns 404 until you take it live.",
       "restoredMenu": "A menu entry points to the page; until the page goes live, the header's top level shows it without a link, marked as planned; a sub-menu and the footer do not show it.",
+      "restoredMenuSub": "A sub-menu item points to the page. Until the page goes live it shows nowhere: not in the sub-menu, not in the footer.",
       "variantCopies": "The {locale} version carries the {source} text, unpublished — translate it.",
       "createdEmpty": "Created: /{page} ({locales}) — hidden, visitors do not see it. It has the structure of /{source} with EMPTY texts: fill them in for EVERY language (SEO too), then {publish} and {goLive}.",
       "createdCopy": "Created: /{page} ({locales}) — hidden, visitors do not see it. It carries the text of /{source} in EVERY language: rewrite all of it, then {publish} and {goLive}.",

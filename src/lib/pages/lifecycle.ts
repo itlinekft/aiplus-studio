@@ -70,6 +70,11 @@ export type PagePlan = {
    * ⚠ INFORMÁCIÓ, NEM MŰVELET. A terv felsorolja, a `confirm()` nem nyúl hozzájuk.
    */
   readonly menuEntries: readonly string[];
+  /**
+   * Every entry pointing to the page sits below the top level (MN-8): a hidden page's sub-entry shows nowhere, so the
+   * plan's menu sentence says only that, not the top-level „tervezett” case.
+   */
+  readonly menuOnlySub: boolean;
   /** A horgony, amire a terv épült. A `confirm()` ezt adja vissza a tárnak. */
   readonly expectedVersion: ContentVersion;
   readonly writes: readonly ContentWrite[];
@@ -126,10 +131,11 @@ async function readPage(
   return parsed;
 }
 
-/** A lapra mutató menüpontok — mindkét nyelvből, egyesítve. */
-async function menuEntriesFor(store: ContentStore, page: string): Promise<string[]> {
+/** A lapra mutató menüpontok — mindkét nyelvből, egyesítve; `onlySub`: mind a felső szint alatt van (MN-8). */
+async function menuEntriesFor(store: ContentStore, page: string): Promise<{ keys: string[]; onlySub: boolean }> {
   const href = `/${page.replace(/^\//, '')}`;
   const keys = new Set<string>();
+  let top = false;
   for (const locale of routing.locales) {
     const raw = await store.read(NAV_DOC(locale));
     if (raw === null) continue;
@@ -138,9 +144,13 @@ async function menuEntriesFor(store: ContentStore, page: string): Promise<string
       `nav.${locale}.json`,
       { tolerant: true },
     );
-    for (const e of nav.entries) if (e.href === href) keys.add(keyOf(e));
+    for (const e of nav.entries) {
+      if (e.href !== href) continue;
+      keys.add(keyOf(e));
+      if (e.parent === undefined) top = true;
+    }
   }
-  return [...keys];
+  return { keys: [...keys], onlySub: keys.size > 0 && !top };
 }
 
 /** Mely nyelveken LÉTEZIK ma a lap. */
@@ -159,10 +169,12 @@ export async function existingLocales(
 async function anchorAndMenu(
   store: ContentStore,
   page: string,
-): Promise<{ expectedVersion: ContentVersion; menuEntries: string[] }> {
+): Promise<{ expectedVersion: ContentVersion; menuEntries: string[]; menuOnlySub: boolean }> {
+  const menu = await menuEntriesFor(store, page);
   return {
     expectedVersion: await store.head(),
-    menuEntries: await menuEntriesFor(store, page),
+    menuEntries: menu.keys,
+    menuOnlySub: menu.onlySub,
   };
 }
 
@@ -233,7 +245,7 @@ async function planPublishState(
   const targets = locales ?? (await existingLocales(store, page));
   if (targets.length === 0) throw new PageOpError(`[page] nincs ilyen lap: ${page}`);
 
-  const { expectedVersion, menuEntries } = await anchorAndMenu(store, page);
+  const { expectedVersion, menuEntries, menuOnlySub } = await anchorAndMenu(store, page);
   const writes: ContentWrite[] = [];
   const paths: string[] = [];
   // `golive-waits-for-draft`: a go-live shows the PUBLISHED document, so a waiting draft would be left behind unseen.
@@ -286,6 +298,7 @@ async function planPublishState(
     locales: targets,
     paths,
     menuEntries,
+    menuOnlySub,
     expectedVersion,
     writes,
     dependentPaths: draftKeys,
@@ -344,7 +357,7 @@ export async function planArchive(
   const targets = locales ?? (await existingLocales(store, page));
   if (targets.length === 0) throw new PageOpError(`[page] nincs ilyen lap: ${page}`);
 
-  const { expectedVersion, menuEntries } = await anchorAndMenu(store, page);
+  const { expectedVersion, menuEntries, menuOnlySub } = await anchorAndMenu(store, page);
   const paths: string[] = [];
   const writes: ContentWrite[] = [];
 
@@ -372,6 +385,7 @@ export async function planArchive(
     locales: targets,
     paths,
     menuEntries,
+    menuOnlySub,
     expectedVersion,
     writes,
     dependentPaths: [],
@@ -445,7 +459,7 @@ export async function planRestore(
   const targets = locales ?? (await archivedLocales(store, page));
   if (targets.length === 0) throw new PageOpError(`[page] nincs archivált lap ezen az úton: ${page}`);
 
-  const { expectedVersion, menuEntries } = await anchorAndMenu(store, page);
+  const { expectedVersion, menuEntries, menuOnlySub } = await anchorAndMenu(store, page);
   const paths: string[] = [];
   const writes: ContentWrite[] = [];
 
@@ -487,6 +501,7 @@ export async function planRestore(
     locales: targets,
     paths,
     menuEntries,
+    menuOnlySub,
     expectedVersion,
     writes,
     dependentPaths: [],
@@ -529,7 +544,7 @@ export async function planCreateFrom(
     }
   }
 
-  const { expectedVersion, menuEntries } = await anchorAndMenu(store, spec.to);
+  const { expectedVersion, menuEntries, menuOnlySub } = await anchorAndMenu(store, spec.to);
   const writes: ContentWrite[] = [];
   const paths: string[] = [];
 
@@ -559,6 +574,7 @@ export async function planCreateFrom(
     locales: targets,
     paths,
     menuEntries,
+    menuOnlySub,
     expectedVersion,
     writes,
     dependentPaths: [],
@@ -593,7 +609,7 @@ export async function planAddLocale(
     throw new PageOpError(`[page] a forrás nyelvi változat hiányzik: ${spec.page} (${spec.from}).`);
   }
 
-  const { expectedVersion, menuEntries } = await anchorAndMenu(store, spec.page);
+  const { expectedVersion, menuEntries, menuOnlySub } = await anchorAndMenu(store, spec.page);
 
   // A nyelvi változat is DRAFT-ként születik: a fordítás még nem történt meg.
   const draft: PageDocument = {
@@ -610,6 +626,7 @@ export async function planAddLocale(
     locales: [spec.locale],
     paths: [path],
     menuEntries,
+    menuOnlySub,
     expectedVersion,
     writes: [{ op: 'put', path, bytes: serialise(draft) }],
     dependentPaths: [],

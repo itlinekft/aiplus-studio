@@ -19,7 +19,7 @@ on 2026-11-21): if you run in Cowork, say so and stop.
 language, the short progress lines between two commands too („Most beolvasztom”, not "Merging it now"). Every fixed
 sentence is a key of the `setup` object in `messages/mag/<lang>.json`, and the script prints its text: say that printed
 sentence, never your own version of it, and never the key itself. A name like `setup.updateChecksOk` or a script step
-like `update.mjs after` is an id for you, not text for the person.
+like `update.mjs after` is an id for you, not text for the person. The `description` you give a Bash command, and any other tool call's summary, is shown to the person as the step's label, so write it in their language too (an example of the style: „Feltöltöm az ellenőrzött frissítést a Studio ágára”, not "Pushed the checked update…").
 
 ## Rules that never bend
 

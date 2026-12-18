@@ -8,7 +8,7 @@ import { createFileStore } from '../content-store/store-file.ts';
 import { LOCALES, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
 import type { NavDocument } from '../nav/nav-document.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
-import { MAR_MENTVE, menuElokeszites, menuSzerkeszt, type MenuMuvelet } from './menu-muvelet.ts';
+import { MAR_MENTVE, TOP_LABEL_WARN, menuElokeszites, menuSzerkeszt, type MenuMuvelet } from './menu-muvelet.ts';
 import { agentPanelTab, menuTervOlvas, menuTervParam, menuTervUrl, tervNelkuliUrl } from './studio-tab.ts';
 
 // F29: ezek a tesztek kétnyelvű menüt mérnek; csak magyar bérlő fáján kimaradnak (a csak magyar eset: `src/lib/nav/csak-magyar.test.ts`).
@@ -310,6 +310,38 @@ test('ML-02 edit_menu speaks the language it is given; Hungarian stays the old s
     const terv = await menuSzerkeszt(k.f, { muveletek: [ASCII_BESZUR] }, new Date(), 'en');
     assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
     if (terv.ok) assert.ok(!HU_BETU.test(terv.terv.figyelmeztetes), terv.terv.figyelmeztetes);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MN-7 a top-level label past TOP_LABEL_WARN characters is named in the plan; a short one and a sub-entry are not', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify({ entries: [{ href: LATHATO, label: l === 'hu' ? 'Próba' : 'Trial', order: 1 }] }));
+    const hosszu = 'Rólam és a műhely, ahol a pólók készülnek, kézzel';
+    const terv = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: hosszu, en: 'About' } }]);
+    assert.ok(terv.ok && terv.figyelmeztetes.includes('Hosszú felirat a fejléc felső szintjén') && terv.figyelmeztetes.includes(hosszu), JSON.stringify(terv));
+    const rovid = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'x'.repeat(TOP_LABEL_WARN), en: 'About' } }]);
+    assert.ok(rovid.ok && !rovid.figyelmeztetes.includes('Hosszú felirat'), JSON.stringify(rovid));
+    const al = await menuElokeszites(k.store, [{ fajta: 'beszur', szulo: LATHATO, href: REJTETT, label: { hu: hosszu, en: 'About' } }]);
+    assert.ok(al.ok && !al.figyelmeztetes.includes('Hosszú felirat'), JSON.stringify(al));
+    const en = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: hosszu, en: 'About' } }], new Date(), 'en');
+    assert.ok(en.ok && /A long label on the header's top level/.test(en.figyelmeztetes), JSON.stringify(en));
+    // Review finding 3: a long label in the other language is named too.
+    const enHosszu = await menuElokeszites(k.store, [{ fajta: 'atnevez', cel: LATHATO, label: { hu: 'Rólam', en: 'About me and the workshop where every shirt is made' } }]);
+    assert.ok(enHosszu.ok && enHosszu.figyelmeztetes.includes('About me and the workshop'), JSON.stringify(enHosszu));
+    // Review finding 2: a long sub-entry moved to the top level is named; an old long top label the plan leaves alone is not.
+    for (const l of ['hu', 'en']) {
+      writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify({ entries: [
+        { href: LATHATO, label: l === 'hu' ? hosszu : 'A very long old top-level label for the header bar', order: 1 },
+        { href: REJTETT, label: l === 'hu' ? 'Egy nagyon hosszú almenüpont felirat, ami felkerül' : 'A long sub-entry label that moves up to the top', parent: LATHATO, order: 1 },
+      ] }));
+    }
+    const fel = await menuElokeszites(k.store, [{ fajta: 'mozgat', cel: REJTETT, szulo: null }]);
+    assert.ok(fel.ok && fel.figyelmeztetes.includes('Egy nagyon hosszú almenüpont'), JSON.stringify(fel));
+    const sor = fel.ok ? fel.figyelmeztetes.split('\n').find((x) => x.includes('Hosszú felirat')) ?? '' : '';
+    assert.ok(sor !== '' && !sor.includes(hosszu) && !sor.includes('A very long old'), sor);
   } finally {
     k.takarit();
   }

@@ -611,7 +611,7 @@ const overridableRefusal = (gate: OverridableGate, uzenet: string): LapIrasok =>
 
 /** Egy lap írás-listája — `batch-lifecycle-mezomutat` D2: az egylapos és a köteges végrehajtó UGYANEZT hívja. */
 export type LapIrasok =
-  | { ok: true; irasok: ContentWrite[]; dependentPaths: string[]; nyelvek: Locale[]; menupontok: string[] }
+  | { ok: true; irasok: ContentWrite[]; dependentPaths: string[]; nyelvek: Locale[]; menupontok: string[]; menuOnlySub?: boolean }
   | { ok: false; hiba: AjtoHibaKod; uzenet: string; overridable?: OverridableGate };
 
 /**
@@ -932,7 +932,7 @@ export async function lapIrasai(store: ContentStore, fajta: KotegesFajta, lap: s
     if (fajta === 'kozzetetel-elesites') return await kozzetetelElesitesIrasok(store, lap, lang);
     const terv =
       fajta === 'lathatova' ? await planPublish(store, lap, undefined, undefined, lang) : fajta === 'visszavonas' ? await planWithdraw(store, lap) : await planArchive(store, lap);
-    return { ok: true, irasok: [...terv.writes], dependentPaths: [...terv.dependentPaths], nyelvek: [...terv.locales], menupontok: [...terv.menuEntries] };
+    return { ok: true, irasok: [...terv.writes], dependentPaths: [...terv.dependentPaths], nyelvek: [...terv.locales], menupontok: [...terv.menuEntries], menuOnlySub: terv.menuOnlySub };
   } catch (err) {
     if (err instanceof PageOpError) return lapHiba('ervenytelen_ut', err.message.replace(/^\[page\] /, ''));
     throw err;

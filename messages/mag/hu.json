@@ -1556,7 +1556,9 @@
         "menuException": "A(z) /{path} lap MENÜ NÉLKÜL élesíthetővé válik: „kampány-lap\" kivétel kerül rá, mind a(z) {langs} nyelven, a te nevedben és a mai időponttal, naplózva. A lap ettől NEM élesedik — az Élesítés külön lépés. A látogató csak a lap URL-jén (hirdetés, link) éri el. Visszavonható.",
         "menuExceptionUndo": "A(z) /{path} lap menü-kivétele VISSZAVONÓDIK, mind a(z) {langs} nyelven. Az élő lapot nem rejti el; a következő élesítéshez menüpont kell.",
         "menuClause": " ⚠ A lapra menüpont mutat ({entries}); a menüpont MEGMARAD. Amíg a lap nem látható, a fejléc felső szintjén link nélkül, „tervezett” jelöléssel látszik, almenüben és a láblécben nem látszik.",
+        "menuClauseSub": " ⚠ A lapra almenüben lévő menüpont mutat ({entries}). A menüpont MEGMARAD, de amíg a lap nem látható, sehol nem látszik: se az almenüben, se a láblécben.",
         "restoreMenuClause": " A lapra menüpont mutat ({entries}); az Élesítésig a fejléc felső szintjén link nélkül, „tervezett” jelöléssel látszik, almenüben és a láblécben nem látszik.",
+        "restoreMenuClauseSub": " A lapra almenüben lévő menüpont mutat ({entries}). Az Élesítésig sehol nem látszik: se az almenüben, se a láblécben.",
         "makeVisibleScheduled": "A(z) /{path} lap ekkor válik LÁTHATÓVÁ a látogatónak, mind a(z) {langs} nyelven: {ido}. Akkor kerül be a sitemapbe és az `llms.txt`-be, addig rejtve marad. Visszafordítható: az Elrejtés az időzítést is visszaveszi, és új időponttal át lehet ütemezni."
       },
       "article": {
@@ -1964,6 +1966,7 @@
       "hiddenPages": "⚠ Nem látható lap a menüben: {pages}. Amíg valaki nem élesíti, a fejléc felső szintjén link NÉLKÜL, „tervezett” jelöléssel látszik, almenüben és a láblécben nem látszik.",
       "barAfter": "A fejléc-sáv a művelet után: {used}/{limit} hely (a Kapcsolat horgonnyal).",
       "contactTwice": "⚠ A fejléc Kapcsolat gombja ugyanoda visz, ahová ez a felső szintű menüpont is: {entries}. Így a Kapcsolat kétszer látszik a fejlécben, ezért ezt a menüpontot érdemes kivenni a felső szintről.",
+      "longTopLabel": "⚠ Hosszú felirat a fejléc felső szintjén: {labels}. {max} karakter fölött a felirat asztali nézetben két sorba tolhatja a fejlécet. Érdemes rövidebbet adni, a hosszabb szöveg a lapra kerülhet.",
       "noDraftLayer": "⚠ A menünek NINCS draft-rétege: a mentés azonnal érvényes, élesített oldalon a látogató AZONNAL az új menüt látja. Visszafordítható egy újabb menü-művelettel vagy a Studio Menü paneljén.",
       "alreadySaved": "Claude menü-terve már el van mentve, a mostani menüt látod. Ha mást szeretnél a menüben, kérj Claude-tól új tervet.",
       "broken": "Claude menü-terve nem tölthető be (hibás vagy elavult link). A mostani menüt látod; kérd meg Claude-ot, hogy adjon új tervet.",
@@ -1983,8 +1986,10 @@
       "notPublished": "A lap nem publikált: az Élesítésig a látogató nem látja, és a sitemapben sincs.",
       "livePage": "A lap publikált ({locale}): a törlés után az útja 404-et ad, és átirányítás magától nem lesz: a régi címet a keret átirányításai (redirects.list) vihetik egy másik lapra.",
       "menuKept": "A lapra menüpont mutat; a menüpont MEGMARAD. Amíg a lap nem látható, a fejléc felső szintjén link nélkül, „tervezett” jelöléssel látszik, almenüben és a láblécben nem látszik.",
+      "menuKeptSub": "A lapra almenüben lévő menüpont mutat. A menüpont MEGMARAD, de amíg a lap nem látható, sehol nem látszik: se az almenüben, se a láblécben.",
       "restoredHidden": "A visszaállított lap REJTETT: az útja 404-et ad, amíg nem élesíted.",
       "restoredMenu": "A lapra menüpont mutat; az Élesítésig a fejléc felső szintjén link nélkül, „tervezett” jelöléssel látszik, almenüben és a láblécben nem látszik.",
+      "restoredMenuSub": "A lapra almenüben lévő menüpont mutat. Az Élesítésig sehol nem látszik: se az almenüben, se a láblécben.",
       "variantCopies": "A(z) {locale} változat a(z) {source} szövegét viszi, nem publikáltan — fordítsd le.",
       "createdEmpty": "Létrejött: /{page} ({locales}) — rejtett, a látogató nem látja. A /{source} szerkezetét viszi, ÜRES szövegekkel: töltsd ki MINDEN nyelven (a SEO-t is), majd {publish} és {goLive}.",
       "createdCopy": "Létrejött: /{page} ({locales}) — rejtett, a látogató nem látja. A /{source} szövegét viszi MINDEN nyelven: írd át mindet, majd {publish} és {goLive}.",

@@ -206,6 +206,7 @@ export function figyelmeztetes(
   terv: {
     locales: readonly string[];
     menuEntries: readonly string[];
+    menuOnlySub?: boolean;
     elerhetoseg?: Elerhetoseg | null;
     elhelyezes?: Elhelyezes | null;
     /** Absent reads as `unknown`. */
@@ -229,7 +230,7 @@ export function reszekSzovege(reszek: readonly CopyCode[], lang: CopyLang = 'hu'
  */
 export function figyelmeztetesReszek(
   muvelet: DestruktivMuvelet,
-  terv: { locales: readonly string[]; menuEntries: readonly string[]; elerhetoseg?: Elerhetoseg | null; site?: PublicState },
+  terv: { locales: readonly string[]; menuEntries: readonly string[]; menuOnlySub?: boolean; elerhetoseg?: Elerhetoseg | null; site?: PublicState },
 ): CopyCode[] {
   // Unless the site is known to be live, what the sentences below say of the visitor holds in the Studio only, and the
   // plan says that first.
@@ -257,7 +258,7 @@ const FAJTA_KULCS: Record<DestruktivFajta, string> = {
 /** The kinds whose page sentence takes the menu clause (the menu item stays, without a link). */
 const MENU_MONDATOS: ReadonlySet<DestruktivFajta> = new Set(['archivalas', 'lathatova', 'kozzetetel', 'kozzetetel-elesites', 'visszavonas']);
 
-function alapReszek(muvelet: DestruktivMuvelet, terv: { locales: readonly string[]; menuEntries: readonly string[] }): CopyCode[] {
+function alapReszek(muvelet: DestruktivMuvelet, terv: { locales: readonly string[]; menuEntries: readonly string[]; menuOnlySub?: boolean }): CopyCode[] {
   const path = muvelet.cel.ut;
   // ⚠ A CIKK figyelmeztetése — `article-lifecycle` D1. Egynyelvű dokumentum, menüpont nem mutat rá; a `publishAt` a
   // cikknél DÁTUM: az Élesítés a pillanatnyi időpontot írja be, ezt kimondjuk, mert a cikk-lista e szerint rendez.
@@ -277,8 +278,13 @@ function alapReszek(muvelet: DestruktivMuvelet, terv: { locales: readonly string
   ];
   if (terv.menuEntries.length > 0) {
     const entries = terv.menuEntries.join(', ');
-    if (MENU_MONDATOS.has(muvelet.fajta)) reszek.push({ kod: 'studio.door.page.menuClause', vars: { entries } });
-    else if (muvelet.fajta === 'visszaallitas') reszek.push({ kod: 'studio.door.page.restoreMenuClause', vars: { entries } });
+    // MN-8: when every entry is a sub-entry, the top-level „tervezett” case does not apply; say only what does.
+    const onlySub = terv.menuOnlySub === true;
+    if (MENU_MONDATOS.has(muvelet.fajta)) {
+      reszek.push({ kod: onlySub ? 'studio.door.page.menuClauseSub' : 'studio.door.page.menuClause', vars: { entries } });
+    } else if (muvelet.fajta === 'visszaallitas') {
+      reszek.push({ kod: onlySub ? 'studio.door.page.restoreMenuClauseSub' : 'studio.door.page.restoreMenuClause', vars: { entries } });
+    }
   }
   return reszek;
 }
@@ -304,6 +310,7 @@ type Hatokor = {
   site?: PublicState;
   locales: readonly string[];
   menuEntries: readonly string[];
+  menuOnlySub?: boolean;
   elerhetoseg?: Elerhetoseg | null;
   elhelyezes?: Elhelyezes | null;
 };
@@ -496,7 +503,7 @@ export async function destruktivMuvelet(
       throw err;
     }
     erintettUtak = [...lapTerv.paths, ...lapTerv.dependentPaths];
-    hatokor = { locales: lapTerv.locales, menuEntries: lapTerv.menuEntries };
+    hatokor = { locales: lapTerv.locales, menuEntries: lapTerv.menuEntries, menuOnlySub: lapTerv.menuOnlySub };
     alkalmaz =
       muvelet.fajta === 'visszaallitas'
         ? async (tervId) =>
@@ -621,7 +628,7 @@ export async function kotegesMuvelet(
 
   // A hatókör LAPONKÉNT, a végrehajtóval AZONOS építőkből — az érintett utak pontosan azok, amiket a
   // commit írna. Egy lap nemet mond → a terv sem készül el: a szerkesztő az igen ELŐTT tudja meg.
-  const lapok: { ut: string; nyelvek: string[]; menupontok: string[]; elhelyezes: Elhelyezes | null }[] = [];
+  const lapok: { ut: string; nyelvek: string[]; menupontok: string[]; menuOnlySub: boolean; elhelyezes: Elhelyezes | null }[] = [];
   const erintett = new Set<string>();
   for (const ut of utak) {
     const r = await lapIrasai(f.store, keres.fajta, ut, aiLang);
@@ -630,6 +637,7 @@ export async function kotegesMuvelet(
       ut,
       nyelvek: [...r.nyelvek],
       menupontok: [...r.menupontok],
+      menuOnlySub: r.menuOnlySub === true,
       elhelyezes: await elhelyezesOvatos(f.store, keres.fajta, { tipus: 'lap', ut }, aiLang),
     });
     for (const i of r.irasok) erintett.add(i.path);
@@ -643,7 +651,7 @@ export async function kotegesMuvelet(
       const cel: DestruktivCel = { tipus: 'lap', ut: l.ut };
       const elerhetoseg = ELESITO.has(keres.fajta) ? await elerhetosegOvatos(f.store, cel, new Date(), aiLang) : null;
       reszek.push(
-        `• ${figyelmeztetes({ fajta: keres.fajta, cel }, { locales: l.nyelvek, menuEntries: l.menupontok, elerhetoseg, elhelyezes: l.elhelyezes, site }, aiLang)}`,
+        `• ${figyelmeztetes({ fajta: keres.fajta, cel }, { locales: l.nyelvek, menuEntries: l.menupontok, menuOnlySub: l.menuOnlySub, elerhetoseg, elhelyezes: l.elhelyezes, site }, aiLang)}`,
       );
     }
     return {

@@ -181,7 +181,7 @@ async function tervez(f: MentesFuggosegek, b: Bemenet, lang: CopyLang): Promise<
       }
     }
     if (terv.menuEntries.length > 0) {
-      figyelmeztetesek.push(k('menuKept', lang));
+      figyelmeztetesek.push(k(terv.menuOnlySub ? 'menuKeptSub' : 'menuKept', lang));
     }
     return { terv, figyelmeztetesek };
   }
@@ -191,7 +191,7 @@ async function tervez(f: MentesFuggosegek, b: Bemenet, lang: CopyLang): Promise<
     const terv = await planRestore(f.store, utNormal(b.lap), undefined, lang);
     const figyelmeztetesek = [k('restoredHidden', lang)];
     if (terv.menuEntries.length > 0) {
-      figyelmeztetesek.push(k('restoredMenu', lang));
+      figyelmeztetesek.push(k(terv.menuOnlySub ? 'restoredMenuSub' : 'restoredMenu', lang));
     }
     return { terv, figyelmeztetesek };
   }

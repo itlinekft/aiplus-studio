@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v0.14.45
+
+### Menu
+
+- **A long top-level label gets a warning in the plan:** when a menu plan puts a label longer than 28 characters on the
+  header's top level (a new entry, a rename, or a sub-entry moved up), in any language, the plan says it may push the
+  desktop header onto two rows. The plan still goes through; it is a warning, not a refusal.
+- **The plan says the truth about a sub-entry of a hidden page:** archiving, hiding or restoring a page whose menu entry
+  sits in a sub-menu now says the entry shows nowhere until the page goes live, instead of the top-level "planned"
+  sentence. Single and batch plans, and the Studio's own warnings.
+
+### Self-hosted skills (studio-update, studio-design, studio-setup)
+
+- **Step labels in the person's language:** Claude writes the short description of each command, the label the person
+  sees under a step, in their language too.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32.
+
+### Bérlő-teendő
+
+None. Roll out as usual.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.44
 
 ### Menu

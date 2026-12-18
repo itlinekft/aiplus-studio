@@ -16,7 +16,7 @@ Cowork, say so and stop.
 **Answer in the person's language.** Hungarian and English are supported; pass it to every script as `--lang hu` or
 `--lang en`. Every fixed sentence named below is a key of the `setup` object in `messages/mag/<lang>.json`: read the
 key there and say its text, never your own version of it. With an English-speaking person, say `setup.langNote` once
-at the start.
+at the start. The `description` you give a Bash command, and any other tool call's summary, is shown to the person as the step's label, so write it in their language too (an example of the style: „Feltöltöm az ellenőrzött frissítést a Studio ágára”, not "Pushed the checked update…").
 
 ## Rules that never bend
 

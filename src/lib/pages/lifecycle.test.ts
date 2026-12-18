@@ -139,6 +139,11 @@ test('3.1 a terv felsorolja az útvonalakat, a nyelveket és a menüpontokat', {
   );
   // A lapra MUTAT egy menüpont — a terv ezt kimondja.
   assert.deepEqual(plan.menuEntries, ['/megoldasok/gyartoszoftver']);
+  // MN-8: the fixture's entry sits under /megoldasok, so the plan says it is a sub-entry; the batch path carries it too.
+  assert.equal(plan.menuOnlySub, true);
+  const { lapIrasai } = await import('../studio/lap-mentes.ts');
+  const batch = await lapIrasai(store, 'archivalas', PAGE);
+  assert.ok(batch.ok && batch.menuOnlySub === true, JSON.stringify(batch.ok ? batch.menuOnlySub : batch));
 });
 
 test('3.1 a terv SEMMIT nem ír ki', { skip: TEST_STORE_SKIP }, async () => {

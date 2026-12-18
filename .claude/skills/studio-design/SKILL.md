@@ -46,7 +46,7 @@ the connector the setup walk added in Claude. When a step needs one and you do n
 
 **Answer in the person's language**, every line: the progress lines between tool calls too, never an English line to a
 Hungarian person, and no skill or script name in them. Pass the language as `--lang hu` or `--lang en` to `run.mjs`, `push.mjs`, `compare.mjs`
-and `preview.mjs`; `source.mjs`, `drafts.mjs` and `install-kit.mjs` do not take it (they answer `usage`, exit 2).
+and `preview.mjs`; `source.mjs`, `drafts.mjs` and `install-kit.mjs` do not take it (they answer `usage`, exit 2). The `description` you give a Bash command, and any other tool call's summary, is shown to the person as the step's label, so write it in their language too (an example of the style: „Feltöltöm az ellenőrzött frissítést a Studio ágára”, not "Pushed the checked update…").
 
 Every fixed sentence is a key of the `design` object in `messages/mag/<lang>.json`; say its text, never your own
 version of it.
