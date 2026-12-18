@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## v0.14.43
+
+### Menu
+
+- **The update of a Hungarian-only site no longer stops on the menu checks:** two tests of v0.14.42 also read the
+  English menu, which a Hungarian-only site does not have, so `check:nav` failed there and the update stopped before
+  anything was pushed. Nothing else changes; v0.14.42's two-level menu is in this release.
+
+### Editor plugin
+
+The shared editor plugin this core expects is unchanged: `aiplus-studio` 1.0.32.
+
+### Bérlő-teendő
+
+None. A site that stopped on v0.14.42's checks updates straight to this release.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.42
 
 ### Menu
