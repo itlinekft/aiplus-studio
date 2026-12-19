@@ -11,9 +11,9 @@ import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft } from './page-history.ts';
+import { canReadHistory, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors } from './page-history.ts';
 import { getPageHistoryAnswer, oidWithKind, restorePageVersionAnswer } from './page-history-mcp.ts';
-import type { Subject } from './types.ts';
+import type { EditorRole, Subject } from './types.ts';
 
 // `page-version-history` 2.2 / 3.1 / 3.2 — the list, the diff and the restore on a throwaway copy of the fixture store,
 // with an in-memory history in place of git (invented data; the git side is `store-git-history.test.ts`).
@@ -239,4 +239,69 @@ test('3.2 versionAsDraft keeps today’s path, visibility, menu exception and au
   assert.deepEqual(d.menuKivetel, { rejtett: true });
   assert.equal(d.createdBy, 'ma');
   assert.equal(d.updatedBy, undefined);
+});
+
+const subjectOf = (role: EditorRole): Subject => ({
+  origin: 'human',
+  editor: { ...ADMIN.editor, id: `e-${role}`, role },
+});
+
+test('studio-ui-gaps D3 versionAuthors: the last editor of each listed version, legacy for a missing trace, and the list is unchanged', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    const byAnna = { ...today, updatedBy: 'e-anna' } as PageDocument;
+    const noTrace = { ...today } as PageDocument;
+    delete (noTrace as { updatedBy?: string }).updatedBy;
+    e.addVersion('ddddddd2', '2026-11-02T10:00:00Z', 'studio: draft KÖZZÉTÉVE', { [PUB('hu')]: byAnna, [DRAFT('hu')]: null });
+    e.addVersion('ddddddd1', '2026-11-01T10:00:00Z', 'studio: mentve a draftba', { [DRAFT('hu')]: noTrace });
+    const before = await listPageVersions(e.store, { path: UT });
+    assert.ok(before.ok);
+    if (!before.ok) return;
+    const authors = await versionAuthors(e.store, { path: UT, locale: 'hu' }, before.versions);
+    assert.deepEqual(authors, [{ kind: 'known', editorId: 'e-anna' }, { kind: 'legacy' }]);
+    // the list function is untouched: asking for the authors does not change what it answers
+    assert.deepEqual(await listPageVersions(e.store, { path: UT }), before);
+  } finally {
+    e.done();
+  }
+});
+
+test('studio-ui-gaps D3 versionAuthors: a failing read gives legacy for that row and never throws', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    e.addVersion('eeeeeee2', '2026-11-02T10:00:00Z', 'm', { [PUB('hu')]: { ...today, updatedBy: 'e-anna' } as PageDocument });
+    e.addVersion('eeeeeee1', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: { ...today, updatedBy: 'e-bela' } as PageDocument });
+    const listed = await listPageVersions(e.store, { path: UT });
+    assert.ok(listed.ok);
+    if (!listed.ok) return;
+    const failing: ContentStore = {
+      ...e.store,
+      history: {
+        ...e.store.history!,
+        async readAt(key, oid) {
+          if (oid === 'eeeeeee2') throw new Error('network down');
+          return e.store.history!.readAt(key, oid);
+        },
+      },
+    };
+    const authors = await versionAuthors(failing, { path: UT, locale: 'hu' }, listed.versions);
+    assert.deepEqual(authors, [{ kind: 'legacy' }, { kind: 'known', editorId: 'e-bela' }]);
+    // a store without history, and an unparsable document, are legacy rows too
+    assert.deepEqual(await versionAuthors(e.file, { path: UT }, listed.versions), [{ kind: 'legacy' }, { kind: 'legacy' }]);
+  } finally {
+    e.done();
+  }
+});
+
+test('studio-ui-gaps D1 canReadHistory follows content.read', () => {
+  assert.equal(canReadHistory(subjectOf('admin')), true);
+  assert.equal(canReadHistory(subjectOf('publikalo')), true);
+  assert.equal(canReadHistory(subjectOf('olvaso')), true);
+  // a subject without content.read: an editor who is not active (an unaccepted invitation, a revoked one) holds nothing
+  const revoked: Subject = { origin: 'human', editor: { ...ADMIN.editor, status: 'revoked' } };
+  assert.equal(canReadHistory(revoked), false);
+  const unknownRole = { origin: 'human', editor: { ...ADMIN.editor, role: 'nincs' as unknown as EditorRole } } as Subject;
+  assert.equal(canReadHistory(unknownRole), false);
 });

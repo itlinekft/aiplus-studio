@@ -20,14 +20,21 @@ import type { ContentVersion } from '@/lib/content-store/contract';
 import type { NavEntry } from '@/lib/nav/nav-model';
 import {
   MenuOpError,
+  firstRowValue,
+  indentEntry,
   insertEntry,
   KANONIKUS,
   LOCALES,
   keyOf,
+  liftChildren,
   moveEntry,
   navDoc,
+  outdentEntry,
   removeEntry,
   renameEntry,
+  rowMoves,
+  setAllLabel,
+  type Locale,
   type NavDocs,
   type Target,
 } from '@/lib/nav/menu-ops';
@@ -42,6 +49,7 @@ import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/li
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
 import { keepSavedNote, menuFollow, menuUnsaved, savedMenu, takeSavedNote } from '@/lib/studio/menu-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
+import { ArrowDownIcon, ArrowUpIcon, IndentIcon, OutdentIcon, RemoveIcon } from './muvelet-ikonok';
 
 /** After a save: reload from the server, without Claude's menu plan in the link. */
 function ujratoltesTervNelkul() {
@@ -64,6 +72,8 @@ function visszaALapra(lap: string) {
 // The look comes from the Studio role classes (`agent-tema.css`); the focus ring is the shared `:focus-visible` one.
 const INPUT = 'studio-field w-full';
 const GOMB = 'studio-button';
+/** A repeated row action: an icon in a 40 px square (`agent-tema.css`); its name is the aria-label and the title. */
+const IKON_GOMB = 'studio-button studio-icon-button';
 
 const byOrder = (a: NavEntry, b: NavEntry) => a.order - b.order;
 
@@ -117,6 +127,13 @@ export default function NavSzerkeszto({
   );
   /** A kampány-kivétel kétlépcsős megerősítése — a sávon BELÜL, nem böngésző-párbeszéddel. */
   const [kivetelKerdes, setKivetelKerdes] = useState(false);
+  /** The parent whose × asked „lift the children first?" (D7): the notice shows under its row. */
+  const [liftAsk, setLiftAsk] = useState<string | null>(null);
+  /**
+   * The first-row fields' typed text, by `<entry key>|<locale>` (D8). A field controlled straight over the documents
+   * would snap back while typing; the text is applied on blur or Enter and the draft dropped.
+   */
+  const [firstRowDraft, setFirstRowDraft] = useState<Record<string, string>>({});
   const mentetlen = menuUnsaved(docs, stored.docs);
 
   // the sentence of the save that reloaded this page (`keepSavedNote`)
@@ -285,9 +302,21 @@ export default function NavSzerkeszto({
   const sor = (e: NavEntry, testverek: NavEntry[], szint: number) => {
     const i = testverek.indexOf(e);
     const k = keyOf(e);
+    // Exact target by key: a planned entry has no href, and its label may repeat.
+    const exact: Target = { key: k };
+    const moves = rowMoves(docs, exact);
+    const kids = gyerekek(k);
+    const names = {
+      up: t('studio.navEditor.moveUp', { label: e.label }),
+      down: t('studio.navEditor.moveDown', { label: e.label }),
+      out: t('studio.navEditor.moveOut', { label: e.label }),
+      in: t('studio.navEditor.moveIn', { label: e.label }),
+      remove: t('studio.navEditor.remove', { label: e.label }),
+    };
+    const indent = { paddingLeft: `${szint * 1.25}rem` };
     return (
       <li key={k} data-nav-pont={k}>
-        <div className={VAN_ANGOL ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] items-center gap-2 py-1" : "grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] items-center gap-2 py-1"} style={{ paddingLeft: `${szint * 1.25}rem` }}>
+        <div className={VAN_ANGOL ? "grid grid-cols-2 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto]" : "grid grid-cols-1 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto]"} style={indent}>
           <input
             aria-label={t('studio.navEditor.huLabelAria', { label: e.label })}
             className={INPUT}
@@ -302,7 +331,7 @@ export default function NavSzerkeszto({
               onChange={(ev) => muvelet((d) => renameEntry(d, cel(e), { en: ev.target.value }))}
             />
           )}
-          <span className="min-w-0 font-mono text-xs text-neutral-500" title={e.href}>
+          <span className={VAN_ANGOL ? "col-span-2 min-w-0 font-mono text-xs text-neutral-500 sm:col-span-1" : "min-w-0 font-mono text-xs text-neutral-500"} title={e.href}>
             <span className="block truncate">{e.planned ? t('studio.navEditor.planned') : e.href}</span>
             {e.href !== undefined && sehova.includes(e.href) ? (
               <span className="block font-sans text-amber-300" data-menu-sehova={e.href} title={t('studio.navEditor.pointsNowhereTitle')}>
@@ -310,21 +339,100 @@ export default function NavSzerkeszto({
               </span>
             ) : null}
           </span>
-          <span className="flex gap-1">
-            <button type="button" className={GOMB} aria-label={t('studio.navEditor.moveUp', { label: e.label })} disabled={i === 0}
-              onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i - 1 }))}>↑</button>
-            <button type="button" className={GOMB} aria-label={t('studio.navEditor.moveDown', { label: e.label })} disabled={i === testverek.length - 1}
-              onClick={() => muvelet((d) => moveEntry(d, cel(e), { position: i + 1 }))}>↓</button>
-            <button type="button" className={GOMB} data-variant="danger" aria-label={t('studio.navEditor.remove', { label: e.label })}
-              onClick={() => muvelet((d) => removeEntry(d, cel(e)))}>×</button>
+          <span className={VAN_ANGOL ? "col-span-2 flex flex-wrap justify-end gap-1 sm:col-span-1" : "flex flex-wrap justify-end gap-1"}>
+            <button type="button" className={IKON_GOMB} aria-label={names.up} title={names.up} disabled={!moves.up}
+              onClick={() => muvelet((d) => moveEntry(d, exact, { position: i - 1 }))}><ArrowUpIcon /></button>
+            <button type="button" className={IKON_GOMB} aria-label={names.down} title={names.down} disabled={!moves.down}
+              onClick={() => muvelet((d) => moveEntry(d, exact, { position: i + 1 }))}><ArrowDownIcon /></button>
+            <button type="button" className={IKON_GOMB} data-menu-feljebb aria-label={names.out} title={names.out} disabled={!moves.outdent}
+              onClick={() => muvelet((d) => outdentEntry(d, exact))}><OutdentIcon /></button>
+            <button type="button" className={IKON_GOMB} data-menu-beljebb aria-label={names.in} title={names.in} disabled={!moves.indent}
+              onClick={() => muvelet((d) => indentEntry(d, exact))}><IndentIcon /></button>
+            <button type="button" className={IKON_GOMB} data-variant="danger" aria-label={names.remove} title={names.remove}
+              onClick={() => (kids.length > 0 ? setLiftAsk(k) : muvelet((d) => removeEntry(d, cel(e))))}><RemoveIcon /></button>
           </span>
         </div>
-        {gyerekek(k).length > 0 ? (
+        {liftAsk === k && kids.length > 0 ? (
+          <div data-menu-lift={k} className="mb-2 border-l-2 border-amber-500 pl-2 text-xs text-amber-200" style={indent}>
+            <p>{t('studio.navEditor.liftNotice', { label: e.label, children: kids.map((c) => c.label).join(', ') })}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={GOMB}
+                data-variant="danger"
+                data-menu-lift-igen
+                onClick={() => {
+                  setLiftAsk(null);
+                  muvelet((d) => removeEntry(liftChildren(d, exact), exact));
+                }}
+              >
+                {t('studio.navEditor.liftAndRemove')}
+              </button>
+              <button type="button" className={GOMB} data-variant="quiet" onClick={() => setLiftAsk(null)}>
+                {t('studio.navEditor.cancel')}
+              </button>
+            </p>
+          </div>
+        ) : null}
+        {kids.length > 0 ? firstRow(e, szint) : null}
+        {kids.length > 0 ? (
           <ul>
-            {gyerekek(k).map((g, _, t) => sor(g, t, szint + 1))}
+            {kids.map((g, _, t) => sor(g, t, szint + 1))}
           </ul>
         ) : null}
       </li>
+    );
+  };
+
+  /** Applies one first-row field's typed text (blur or Enter); a text that equals what the field shows changes nothing. */
+  const applyFirstRow = (e: NavEntry, loc: Locale) => {
+    const draftKey = `${keyOf(e)}|${loc}`;
+    const typed = firstRowDraft[draftKey];
+    if (typed === undefined) return;
+    setFirstRowDraft(({ [draftKey]: _gone, ...rest }) => rest);
+    if (typed === firstRowValue(docs, e, loc)) return;
+    muvelet((d) => setAllLabel(d, { key: keyOf(e) }, { [loc]: typed }));
+  };
+
+  /** The parent's „Első sor a lenyílóban" row: one field per site language, prefilled with `allLabel ?? label`. */
+  const firstRow = (e: NavEntry, szint: number) => {
+    const k = keyOf(e);
+    const field = (loc: Locale, aria: 'studio.navEditor.firstRowHuAria' | 'studio.navEditor.firstRowEnAria') => {
+      const draftKey = `${k}|${loc}`;
+      return (
+        <input
+          aria-label={t(aria, { label: e.label })}
+          data-menu-elso-sor={loc}
+          className={`${INPUT} min-w-0 flex-1 basis-40`}
+          value={firstRowDraft[draftKey] ?? firstRowValue(docs, e, loc)}
+          onChange={(ev) => setFirstRowDraft({ ...firstRowDraft, [draftKey]: ev.target.value })}
+          onBlur={() => applyFirstRow(e, loc)}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter') {
+              ev.preventDefault();
+              applyFirstRow(e, loc);
+            }
+          }}
+        />
+      );
+    };
+    return (
+      <div data-menu-elso-sor-sor={k} className="flex flex-wrap items-center gap-2 pb-1" style={{ paddingLeft: `${(szint + 1) * 1.25}rem` }}>
+        <span className="studio-label">{t('studio.navEditor.firstRow')}</span>
+        {field('hu', 'studio.navEditor.firstRowHuAria')}
+        {VAN_ANGOL && field('en', 'studio.navEditor.firstRowEnAria')}
+        <button
+          type="button"
+          className={GOMB}
+          data-variant="quiet"
+          onClick={() => {
+            setFirstRowDraft(Object.fromEntries(Object.entries(firstRowDraft).filter(([key]) => !key.startsWith(`${k}|`))));
+            muvelet((d) => setAllLabel(d, { key: k }, Object.fromEntries(LOCALES.map((l) => [l, null]))));
+          }}
+        >
+          {t('studio.navEditor.firstRowAuto')}
+        </button>
+      </div>
     );
   };
 
@@ -400,7 +508,7 @@ export default function NavSzerkeszto({
           {celLap.menupontok.length > 0 ? t('studio.navEditor.placedIn', { items: celLap.menupontok.join(', ') }) : <>{' '}{t('studio.navEditor.placedByTable')}</>}.
         </p>
       )}
-      <div className={VAN_ANGOL ? "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 studio-label" : "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] gap-2 studio-label"}>
+      <div className={VAN_ANGOL ? "mb-3 hidden gap-2 studio-label sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto]" : "mb-3 hidden gap-2 studio-label sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto]"}>
         <span>{t('studio.navEditor.headerHu')}</span>
         {VAN_ANGOL && <span>{t('studio.navEditor.headerEn')}</span>}
         <span>{t('studio.navEditor.headerTarget')}</span>

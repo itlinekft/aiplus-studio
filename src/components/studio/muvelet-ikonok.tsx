@@ -130,3 +130,78 @@ export const MegnyitasIkon = () => (
     <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
   </Ikon>
 );
+
+/** Earlier versions — a clock face with a counter-clockwise arrow: the page as it was. */
+export const HistoryIcon = () => (
+  <Ikon>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" />
+    <path d="M3.5 4.5v4h4" />
+    <path d="M12 7.5V12l3 2" />
+  </Ikon>
+);
+
+/** A site snapshot — a camera: the whole site, as it is now. */
+export const SnapshotIcon = () => (
+  <Ikon>
+    <path d="M4 8a2 2 0 0 1 2-2h2l1.2-2h5.6L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8z" />
+    <circle cx="12" cy="12.5" r="3.2" />
+  </Ikon>
+);
+
+/** Restore — an arrow bending back to the left: something comes back. */
+export const RestoreIcon = () => (
+  <Ikon>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Ikon>
+);
+
+/** Menu row: one level in — a bar on the left and an arrow pointing right, under the entry above. */
+export const IndentIcon = () => (
+  <Ikon>
+    <path d="M4 4v16" />
+    <path d="M9 12h11" />
+    <path d="m16 8 4 4-4 4" />
+  </Ikon>
+);
+
+/** Menu row: one level out — the arrow points left, towards the bar. */
+export const OutdentIcon = () => (
+  <Ikon>
+    <path d="M4 4v16" />
+    <path d="M20 12H9" />
+    <path d="m13 8-4 4 4 4" />
+  </Ikon>
+);
+
+/** Menu row: up one place among the siblings. */
+export const ArrowUpIcon = () => (
+  <Ikon>
+    <path d="M12 20V5" />
+    <path d="m6 11 6-6 6 6" />
+  </Ikon>
+);
+
+/** Menu row: down one place among the siblings. */
+export const ArrowDownIcon = () => (
+  <Ikon>
+    <path d="M12 4v15" />
+    <path d="m6 13 6 6 6-6" />
+  </Ikon>
+);
+
+/** Menu row: take the entry out of the menu — a cross (the page itself stays). */
+export const RemoveIcon = () => (
+  <Ikon>
+    <path d="M6 6l12 12" />
+    <path d="M18 6 6 18" />
+  </Ikon>
+);
+
+/** New page: a plus. */
+export const PlusIcon = () => (
+  <Ikon>
+    <path d="M12 5v14" />
+    <path d="M5 12h14" />
+  </Ikon>
+);

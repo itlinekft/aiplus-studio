@@ -35,6 +35,10 @@ import { useEffect, useRef, useState, useTransition, type ButtonHTMLAttributes, 
 
 import type { MentesValasz, OverridableGate, ValtozasValasz } from '@/lib/studio/lap-mentes';
 import type { AjtoTerv, DestruktivValasz } from '@/lib/studio/ajto';
+import type { PageVersionKind } from '@/lib/studio/page-history';
+import type { PageHistoryAnswer, PageVersionDiffAnswer } from '@/lib/studio/page-history-view';
+import { routing } from '@/i18n/routing';
+import PageHistoryDialog from './page-history-dialog';
 import TorlesParbeszed, { tervValaszbol } from './torles-parbeszed';
 
 /**
@@ -48,7 +52,17 @@ export const AUTO_MENTES_HIBA = 'studio:auto-mentes-hiba';
 import { Porgo } from './toltes-jelzo';
 import { MENU_JAVASLAT_KOD } from '@/lib/studio/elerhetoseg-szoveg';
 import { TAB_KULCS, menuHelyUrl, postArchiveUrl } from '@/lib/studio/studio-tab';
-import { ArchivalasIkon, BeallitasIkon, ElesitesIkon, ElrejtesIkon, ElvetesIkon, FigyelmeztetesIkon, MentesIkon, PublikalasIkon } from './muvelet-ikonok';
+import {
+  ArchivalasIkon,
+  BeallitasIkon,
+  ElesitesIkon,
+  ElrejtesIkon,
+  ElvetesIkon,
+  FigyelmeztetesIkon,
+  HistoryIcon,
+  MentesIkon,
+  PublikalasIkon,
+} from './muvelet-ikonok';
 import {
   ALAP_GOMB_MEGJELENES,
   GOMB_MEGJELENESEK,
@@ -115,6 +129,22 @@ export type MuveletSavProps = {
    * stays the decision. Absent: true (the caller did not say, so nothing is held back here).
    */
   publikalhat?: boolean;
+  /** The language of the page the bar belongs to (the history lists that language's versions). Absent: the default one. */
+  locale?: string;
+  /**
+   * `studio-ui-gaps` D2: the editor holds unsaved work (unsaved edits, a pending local draft offer or a stored local
+   * draft), so a restore, which reloads the page, would drop it: the history's restore button is held.
+   */
+  restoreBlocked?: boolean;
+  /**
+   * `studio-ui-gaps` D4: the page's earlier versions, the three actions bound by the editor (`restore` is already
+   * wrapped in the editor's open-page path). Absent: no „Korábbi változatok…” entry (the article view has none).
+   */
+  history?: {
+    list: (page: number) => Promise<PageHistoryAnswer>;
+    diff: (oid: string, kind: PageVersionKind) => Promise<PageVersionDiffAnswer>;
+    restore: (oid: string, kind: PageVersionKind) => Promise<MentesValasz>;
+  };
 };
 
 /** A böngésző tárolója, ha elérhető — a puszta hozzáférés is dobhat (privát ablak). */
@@ -126,10 +156,10 @@ function helyiTarolo(): Storage | null {
   }
 }
 
-type Nyitott = null | 'kozzetetel' | 'elvetes' | 'visszavonas' | 'torles' | 'idozites';
+type Nyitott = null | 'kozzetetel' | 'elvetes' | 'visszavonas' | 'torles' | 'idozites' | 'valtozatok';
 
 /** Which action is running — a code, never text; the label is resolved at render time. */
-type Muvelet = 'save' | 'publish' | 'goLive' | 'schedule' | 'discard' | 'hide' | 'archive' | 'reload';
+type Muvelet = 'save' | 'publish' | 'goLive' | 'schedule' | 'discard' | 'hide' | 'archive' | 'reload' | 'restore';
 
 const MUVELET_KULCS = {
   save: 'studio.actionBar.save',
@@ -140,6 +170,7 @@ const MUVELET_KULCS = {
   hide: 'studio.actionBar.hiding',
   archive: 'studio.actionBar.archiving',
   reload: 'studio.actionBar.reloading',
+  restore: 'studio.pageHistory.restoring',
 } as const satisfies Record<Muvelet, string>;
 
 /** The page state / version state / button look codes -> the catalogue key of their label. */
@@ -315,6 +346,9 @@ export default function MuveletSav({
   nezet = 'szerkeszto',
   mentesVan = true,
   publikalhat = true,
+  locale,
+  restoreBlocked = false,
+  history,
 }: MuveletSavProps) {
   const t = useTranslations();
   /** No `content.publish`: the publish-class buttons are held, and their title names who can do it. */
@@ -874,6 +908,19 @@ export default function MuveletSav({
           />
         ) : null}
 
+        {nyitott === 'valtozatok' && history !== undefined ? (
+          <PageHistoryDialog
+            lap={lap}
+            locale={locale ?? routing.defaultLocale}
+            restoreBlocked={restoreBlocked}
+            list={history.list}
+            diff={history.diff}
+            restore={(oid, kind) => futtat(() => history.restore(oid, kind), 'restore')}
+            close={() => setNyitott(null)}
+            osztaly={`${LEBEGO} border-neutral-600`}
+          />
+        ) : null}
+
       </div>
 
       {agent ? (
@@ -959,6 +1006,19 @@ export default function MuveletSav({
               className="absolute bottom-full right-0 z-20 mb-2 w-52 rounded-md border border-neutral-700 bg-neutral-900 p-2 shadow-lg"
             >
               <div className="flex flex-col items-stretch gap-1.5">
+                {history === undefined ? null : (
+                  <SavGomb
+                    szoveg={t('studio.pageHistory.entry')}
+                    ikon={<HistoryIcon />}
+                    megjelenes={megjelenes}
+                    porog={fut && mi === 'restore'}
+                    disabled={fut}
+                    data-variant="quiet"
+                    className={GOMB}
+                    data-valtozatok-gomb=""
+                    onClick={() => setNyitott('valtozatok')}
+                  />
+                )}
                 <SavGomb
                   szoveg={t('studio.actionBar.discardEllipsis')}
                   ikon={<ElvetesIkon />}
@@ -1058,6 +1118,19 @@ export default function MuveletSav({
               className={`${GOMB} border-red-500/70 text-red-300 hover:bg-red-500/10`}
           onClick={() => setNyitott('elvetes')}
         />
+        {history === undefined ? null : (
+          <SavGomb
+            szoveg={t('studio.pageHistory.entry')}
+            ikon={<HistoryIcon />}
+            megjelenes={megjelenes}
+            porog={fut && mi === 'restore'}
+            disabled={fut}
+            data-variant="quiet"
+            className={GOMB}
+            data-valtozatok-gomb=""
+            onClick={() => setNyitott('valtozatok')}
+          />
+        )}
 
         {/* A LAP-ÁLLAPOT tengelye, a sáv másik végén — a két tengely gombjai nem keverednek. */}
         <span className="ml-auto flex items-center gap-2" data-lap-allapot-muveletek>

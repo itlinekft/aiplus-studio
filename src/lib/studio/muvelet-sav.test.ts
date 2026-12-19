@@ -338,3 +338,33 @@ test('SAV-NO-CODE: a refusal line on the page and archive surfaces shows the sen
     assert.doesNotMatch(kod(forras(file)), /hiba\} — /, file);
   }
 });
+
+// ── `studio-ui-gaps` D4: the page history entry ─────────────────────────────────────────────────────────────────
+
+test('HISTORY-01: „Korábbi változatok…” is the first entry of „Továbbiak”, above Elvetés…, and only with `history`', () => {
+  const a = agentSav();
+  const lista = a.slice(a.indexOf('data-tovabbiak-lista'));
+  const elso = lista.indexOf('szoveg="Korábbi változatok…"');
+  assert.ok(elso > 0, 'the entry is not in the popover');
+  assert.ok(elso < lista.indexOf('szoveg="Elvetés…"'), 'the entry is not above Elvetés…');
+  // nothing else is placed before it in the popover list: it is the first button
+  const kezdet = lista.indexOf('<div className="flex flex-col items-stretch gap-1.5">');
+  assert.ok(lista.slice(kezdet, elso).split('<SavGomb').length - 1 <= 1, 'another button sits before the history entry');
+  // absent `history` → no entry, in either arrangement
+  assert.equal((SAV.match(/history === undefined \? null : \(/g) ?? []).length, 2);
+  assert.match(SAV, /\{nyitott === 'valtozatok' && history !== undefined \? \(/);
+  // the full view: a quiet button after Elvetés…, before the page-state group
+  const teljes = SAV.slice(SAV.indexOf('flex flex-wrap items-center gap-2 p-3'));
+  assert.ok(teljes.indexOf('szoveg="Korábbi változatok…"') > teljes.indexOf('szoveg="Elvetés…"'));
+  assert.ok(teljes.indexOf('szoveg="Korábbi változatok…"') < teljes.indexOf('data-lap-allapot-muveletek'));
+  // the article view passes no history
+  assert.doesNotMatch(kod(forras('components/studio/cikk-nezet.tsx')), /\bhistory=/);
+});
+
+test('HISTORY-02: the restore button is held with `restoreBlocked`, and the editor passes the reload guard’s condition', () => {
+  const dialog = kod(forras('components/studio/page-history-dialog.tsx'));
+  assert.match(dialog, /disabled=\{restoreBlocked\}\s+title=\{restoreBlocked \? t\('studio\.pageHistory\.restoreBlockedTitle'\)/);
+  const editor = kod(forras('components/studio/lap-szerkeszto.tsx'));
+  assert.match(editor, /restoreBlocked=\{/);
+  assert.match(editor, /restoreAnswerToSaveAnswer\(await restorePageVersionAction\(/);
+});

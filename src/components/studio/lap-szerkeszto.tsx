@@ -71,10 +71,14 @@ import {
   mentLapAction,
   klonozAjtonAction,
   lapUjraolvasAction,
+  pageHistoryAction,
+  pageVersionDiffAction,
+  restorePageVersionAction,
   tarFejAction,
   valtozasokAction,
   visszavonAction,
 } from '@/app/[locale]/(studio)/studio/actions';
+import { restoreAnswerToSaveAnswer } from '@/lib/studio/page-history-view';
 import { AJTO_KEP_MERES, AJTO_KOTEGES, AJTO_LAPOK } from './ajto-lapok';
 import { KepSlotFeltolto } from './kep-slot-feltolto';
 import { UrlapPanel } from './urlap-panel';
@@ -683,6 +687,16 @@ export default function LapSzerkeszto({
     };
   }, [tar]);
 
+  /*
+   * `studio-ui-gaps` D2: the page history's restore reloads the page (the open-page path), so it is held while the editor
+   * has work a reload would drop. The same condition as `mentetlenMunka()` in `ujraolvas` (the reload guard), as a value:
+   * unsaved store state, a pending local draft offer, or a stored local draft.
+   */
+  const restoreBlocked =
+    allapot.mentetlen ||
+    draftAjanlat !== null ||
+    olvasDraftot(typeof window === 'undefined' ? null : window.localStorage, lap.path, locale) !== null;
+
   return (
     <section aria-label={t('studio.editor.ariaLabel')} className="text-sm">
       {panel ? (
@@ -959,6 +973,15 @@ export default function LapSzerkeszto({
         ujraolvas={async () => {
           const v = await ujraolvas({ discard: true });
           return v.ok ? { ok: true, uzenet: t('studio.editor.redoAfterReload', { uzenet: v.uzenet }) } : v;
+        }}
+        locale={locale}
+        restoreBlocked={restoreBlocked}
+        history={{
+          list: (page) => pageHistoryAction(lap.path, locale, page),
+          diff: (oid, kind) => pageVersionDiffAction(lap.path, locale, oid, kind),
+          /* a restore lands in the DRAFT and moves the head like a discard: the editor re-reads and rebuilds, and offers no local draft back */
+          restore: async (oid, kind) =>
+            resolveOpenPage(restoreAnswerToSaveAnswer(await restorePageVersionAction(lap.path, locale, oid, kind)), true, false),
         }}
       />
     </section>

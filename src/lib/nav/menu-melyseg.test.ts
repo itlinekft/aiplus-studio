@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LOCALES, MenuOpError, insertEntry, moveEntry, removeEntry, renameEntry, type NavDocs } from './menu-ops.ts';
+import { NAV_SEAT_LIMIT } from '../site-map.ts';
+import { LOCALES, MenuOpError, indentEntry, insertEntry, moveEntry, outdentEntry, removeEntry, renameEntry, type NavDocs } from './menu-ops.ts';
 import { MENU_DEPTH_LIMIT, menuFor, menuRank, validateNavDocument, type NavDocument } from './nav-model.ts';
 
 // SELFTEST — `menu-third-level` 1.1, 1.2, 6.1–6.3: the live menu has at most two levels; a third level and a parent
@@ -274,4 +275,39 @@ test('MD-18 an entry with children and no stored allLabel gets its own name as t
   const stored = twoLevels();
   stored.entries.find((e) => e.href === kollekcio.href)!.allLabel = 'Mind';
   assert.equal(menuFor(stored, 'nav').find((i) => i.href === kollekcio.href)!.allLabel, 'Mind');
+});
+
+test('MD-19 an entry with children cannot be indented: the depth refusal, the menu unchanged', () => {
+  // „Más" above „Pólók"; „Pólók" carries „Gyerek", so under „Más" the child would be on the third level.
+  const input: NavDocs = docsOf(() => ({
+    entries: [
+      { href: '/mas', label: 'Más', order: 1 },
+      { href: '/polok', label: 'Pólók', order: 2 },
+      { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+    ],
+  }));
+  const before = JSON.stringify(input);
+  const err = refusal(() => indentEntry(input, { href: '/polok' }));
+  assert.equal(err.kod, 'melyseg');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.tooDeep', vars: { label: 'Pólók', limit: 2 } });
+  assert.equal(JSON.stringify(input), before);
+  // The leaf above is fine: „Gyerek" has no children and goes under „Más" only if it is a top entry; a child is refused.
+  assert.equal(refusal(() => indentEntry(input, { href: '/polok/gyerek' })).kod, 'no-entry-above');
+});
+
+test('MD-20 outdent over the seat limit is refused with the bar-full sentence, the menu unchanged', () => {
+  // The bar holds NAV_SEAT_LIMIT seats and the Kapcsolat anchor takes one: fill every other seat with a top entry.
+  const entries: NavDocument['entries'] = [{ href: '/polok', label: 'Pólók', order: 1 }];
+  for (let i = 0; i < NAV_SEAT_LIMIT - 3; i += 1) entries.push({ href: `/t${i}`, label: `T${i}`, order: i + 2 });
+  entries.push({ href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 });
+  const input = docsOf(() => ({ entries: entries.map((e) => ({ ...e })) }));
+  const before = JSON.stringify(input);
+  // One seat is free: the first child fits.
+  assert.ok(outdentEntry(input, { href: '/polok/gyerek' }).hu!.entries.some((e) => e.href === '/polok/gyerek' && e.parent === undefined));
+  // Fill the last seat too: the bar is full.
+  const full = docsOf(() => ({ entries: [...entries.map((e) => ({ ...e })), { href: '/t-last', label: 'Last', order: NAV_SEAT_LIMIT - 1 }] }));
+  const err = refusal(() => outdentEntry(full, { href: '/polok/gyerek' }));
+  assert.equal(err.kod, 'sav-plafon');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.moveOverLimit', vars: { limit: NAV_SEAT_LIMIT } });
+  assert.equal(JSON.stringify(input), before);
 });

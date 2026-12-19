@@ -457,6 +457,8 @@ export type AjtoLapLetrehozValasz = (Extract<LapLetrehozasEredmeny, { ok: true }
 export type AjtoNyelviValtozatValasz = (NyelviValtozatEredmeny & { kovetkezoLepes: string }) | AjtoHiba;
 export type AjtoSablonOpciok = {
   uresSzovegekkel?: boolean;
+  /** `"<blockId>/<field>"` / `"header/<field>"` → text or `{ hu, en }`; refused ones come back in `refusedFields`. */
+  fields?: Readonly<Record<string, MezoErtek>>;
   eltres?: { elhagy?: readonly string[]; sorrend?: readonly string[]; felvesz?: readonly BlokkFelvetel[] };
 };
 export type AjtoSablonValasz = (SablonEredmeny & { kovetkezoLepes: string }) | AjtoHiba;
@@ -1011,10 +1013,10 @@ export const SUGO: Record<string, string> = {
     'élesítéshez menüpont kell.',
   'menuSzerkeszt(muveletek, {tervAzonosito?})':
     'A MENÜ írása műveletlistával — KÉTFÁZISÚ, ugyanaz a mag, mint az MCP `edit_menu`-je: ' +
-    "{fajta:'beszur', szulo, label, href?, pozicio?, planned?} · {fajta:'atnevez', cel, label} · " +
+    "{fajta:'beszur', szulo, label, href?, pozicio?, planned?} · {fajta:'atnevez', cel, label?, allLabel?} · " +
     "{fajta:'mozgat', cel, szulo, pozicio?} · {fajta:'torol', cel}. A `cel`/`szulo` href ('/megoldasok'), " +
     "teljes felirat-út ('Megoldások > Gyártószoftver') vagy {hu, en}; `szulo: null` a fejléc-sáv. A `label` " +
-    'string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd ' +
+    'string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel; az `allLabel` (a lenyíló első sora, csak gyerekes menüpontnál, `null` törli) ugyanígy, és az `atnevez`-ben legalább az egyik kell. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd ' +
     'meg VÁLTOZATLANUL), a szerkesztő igene után a `tervAzonosito`-val hívva ALKALMAZZA (ő maga a Menü fülön a „Menü mentése" gombbal is mentheti). ⚠ A menünek ' +
     'NINCS draft-rétege: az alkalmazás után a látogató azonnal látja. A menüpont törlése LAPOT nem töröl. ' +
     'A mai menü és a címezhető szülők: a Studio MCP `get_site_structure` toolja.',

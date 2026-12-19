@@ -61,7 +61,9 @@ export type Target =
   /** Teljes felirat-útvonal EGY nyelven: ['Megoldások', 'Gyártó- és ipari szoftver']. */
   | { labelPath: string[]; locale: Locale }
   /** Nyelvenkénti felirat-térkép: { hu: 'Megoldások', en: 'Solutions' }. */
-  | { labels: Partial<Record<Locale, string>> };
+  | { labels: Partial<Record<Locale, string>> }
+  /** The entry's own key (`keyOf`): exact even for a planned entry, whose label may repeat. */
+  | { key: string };
 
 /**
  * A menü-művelet hibakódja — `site-structure-and-menu` D3. A referencia-Studio `MenuHibaKod`-jai (a
@@ -77,7 +79,11 @@ export type MenuOpKod =
   | 'melyseg'
   | 'sav-plafon'
   | 'nincs-lap'
-  | 'nincs-blokk';
+  | 'nincs-blokk'
+  // The Menü tab's level moves and the first-row field (`studio-ui-gaps` D6–D8).
+  | 'no-entry-above'
+  | 'planned-parent'
+  | 'no-children';
 
 export type MenuOpCopy = { readonly key: string; readonly vars: Readonly<Record<string, string | number>> };
 
@@ -147,6 +153,12 @@ function matchByLabelPath(doc: NavDocument, path: string[]): NavEntry[] {
  * bármikor születhet, és akkor a tippelés némán rossz menüpontot mozdítana el.
  */
 export function resolve(docs: NavDocs, target: Target): string {
+  if ('key' in target) {
+    if (!navDoc(docs, KANONIKUS).entries.some((e) => keyOf(e) === target.key)) {
+      throw new MenuOpError(`[menu] nincs ilyen menüpont: ${target.key}`, 'nincs-cel', copy('noEntry', { href: target.key }));
+    }
+    return target.key;
+  }
   if ('href' in target) {
     const hit = navDoc(docs, KANONIKUS).entries.find((e) => e.href === target.href);
     if (!hit) throw new MenuOpError(`[menu] nincs ilyen menüpont: ${target.href}`, 'nincs-cel', copy('noEntry', { href: target.href }));
@@ -452,4 +464,141 @@ export function removeEntry(docs: NavDocs, target: Target): NavDocs {
     validateWritten(doc, `remove/${loc}`);
   }
   return next;
+}
+
+// ── Level moves, lifting children and the first row (`studio-ui-gaps` D6–D8) ────────────────────────────────────────
+
+/** The top-level entries of one document, in order. */
+const topsOf = (doc: NavDocument): NavEntry[] => doc.entries.filter((e) => e.parent === undefined).sort(byOrder);
+
+/** An entry's label in the canonical language, for a refusal sentence. */
+const nameOf = (docs: NavDocs, key: string): string => entryByKey(navDoc(docs, KANONIKUS), key)?.label ?? key;
+
+/**
+ * „Beljebb": the entry goes under the top-level entry above it, at the end of that entry's children. The move itself is
+ * `moveEntry`, so the depth (an entry with children cannot go under another), cycle and seat checks stay one code path.
+ *
+ * Refused with `no-entry-above` for the first top-level entry and for an entry that already has a parent, and with
+ * `planned-parent` when the entry above has no `href`: a child written under a planned entry would get
+ * `parent: 'planned:…'`, and the header builds children only for an entry with an `href` (it would vanish).
+ */
+export function indentEntry(docs: NavDocs, target: Target): NavDocs {
+  const key = resolve(docs, target);
+  const doc = navDoc(docs, KANONIKUS);
+  const entry = entryByKey(doc, key)!;
+  const tops = topsOf(doc);
+  const at = tops.findIndex((e) => keyOf(e) === key);
+  if (entry.parent !== undefined || at <= 0) {
+    throw new MenuOpError(`[menu] '${entry.label}' has no top-level entry above it to go under.`, 'no-entry-above', copy('noEntryAbove', { label: entry.label }));
+  }
+  const above = tops[at - 1];
+  if (above.href === undefined) {
+    throw new MenuOpError(
+      `[menu] '${entry.label}' cannot go under the planned entry '${above.label}'.`,
+      'planned-parent',
+      copy('plannedParent', { label: entry.label, parent: above.label }),
+    );
+  }
+  return moveEntry(docs, { key }, { parent: keyOf(above) });
+}
+
+/**
+ * „Feljebb": the entry goes one level up, right after its former parent. A child of a top entry lands on the top level;
+ * the third level of an older menu stored with three levels lands under its grandparent, so the result is always within two levels.
+ */
+export function outdentEntry(docs: NavDocs, target: Target): NavDocs {
+  const key = resolve(docs, target);
+  const doc = navDoc(docs, KANONIKUS);
+  const entry = entryByKey(doc, key)!;
+  if (entry.parent === undefined) {
+    throw new MenuOpError(`[menu] '${entry.label}' is already on the top level.`, 'ervenytelen-keres', copy('alreadyTop', { label: entry.label }));
+  }
+  const parent = entryByKey(doc, entry.parent);
+  if (parent === undefined) {
+    throw new MenuOpError(`[menu] nincs ilyen szülő: ${entry.parent}`, 'nincs-cel', copy('noParent', { parent: entry.parent }));
+  }
+  const level = doc.entries.filter((e) => e.parent === parent.parent).sort(byOrder);
+  return moveEntry(docs, { key }, { parent: parent.parent ?? null, position: level.indexOf(parent) + 1 });
+}
+
+/**
+ * Lifts every child of an entry to the parent's own level, in order, right after the parent (D7). The parent stays: the
+ * caller removes it with `removeEntry` afterwards, in the same local step.
+ *
+ * The children's order is read once. A planned child's key is `planned:<parent>#<order>` and changes as its siblings
+ * leave, so each child is found again in the CURRENT documents before its move: the children that are still there keep
+ * their relative order, so the next one to lift is always the first of them. Nothing is changed if one move is refused
+ * (each `moveEntry` works on a copy; the input is never touched).
+ */
+export function liftChildren(docs: NavDocs, target: Target): NavDocs {
+  const key = resolve(docs, target);
+  const read = childrenOf(navDoc(docs, KANONIKUS), key).map((c) => c.href);
+  let next = docs;
+  for (const [i, href] of read.entries()) {
+    const doc = navDoc(next, KANONIKUS);
+    const parent = entryByKey(doc, key);
+    const child = childrenOf(doc, key)[0];
+    if (parent === undefined || child === undefined || child.href !== href) {
+      throw new MenuOpError(`[menu] a(z) ${key} gyerekei közben megváltoztak.`, 'nincs-cel', copy('entryMissing', { key, locale: KANONIKUS }));
+    }
+    const level = doc.entries.filter((e) => e.parent === parent.parent).sort(byOrder);
+    next = moveEntry(next, { key: keyOf(child) }, { parent: parent.parent ?? null, position: level.indexOf(parent) + 1 + i });
+  }
+  return next;
+}
+
+/**
+ * Sets or deletes a parent's drop-down first row (`allLabel`), per language (D8). A non-empty string (trimmed) sets it;
+ * `null` or an empty string deletes it, so the header falls back to the entry's label (`nav-model.ts`, `menuFor`). A
+ * language the entry's site does not have is ignored, like in `renameEntry`. An entry without children is refused with
+ * `no-children`: the first row exists only in a drop-down (`seedAllLabel` fills it when the first child arrives).
+ */
+export function setAllLabel(
+  docs: NavDocs,
+  target: Target,
+  labels: Partial<Record<Locale, string | null>>,
+): NavDocs {
+  const key = resolve(docs, target);
+  if (childrenOf(navDoc(docs, KANONIKUS), key).length === 0) {
+    throw new MenuOpError(`[menu] '${nameOf(docs, key)}' has no children, so it has no first row.`, 'no-children', copy('noChildren', { label: nameOf(docs, key) }));
+  }
+  const next = clone(docs);
+  for (const loc of LOCALES) {
+    const value = labels[loc];
+    if (value === undefined) continue;
+    const entry = entryByKey(navDoc(next, loc), key);
+    if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
+    const text = value === null ? '' : value.trim();
+    if (text === '') delete entry.allLabel;
+    else entry.allLabel = text;
+    validateWritten(navDoc(next, loc), `allLabel/${loc}`);
+  }
+  return next;
+}
+
+/** What the first-row field of one language shows: the entry's `allLabel`, else its label (what the header shows). */
+export function firstRowValue(docs: NavDocs, entry: NavEntry, locale: Locale): string {
+  const there = docs[locale]?.entries.find((e) => keyOf(e) === keyOf(entry));
+  return there === undefined ? '' : (there.allLabel ?? there.label);
+}
+
+/** Which of the row's four moves apply: ↑ ↓ within the siblings, and „Beljebb" / „Feljebb" where the helper would not refuse. */
+export type RowMoves = { readonly up: boolean; readonly down: boolean; readonly indent: boolean; readonly outdent: boolean };
+
+export function rowMoves(docs: NavDocs, target: Target): RowMoves {
+  const key = resolve(docs, target);
+  const doc = navDoc(docs, KANONIKUS);
+  const entry = entryByKey(doc, key)!;
+  const siblings = doc.entries.filter((e) => e.parent === entry.parent).sort(byOrder);
+  const at = siblings.findIndex((e) => keyOf(e) === key);
+  const works = (fn: (d: NavDocs, t: Target) => NavDocs): boolean => {
+    try {
+      fn(docs, { key });
+      return true;
+    } catch (err) {
+      if (err instanceof MenuOpError) return false;
+      throw err;
+    }
+  };
+  return { up: at > 0, down: at >= 0 && at < siblings.length - 1, indent: works(indentEntry), outdent: works(outdentEntry) };
 }

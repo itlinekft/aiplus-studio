@@ -8,7 +8,7 @@ The dependencies are declared by the authors; the gate checks that they are well
 Studio core: access, site structure, pages, go-live
 
 - MCP tools: `studio_allapot`, `plugin_verzio`, `szabalyok`, `studio_set_skill_supplement`, `studio_add_rule_entry`, `get_site_structure`, `get_page_layout`, `studio_set_page_fields`, `create_page`, `create_language_variant`, `create_page_template`, `create_legal_page`, `request_go_live`, `studio_list_editors`, `studio_get_guide`, `studio_get_next_step`, `studio_get_auto_connect`, `studio_set_auto_connect`
-- Screens: `src/components/studio/indulas-panel.tsx`, `src/components/studio/editors-panel.tsx`, `src/components/studio/lap-keszlet-panel.tsx`
+- Screens: `src/components/studio/indulas-panel.tsx`, `src/components/studio/editors-panel.tsx`, `src/components/studio/lap-keszlet-panel.tsx`, `src/components/studio/new-page-form.tsx`
 - Content documents: `editors.json`, `studio/auto-connect.json`, `szabalyok/kiegeszitesek/site-guide.md`
 - Settings (environment): `STUDIO_ENABLED`, `STUDIO_SESSION_SECRET`, `STUDIO_OAUTH_SIGNING_SECRET`, `STUDIO_PUBLIC_ORIGIN`, `STUDIO_SITE_URL`, `STUDIO_CONTENT_BACKEND`, `STUDIO_EDITORS_ADMIN`, `STUDIO_PLUGIN_GIT_URL`
 - Depends on (declared): none
@@ -28,7 +28,7 @@ Site menu
 Page versions and site snapshots
 
 - MCP tools: `studio_get_page_history`, `studio_restore_page_version`, `studio_list_site_snapshots`, `studio_create_site_snapshot`, `studio_restore_site_snapshot`
-- Screens: none
+- Screens: `src/components/studio/page-history-dialog.tsx`, `src/components/studio/site-snapshots-panel.tsx`
 - Content documents: none
 - Settings (environment): none
 - Depends on (declared): `core`

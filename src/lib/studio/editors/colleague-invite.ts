@@ -311,3 +311,18 @@ export async function listEditorsAnswer(
 export async function listEditors(editors: EditorStore, now: Date = new Date()): Promise<EditorSummary[]> {
   return (await editors.list()).map((e) => editorSummary(e, now));
 }
+
+/**
+ * The display names of the GIVEN editor ids, for a person who may not list the editors (the page history's "last edited
+ * by" column, `studio-ui-gaps` D3). Only the asked ids come back, only their display name (no e-mail, role, status or
+ * the other editors), and an unknown id is absent: the caller shows "not recorded" for it, never an invented name.
+ */
+export async function editorDisplayNames(editors: EditorStore, ids: readonly string[]): Promise<Map<string, string>> {
+  const wanted = new Set(ids);
+  const out = new Map<string, string>();
+  if (wanted.size === 0) return out;
+  for (const e of await editors.list()) {
+    if (wanted.has(e.id)) out.set(e.id, e.displayName);
+  }
+  return out;
+}

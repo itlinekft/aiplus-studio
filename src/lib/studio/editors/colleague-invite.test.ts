@@ -10,6 +10,7 @@ import type { Editor, EditorRole, Subject } from '../types.ts';
 import {
   MAX_INVITED_EDITORS,
   bareOrigin,
+  editorDisplayNames,
   editorSummary,
   inviteColleague,
   linkOrigin,
@@ -472,4 +473,20 @@ test('IC-22 no password set → password_required; no step-up wired → the call
   assert.deepEqual(await inviteColleague(none, { displayName: 'A', email: 'a@pelda.hu', role: 'szerkeszto', password: 'barmi' }), { ok: false, error: 'password_required' });
   await assert.rejects(() => inviteColleague({ ...base, stepUp: undefined }, { displayName: 'A', email: 'a@pelda.hu', role: 'szerkeszto', password: 'x' }), /no step-up check is wired/);
   assert.equal(mem.commits(), 0);
+});
+
+test('studio-ui-gaps D3 editorDisplayNames: only the asked ids, only the display name, an unknown id is absent', async () => {
+  const store = createEditorStore(
+    memoryStore([
+      editor({ id: 'admin-1', displayName: 'Admin Anna', email: 'admin@pelda.hu' }),
+      editor({ id: 'ed-2', displayName: 'Szerkesztő Béla', email: 'bela@pelda.hu', role: 'szerkeszto' }),
+      editor({ id: 'ed-3', displayName: 'Harmadik Cili', email: 'cili@pelda.hu', role: 'olvaso' }),
+    ]).store,
+  );
+  const names = await editorDisplayNames(store, ['ed-2', 'ismeretlen', 'admin-1']);
+  assert.deepEqual([...names.entries()].sort(), [['admin-1', 'Admin Anna'], ['ed-2', 'Szerkesztő Béla']]);
+  assert.equal(names.has('ed-3'), false, 'an id nobody asked for stays out');
+  assert.equal(names.has('ismeretlen'), false, 'an unknown id is absent, never an invented name');
+  assert.ok(!JSON.stringify([...names]).includes('@'), 'no e-mail address comes back');
+  assert.equal((await editorDisplayNames(store, [])).size, 0);
 });

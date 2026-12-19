@@ -12,6 +12,7 @@ import type { Subject } from './types.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { generaljSablont } from './sablon-muvelet.ts';
 import { requiredHeaderRefusal } from '../blocks/required-header.ts';
+import { validateStoredDocument } from '../blocks/read.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 
@@ -236,6 +237,75 @@ test('BH-26: refuses 0-block zombie pages and instantiates l4-content blocks (co
     assert.equal(tableProps.repoBase, undefined, 'generic table skeleton has no GitHub repoBase');
     assert.equal(tableProps.columns.length, 2);
     assert.equal(tableProps.rows.length, 1);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('SABL-FIELDS the title lands from `fields` and is reported in writtenFields', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    const e = await generaljSablont(k.f, {
+      forrasUt: FORRAS,
+      ujUt: 'uj-cimes',
+      sablon: 'l2-solution',
+      fields: { 'header/title': 'Új cím' },
+    });
+    assert.equal(e.ok, true, JSON.stringify(e));
+    if (!e.ok) return;
+    assert.deepEqual(e.refusedFields, []);
+    assert.ok(e.writtenFields?.some((w) => w.startsWith('header/title (')), JSON.stringify(e.writtenFields));
+    for (const l of NYELVEK) {
+      const d = (await olvas(k.store, 'uj-cimes', l))!;
+      assert.equal((d.header as { title?: string }).title, 'Új cím');
+    }
+  } finally {
+    k.takarit();
+  }
+});
+
+test('SABL-FIELDS a source with no string header title refuses header/title, naming it', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    // The home page has no header, so the copy has none and the title has nowhere to land.
+    const e = await generaljSablont(k.f, {
+      forrasUt: 'landing',
+      ujUt: 'uj-fejlec-nelkul',
+      sablon: 'l1-landing',
+      fields: { 'header/title': 'Új cím' },
+    });
+    assert.equal(e.ok, true, JSON.stringify(e));
+    if (!e.ok) return;
+    assert.ok(e.refusedFields?.some((r) => r.field === 'header/title' && r.reason !== ''), JSON.stringify(e.refusedFields));
+    assert.deepEqual(e.writtenFields, []);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('SABL-FIELDS an empty content page made from the home page passes page validation, with the title', { skip: TEST_STORE_SKIP }, async () => {
+  const k = kornyezet();
+  try {
+    const src = (await olvas(k.store, 'landing', 'hu'))!;
+    const e = await generaljSablont(k.f, {
+      forrasUt: 'landing',
+      ujUt: 'uj-ures-lap',
+      sablon: 'l4-content',
+      uresSzovegekkel: true,
+      eltres: { elhagy: src.blocks.map((b) => b.id), felvesz: [{ type: 'content-section', id: 'section-1' }] },
+      fields: { 'header/title': 'Üres lap' },
+    });
+    assert.equal(e.ok, true, JSON.stringify(e));
+    if (!e.ok) return;
+    assert.deepEqual(e.refusedFields, []);
+    for (const l of NYELVEK) {
+      const d = (await olvas(k.store, 'uj-ures-lap', l))!;
+      assert.equal(d.template, 'l4-content');
+      assert.deepEqual(d.blocks.map((b) => b.id), ['section-1']);
+      assert.equal((d.header as { title?: string }).title, 'Üres lap');
+      assert.equal(requiredHeaderRefusal(d, 'uj-ures-lap', l), null);
+      validateStoredDocument(d, 'uj-ures-lap', l);
+    }
   } finally {
     k.takarit();
   }

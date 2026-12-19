@@ -17,6 +17,19 @@ test('MCP-SEMA az ADPS-eset lista átmegy; ismeretlen fajta és hiányzó szül�
   assert.equal(MenuMuveletSchema.safeParse({ fajta: 'beszur', szulo: null, label: 'X', planned: true }).success, true);
 });
 
+test('MCP-ALLLABEL atnevez takes allLabel alone, label alone as before, both, and null; a wrong type is refused', () => {
+  const ok = (x: unknown) => MenuMuveletSchema.safeParse(x).success;
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', label: 'Megoldások' }), true, 'label-only is unchanged');
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', label: { hu: 'A', en: 'B' } }), true);
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', allLabel: 'Mind' }), true, 'allLabel alone');
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', allLabel: { hu: 'Mind', en: 'All' } }), true);
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', allLabel: null }), true, 'null deletes it');
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', label: 'X', allLabel: 'Y' }), true);
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', allLabel: '' }), false, 'an empty string is not a label');
+  assert.equal(ok({ fajta: 'atnevez', cel: '/megoldasok', allLabel: 5 }), false);
+  assert.equal(ok({ fajta: 'atnevez', label: 'X' }), false, 'the target stays required');
+});
+
 test('MCP-KIUT minden kimenetnek van következő lépése — a terv az igent, az elutasítás a kiutat mondja', () => {
   const terv = menuKovetkezoLepes({ ok: true, fazis: 'terv', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't' });
   assert.match(terv, /SEMMI nem íródott/);

@@ -27,6 +27,7 @@ import {
   removeEntry,
   renameEntry,
   resolve,
+  setAllLabel,
   type Locale,
   type MenuOpKod,
   type NavDocs,
@@ -66,7 +67,8 @@ export type MenuMuvelet =
       href?: string;
       planned?: boolean;
     }
-  | { fajta: 'atnevez'; cel: MenuCel; label: MenuFelirat }
+  /** At least one of `label` and `allLabel`; `allLabel: null` deletes the drop-down's first row (the header uses the label). */
+  | { fajta: 'atnevez'; cel: MenuCel; label?: MenuFelirat; allLabel?: MenuFelirat | null }
   | { fajta: 'mozgat'; cel: MenuCel; szulo: MenuCel | null; pozicio?: number }
   | { fajta: 'torol'; cel: MenuCel };
 
@@ -83,6 +85,8 @@ export type MenuTervSor = {
   regiFelirat?: string;
   ujFelirat?: string;
   href?: string;
+  /** An `atnevez` row about the drop-down's first row (`allLabel`), not the label. */
+  firstRow?: true;
 };
 
 export type MenuTerv = {
@@ -262,11 +266,32 @@ export function tervezMenuMuveleteket(
       } else if (op.fajta === 'atnevez') {
         const key = feloldCel(most, op.cel, index, lang);
         if (elutE(key)) return key;
-        const labels = feliratok(op.label, index, lang);
-        if (elutE(labels)) return labels;
-        const kov = renameEntry(most, celTarget(most, key), labels);
-        for (const l of LOCALES) {
-          sorok.push({ nyelv: l, index, fajta: 'atnevez', cel: feliratUt(navDoc(most, l), key), regiFelirat: navDoc(most, l).entries.find((e) => keyOf(e) === key)?.label, ujFelirat: labels[l] });
+        // `label` and/or `allLabel`: an operation with neither names nothing to change.
+        if (op.label === undefined && op.allLabel === undefined) {
+          return elut('hianyzo-felirat', muveletHiba(index, m('emptyLabel', lang), lang), { index });
+        }
+        const labels = op.label === undefined ? undefined : feliratok(op.label, index, lang);
+        if (labels !== undefined && elutE(labels)) return labels;
+        // `null` deletes the first row in every language of the site; a string or a record follows the label's rule.
+        const firstRows =
+          op.allLabel === undefined
+            ? undefined
+            : op.allLabel === null
+              ? (Object.fromEntries(LOCALES.map((l) => [l, null])) as Partial<Record<Locale, string | null>>)
+              : feliratok(op.allLabel, index, lang);
+        if (firstRows !== undefined && elutE(firstRows)) return firstRows;
+        const renamed = labels === undefined ? most : renameEntry(most, celTarget(most, key), labels);
+        const kov = firstRows === undefined ? renamed : setAllLabel(renamed, { key }, firstRows);
+        if (labels !== undefined) {
+          for (const l of LOCALES) {
+            sorok.push({ nyelv: l, index, fajta: 'atnevez', cel: feliratUt(navDoc(most, l), key), regiFelirat: navDoc(most, l).entries.find((e) => keyOf(e) === key)?.label, ujFelirat: labels[l] });
+          }
+        }
+        if (firstRows !== undefined) {
+          for (const l of LOCALES) {
+            const after = navDoc(kov, l).entries.find((e) => keyOf(e) === key);
+            sorok.push({ nyelv: l, index, fajta: 'atnevez', cel: feliratUt(navDoc(renamed, l), key), ujFelirat: after === undefined ? undefined : (after.allLabel ?? after.label), firstRow: true });
+          }
         }
         most = kov;
       } else if (op.fajta === 'mozgat') {
@@ -365,7 +390,7 @@ function figyelmeztetes(
         case 'beszur':
           return `+ ${q(s.ujFelirat)}${s.href ? ` (${s.href})` : ` ${m('plannedNoLink', lang)}`} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : m('atEnd', lang)}`;
         case 'atnevez':
-          return `~ ${q(s.cel)} → ${q(s.ujFelirat)}`;
+          return s.firstRow ? `~ ${q(s.cel)} ${m('firstRow', lang)} → ${q(s.ujFelirat)}` : `~ ${q(s.cel)} → ${q(s.ujFelirat)}`;
         case 'mozgat':
           return `↦ ${q(s.cel)} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : ''}`;
         case 'torol':

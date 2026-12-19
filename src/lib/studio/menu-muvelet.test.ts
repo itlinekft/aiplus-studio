@@ -400,3 +400,91 @@ test('KT-02 a fragment, a move to the top, a rename and a duplicate the menu alr
     k.takarit();
   }
 });
+
+// ── `studio-ui-gaps` 2.7: `atnevez` takes the drop-down's first row (`allLabel`) beside, or instead of, `label` ──────────
+
+/** The fixture menu links `/slop`, which the fixture store has no page for: a save of the whole menu would refuse it. */
+function withSlopPage(k: ReturnType<typeof kornyezet>): void {
+  for (const l of ['hu', 'en']) writeFileSync(join(k.gyoker, 'pages', `slop.${l}.json`), JSON.stringify({ path: 'slop', blocks: [] }));
+}
+
+test('UG-ALLLABEL an atnevez with only allLabel plans the first-row line and applies it, the label unchanged', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  withSlopPage(k);
+  try {
+    const labelBefore = k.nav('hu').entries.find((e) => e.href === '/megoldasok')!.label;
+    const m: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', allLabel: { hu: 'Minden megoldás', en: 'Every solution' } };
+    const terv = await menuSzerkeszt(k.f, { muveletek: [m] });
+    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
+    assert.match(terv.terv.figyelmeztetes, /~ „Megoldások" első sor → „Minden megoldás"/);
+    assert.equal(terv.terv.sorok.filter((r) => r.firstRow).length, 2, 'one first-row line per language');
+    assert.equal(k.nav('hu').entries.find((e) => e.href === '/megoldasok')!.allLabel, 'Összes megoldás', 'a plan writes nothing');
+    const v = await menuSzerkeszt(k.f, { muveletek: [m], tervAzonosito: terv.tervAzonosito });
+    assert.ok(v.ok && v.fazis === 'alkalmazva', JSON.stringify(v));
+    const hu = k.nav('hu').entries.find((e) => e.href === '/megoldasok')!;
+    assert.equal(hu.allLabel, 'Minden megoldás');
+    assert.equal(hu.label, labelBefore);
+    assert.equal(k.nav('en').entries.find((e) => e.href === '/megoldasok')!.allLabel, 'Every solution');
+    // The English plan line says „first row".
+    const en = await menuSzerkeszt(k.f, { muveletek: [{ ...m, allLabel: { hu: 'Más', en: 'Else' } }] }, new Date(), 'en');
+    assert.ok(en.ok && en.fazis === 'terv');
+    assert.match(en.terv.figyelmeztetes, /~ "Megoldások" first row → "Más"/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('UG-ALLLABEL a string goes to every language; null deletes the first row so the header uses the label', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  withSlopPage(k);
+  try {
+    const set: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', allLabel: 'Mind' };
+    const a = await menuSzerkeszt(k.f, { muveletek: [set] });
+    assert.ok(a.ok && a.fazis === 'terv');
+    await menuSzerkeszt(k.f, { muveletek: [set], tervAzonosito: a.tervAzonosito });
+    for (const l of ['hu', 'en']) assert.equal(k.nav(l).entries.find((e) => e.href === '/megoldasok')!.allLabel, 'Mind');
+    const del: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', allLabel: null };
+    const b = await menuSzerkeszt(k.f, { muveletek: [del] });
+    assert.ok(b.ok && b.fazis === 'terv');
+    await menuSzerkeszt(k.f, { muveletek: [del], tervAzonosito: b.tervAzonosito });
+    for (const l of ['hu', 'en']) assert.equal(k.nav(l).entries.find((e) => e.href === '/megoldasok')!.allLabel, undefined, l);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('UG-ALLLABEL label and allLabel in one operation both apply', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  withSlopPage(k);
+  try {
+    const m: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', label: { hu: 'Szolgáltatások', en: 'Services' }, allLabel: { hu: 'Minden szolgáltatás', en: 'All services' } };
+    const terv = await menuSzerkeszt(k.f, { muveletek: [m] });
+    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
+    assert.match(terv.terv.figyelmeztetes, /~ „Megoldások" → „Szolgáltatások"/);
+    assert.match(terv.terv.figyelmeztetes, /~ „Szolgáltatások" első sor → „Minden szolgáltatás"/);
+    await menuSzerkeszt(k.f, { muveletek: [m], tervAzonosito: terv.tervAzonosito });
+    const hu = k.nav('hu').entries.find((e) => e.href === '/megoldasok')!;
+    assert.deepEqual([hu.label, hu.allLabel], ['Szolgáltatások', 'Minden szolgáltatás']);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('UG-ALLLABEL an atnevez with neither field, a record missing a locale, and a childless entry are refused', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    const before = [k.nav('hu'), k.nav('en')];
+    const neither = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'atnevez', cel: '/megoldasok' }] });
+    assert.equal(!neither.ok && neither.kod, 'hianyzo-felirat', JSON.stringify(neither));
+    assert.equal(!neither.ok && neither.index, 0);
+    const missing = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'atnevez', cel: '/megoldasok', allLabel: { hu: 'Csak magyar' } }] });
+    assert.equal(!missing.ok && missing.kod, 'hianyzo-felirat', JSON.stringify(missing));
+    assert.match(!missing.ok ? missing.hiba : '', /hiányzó felirat: en/);
+    const childless = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'atnevez', cel: '/mibe-kerul', allLabel: 'Mind' }] });
+    assert.equal(!childless.ok && childless.kod, 'no-children', JSON.stringify(childless));
+    assert.match(!childless.ok ? childless.hiba : '', /nincs almenüpont/);
+    assert.deepEqual([k.nav('hu'), k.nav('en')], before);
+  } finally {
+    k.takarit();
+  }
+});

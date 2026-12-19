@@ -17,8 +17,11 @@ import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { utNormal } from '../pages/ut-or.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { diffPage, type DiffSor } from './lap-diff.ts';
+import { actorOf, type Actor } from './actor-trace.ts';
+import { can } from './authz.ts';
 import { mentLapot, olvasSzerkesztoiForrassal, type MentesFuggosegek } from './lap-mentes.ts';
 import { uiLabelVars } from './tool-katalogus.ts';
+import type { Subject } from './types.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 
 /** Which document of the page a version is: the draft, or the published page (design D2). */
@@ -38,7 +41,7 @@ export type PageHistoryRefusal = { readonly ok: false; readonly error: ApiHibaKo
 export const HISTORY_DEFAULT_LIMIT = 10;
 export const HISTORY_MAX_LIMIT = 30;
 /** The store is asked for at most this many (GitHub's connection ceiling); `page × limit` may not exceed it. */
-const HISTORY_WINDOW = 100;
+export const HISTORY_WINDOW = 100;
 /** A diff row's old and new value is cut to this many characters. */
 const VALUE_MAX = 160;
 
@@ -114,6 +117,41 @@ export async function listPageVersions(
     more: more || entries.length > page * limit,
     today: today?.forras ?? null,
   };
+}
+
+/**
+ * Whether the subject may read a page's history. `listPageVersions` and `pageVersionDiff` check nothing themselves (the
+ * MCP tool runner does), so a caller that is not that runner (a server action) asks here first.
+ */
+export const canReadHistory = (subject: Subject): boolean => can(subject, 'content.read');
+
+/**
+ * The last editor of each listed version (`studio-ui-gaps` D3): the version's own document, read at its commit (the draft
+ * or the published key, as `pageVersionDiff` picks it), and its `updatedBy`. At most one page of versions is read, in
+ * parallel; a version that cannot be read or parsed answers `legacy` for its row and never fails the list. Returns the
+ * actors in the order of `versions`; the names are the caller's to resolve.
+ */
+export async function versionAuthors(
+  store: ContentStore,
+  k: { path: string; locale?: string },
+  versions: readonly PageVersion[],
+): Promise<Actor[]> {
+  const pageRef = target(store, k, undefined);
+  if ('ok' in pageRef) return versions.map(() => actorOf(undefined));
+  const rows = versions.slice(0, HISTORY_DEFAULT_LIMIT);
+  const read = await Promise.all(
+    rows.map(async (v): Promise<Actor> => {
+      try {
+        const key = v.kind === 'draft' ? draftDocumentKey(pageRef.path, pageRef.locale) : documentKey(pageRef.path, pageRef.locale);
+        const bytes = await pageRef.history.readAt(key, v.oid);
+        if (bytes === null) return actorOf(undefined);
+        return actorOf(parsePageDocument(bytes).updatedBy);
+      } catch {
+        return actorOf(undefined);
+      }
+    }),
+  );
+  return [...read, ...versions.slice(rows.length).map(() => actorOf(undefined))];
 }
 
 /** Reads and parses one version's document. A refusal names why it cannot be shown. */
@@ -223,6 +261,9 @@ export async function restorePageVersion(
   const lang = f.lang;
   const pageRef = target(f.store, k, lang);
   if ('ok' in pageRef) return pageRef;
+  // The head is read FIRST: a write that lands after the version and today's page were read is then a conflict, not
+  // silently overwritten.
+  const expectedVersion = await f.store.head();
   const v = await readVersion(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid, kind: k.kind }, lang);
   if (!v.ok) return v;
   const today = await olvasSzerkesztoiForrassal(f.store, pageRef.path, pageRef.locale);
@@ -237,7 +278,7 @@ export async function restorePageVersion(
     return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
   }
 
-  const saved = await mentLapot(f, { lap: next, locale: pageRef.locale, expectedVersion: await f.store.head(), forras: { oid: k.oid } });
+  const saved = await mentLapot(f, { lap: next, locale: pageRef.locale, expectedVersion, forras: { oid: k.oid } });
   if (!saved.ok) {
     return refuse(saved.hiba === 'konfliktus' ? 'draft_conflict' : (saved.hiba as ApiHibaKod), saved.uzenet ?? '');
   }

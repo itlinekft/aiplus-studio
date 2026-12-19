@@ -24,6 +24,8 @@ import UnreadableDraftCard from '@/components/studio/unreadable-draft-card';
 import { readPageSource, readPickerRows } from '@/lib/studio/page-sources';
 import { berloSablonIranymutatasai } from '@/lib/tartalmi-iranymutatas-berlo';
 import LapKeszletPanel from '@/components/studio/lap-keszlet-panel';
+import NewPageFormPanel from '@/components/studio/new-page-form';
+import { menuParentOptions } from '@/lib/studio/new-page-form';
 import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tabok';
 import TartalomJegyzek from '@/components/studio/tartalom-jegyzek';
 import ArchivumLista from '@/components/studio/archivum-lista';
@@ -74,6 +76,7 @@ import { designMunkak } from '@/lib/design-munka/tar';
 import { jobFindings } from '@/lib/design-munka/findings-answer';
 import MarkaPanel from '@/components/studio/marka-panel';
 import MeresPanel from '@/components/studio/meres-panel';
+import SiteSnapshotsPanel from '@/components/studio/site-snapshots-panel';
 import EditorsPanel from '@/components/studio/editors-panel';
 import { getAutoConnect } from '@/lib/studio/auto-connect';
 import { listEditors } from '@/lib/studio/editors/colleague-invite';
@@ -584,6 +587,12 @@ export default async function StudioHome({
             return null;
           })
       : null;
+  // `studio-ui-gaps` D5: the site's snapshots. Hidden where the store keeps no history (nothing to list or restore); the
+  // buttons follow the person's rights and the server checks again.
+  const showSnapshots = store.history !== undefined && can(subject, 'content.read');
+  const snapshotsPanel = (card: boolean) => (
+    <SiteSnapshotsPanel canCreate={can(subject, 'content.write')} canRestore={can(subject, 'content.publish')} card={card} />
+  );
   // `studio-agent-pane-layout` D1: the agent view's tab row, on every agent screen, with its current entry.
   const agentTabs =
     mod === 'agent' ? (
@@ -623,6 +632,8 @@ export default async function StudioHome({
                 <div className="studio-kartya mt-3"><IndulasPanel adat={indulas} /></div>
                 <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} /></div>
                 <div className="studio-kartya"><MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} /></div>
+                {/* `studio-ui-gaps` D5: the site's snapshots — taking one and going back to one are the person's steps */}
+                {showSnapshots ? <div className="studio-kartya">{snapshotsPanel(true)}</div> : null}
                 {/* `kereso-konzol` D8: the Search Console state is the person's to read and act on, so the
                     pane's overview has it too; streamed, it waits on the central reader */}
                 <div className="studio-kartya">
@@ -769,6 +780,8 @@ export default async function StudioHome({
                     {/* `port-integrations` D8: the site's measurement (GA4) — the same rows as get_integrations */}
                     <MeresPanel data={integrationRows(await siteIntegrations(), tenantDefaults, process.env)} canPublish={indulas.publikalhat} />
                     {editorsPanel}
+                    {/* `studio-ui-gaps` D5: the site's snapshots */}
+                    {showSnapshots ? snapshotsPanel(false) : null}
                   </>
                 ),
               },
@@ -845,6 +858,17 @@ export default async function StudioHome({
                     </p>
                   ) : null}
                   {keszletPanel(null)}
+                  {/* `studio-ui-gaps` D9/D10: the agent view's „+ Új lap”; the full view keeps `LapKeszletPanel` above */}
+                  {mod === 'agent' && can(subject, 'content.publish') ? (
+                    <NewPageFormPanel
+                      pages={[...lapKulcsok].sort()}
+                      pageLocales={[...lapKulcsok].sort().map((ut) => ({ path: ut, missing: routing.locales.filter((l) => !lapNyelvei(ut).includes(l)) }))}
+                      variantLocales={routing.locales.filter((l) => l !== routing.defaultLocale)}
+                      baseLocale={routing.defaultLocale}
+                      menuParents={menuParentOptions(navKanon.entries)}
+                      localePrefix={elotagUrl}
+                    />
+                  ) : null}
                   <TartalomJegyzek
                     sorok={sorok}
                     nezet={nezet}

@@ -29,7 +29,18 @@ export const MenuMuveletSchema = z.discriminatedUnion('fajta', [
     pozicio: z.number().int().min(0).optional().describe(mcpParam('edit_menu', 'muveletek_pozicio')),
     planned: z.boolean().optional().describe(mcpParam('edit_menu', 'muveletek_planned')),
   }),
-  z.object({ fajta: z.literal('atnevez'), cel: MenuCelSchema, label: MenuFeliratSchema }),
+  z.object({
+    fajta: z.literal('atnevez'),
+    cel: MenuCelSchema,
+    // At least one of `label` and `allLabel` (`menu-muvelet.ts` refuses neither): the rename, and/or the drop-down's first row.
+    label: MenuFeliratSchema.optional(),
+    // The first row of a parent's drop-down, under the label's language rule; `null` deletes it (the header uses the label).
+    allLabel: z
+      .union([z.string().min(1), z.record(z.string(), z.string().min(1))])
+      .nullable()
+      .optional()
+      .describe(mcpParam('edit_menu', 'muveletek_allLabel')),
+  }),
   z.object({
     fajta: z.literal('mozgat'),
     cel: MenuCelSchema,
@@ -50,6 +61,10 @@ const KIUT_KULCS: Record<MenuElutasitasKod, string> = {
   'sav-plafon': 'headerFull',
   'nincs-lap': 'noPage',
   'nincs-blokk': 'noBlock',
+  // The Menü tab's own refusals (indent, outdent, first row): a plan from `edit_menu` reaches only `no-children`.
+  'no-entry-above': 'invalidRequest',
+  'planned-parent': 'invalidRequest',
+  'no-children': 'invalidRequest',
   'hianyzo-felirat': 'missingLabel',
   'nincs-jog': 'noPermission',
   'elavult-terv': 'stalePlan',

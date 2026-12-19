@@ -23,7 +23,7 @@ import { PageOpError } from '../pages/lifecycle.ts';
 import { utNormal } from '../pages/ut-or.ts';
 import { keszletTerv, keszletVegrehajt } from './lap-keszlet.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { uritLapot } from './lap-letrehozas.ts';
+import { alkalmazMezok, uritLapot, type MezoErtek } from './lap-letrehozas.ts';
 import { lapUrl } from './lap-olvasas.ts';
 import { uritSzovegeket } from './mezo-fa.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
@@ -37,6 +37,8 @@ export type SablonKeres = {
   sablon: string;
   /** Alapból `true`, a referencia alapértéke. */
   uresSzovegekkel?: boolean;
+  /** `"<blockId>/<field>"` / `"header/<field>"` → text or a per-locale record, applied after the block changes. */
+  fields?: Readonly<Record<string, MezoErtek>>;
   eltres?: { elhagy?: readonly string[]; sorrend?: readonly string[]; felvesz?: readonly BlokkFelvetel[] };
 };
 
@@ -51,6 +53,9 @@ export type SablonEredmeny =
       diff: { dropped: string[]; added: string[] };
       uzenet: string;
       verzio?: string;
+      /** Present when `fields` was asked for: what landed (`<field> (<locale>)`) and what was refused, with the reason. */
+      writtenFields?: string[];
+      refusedFields?: { field: string; reason: string }[];
     }
   | { ok: false; error: 'template_create_failed'; message: string; missingBlockTypes?: string[] };
 
@@ -191,16 +196,24 @@ export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): 
     return header;
   };
 
+  const fields = keres.fields ?? {};
+  const hasFields = Object.keys(fields).length > 0;
+  // The plan and the write both run `alakit`; the last run per locale wins, so nothing is counted twice.
+  const fieldResults = new Map<string, { irt: string[]; elutasitott: { mezo: string; ok: string }[] }>();
   const alakit = (d: PageDocument, l: Locale): PageDocument => {
     const alapLap = ures ? uritLapot(d) : d;
     const header = normalizeHeader(alapLap.header);
-    return {
+    const doc: PageDocument = {
       ...alapLap,
       ...(header !== undefined ? { header } : {}),
       template: keres.sablon,
       allow: [...allow],
       blocks: alkalmazElterest(alapLap.blocks, eltres, mintak.get(l) ?? new Map(), ures, f.lang),
     };
+    if (!hasFields) return doc;
+    const r = alkalmazMezok(doc, l, fields, f.lang);
+    fieldResults.set(l, { irt: r.irt, elutasitott: r.elutasitott });
+    return r.doc;
   };
   const bemenet = { muvelet: 'letrehozas' as const, forras, ut: keres.ujUt, alakit, szovegUritve: ures };
   const terv = await keszletTerv(f, bemenet);
@@ -211,6 +224,12 @@ export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): 
   const ut = utNormal(keres.ujUt);
   const forrasIdk = new Set(alapDoc.blocks.map((b) => b.id));
   const ujIdk = new Set(alapBlokkok.map((b) => b.id));
+  const refused = new Map<string, { field: string; reason: string }>();
+  const written: string[] = [];
+  for (const r of fieldResults.values()) {
+    written.push(...r.irt);
+    for (const e of r.elutasitott) refused.set(`${e.mezo}\n${e.ok}`, { field: e.mezo, reason: e.ok });
+  }
   return {
     ok: true,
     ut,
@@ -224,5 +243,6 @@ export async function generaljSablont(f: MentesFuggosegek, nyers: SablonKeres): 
     },
     uzenet: v.uzenet ?? '',
     ...(v.verzio === undefined ? {} : { verzio: v.verzio }),
+    ...(hasFields ? { writtenFields: written.sort(), refusedFields: [...refused.values()] } : {}),
   };
 }

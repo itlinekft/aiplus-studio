@@ -67,7 +67,25 @@ import {
   type InviteFailure,
   type InviteSuccess,
 } from '@/lib/studio/editors/colleague-invite';
+import { editorDisplayNames } from '@/lib/studio/editors/colleague-invite';
 import { setAutoConnect, type SetAutoConnectResult } from '@/lib/studio/auto-connect';
+import {
+  canReadHistory,
+  listPageVersions,
+  pageVersionDiff,
+  restorePageVersion,
+  versionAuthors,
+  type PageVersionKind,
+} from '@/lib/studio/page-history';
+import type { PageHistoryAnswer, PageVersionDiffAnswer, RestoreAnswer as PageRestoreAnswer } from '@/lib/studio/page-history-view';
+import {
+  createSiteSnapshot,
+  listSiteSnapshots,
+  restoreSiteSnapshot,
+  type RestoreAnswer as SiteRestoreAnswer,
+} from '@/lib/studio/site-snapshot';
+import { storeErrorSentence } from '@/lib/studio/store-error';
+import type { ApiHibaKod } from '@/lib/studio/error-codes';
 import { stepUpFor, stepUpThrottle, type StepUp } from '@/lib/studio/editors/invite-step-up';
 import { parseThrottleConfig } from '@/lib/studio/login-throttle';
 import {
@@ -748,6 +766,121 @@ export async function nyelviValtozatAjtonAction(
     return { ...e, kovetkezoLepes: nyelviValtozatKovetkezoLepes(e) };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: hibaUzenet(err) };
+  }
+}
+
+// ── `studio-ui-gaps` D1 — the page history and the site snapshots in the pane ─────────────────────
+//
+// ⚠ The SAME functions the MCP tools call (`mcp-register/history.ts`), through the same gate: no second write path and
+// no new capability. The reads check `content.read` here because `page-history.ts` has no check of its own (the tool
+// runner does it); the writes keep the functions' own checks and audit. The answers carry the tools' refusal shape
+// (`{ ok: false, error, message }`); a thrown error becomes a sentence, never a thrown action.
+
+type HistoryFailure = { ok: false; error: ApiHibaKod; message: string };
+
+const historyRefusal = (h: AjtoHiba): HistoryFailure => ({ ok: false, error: h.hiba, message: h.uzenet });
+
+async function historyFailure(err: unknown): Promise<HistoryFailure> {
+  const sentence = storeErrorSentence(err, await studioUiLang());
+  return { ok: false, error: 'mentes_sikertelen', message: sentence ?? hibaUzenet(err) };
+}
+
+const isVersionKind = (v: unknown): v is PageVersionKind => v === 'draft' || v === 'published';
+
+export async function pageHistoryAction(path: string, locale: string, page?: number): Promise<PageHistoryAnswer> {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    if (!canReadHistory(f.subject)) return { ok: false, error: 'nincs_jogosultsag', message: resolveCopy('studio.pageHistory.readRefused', {}, f.lang) };
+    const r = await listPageVersions(f.store, { path, locale, ...(page === undefined ? {} : { page }) }, f.lang);
+    if (!r.ok) return r;
+    const authors = await versionAuthors(f.store, { path: r.path, locale: r.locale }, r.versions);
+    const ids = authors.flatMap((a) => (a.kind === 'known' ? [a.editorId] : []));
+    // The names only decorate the rows: an editor list that cannot be read leaves them "not recorded", never a failed list.
+    const names = await editorDisplayNames(createEditorStore(f.store), ids).catch(() => new Map<string, string>());
+    return {
+      ok: true,
+      path: r.path,
+      locale: r.locale,
+      page: r.page,
+      limit: r.limit,
+      more: r.more,
+      today: r.today,
+      // only `authorName` leaves the server per row: no editor id, no e-mail
+      versions: r.versions.map((v, i) => {
+        const a = authors[i];
+        return { ...v, authorName: a?.kind === 'known' ? (names.get(a.editorId) ?? null) : null };
+      }),
+    };
+  } catch (err) {
+    return historyFailure(err);
+  }
+}
+
+export async function pageVersionDiffAction(path: string, locale: string, oid: string, kind: PageVersionKind): Promise<PageVersionDiffAnswer> {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    if (!canReadHistory(f.subject)) return { ok: false, error: 'nincs_jogosultsag', message: resolveCopy('studio.pageHistory.readRefused', {}, f.lang) };
+    if (!isVersionKind(kind) || typeof oid !== 'string') return { ok: false, error: 'bad_request', message: resolveCopy('mcp.pageHistory.badOid', {}, f.lang) };
+    const r = await pageVersionDiff(f.store, { path, locale, oid, kind }, f.lang);
+    return r.ok ? { ok: true, today: r.today, changes: r.changes } : r;
+  } catch (err) {
+    return historyFailure(err);
+  }
+}
+
+export async function restorePageVersionAction(path: string, locale: string, oid: string, kind: PageVersionKind): Promise<PageRestoreAnswer> {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    if (!isVersionKind(kind) || typeof oid !== 'string') return { ok: false, error: 'bad_request', message: resolveCopy('mcp.pageHistory.badOid', {}, f.lang) };
+    // the draft only, through the draft save: its own capability check, audit and validation (`restorePageVersion`)
+    const r = await restorePageVersion({ store: f.store, subject: f.subject, audit: f.audit, lang: f.lang }, { path, locale, oid, kind });
+    if (r.ok) frissitStudiot();
+    return r.ok ? { ok: true, message: r.message } : r;
+  } catch (err) {
+    return historyFailure(err);
+  }
+}
+
+export async function listSiteSnapshotsAction(page?: number) {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    if (!can(f.subject, 'content.read')) return { ok: false as const, error: 'nincs_jogosultsag' as const, message: resolveCopy('studio.actions.contentReadNeeded', {}, f.lang) };
+    return await listSiteSnapshots(f.store, { ...(page === undefined ? {} : { page }) }, f.lang);
+  } catch (err) {
+    return historyFailure(err);
+  }
+}
+
+export async function createSiteSnapshotAction(name: string) {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    return await createSiteSnapshot({ store: f.store, subject: f.subject, audit: f.audit, lang: f.lang }, { name: typeof name === 'string' ? name : '' });
+  } catch (err) {
+    return historyFailure(err);
+  }
+}
+
+export async function restoreSiteSnapshotAction(id: string, planId?: string): Promise<SiteRestoreAnswer> {
+  try {
+    const f = await fuggosegek();
+    if (alanyHiba(f)) return historyRefusal(f);
+    const r = await restoreSiteSnapshot(
+      { store: f.store, subject: f.subject, audit: f.audit, lang: f.lang },
+      { id: typeof id === 'string' ? id : '', ...(typeof planId === 'string' && planId !== '' ? { planId } : {}) },
+    );
+    if (r.ok && r.phase === 'applied') {
+      frissitStudiot();
+      // the menu, the frame and the pages can all change at once
+      revalidatePath('/', 'layout');
+    }
+    return r;
+  } catch (err) {
+    return historyFailure(err);
   }
 }
 

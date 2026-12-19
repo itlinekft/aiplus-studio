@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## v0.14.48
+
+### Three things the Studio pane now does without asking Claude
+
+- **Page versions and site snapshots:** a page's earlier version can be looked at and restored into the draft from the
+  Studio pane. The live page does not change until the draft is published. If a draft already exists, the Studio says
+  it will be replaced before it does anything. Whole-site snapshots can be listed, made and restored from the pane. A
+  restore shows its plan first and asks for a yes, and an out-of-date plan is replaced by a fresh one instead of being
+  applied.
+- **Menu levels:** in the Menü tab an entry moves one level in („Beljebb”) or out („Feljebb”) with a button. Deleting
+  an entry that has sub-entries offers to move them up first, so they are not lost. The first row of a drop-down
+  („Első sor a lenyílóban”) can be given its own text. Claude can set the same text through `edit_menu` (`allLabel`).
+- **New page in the agent view:** a compact „+ Új lap” form starts a page from a layout or empty, and can add a
+  language variant. The page is created hidden, as before.
+
+The pane's buttons and Claude's tools change the same data, so Claude reads back what a button did, and the pane shows
+what Claude did.
+
+### Fixes
+
+- Restoring a page version can no longer overwrite a change that landed while the restore was running; that case now
+  stops as a conflict.
+
+### Editor plugin
+
+The shared editor plugin this core expects is `aiplus-studio` 1.0.34 (in the marketplace since 2026-12-18).
+
+### Bérlő-teendő
+
+None.
+
+### Függőség-változás
+
+None.
+
 ## v0.14.47
 
 ### Update on a Hungarian-only site

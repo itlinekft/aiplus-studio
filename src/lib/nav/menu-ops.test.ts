@@ -10,13 +10,19 @@ import { TEST_STORE_SKIP, tesztNav } from '../../../tests/fixtures/teszt-tar.ts'
 import {
   LOCALES,
   MenuOpError,
+  firstRowValue,
+  indentEntry,
   insertEntry,
   keyOf,
+  liftChildren,
   moveEntry,
   navDoc,
+  outdentEntry,
   removeEntry,
   renameEntry,
   resolve,
+  rowMoves,
+  setAllLabel,
   type NavDocs,
 } from './menu-ops.ts';
 
@@ -318,4 +324,274 @@ test('MO-CODE-ROUTE a menu item to /kereses is not refused as a missing page; th
   // The test menu is at its seat limit, so the item may be refused for that; never as a missing page.
   assert.notEqual(code('/kereses'), 'nincs-lap');
   assert.equal(code('/studio/meghivo'), 'nincs-lap');
+});
+
+// ── `studio-ui-gaps` 2.2–2.6: indent, outdent, lift the children, the first row, which moves apply ──────────────────
+//
+// The fixtures are store pages (no `siteMap` node), so they need no test store.
+
+type Fixture = NavDocument['entries'];
+const fixture = (entries: Fixture): NavDocs => Object.fromEntries(LOCALES.map((l) => [l, { entries: entries.map((e) => ({ ...e })) }]));
+const HAS_EN = (LOCALES as readonly string[]).includes('en');
+
+/** Pólók › Gyerek, Felnőtt; then „Más" and „Rólam" on the top level. */
+const family = (): NavDocs =>
+  fixture([
+    { href: '/polok', label: 'Pólók', allLabel: 'Minden póló', order: 1 },
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+    { href: '/polok/felnott', label: 'Felnőtt', parent: '/polok', order: 2 },
+    { href: '/mas', label: 'Más', order: 2 },
+    { href: '/rolam', label: 'Rólam', order: 3 },
+  ]);
+
+/** The same with a stored third level: Pólók › Gyerek › Kapucnis. */
+const legacy = (): NavDocs => {
+  const d = family();
+  for (const l of LOCALES) d[l]!.entries.push({ href: '/polok/gyerek/kapucnis', label: 'Kapucnis', parent: '/polok/gyerek', order: 1 });
+  return d;
+};
+
+const refused = (fn: () => unknown): MenuOpError => {
+  try {
+    fn();
+  } catch (err) {
+    if (err instanceof MenuOpError) return err;
+    throw err;
+  }
+  return assert.fail('no MenuOpError');
+};
+
+/** `[parent, order]` per href, canonical language: the structure a move changes. */
+const shape = (d: NavDocs) => navDoc(d, LOCALES[0]).entries.map((e) => `${e.href ?? e.label}<${e.parent ?? ''}#${e.order}`).sort();
+const level = (d: NavDocs, href: string): number => {
+  const doc = navDoc(d, LOCALES[0]);
+  let n = 1;
+  for (let e = doc.entries.find((x) => x.href === href); e?.parent !== undefined && n < 10; e = doc.entries.find((x) => keyOf(x) === e!.parent)) n += 1;
+  return n;
+};
+const hrefsUnder = (d: NavDocs, parent: string | undefined) =>
+  navDoc(d, LOCALES[0]).entries.filter((e) => e.parent === parent).sort((a, b) => a.order - b.order).map((e) => e.href ?? e.label);
+
+test('UG-INDENT the entry goes under the top entry above it, at the end of its children, in every language', () => {
+  const input = family();
+  const out = indentEntry(input, { href: '/mas' });
+  for (const l of LOCALES) {
+    assert.deepEqual(hrefsUnder(out, '/polok'), ['/polok/gyerek', '/polok/felnott', '/mas'], l);
+    assert.equal(out[l]!.entries.find((e) => e.href === '/mas')!.parent, '/polok');
+  }
+  assert.deepEqual(hrefsUnder(out, undefined), ['/polok', '/rolam']);
+  assert.equal(JSON.stringify(input), JSON.stringify(family()), 'the input is untouched');
+  // The first child of a parent seeds its first row (moveEntry's own rule).
+  const solo = indentEntry(family(), { href: '/rolam' });
+  assert.equal(solo.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
+  const kids = indentEntry(fixture([{ href: '/a', label: 'A', order: 1 }, { href: '/b', label: 'B', order: 2 }]), { href: '/b' });
+  assert.equal(kids.hu!.entries.find((e) => e.href === '/a')!.allLabel, 'A');
+});
+
+test('UG-INDENT the first top entry and a child are refused with no-entry-above, the menu unchanged', () => {
+  const input = family();
+  const before = shape(input);
+  const first = refused(() => indentEntry(input, { href: '/polok' }));
+  assert.equal(first.kod, 'no-entry-above');
+  assert.deepEqual(first.copy, { key: 'studio.menuOps.noEntryAbove', vars: { label: 'Pólók' } });
+  assert.equal(refused(() => indentEntry(input, { href: '/polok/felnott' })).kod, 'no-entry-above');
+  assert.deepEqual(shape(input), before);
+});
+
+test('UG-INDENT under a planned entry is refused, and no entry gets a planned: parent', () => {
+  const input = fixture([
+    { label: 'Hamarosan', order: 1, planned: true },
+    { href: '/mas', label: 'Más', order: 2 },
+  ]);
+  const before = JSON.stringify(input);
+  const err = refused(() => indentEntry(input, { href: '/mas' }));
+  assert.equal(err.kod, 'planned-parent');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.plannedParent', vars: { label: 'Más', parent: 'Hamarosan' } });
+  assert.equal(JSON.stringify(input), before);
+  // A planned entry itself may go under a real one: its key carries the parent's href, so the header still builds it.
+  const planned = fixture([
+    { href: '/mas', label: 'Más', order: 1 },
+    { label: 'Hamarosan', order: 2, planned: true },
+  ]);
+  const out = indentEntry(planned, { key: 'planned:#2' });
+  assert.equal(out.hu!.entries.find((e) => e.planned)!.parent, '/mas');
+  assert.ok(out.hu!.entries.every((e) => e.parent === undefined || !e.parent.startsWith('planned:')));
+});
+
+test('UG-OUTDENT a child goes to the top level right after its former parent', () => {
+  const input = family();
+  const out = outdentEntry(input, { href: '/polok/gyerek' });
+  for (const l of LOCALES) assert.equal(out[l]!.entries.find((e) => e.href === '/polok/gyerek')!.parent, undefined);
+  assert.deepEqual(hrefsUnder(out, undefined), ['/polok', '/polok/gyerek', '/mas', '/rolam']);
+  assert.deepEqual(hrefsUnder(out, '/polok'), ['/polok/felnott']);
+  assert.equal(JSON.stringify(input), JSON.stringify(family()));
+  // A top-level entry has nowhere to go.
+  const err = refused(() => outdentEntry(family(), { href: '/mas' }));
+  assert.equal(err.kod, 'ervenytelen-keres');
+  assert.equal(err.copy?.key, 'studio.menuOps.alreadyTop');
+});
+
+test('UG-OUTDENT then INDENT puts the entry back under the entry above', () => {
+  const out = indentEntry(outdentEntry(family(), { href: '/polok/felnott' }), { href: '/polok/felnott' });
+  assert.deepEqual(hrefsUnder(out, '/polok'), ['/polok/gyerek', '/polok/felnott']);
+});
+
+test('UG-LEGACY a three-level menu: every indent, outdent and lift moves within two levels or refuses with the menu unchanged', () => {
+  const hrefs = navDoc(legacy(), LOCALES[0]).entries.map((e) => e.href!);
+  for (const [name, op] of [['indent', indentEntry], ['outdent', outdentEntry], ['lift', liftChildren]] as const) {
+    for (const href of hrefs) {
+      const input = legacy();
+      const before = JSON.stringify(input);
+      try {
+        const out = op(input, { href });
+        // The entry the move touched sits within two levels (the stored third level stays where it was).
+        const moved = name === 'lift' ? navDoc(input, LOCALES[0]).entries.filter((e) => e.parent === href).map((e) => e.href!) : [href];
+        for (const h of moved) assert.ok(level(out, h) <= 2, `${name} ${href}: ${h} is on level ${level(out, h)}`);
+      } catch (err) {
+        assert.ok(err instanceof MenuOpError, `${name} ${href}: ${String(err)}`);
+      }
+      assert.equal(JSON.stringify(input), before, `${name} ${href}: the input changed`);
+    }
+  }
+  // The stored third level comes up one level, to sit under its grandparent after its former parent.
+  const out = outdentEntry(legacy(), { href: '/polok/gyerek/kapucnis' });
+  assert.deepEqual(hrefsUnder(out, '/polok'), ['/polok/gyerek', '/polok/gyerek/kapucnis', '/polok/felnott']);
+  assert.equal(level(out, '/polok/gyerek/kapucnis'), 2);
+});
+
+test('UG-LIFT the children stand at the parent\'s place in their order, then the parent can be removed', () => {
+  const input = family();
+  const lifted = liftChildren(input, { href: '/polok' });
+  for (const l of LOCALES) assert.deepEqual(lifted[l]!.entries.filter((e) => e.parent === '/polok'), []);
+  assert.deepEqual(hrefsUnder(lifted, undefined), ['/polok', '/polok/gyerek', '/polok/felnott', '/mas', '/rolam']);
+  assert.equal(JSON.stringify(input), JSON.stringify(family()), 'the input is untouched');
+  // removeEntry refuses the parent before the lift and accepts it after.
+  assert.equal(refused(() => removeEntry(input, { href: '/polok' })).kod, 'gyerekes-torles');
+  const gone = removeEntry(lifted, { href: '/polok' });
+  assert.deepEqual(hrefsUnder(gone, undefined), ['/polok/gyerek', '/polok/felnott', '/mas', '/rolam']);
+  for (const l of LOCALES) assert.deepEqual(gone[l]!.entries.map((e) => e.order).sort(), [1, 2, 3, 4]);
+});
+
+test('UG-LIFT a planned child is lifted in its order and not lost', () => {
+  const input = fixture([
+    { href: '/polok', label: 'Pólók', order: 1 },
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+    { label: 'Hamarosan', parent: '/polok', order: 2, planned: true },
+    { label: 'Később', parent: '/polok', order: 3, planned: true },
+    { href: '/mas', label: 'Más', order: 2 },
+  ]);
+  const lifted = liftChildren(input, { href: '/polok' });
+  assert.deepEqual(hrefsUnder(lifted, undefined), ['/polok', '/polok/gyerek', 'Hamarosan', 'Később', '/mas']);
+  assert.equal(navDoc(lifted, LOCALES[0]).entries.length, 5);
+  const gone = removeEntry(lifted, { href: '/polok' });
+  assert.deepEqual(hrefsUnder(gone, undefined), ['/polok/gyerek', 'Hamarosan', 'Később', '/mas']);
+});
+
+test('UG-LIFT a seat-limit refusal leaves the menu unchanged', () => {
+  // One free seat on the bar (the Kapcsolat anchor takes one): the first child fits, the second does not, and the
+  // refusal comes after the first move, so the documents must still be the input.
+  const tops: Fixture = [{ href: '/polok', label: 'Pólók', order: 1 }];
+  for (let i = 0; i < NAV_SEAT_LIMIT - 3; i += 1) tops.push({ href: `/t${i}`, label: `T${i}`, order: i + 2 });
+  const input = fixture([
+    ...tops,
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+    { href: '/polok/felnott', label: 'Felnőtt', parent: '/polok', order: 2 },
+  ]);
+  const before = JSON.stringify(input);
+  const err = refused(() => liftChildren(input, { href: '/polok' }));
+  assert.equal(err.kod, 'sav-plafon');
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('UG-FIRSTROW setAllLabel sets the first row per language, trimmed; the label stays', () => {
+  const input = family();
+  const out = setAllLabel(input, { href: '/polok' }, { hu: '  Összes póló  ', ...(HAS_EN ? { en: 'All shirts' } : {}) });
+  assert.equal(out.hu!.entries.find((e) => e.href === '/polok')!.allLabel, 'Összes póló');
+  assert.equal(out.hu!.entries.find((e) => e.href === '/polok')!.label, 'Pólók');
+  if (HAS_EN) assert.equal(out.en!.entries.find((e) => e.href === '/polok')!.allLabel, 'All shirts');
+  assert.equal(input.hu!.entries.find((e) => e.href === '/polok')!.allLabel, 'Minden póló', 'the input is untouched');
+});
+
+test('UG-FIRSTROW null and an empty string delete the first row, so the header falls back to the label', () => {
+  for (const empty of [null, '', '   ']) {
+    const out = setAllLabel(family(), { href: '/polok' }, { hu: empty });
+    assert.equal(out.hu!.entries.find((e) => e.href === '/polok')!.allLabel, undefined);
+    const header = menuFor(out.hu!, 'nav').find((i) => i.href === '/polok')!;
+    assert.equal(header.allLabel, 'Pólók');
+  }
+  // A language that is not named keeps its text.
+  if (HAS_EN) {
+    const both = fixture([{ href: '/a', label: 'A', allLabel: 'Mind', order: 1 }, { href: '/a/b', label: 'B', parent: '/a', order: 1 }]);
+    const out = setAllLabel(both, { href: '/a' }, { hu: null });
+    assert.equal(out.en!.entries.find((e) => e.href === '/a')!.allLabel, 'Mind');
+  }
+});
+
+test('UG-FIRSTROW an entry without children is refused with no-children, the menu unchanged', () => {
+  const input = family();
+  const before = JSON.stringify(input);
+  const err = refused(() => setAllLabel(input, { href: '/mas' }, { hu: 'X' }));
+  assert.equal(err.kod, 'no-children');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.noChildren', vars: { label: 'Más' } });
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('UG-FIRSTROW a language the site does not have is ignored (the one-language path)', () => {
+  const out = setAllLabel(family(), { href: '/polok' }, { hu: 'Összes', en: 'All' });
+  assert.equal(Object.keys(out).every((l) => (LOCALES as readonly string[]).includes(l)), true);
+  if (!HAS_EN) assert.equal(out.en, undefined);
+  else assert.equal(out.en!.entries.find((e) => e.href === '/polok')!.allLabel, 'All');
+});
+
+test('UG-FIRSTROW firstRowValue shows allLabel, else the label, per language', () => {
+  const d = fixture([
+    { href: '/a', label: 'A', allLabel: 'Mind', order: 1 },
+    { href: '/a/b', label: 'B', parent: '/a', order: 1 },
+    { href: '/c', label: 'C', order: 2 },
+  ]);
+  const a = navDoc(d, LOCALES[0]).entries.find((e) => e.href === '/a')!;
+  const c = navDoc(d, LOCALES[0]).entries.find((e) => e.href === '/c')!;
+  assert.equal(firstRowValue(d, a, 'hu'), 'Mind');
+  assert.equal(firstRowValue(d, c, 'hu'), 'C');
+  if (HAS_EN) {
+    d.en!.entries.find((e) => e.href === '/c')!.label = 'Cee';
+    assert.equal(firstRowValue(d, c, 'en'), 'Cee');
+  } else {
+    assert.equal(firstRowValue(d, c, 'en'), '', 'a locale the site lacks gives an empty value');
+  }
+});
+
+test('UG-ROWMOVES which of up, down, indent and outdent apply to a row', () => {
+  const d = family();
+  assert.deepEqual(rowMoves(d, { href: '/polok' }), { up: false, down: true, indent: false, outdent: false });
+  assert.deepEqual(rowMoves(d, { href: '/mas' }), { up: true, down: true, indent: true, outdent: false });
+  assert.deepEqual(rowMoves(d, { href: '/rolam' }), { up: true, down: false, indent: true, outdent: false });
+  assert.deepEqual(rowMoves(d, { href: '/polok/gyerek' }), { up: false, down: true, indent: false, outdent: true });
+  assert.deepEqual(rowMoves(d, { href: '/polok/felnott' }), { up: true, down: false, indent: false, outdent: true });
+  // Under a planned entry „Beljebb" is off; an entry with children cannot go under another (the depth sentence).
+  const planned = fixture([
+    { label: 'Hamarosan', order: 1, planned: true },
+    { href: '/mas', label: 'Más', order: 2 },
+  ]);
+  assert.equal(rowMoves(planned, { href: '/mas' }).indent, false);
+  const withKids = fixture([
+    { href: '/mas', label: 'Más', order: 1 },
+    { href: '/polok', label: 'Pólók', order: 2 },
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+  ]);
+  assert.equal(rowMoves(withKids, { href: '/polok' }).indent, false);
+  // Every flag matches what the helper really does.
+  for (const e of navDoc(legacy(), LOCALES[0]).entries) {
+    const m = rowMoves(legacy(), { href: e.href! });
+    for (const [flag, op] of [[m.indent, indentEntry], [m.outdent, outdentEntry]] as const) {
+      let ok = true;
+      try {
+        op(legacy(), { href: e.href! });
+      } catch (err) {
+        if (!(err instanceof MenuOpError)) throw err;
+        ok = false;
+      }
+      assert.equal(flag, ok, `${e.href}`);
+    }
+  }
 });
