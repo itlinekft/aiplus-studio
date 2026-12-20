@@ -70,16 +70,23 @@ test('a broken tenant override falls back to the core Hungarian, never shows the
   assert.equal(quiet(() => resolveCopy('studio.tabs.menu', undefined, 'hu', { tenant: hu })).value, '[studio.tabs.menu]');
 });
 
+/**
+ * The values `mcp.instructions` takes (`site-second-language` D2): the site name and the language fragment. These tests
+ * resolve it with the two-language fragment, so the text is the one every site had before the fragment became a slot.
+ */
+const instructionVars = (lang: 'hu' | 'en') => ({ siteName: 'Alfa', variantLine: resolveCopy('mcp.instructionsVariant.multi', {}, lang) });
+
 test('6.5 a broken tenant override of mcp.* falls back to the core entry of the same language, then the core hu, never a key path', () => {
-  const coreEn = resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'en');
-  const coreHu = resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'hu');
+  const coreEn = resolveCopy('mcp.instructions', instructionVars('en'), 'en');
+  const coreHu = resolveCopy('mcp.instructions', instructionVars('hu'), 'hu');
   assert.doesNotMatch(coreEn, /\[mcp\./);
+  assert.match(coreEn, /create_language_variant — in two phases\)/, 'the two-language fragment is in the text');
   // An unparsable override, in en and in hu: the core text of the same language, not the merged hu and not [code].
   const broken = { en: { mcp: { instructions: 'Broken {' } }, hu: { mcp: { instructions: 'Hibás {' } } };
-  const en = quiet(() => resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'en', { tenant: broken }));
+  const en = quiet(() => resolveCopy('mcp.instructions', instructionVars('en'), 'en', { tenant: broken }));
   assert.equal(en.value, coreEn);
   assert.match(en.logged[0]!, /\[copy\] mcp\.instructions: INVALID_MESSAGE in en, falling back to the core en/);
-  const hu = quiet(() => resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'hu', { tenant: broken }));
+  const hu = quiet(() => resolveCopy('mcp.instructions', instructionVars('hu'), 'hu', { tenant: broken }));
   assert.equal(hu.value, coreHu);
   // An override that uses a variable the core key does not pass.
   const unknownVar = { hu: { mcp: { tools: { studio_allapot: { title: 'Állapot: {nincsIlyen}' } } } } };
@@ -105,8 +112,8 @@ test('7.1 studio.door.* gets the core fallback too, and a replaced subtree never
   assert.equal(quiet(() => resolveCopy(DOOR_KEY, DOOR_VARS, 'en', { tenant: replaced })).value, coreEn);
   // The whole mcp namespace replaced.
   const mcpGone = { hu: { mcp: ['x'] }, en: { mcp: 'x' } };
-  const instr = resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'en');
-  assert.equal(quiet(() => resolveCopy('mcp.instructions', { siteName: 'Alfa' }, 'en', { tenant: mcpGone })).value, instr);
+  const instr = resolveCopy('mcp.instructions', instructionVars('en'), 'en');
+  assert.equal(quiet(() => resolveCopy('mcp.instructions', instructionVars('en'), 'en', { tenant: mcpGone })).value, instr);
   // A broken door override (an unparsable string) falls back to the core too, not to the merged hu.
   const broken = { hu: { studio: { door: { page: { archive: 'Hibás {' } } } }, en: {} };
   assert.equal(quiet(() => resolveCopy(DOOR_KEY, DOOR_VARS, 'hu', { tenant: broken })).value, coreHu);

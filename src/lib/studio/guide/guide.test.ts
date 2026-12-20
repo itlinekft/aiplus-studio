@@ -158,5 +158,26 @@ test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; sin
     assert.deepEqual(l.tools, []);
     assert.match(l.steps, /src\/tenant\/nyelvek\.ts/);
     assert.doesNotMatch(l.steps, /üzemeltető|operator/i);
+    // `site-second-language` D1: the steps are the one-language refusal of the line, whole, with the site's own base
+    // language; the own line names both files as not to be edited, and neither line sends anyone to add a language.
+    assert.equal(l.steps, resolveCopy('sajatVonal.singleLocaleOwn', { base: 'hu' }, lang));
+    assert.match(l.steps, /berlo\.json/);
+    assert.match(l.steps, lang === 'hu' ? /ne írd át kézzel/ : /Do not edit .* by hand/);
+    assert.match(l.steps, lang === 'hu' ? /a Studio szolgáltatójának/ : /the Studio's provider/);
+
+    const o = guideAnswer('language-version', lang, { ownLine: false, locales: ['en'] });
+    assert.ok(o.ok && 'steps' in o);
+    assert.deepEqual(o.tools, []);
+    assert.deepEqual(o.skills, []);
+    assert.equal(o.steps, resolveCopy('mcp.next.languageVersion.singleLocaleOperator', { base: 'en' }, lang));
+    assert.doesNotMatch(o.steps, /nyelvek\.ts|berlo\.json/, 'the operator line names no file');
+    assert.match(o.steps, lang === 'hu' ? /az oldal üzemeltetőjének/ : /the site's operator/);
+
+    for (const steps of [l.steps, o.steps]) {
+      assert.doesNotMatch(steps, /^\[|[{}]/, 'the sentence resolved');
+      assert.doesNotMatch(steps, /create_language_variant/);
+      assert.doesNotMatch(steps, /add hozzá|telepítsd újra|\badd it to\b|redeploy/i, 'no road to the code switch');
+      assert.match(steps, lang === 'hu' ? /egyelőre nem lehet hozzáadni/ : /cannot be added through the Studio yet/);
+    }
   }
 });

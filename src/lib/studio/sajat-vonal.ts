@@ -10,7 +10,7 @@
  */
 import hu from '../../../messages/mag/hu.json' with { type: 'json' };
 
-import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
+import { resolveCopy, type CopyLang, type CopyVars } from '../copy-resolver.ts';
 import { gitAuthKind, isOwnLine, type ResolveEnv } from '../content-store/backend-resolve.ts';
 
 export type SajatVonalKulcs = keyof typeof hu.sajatVonal;
@@ -27,15 +27,22 @@ export function sajatVonalon(env: ResolveEnv = process.env as ResolveEnv): boole
 
 /**
  * The own-line sentence for `kulcs` in `lang` (`studio-i18n-en` D2): the Studio's UI language where the caller knows
- * it, Hungarian otherwise. Through the merged catalogue, so a tenant's override reads the same here.
+ * it, Hungarian otherwise. Through the merged catalogue, so a tenant's override reads the same here. `vars` fills the
+ * sentence's placeholders (`singleLocaleOwn` takes `{base}`); a sentence without one needs none.
  */
-export function sajatVonalSzoveg(kulcs: SajatVonalKulcs, lang: CopyLang = 'hu'): string {
-  return resolveCopy(`sajatVonal.${kulcs}`, {}, lang);
+export function sajatVonalSzoveg(kulcs: SajatVonalKulcs, lang: CopyLang = 'hu', vars: CopyVars = {}): string {
+  return resolveCopy(`sajatVonal.${kulcs}`, vars, lang);
 }
 
-/** `uzemelteto` on the operator line, the catalogue's own-line sentence on the own line. */
-export function vonalSzoveg(uzemelteto: string, kulcs: SajatVonalKulcs, env?: ResolveEnv, lang: CopyLang = 'hu'): string {
-  return sajatVonalon(env) ? sajatVonalSzoveg(kulcs, lang) : uzemelteto;
+/** `uzemelteto` on the operator line, the catalogue's own-line sentence on the own line (`vars` are that sentence's). */
+export function vonalSzoveg(
+  uzemelteto: string,
+  kulcs: SajatVonalKulcs,
+  env?: ResolveEnv,
+  lang: CopyLang = 'hu',
+  vars: CopyVars = {},
+): string {
+  return sajatVonalon(env) ? sajatVonalSzoveg(kulcs, lang, vars) : uzemelteto;
 }
 
 /**

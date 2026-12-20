@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## v0.14.49
+
+### A second site language: a plain no instead of a broken build
+
+On a site with one language, asking Claude for an English (or any other) version of a page used to end with Claude
+switching the language on in the site's code, and the next build failed because that language had no content yet.
+Now:
+
+- The Studio says plainly that another language cannot be added through it yet, and who to ask: the Studio's provider
+  on a self-hosted site, the site's operator on a hosted one. On a self-hosted site this answer used to show a raw
+  catalogue key instead of the sentence; that is fixed too.
+- The connector's instructions on a one-language site no longer name the language-variant tool, and say not to switch a
+  language on in code.
+- `AGENTS.md` gets a seventh rule for the coding agent: never add a language to `src/tenant/nyelvek.ts` or
+  `berlo.json` by hand.
+- The troubleshooting list has an entry for that failed build: the way out is to revert the commit that added the
+  language.
+
+A guided path to a real second language is planned as a later change.
+
+### Fixes
+
+- `edit_menu`'s `allLabel` is now described with the words a person uses („a lenyíló első sora”, the drop-down's first
+  row), so Claude sets that text instead of adding a new menu entry.
+- The troubleshooting list has the missing entry for a draft that waits on a visible page or article at go-live.
+
+### Editor plugin
+
+The shared editor plugin this core expects is still `aiplus-studio` 1.0.34. The same second-language line was asked
+of the editor plugin's skill; it ships with the plugin's own release.
+
+### Bérlő-teendő
+
+None.
+
 ## v0.14.48
 
 ### Three things the Studio pane now does without asking Claude

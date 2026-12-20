@@ -22,6 +22,8 @@ import { withAudit } from './audit/index.ts';
 import { can } from './authz.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { ketFazisu } from './terv.ts';
+import type { CopyLang } from '../copy-resolver.ts';
+import type { ResolveEnv } from '../content-store/backend-resolve.ts';
 import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { mcpNext } from './mcp-copy.ts';
 import { vonalSzoveg } from './sajat-vonal.ts';
@@ -63,6 +65,15 @@ export function nyelviValtozatKiut(kod: NyelviValtozatKod): string {
   return lv(KIUT_KULCS[kod]);
 }
 
+/**
+ * The refusal on a one-language site (`site-second-language` D1): the own-line sentence where the deployment is on the
+ * own line, the operator's otherwise. Both take the site's own base language and nothing from the request. Pure: the
+ * environment and the language are arguments, so a test reaches both lines in a tree with any number of languages.
+ */
+export function singleLocaleRefusal(base: string, env?: ResolveEnv, lang: CopyLang = resultLang(aiSurfaceLanguage())): string {
+  return vonalSzoveg(mcpNext('languageVersion.singleLocaleOperator', { base }, lang), 'singleLocaleOwn', env, lang, { base });
+}
+
 const elut = (kod: NyelviValtozatKod, hiba: string, extra: { terv?: NyelviValtozatTerv; tervAzonosito?: string } = {}): NyelviValtozatEredmeny => ({
   ok: false,
   kod,
@@ -74,10 +85,7 @@ export async function nyelviValtozat(f: MentesFuggosegek, keres: NyelviValtozatK
   if (!can(f.subject, 'content.publish')) return elut('nincs-jog', lv('noPermission'));
   const alap = routing.defaultLocale;
   if (routing.locales.length <= 1) {
-    return elut(
-      'ervenytelen-keres',
-      vonalSzoveg(lv('singleLocaleOperator', { base: alap }), 'singleLocaleOwn', undefined, resultLang(aiSurfaceLanguage())),
-    );
+    return elut('ervenytelen-keres', singleLocaleRefusal(alap));
   }
   if (!Array.isArray(keres.utak) || keres.utak.length === 0 || keres.utak.some((u) => typeof u !== 'string' || utNormal(u) === '')) {
     return elut('ervenytelen-keres', lv('badPaths'));
@@ -87,7 +95,7 @@ export async function nyelviValtozat(f: MentesFuggosegek, keres: NyelviValtozatK
   }
   for (const ny of keres.nyelvek) {
     if (ny === alap) return elut('ervenytelen-keres', lv('baseLanguage', { base: alap }));
-    if (!(routing.locales as readonly string[]).includes(ny)) return elut('ervenytelen-keres', lv('unknownLanguage', { language: String(ny) }));
+    if (!(routing.locales as readonly string[]).includes(ny)) return elut('ervenytelen-keres', lv('unknownLanguage'));
   }
 
   const { store } = f;

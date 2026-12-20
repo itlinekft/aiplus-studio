@@ -8,6 +8,8 @@ import { studioMcpSources, studioToolSource } from './mcp-register/__fixtures__/
 // SELFTEST — `site-structure-and-menu` 3.1–3.2.
 
 const ROUTE = studioMcpSources();
+/** The instructions follow the site's language count (`site-second-language` D2); this test pins the two-language text. */
+const TWO_LOCALES = ['hu', 'en'] as const;
 
 test('MCP-SEMA az ADPS-eset lista átmegy; ismeretlen fajta és hiányzó szülő-mező elutasítva', () => {
   const adps = [{ fajta: 'beszur', szulo: '/megoldasok', href: '/megoldasok/adps', label: { hu: 'ADPS', en: 'ADPS' } }];
@@ -43,7 +45,7 @@ test('MCP-KIUT minden kimenetnek van következő lépése — a terv az igent, a
 });
 
 test('MCP-LEIRAS a szerver-leírás a valóságot mondja — a régi hamis állítás nem térhet vissza', () => {
-  const l = studioMcpLeiras('Az Alfa');
+  const l = studioMcpLeiras('Az Alfa', 'hu', 'Az Alfa', undefined, TWO_LOCALES);
   assert.match(l, /get_site_structure/);
   assert.match(l, /edit_menu/);
   // two phases, a named question, an explicit yes, the same plan id; buttons stay.

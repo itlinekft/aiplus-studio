@@ -6,6 +6,7 @@
  * teszt méri — l. `menu-mcp.test.ts`).
  */
 import { resolveCopy } from '../copy-resolver.ts';
+import { routing } from '../../i18n/routing.ts';
 import { descriptionLangs, resultLang, type AiSurfaceLanguage } from './ai-surface-language.ts';
 import { z } from 'zod';
 import { mcpParam } from './mcp-copy.ts';
@@ -92,14 +93,26 @@ export function menuKovetkezoLepes(e: MenuEredmeny, tervLink?: string, lang: AiS
  * ⚠ AZ IGAZSÁGOT mondja, mert ez az EGYETLEN csatorna, amin a hívó agent az első tool-hívás ELŐTT
  * megtudja a szerződést. A korábbi szöveg („gép-alany a feloldásban sem kap publikálási jogot")
  * 2026-09-28-ra hamis volt: az ajtó 1.6.0 óta tervvel és igennel élesít.
+ *
+ * `locales` is the site's language list (`site-second-language` D2): with two or more the write-tool list names
+ * `create_language_variant`, as before; with one, where that tool is not registered, a short rule not to switch a
+ * language on in code stands in its place. The default is the tenant's own list.
  */
-export function studioMcpLeiras(azNev: string, lang: AiSurfaceLanguage = 'hu', nev: string = azNev, siteUrl?: string): string {
+export function studioMcpLeiras(
+  azNev: string,
+  lang: AiSurfaceLanguage = 'hu',
+  nev: string = azNev,
+  siteUrl?: string,
+  locales: readonly string[] = routing.locales,
+): string {
   // The text lives in `messages/mag/{hu,en}.json` `mcp.instructions` (`studio-i18n-en` D6); `both` is Hungarian first.
   // The public address follows: no tool answer carries it, while every URL a tool hands back is on the Studio host, so
   // Claude once offered the Studio address as the site's.
+  const variantKey = locales.length > 1 ? 'mcp.instructionsVariant.multi' : 'mcp.instructionsVariant.single';
   return descriptionLangs(lang)
     .map((x) => {
-      const base = resolveCopy('mcp.instructions', { siteName: x === 'hu' ? azNev : nev }, x);
+      const variantLine = resolveCopy(variantKey, {}, x);
+      const base = resolveCopy('mcp.instructions', { siteName: x === 'hu' ? azNev : nev, variantLine }, x);
       return siteUrl ? `${base} ${resolveCopy('mcp.siteAddress', { siteUrl }, x)}` : base;
     })
     .join('\n\n');

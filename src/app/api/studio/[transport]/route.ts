@@ -47,6 +47,7 @@ import { resolveCopy } from '@/lib/copy-resolver';
 import { contentStore } from '@/lib/content-store/server';
 import { NEVEK, SZOVEG } from '@/lib/tenant-nevek';
 import { studioMcpLeiras } from '@/lib/studio/menu-mcp';
+import { routing } from '@/i18n/routing';
 import { elsoKapcsolatRogzit } from '@/lib/oldal/elso-kapcsolat';
 import { seedRuleDocuments } from '@/lib/studio/rules-seed';
 import { sajatVonalon } from '@/lib/studio/sajat-vonal';
@@ -58,7 +59,7 @@ import { MCP_STATELESS_CAPABILITIES } from '@/lib/studio/mcp-serving';
 import { STUDIO_TOOLS } from '@/lib/studio/tool-katalogus';
 
 
-const STUDIO_MCP_LEIRAS = studioMcpLeiras(SZOVEG.AzNev, AI_NYELV, SZOVEG.nev, SITE_URL);
+const STUDIO_MCP_LEIRAS = studioMcpLeiras(SZOVEG.AzNev, AI_NYELV, SZOVEG.nev, SITE_URL, routing.locales);
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

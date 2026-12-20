@@ -24,13 +24,14 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Oldal, tartalom, admin, Claude, élesítés**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Frissítés egy újabb kiadásra (`update.mjs`, a `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
+- **Egy kézzel hozzáadott nyelv**: N-1
 - **Ami hibának látszik**: B-1, B-2, B-3, B-4
 - **A Studio szerkesztő-ajtaja (hibakódok)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
 - **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
 - **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **A mag frissítése és a v0.14-es átnevezés**: F-1, F-2
-- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16
+- **Élesítés a Studióban: az ellenőrzés találatai**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16, L-17
 
 ## A parancs és a válaszok (exit 2)
 
@@ -1568,6 +1569,21 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
 - **Mióta / javítva.** v0.11.6 óta
 
+## Egy kézzel hozzáadott nyelv
+
+### N-1 · Nincs hibaüzenet · a Studio nem épül újra, miután a kódban nyelvet adtak hozzá
+
+- **Tünet.**
+
+  Az oldal a korábbi állapotán marad, a módosítások nem jelennek meg. Az új build hibával áll le, a Studióból pedig nem látszik, miért.
+
+- **Hol.** A Vercel (vagy a saját szerver) build-naplója, az oldal kódtárának utolsó commitja.
+- **Ok.** Valaki, többnyire Claude Code, egy másik nyelvet kapcsolt be kézzel, a `src/tenant/nyelvek.ts` vagy a `berlo.json` nyelvlistájában. A build minden felsorolt nyelvet legenerál, és a kezdőlapja vagy a menüje hiányzó nyelvnél hibát dob, mert annak a nyelvnek nincs tartalma a tárban. Másik nyelv a Studióból egyelőre nem adható hozzá.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git log -3 --stat -- src/tenant/nyelvek.ts berlo.json`: egy friss commit, amely ezek egyikét módosítja, és a build-napló a kezdőlapra vagy a menüre hivatkozik.
+- **Javítás.** Vond vissza azt a commitot a `git revert <commit>` paranccsal, és told fel, akkor a következő build lefut. Ne próbáld a hiányzó tartalmat kézzel pótolni. Második nyelvre a Studio szolgáltatójától kérj segítséget.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** még nem kiadott (a v0.14.48 utáni kiadás hozza az AGENTS.md szabályát)
+
 ## Ami hibának látszik
 
 ### B-1 · Nincs hibaüzenet · a cikk közzé van téve, de a nyilvános címen az „épül” lap látszik
@@ -2971,7 +2987,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** Az „Indulás” lap felsorolja az érintett lapokat és cikkeket.
 - **Javítás.** Nyisd meg a felsoroltakat, és nyomd meg a Publikálás… gombot. Ha a piszkozat még nem mehet ki, jelöld be alul, hogy a várakozó piszkozatok nélkül élesíted az oldalt.
 - **Ki.** a Studio szerkesztője
-- **Mióta / javítva.** még nem kiadott (a v0.14.21 utáni kiadás)
+- **Mióta / javítva.** v0.14.22
 
 ---
 
@@ -3001,13 +3017,14 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Site, content, admin, Claude, go-live**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Updating to a newer release (`update.mjs`, the `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
+- **A language added by hand**: N-1
 - **What looks like a fault**: B-1, B-2, B-3, B-4
 - **The Studio editor door (error codes)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
 - **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
 - **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **Updating the core and the v0.14 rename**: F-1, F-2
-- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16
+- **Going live in the Studio: the check's findings**: L-1, L-2, L-3, L-4, L-5, L-6, L-7, L-8, L-9, L-10, L-11, L-12, L-13, L-14, L-15, L-16, L-17
 
 ## The command and the answers (exit 2)
 
@@ -4545,6 +4562,21 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** whoever runs the command (the site's owner or the operator)
 - **Since / fixed in.** since v0.11.6
 
+## A language added by hand
+
+### N-1 · No error message · the Studio build fails after a language was added in the code
+
+- **Symptom.**
+
+  The site stays on its previous build and changes do not show. The new build stops with an error, and the Studio does not say why.
+
+- **Where.** The build log of Vercel (or of your own server), and the last commit of the site's code repository.
+- **Cause.** Someone, usually Claude Code, switched another language on by hand in the language list of `src/tenant/nyelvek.ts` or `berlo.json`. The build renders every listed language and throws for one whose landing page or menu is missing, because that language has no content in the store. Another language cannot be added through the Studio yet.
+- **Check (read-only, never prints a secret).** `git log -3 --stat -- src/tenant/nyelvek.ts berlo.json`: a recent commit that changes one of them, with the build log naming the landing page or the menu.
+- **Fix.** Revert that commit (`git revert <commit>`) and push; the next build runs. Do not try to fill in the missing content by hand. For a second language, ask the Studio's provider.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** not released yet (the release after v0.14.48 brings the AGENTS.md rule)
+
 ## What looks like a fault
 
 ### B-1 · No error message · the article is published, but the public address shows the construction page
@@ -5948,4 +5980,4 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Check (read-only, never prints a secret).** The Launch tab lists the pages and articles.
 - **Fix.** Open each one and press Publish…. If a draft must not go out yet, tick below that the site goes live without the waiting drafts.
 - **Who.** the Studio's editor
-- **Since / fixed in.** not released yet (the release after v0.14.21)
+- **Since / fixed in.** v0.14.22
