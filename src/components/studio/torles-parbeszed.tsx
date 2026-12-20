@@ -22,8 +22,10 @@
  * NEM ír — ezt a `studio-destructive-ops` 3.3 selftestje méri (a tár feje sem mozdul).
  */
 import { useTranslations } from 'next-intl';
+import MegerositesKerdes from './megerosites-kerdes';
 import type { AjtoTerv, DestruktivValasz } from '@/lib/studio/ajto';
-import { paneWarning, partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmeztetes';
+import { documentNamesOf, paneWarning, partResolver, type HasTranslator } from '@/lib/studio/torles-figyelmeztetes';
+import { documentLabelText } from '@/lib/studio/site-snapshot-view';
 import { planFailedVars } from '@/lib/studio/plan-failed';
 
 export type TorlesParbeszedProps = {
@@ -51,6 +53,8 @@ export type TorlesParbeszedProps = {
   kerdes?: string;
   igenSzoveg?: string;
   muveletNev?: string;
+  /** Whether the site has more than one language: a per-language document is then named with its language. Required, so a caller cannot forget it. */
+  multiLocale: boolean;
   /**
    * The tint of the frame: `danger` (default, red: an archive or a discard) or `neutral` (a step that only gives
    * something back, as the restore). A role class cannot be recoloured by a utility, so the tint is an inline style.
@@ -65,8 +69,11 @@ export type TorlesParbeszedProps = {
  * „nincs ilyen” a szerkesztő szemével ugyanaz, és a kettő közül az egyik azt jelenti, hogy a
  * felület nem tudja.
  */
-function Hatokor({ terv }: { terv: AjtoTerv }) {
+function Hatokor({ terv, multiLocale }: { terv: AjtoTerv; multiLocale: boolean }) {
   const t = useTranslations();
+  // The affected documents in words (SM-8): a store key such as `pages/rolunk__csapat.hu.json` is never shown.
+  const names = documentNamesOf(terv.erintettUtak, multiLocale);
+  const text = (key: string, vars?: Record<string, string>) => t(key as never, vars as never) as string;
   return (
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-red-200/90">
       <dt className="font-semibold">{t('studio.deleteDialog.scopeLanguages')}</dt>
@@ -75,9 +82,9 @@ function Hatokor({ terv }: { terv: AjtoTerv }) {
       <dd>{terv.menupontok.length === 0 ? t('studio.deleteDialog.scopeNoMenuPoints') : terv.menupontok.join(', ')}</dd>
       <dt className="font-semibold">{t('studio.deleteDialog.scopeDocuments')}</dt>
       <dd>
-        {terv.erintettUtak.length === 0 ? '—' : t('studio.deleteDialog.scopeDocumentCount', { count: terv.erintettUtak.length })}
-        {terv.erintettUtak.length === 0 ? null : (
-          <span className="block font-mono text-xs text-red-200/70">{terv.erintettUtak.join(' · ')}</span>
+        {names.length === 0 ? '—' : t('studio.deleteDialog.scopeDocumentCount', { count: names.length })}
+        {names.length === 0 ? null : (
+          <span className="block text-xs text-red-200/70">{names.map((n) => documentLabelText(n, text)).join(' · ')}</span>
         )}
       </dd>
       <dt className="font-semibold">{t('studio.deleteDialog.scopeReturn')}</dt>
@@ -98,6 +105,7 @@ export default function TorlesParbeszed({
   igenSzoveg,
   muveletNev,
   tone = 'danger',
+  multiLocale,
 }: TorlesParbeszedProps) {
   const t = useTranslations();
   const nev = muveletNev ?? t('studio.deleteDialog.defaultAction');
@@ -116,7 +124,7 @@ export default function TorlesParbeszed({
       role="group"
       aria-label={t('studio.deleteDialog.groupLabel', { page: lap, action: nev.toLowerCase() })}
     >
-      <p className="font-semibold">{kerdes ?? t('studio.deleteDialog.defaultQuestion', { page: lap })}</p>
+      <MegerositesKerdes>{kerdes ?? t('studio.deleteDialog.defaultQuestion', { page: lap })}</MegerositesKerdes>
 
       {hiba !== null ? (
         /* ⚠ Terv nélkül NINCS megerősítő gomb: egy „Igen”, ami nem tudja, mit erősít meg, rosszabb
@@ -143,7 +151,7 @@ export default function TorlesParbeszed({
           <p className="mt-2 whitespace-pre-wrap" data-torles-figyelmeztetes>
             {paneWarning(terv, partResolver(t as unknown as HasTranslator))}
           </p>
-          <Hatokor terv={terv} />
+          <Hatokor terv={terv} multiLocale={multiLocale} />
         </>
       )}
 

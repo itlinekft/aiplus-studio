@@ -7,8 +7,12 @@
  * dialog shows the server's own composed `figyelmeztetes` (the AI-surface language) instead: complete, if perhaps in
  * the other language.
  *
- * Pure and client-safe: no catalogue import. ⚠ Imports none: Node `--experimental-strip-types` loads it.
+ * Pure and client-safe: no catalogue import. ⚠ Its only imports are the pure `site-doc-kind.ts` (imports none) and
+ * `site-snapshot-view.ts` (only types from `site-snapshot.ts` plus `document-key.ts`): Node
+ * `--experimental-strip-types` loads it.
  */
+import { classifyDocKey } from './site-doc-kind.ts';
+import { documentLabel, type DocumentLabel } from './site-snapshot-view.ts';
 
 export type WarningPart = { readonly kod: string; readonly vars?: Readonly<Record<string, string | number>> };
 
@@ -48,4 +52,26 @@ export function paneWarning(terv: WarningPlan, resolve: PartResolver): string {
     texts.push(s);
   }
   return texts.join('');
+}
+
+/** The label of a key whose kind no table tells: „egy dokumentum”, never the key itself. */
+const UNKNOWN_DOCUMENT: DocumentLabel = { key: 'studio.deleteDialog.docUnknown', vars: {}, locale: null };
+
+/**
+ * The affected documents of an archive plan, named in words (`studio-pane-leftovers` 3.3, SM-8): each store key is
+ * classified (`classifyDocKey`) and named by `documentLabel`; a key with no kind becomes „egy dokumentum”. Names are
+ * de-duplicated, so a page and its draft (both „a lap /rolunk/csapat”) show once, and the count is of distinct names.
+ */
+export function documentNamesOf(keys: readonly string[], multiLocale: boolean): DocumentLabel[] {
+  const seen = new Set<string>();
+  const out: DocumentLabel[] = [];
+  for (const key of keys) {
+    const kind = classifyDocKey(key);
+    const label = kind === null ? UNKNOWN_DOCUMENT : documentLabel({ key, kind }, multiLocale);
+    const id = JSON.stringify([label.key, label.vars, label.locale]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(label);
+  }
+  return out;
 }

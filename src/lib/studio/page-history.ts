@@ -217,6 +217,24 @@ async function versionTime(
 }
 
 /**
+ * The refusal for a version that cannot be shown or restored on today's site: it names the version by its Budapest
+ * time (as `restored` does), or says „ez a változat" when no time is known. `at` is passed when the caller has read it
+ * already (`undefined` = not read yet); the time is read here, after the failure only, so a success pays no listing.
+ */
+async function versionInvalidRefusal(
+  history: NonNullable<ContentStore['history']>,
+  k: { path: string; locale: Locale; oid: string },
+  lang: Lang,
+  at?: string | null,
+): Promise<PageHistoryRefusal> {
+  const time = at === undefined ? await versionTime(history, k) : at;
+  return refuse(
+    'regi_valtozat_ervenytelen',
+    time === null ? t('versionInvalidNoTime', {}, lang) : t('versionInvalid', { time: formatServerTime(time) }, lang),
+  );
+}
+
+/**
  * Reads and parses one version's document. A refusal names why it cannot be shown. With `withTime` the answer also
  * carries the version's `at` (`versionTime`); the difference view does not ask for it, so it pays no listing.
  */
@@ -229,12 +247,12 @@ async function readVersion(
   if (!isOid(k.oid)) return refuse('bad_request', t('badOid', {}, lang));
   const key = k.kind === 'draft' ? draftDocumentKey(k.path, k.locale) : documentKey(k.path, k.locale);
   const bytes = await history.readAt(key, k.oid);
-  if (bytes === null) return refuse('not_found', t('noSuchVersion', { oid: k.oid.slice(0, 7), kind: k.kind }, lang));
+  if (bytes === null) return refuse('not_found', t(k.kind === 'draft' ? 'noSuchVersionDraft' : 'noSuchVersionPublished', {}, lang));
   let doc: PageDocument;
   try {
     doc = parsePageDocument(bytes);
   } catch {
-    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+    return versionInvalidRefusal(history, k, lang);
   }
   return { ok: true, doc, at: opts.withTime === true ? await versionTime(history, k) : null };
 }
@@ -275,7 +293,7 @@ export async function pageVersionDiff(
   try {
     rows = diffPage(today?.lap ?? null, v.doc, pageRef.locale);
   } catch {
-    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+    return versionInvalidRefusal(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid }, lang);
   }
   return {
     ok: true,
@@ -343,7 +361,7 @@ export async function restorePageVersion(
   try {
     validateStoredDocument(next, pageRef.path, pageRef.locale);
   } catch {
-    return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
+    return versionInvalidRefusal(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid }, lang, v.at);
   }
 
   const saved = await mentLapot(f, { lap: next, locale: pageRef.locale, expectedVersion, forras: { oid: k.oid } });

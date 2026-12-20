@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { readFileSync } from 'node:fs';
+
 import {
   afterCreateUrl,
+  createBlockedReason,
   keepFormOnRefusal,
   menuParentOptions,
   menuPlanOps,
@@ -189,4 +192,22 @@ test('the catalogue: the new-page button text has no plus of its own, in hu and 
     assert.equal(cat.studio.newPage.button, text, lang);
     assert.ok(!cat.studio.newPage.button.trimStart().startsWith('+'), lang);
   }
+});
+
+test('createBlockedReason: no pages, then an empty title, then an empty or all-symbol path; a usable form is not blocked', () => {
+  assert.equal(createBlockedReason(form({ pages: [], title: '', path: '' })), 'noSource');
+  assert.equal(createBlockedReason(form({ title: '   ', path: '' })), 'titleEmpty');
+  assert.equal(createBlockedReason(form({ path: '' })), 'pathEmpty');
+  assert.equal(createBlockedReason(form({ path: '   ' })), 'pathEmpty');
+  assert.equal(createBlockedReason(form({ path: '???' })), 'pathEmpty');
+  assert.equal(createBlockedReason(form()), null);
+  // the same rule as `prepareNewPage`
+  assert.deepEqual(prepareNewPage(form({ path: '???' })), { ok: false, reason: 'pathEmpty' });
+});
+
+test('the path input keeps its hint in `aria-describedby` and adds the reason sentence while the path is empty', () => {
+  const src = readFileSync(new URL('../../components/studio/new-page-form.tsx', import.meta.url), 'utf8');
+  assert.match(src, /aria-describedby=\{pathEmpty \? 'new-page-path-hint new-page-path-why' : 'new-page-path-hint'\}/);
+  assert.match(src, /id="new-page-path-why" role="status"/);
+  assert.match(src, /const canCreate = !busy && createBlockedReason\(form\) === null;/);
 });

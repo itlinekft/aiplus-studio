@@ -183,7 +183,7 @@ test('3.2 the hide warning says no redirect is made by itself, and names the fra
   if (v.fazis !== 'terv') return;
   assert.match(v.terv.figyelmeztetes, /ELREJTÉSRE/); // a gomb neve Elrejtés… (507f490)
   assert.match(v.terv.figyelmeztetes, /átirányítás magától nem lesz/);
-  assert.match(v.terv.figyelmeztetes, /redirects\.list/);
+  assert.match(v.terv.figyelmeztetes, /átirányítások listájára/);
 });
 
 test('3.2 a MENÜPONT a figyelmeztetésben szerepel, ha a lapra mutat', { skip: TEST_STORE_SKIP }, async () => {

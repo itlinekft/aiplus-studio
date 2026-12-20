@@ -9,7 +9,7 @@ import { contentStore } from '@/lib/content-store/server';
 import { contentTokenCardKey } from '@/lib/studio/sajat-vonal';
 import { kartyaLista } from '@/lib/studio/sarokkartya-beallitas';
 import { documentKey, readArchivedPagePaths, readDocument, resolveEditorPage } from '@/lib/blocks/read';
-import { LANDING_PATH, archiveDocumentKey, publicPathOf } from '@/lib/blocks/document-key';
+import { LANDING_PATH, publicPathOf } from '@/lib/blocks/document-key';
 import { PAGES_DRAFT_PREFIX, draftKeyPath } from '@/lib/blocks/document-key';
 import { lapAllapot } from '@/lib/studio/lap-allapot';
 import type { PageDocument } from '@/lib/blocks/block-model';
@@ -80,6 +80,7 @@ import MeresPanel from '@/components/studio/meres-panel';
 import SiteSnapshotsPanel from '@/components/studio/site-snapshots-panel';
 import EditorsPanel from '@/components/studio/editors-panel';
 import { getAutoConnect } from '@/lib/studio/auto-connect';
+import { missingPageNotice } from '@/lib/studio/missing-page';
 import { listEditors } from '@/lib/studio/editors/colleague-invite';
 import { createEditorStore } from '@/lib/studio/editors/store';
 import { integrationRows } from '@/lib/integrations/rows';
@@ -478,19 +479,20 @@ export default async function StudioHome({
             <p className="font-semibold text-neutral-100">
               {resolveCopy('studio.home.pageArchived', { lap: lapUt }, uiLang)}
             </p>
-            {/* ⚠ A kulcs is ott áll: a szerkesztő így LÁTJA, hogy a tartalom megvan, nem hitre kell vennie. */}
+            {/* The heading names the page; the raw archive key is not shown (SM-8). */}
             <p className="mt-1 text-neutral-400">
-              {resolveCopy('studio.home.contentInArchiveBefore', {}, uiLang)}
-              <code className="font-mono text-xs">{archiveDocumentKey(lapUt, locale)}</code>
-              {resolveCopy('studio.home.contentInArchiveAfter', {}, uiLang)}
+              {resolveCopy('studio.home.contentInArchive', {}, uiLang)}
               {/* ⚠ Amit NEM tudunk itt megtenni, azt kimondjuk, nem hallgatjuk el. */}
               {' '}{resolveCopy('studio.home.restoreFromArchive', {}, uiLang)}
             </p>
           </div>
         ) : (
-          /* ⚠ Kimondva, MELYIK kulcson nincs dokumentum — nem „valami hiba történt". */
+          /* Names the page by its address, never by its store key (SL-1). */
           <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-            {resolveCopy('studio.home.noDocumentAtKey', {}, uiLang)}<code className="font-mono">{documentKey(lapUt, locale)}</code>
+            {(() => {
+              const notice = missingPageNotice(lapUt, locale, routing.locales.length > 1);
+              return resolveCopy(notice.key, notice.vars, uiLang);
+            })()}
           </p>
         )}
         <div className="mt-3">

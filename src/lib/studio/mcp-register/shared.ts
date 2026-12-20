@@ -188,7 +188,15 @@ async function iroValasz(
         {
           type: 'text' as const,
           text: JSON.stringify(
-            { ...torzs, kontextus: await iroKontextus(store, { hangnemOlvaso: readVoiceListak, lang: resultLang(AI_NYELV) }) },
+            {
+              ...torzs,
+              kontextus: await iroKontextus(store, {
+                hangnemOlvaso: readVoiceListak,
+                lang: resultLang(AI_NYELV),
+                // A menu write carries no article-writer sentences (`studio-pane-leftovers` SM-11).
+                scope: 'menu' in valasz ? 'site' : 'article',
+              }),
+            },
             null,
             2,
           ),

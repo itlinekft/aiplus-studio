@@ -18,6 +18,7 @@ import { useState } from 'react';
 
 import { destruktivAjtonAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { AjtoArchivaltLap, AjtoTerv } from '@/lib/studio/ajto';
+import { routing } from '@/i18n/routing';
 import { modotMegorzo, type StudioMod } from '@/lib/studio/mod';
 import TorlesParbeszed, { tervValaszbol } from './torles-parbeszed';
 
@@ -116,6 +117,7 @@ export default function ArchivumLista({ lapok, visszaallithat, elotag, mod }: Ar
                   muveletNev={t('studio.archive.actionName')}
                   osztaly="mt-2 text-xs"
                   tone="neutral"
+                  multiLocale={routing.locales.length > 1}
                 />
               ) : null}
             </li>

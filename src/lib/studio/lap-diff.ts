@@ -15,6 +15,7 @@
  */
 import type { PageDocument } from '../blocks/block-model.ts';
 import { KEY_FIELD, isValidKey } from '../blocks/item-key.ts';
+import { vanCimke } from './mezo-cimkek.ts';
 
 export type DiffSor = {
   lap: string;
@@ -180,12 +181,50 @@ export function kiemeles(regiErtek: unknown, ujErtek: unknown, kontextus = 40): 
 /** A bare list-item address (`items[uj-elem]`, `faq.items[k2]`) is an internal key, not a place the person knows. */
 const BARE_ITEM_ADDRESS = /^[\w.]+\[[^\]]+\]$/;
 
-/** A sor HELYE emberi alakban: lap, nyelv, blokk, mező (a `props.` előtag nélkül, list-item cím nélkül). */
+/** The document-level fields of a page that have their own word (`studio.actionBar.diffField.*`). */
+const DOCUMENT_FIELD_KEYS: Readonly<Record<string, string>> = {
+  'header.title': 'title',
+  'header.lede': 'lede',
+  seo: 'seo',
+  'seo.title': 'seoTitle',
+  'seo.description': 'seoDescription',
+};
+
+/**
+ * A changed field's name in words, as a catalogue code with its values (`studio-pane-leftovers` 3.4, SM-9), or `null`
+ * when the path is empty. A document field (`header.title`, `seo`) has an exact word. A field under a block
+ * (`props.title`, `rows[row-1].name`, `items[k2].a`) is named by its LEAF, the item key stripped, with the block
+ * editor's own label (`studio.fieldLabel.<leaf>`) where it has one: `labelKey` is that label's code, and for a list item
+ * the sentence is `diffField.itemField` with the label as `{field}`. A leaf without a label is „egy mező”; the raw
+ * segment is never printed.
+ */
+export function diffFieldWords(mezo: string): { key: string; vars: Record<string, string>; labelKey?: string } | null {
+  const path = mezo.replace(/^props\./, '');
+  if (path === '') return null;
+  const exact = Object.hasOwn(DOCUMENT_FIELD_KEYS, mezo) ? DOCUMENT_FIELD_KEYS[mezo] : undefined;
+  if (exact !== undefined) return { key: `studio.actionBar.diffField.${exact}`, vars: {} };
+  const leaf = path.replace(/\[[^\]]*\]/g, '').split('.').pop() ?? '';
+  if (leaf === '' || !vanCimke(leaf)) return { key: 'studio.actionBar.diffField.unknown', vars: {} };
+  const labelKey = `studio.fieldLabel.${leaf}`;
+  return path.includes('[')
+    ? { key: 'studio.actionBar.diffField.itemField', vars: {}, labelKey }
+    : { key: labelKey, vars: {} };
+}
+
+/**
+ * A sor HELYE emberi alakban: lap, nyelv, blokk, mező. With a translator the field is named in words
+ * (`diffFieldWords`); without one it keeps the old text (`props.` stripped, a list-item address dropped).
+ */
 export function diffSorHely(s: DiffSor, tr?: (key: string, vars?: Record<string, string | number>) => string): string {
   const field = s.mezo?.replace(/^props\./, '');
   const mezo = field !== undefined && BARE_ITEM_ADDRESS.test(field) ? undefined : field;
   const blokk = (id: string) => tr?.('studio.actionBar.diffBlockAt', { id }) ?? `blokk „${id}"`;
-  return `/${s.lap} (${s.nyelv})${s.blokk ? ` · ${blokk(s.blokk)}` : ''}${mezo ? ` · ${mezo}` : ''}`;
+  let word = mezo;
+  if (tr !== undefined && s.mezo !== undefined && mezo !== undefined) {
+    const w = diffFieldWords(s.mezo);
+    if (w !== null) word = tr(w.key, w.labelKey === undefined ? w.vars : { ...w.vars, field: tr(w.labelKey) });
+  }
+  return `/${s.lap} (${s.nyelv})${s.blokk ? ` · ${blokk(s.blokk)}` : ''}${word ? ` · ${word}` : ''}`;
 }
 
 /** Egy sor emberi mondata — a dialógus és az ajtó UGYANEZT mutatja. */

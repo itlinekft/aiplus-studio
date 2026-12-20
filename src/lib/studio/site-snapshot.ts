@@ -18,6 +18,7 @@
  */
 import { isPublished, type PageDocument } from '../blocks/block-model.ts';
 import { validateStoredDocument } from '../blocks/read.ts';
+import { EXACT_KINDS, PREFIX_KINDS, classifyDocKey, type SiteDocKind } from './site-doc-kind.ts';
 import { validateArticle } from '../cms/article-document.ts';
 import type { ArticleDocument } from '../cms/article-document.ts';
 import { ContentHistoryTruncatedError, ContentStoreConflictError, type ContentStore, type ContentWrite } from '../content-store/contract.ts';
@@ -53,25 +54,7 @@ export const RESTORE_MAX_CHANGES = 100;
 /** How many snapshot-side documents the apply reads at once (D5). */
 const READ_CONCURRENCY = 8;
 
-/** The kinds of document a snapshot covers (D2). */
-export type SiteDocKind = 'page' | 'article' | 'menu' | 'company' | 'frame' | 'cornerCard' | 'image';
-
-const PREFIX_KINDS: readonly (readonly [string, SiteDocKind])[] = [
-  ['pages/', 'page'],
-  ['pages-draft/', 'page'],
-  ['pages-archive/', 'page'],
-  ['articles/', 'article'],
-  ['articles-draft/', 'article'],
-  ['articles-archive/', 'article'],
-  ['sarokkartyak/', 'cornerCard'],
-  ['media/', 'image'],
-];
-const EXACT_KINDS: readonly (readonly [RegExp, SiteDocKind])[] = [
-  [/^nav\.[a-z]{2}\.json$/, 'menu'],
-  [/^ceg\.json$/, 'company'],
-  [/^oldal-keret(?:-draft)?\.[a-z]{2}\.json$/, 'frame'],
-  [/^sarokkartya\.json$/, 'cornerCard'],
-];
+export type { SiteDocKind };
 
 /**
  * THE SCOPE (D2): which content-repo keys „the whole site” is. A closed list; everything else (editors, integrations,
@@ -85,12 +68,7 @@ export const SITE_SNAPSHOT_SCOPE = {
 /** The kind of an in-scope key, or `null` when the key is outside the scope. */
 export function siteDocKind(key: string): SiteDocKind | null {
   if (!key.endsWith('.json') || key.startsWith(SNAPSHOTS_PREFIX) || isDeniedForContentWrite(key)) return null;
-  for (const [prefix, kind] of PREFIX_KINDS) {
-    // One level only for the media records and the cards; pages and articles are flat too (`pages/a__b.hu.json`).
-    if (key.startsWith(prefix) && !key.slice(prefix.length).includes('/')) return kind;
-  }
-  for (const [re, kind] of EXACT_KINDS) if (re.test(key)) return kind;
-  return null;
+  return classifyDocKey(key);
 }
 export const inSiteScope = (key: string): boolean => siteDocKind(key) !== null;
 

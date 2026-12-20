@@ -39,6 +39,7 @@ import type { PageVersionKind } from '@/lib/studio/page-history';
 import type { PageHistoryAnswer, PageVersionDiffAnswer } from '@/lib/studio/page-history-view';
 import { routing } from '@/i18n/routing';
 import PageHistoryDialog from './page-history-dialog';
+import MegerositesKerdes from './megerosites-kerdes';
 import TorlesParbeszed, { tervValaszbol } from './torles-parbeszed';
 
 /**
@@ -272,7 +273,7 @@ function DiffSorNezet({ sor }: { sor: DiffSor }) {
   }
   return (
     <li data-diff-fajta={sor.fajta}>
-      <p className="mb-0.5 font-mono text-xs text-neutral-500">{diffSorHely(sor, (key, vars) => (t as unknown as (k: string, v?: Record<string, string | number>) => string)(key, vars))}</p>
+      <p className="mb-0.5 text-xs text-neutral-500">{diffSorHely(sor, (key, vars) => (t as unknown as (k: string, v?: Record<string, string | number>) => string)(key, vars))}</p>
       {torzs}
     </li>
   );
@@ -504,13 +505,30 @@ export default function MuveletSav({
    */
   const [tovabbiNyitva, setTovabbiNyitva] = useState(false);
   const tovabbiRef = useRef<HTMLDivElement>(null);
+  const tovabbiGombRef = useRef<HTMLButtonElement>(null);
+  const tovabbiListaRef = useRef<HTMLDivElement>(null);
+  /** SM-7: the opening click came from the keyboard (Enter or Space give a click with `detail === 0`). */
+  const tovabbiByKeyboard = useRef(false);
+  /** The list's enabled buttons, in order (the focus targets of the open, and of the arrow keys). */
+  const tovabbiGombok = (): HTMLElement[] =>
+    Array.from(
+      tovabbiListaRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]):not([aria-disabled="true"])') ?? [],
+    );
+  useEffect(() => {
+    if (!tovabbiNyitva || !tovabbiByKeyboard.current) return;
+    tovabbiByKeyboard.current = false;
+    tovabbiGombok()[0]?.focus();
+  }, [tovabbiNyitva]);
   useEffect(() => {
     if (!tovabbiNyitva) return;
     const kattint = (e: MouseEvent) => {
       if (!tovabbiRef.current?.contains(e.target as Node)) setTovabbiNyitva(false);
     };
     const billentyu = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTovabbiNyitva(false);
+      if (e.key !== 'Escape') return;
+      // Focus inside the list would fall to the body when the list hides: it goes back to the trigger.
+      if (tovabbiRef.current?.contains(document.activeElement)) tovabbiGombRef.current?.focus();
+      setTovabbiNyitva(false);
     };
     document.addEventListener('mousedown', kattint);
     document.addEventListener('keydown', billentyu);
@@ -811,7 +829,7 @@ export default function MuveletSav({
 
         {nyitott === 'elvetes' ? (
           <div className={`${LEBEGO} border-red-500/60 text-red-100`} data-elvetes-megerosites>
-            <p className="font-semibold">{t('studio.actionBar.discardTitle', { page: lap })}</p>
+            <MegerositesKerdes>{t('studio.actionBar.discardTitle', { page: lap })}</MegerositesKerdes>
             <ul className="mt-2 list-disc space-y-1 pl-4">
               <li>{t('studio.actionBar.discardLose', { languages: draftNyelvek.join(', ') })}</li>
               <li>{t('studio.actionBar.discardRestore')}</li>
@@ -833,7 +851,7 @@ export default function MuveletSav({
 
         {nyitott === 'visszavonas' ? (
           <div className={`${LEBEGO} border-red-500/60 text-red-100`}>
-            <p className="font-semibold">{t('studio.actionBar.hideTitle', { page: lap })}</p>
+            <MegerositesKerdes>{t('studio.actionBar.hideTitle', { page: lap })}</MegerositesKerdes>
             {/* ⚠ A megerősítés KIMONDJA, mi vész el és mi áll vissza helyette. */}
             <ul className="mt-2 list-disc space-y-1 pl-4">
               {lapAllapot === 'utemezett' ? (
@@ -905,6 +923,7 @@ export default function MuveletSav({
             megerosit={torlesMegerosit}
             megse={() => setNyitott(null)}
             osztaly={`${LEBEGO} border-red-500/60 text-red-100`}
+            multiLocale={routing.locales.length > 1}
           />
         ) : null}
 
@@ -984,8 +1003,17 @@ export default function MuveletSav({
             />
           ) : null}
 
-          <div ref={tovabbiRef} className="relative ml-auto">
+          <div
+            ref={tovabbiRef}
+            className="relative ml-auto"
+            onBlur={(e) => {
+              // Focus left the wrapper (Tab past the last item): close. A null `relatedTarget` (a click on nothing
+              // focusable, the window losing focus) is left to the outside-click handler.
+              if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setTovabbiNyitva(false);
+            }}
+          >
             <button
+              ref={tovabbiGombRef}
               type="button"
               aria-label={t('studio.actionBar.more')}
               aria-haspopup="true"
@@ -993,13 +1021,29 @@ export default function MuveletSav({
               data-tovabbiak=""
               data-variant="quiet"
               className={GOMB}
-              onClick={() => setTovabbiNyitva((v) => !v)}
+              onClick={(e) => {
+                tovabbiByKeyboard.current = e.detail === 0;
+                setTovabbiNyitva((v) => !v);
+              }}
             >
               {megjelenes === 'ikon' ? '⋯' : t('studio.actionBar.moreMenu')}
             </button>
             {/* ⚠ `hidden`, not conditional rendering: the buttons stay in the DOM (design D5). */}
             <div
+              ref={tovabbiListaRef}
               hidden={!tovabbiNyitva}
+              onKeyDown={(e) => {
+                // Only from a button: the button-look radios inside this group keep their native arrow selection.
+                if (!(e.target instanceof HTMLButtonElement)) return;
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+                const gombok = tovabbiGombok();
+                if (gombok.length === 0) return;
+                e.preventDefault();
+                const i = gombok.indexOf(document.activeElement as HTMLElement);
+                const kovetkezo =
+                  e.key === 'Home' ? 0 : e.key === 'End' ? gombok.length - 1 : e.key === 'ArrowDown' ? (i + 1) % gombok.length : (i <= 0 ? gombok.length : i) - 1;
+                gombok[kovetkezo]?.focus();
+              }}
               role="group"
               aria-label={t('studio.actionBar.moreActions')}
               data-tovabbiak-lista=""

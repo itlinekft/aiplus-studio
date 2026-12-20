@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.14.52
+
+### Az oldalsáv maradék javításai
+
+- Ha egy lapra vezető hivatkozás rossz vagy archivált oldalra mutat, az oldalsáv szavakkal mondja meg, melyik lapról van szó, és nem ír ki belső kulcsot.
+- A változatokra vonatkozó elutasítások a változat idejével nevezik meg, melyikről van szó, hash nélkül.
+- A „Továbbiak” billentyűvel is használható: a fókusz az első elemre kerül, a nyilak között lehet lépni, a Tab kilép és bezárja a listát. Az Archiválás…, Elvetés… és Elrejtés… megerősítése elveszi a fókuszt, és bezáráskor visszaadja.
+- Az archiválási terv a dokumentumokat szavakkal nevezi meg, fájlút és „llms.txt” nélkül.
+- A publikálás előtti lista a mezőket szavakkal nevezi meg.
+- Az „Új lap” ablakban látszik, miért nem lehet létrehozni a lapot, amíg az útvonal üres.
+- A menü eszközének válasza már nem hoz cikkíró-szöveget.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.51
 
 ### The Studio pane: fixes from the first Windows test round

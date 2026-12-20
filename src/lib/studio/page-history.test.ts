@@ -430,3 +430,106 @@ test('studio-ui-gaps-minors 3.3 historyReadRefusal: a subject without content.re
     assert.equal(historyReadRefusal(subjectOf(role), 'hu', 'snapshot'), null);
   }
 });
+
+// ── studio-pane-leftovers 3.2: a version refusal names the version by its time, never by a hash ──────────────────────
+
+test('3.2 a version with a block the site no longer has: the restore refusal carries the Budapest time, no hash', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    const old = { ...today, blocks: [...today.blocks, { id: 'regi', type: 'megszunt-blokk', props: {} }] } as unknown as PageDocument;
+    e.addVersion('eeeeeee3', '2026-12-19T19:12:00Z', 'm', { [PUB('hu')]: old });
+    const r = await restorePageVersion(e.f, { path: UT, oid: 'eeeeeee3', kind: 'published' });
+    assert.ok(!r.ok);
+    if (r.ok) return;
+    assert.equal(r.error, 'regi_valtozat_ervenytelen');
+    assert.match(r.message, /^A 2026\. 12\. 19\. 20:12 időpontú változat a mai oldalon már nem állítható vissza/);
+    assert.doesNotMatch(r.message, HASH);
+    assert.ok(!r.message.includes('eeeeeee'));
+    assert.ok(!r.message.includes('{'));
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 a version that cannot be read as a page: the diff refusal carries the time; no time found → „ez a változat”', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    e.addVersion('eeeeeee4', '2026-12-19T19:12:00Z', 'm', { [PUB('hu')]: { nem: 'oldal' } as unknown as PageDocument });
+    const r = await pageVersionDiff(e.store, { path: UT, oid: 'eeeeeee4', kind: 'published' });
+    assert.ok(!r.ok);
+    if (r.ok) return;
+    assert.equal(r.error, 'regi_valtozat_ervenytelen');
+    assert.match(r.message, /^A 2026\. 12\. 19\. 20:12 időpontú változat/);
+    assert.doesNotMatch(r.message, HASH);
+
+    // The listing is down: the same refusal without a time.
+    const history = e.store.history!;
+    const down = { ...e.store, history: { ...history, versionsOf: async () => { throw new Error('the listing is down'); } } };
+    const noTime = await pageVersionDiff(down, { path: UT, oid: 'eeeeeee4', kind: 'published' });
+    assert.ok(!noTime.ok);
+    if (noTime.ok) return;
+    assert.match(noTime.message, /^Ez a változat a mai oldalon már nem állítható vissza/);
+    assert.doesNotMatch(noTime.message, HASH);
+
+    // The restore path, with the time unknown (outside the window), says the same.
+    const today = (await e.read(PUB('hu')))!;
+    const old = { ...today, blocks: [...today.blocks, { id: 'regi', type: 'megszunt-blokk', props: {} }] } as unknown as PageDocument;
+    e.addVersion('eeeeeee5', '2026-12-19T19:12:00Z', 'm', { [PUB('hu')]: old });
+    const outside = { ...e.f, store: { ...e.store, history: { ...history, versionsOf: async () => ({ entries: [], more: true }) } } };
+    const restored = await restorePageVersion(outside, { path: UT, oid: 'eeeeeee5', kind: 'published' });
+    assert.ok(!restored.ok);
+    if (restored.ok) return;
+    assert.match(restored.message, /^Ez a változat a mai oldalon már nem állítható vissza/);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 an absent draft or published document in a version says „piszkozat” / „publikált”, never the layer word', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    e.addVersion('ccccccc2', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: await olderHu(e, 'Régi szöveg.') });
+    const draft = await pageVersionDiff(e.store, { path: UT, oid: 'ccccccc2', kind: 'draft' });
+    assert.ok(!draft.ok);
+    if (draft.ok) return;
+    assert.equal(draft.error, 'not_found');
+    assert.match(draft.message, /piszkozat/);
+    assert.doesNotMatch(draft.message, /\bdraft\b|published/);
+    assert.doesNotMatch(draft.message, HASH);
+
+    e.addVersion('ccccccc3', '2026-11-02T10:00:00Z', 'm', { [DRAFT('hu')]: await olderHu(e, 'Piszkozat.') });
+    const published = await pageVersionDiff(e.store, { path: UT, oid: 'ccccccc3', kind: 'published' });
+    assert.ok(!published.ok);
+    if (published.ok) return;
+    assert.match(published.message, /publikált/);
+    assert.doesNotMatch(published.message, /\bdraft\b|published/);
+    assert.doesNotMatch(published.message, HASH);
+  } finally {
+    e.done();
+  }
+});
+
+test('3.2 a successful diff makes no history listing (the time is read after a failure only)', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    e.addVersion('ccccccc4', '2026-11-01T10:00:00Z', 'm', { [PUB('hu')]: await olderHu(e, 'Régi szöveg.') });
+    const history = e.store.history!;
+    let listings = 0;
+    const counting = {
+      ...e.store,
+      history: {
+        ...history,
+        versionsOf: async (...a: Parameters<typeof history.versionsOf>) => {
+          listings += 1;
+          return history.versionsOf(...a);
+        },
+      },
+    };
+    const r = await pageVersionDiff(counting, { path: UT, oid: 'ccccccc4', kind: 'published' });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal(listings, 0);
+  } finally {
+    e.done();
+  }
+});

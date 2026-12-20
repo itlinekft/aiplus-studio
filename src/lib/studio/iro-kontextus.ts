@@ -64,10 +64,10 @@ export type IroKontextus = {
    * pontosan az a „zöldnek látszó nem-mérés", ami ellen a szólista-olvasó dob.
    */
   readonly figyelmeztetes?: string;
-  /** ⚠ A TELJES képet adó tool MEGNEVEZÉSE — enélkül a számok zsákutcák. */
-  readonly teljesKep: string;
-  /** ⚠ Az emberi lépés, minden íráson: a publikálás nem a hívó dolga. */
-  readonly emberiLepes: string;
+  /** ⚠ A TELJES képet adó tool MEGNEVEZÉSE — enélkül a számok zsákutcák. Absent with the `'site'` scope. */
+  readonly teljesKep?: string;
+  /** ⚠ Az emberi lépés, minden íráson: a publikálás nem a hívó dolga. Absent with the `'site'` scope. */
+  readonly emberiLepes?: string;
 };
 
 export function cikkAllapot(doc: ArticleDocument, most: Date = new Date()): EzACikk['allapot'] {
@@ -106,6 +106,12 @@ export async function iroKontextus(
     readonly lang?: CopyLang;
     /** The Studio's origin, for `ezACikk.studioUrl`. */
     readonly studioOrigin?: string;
+    /**
+     * `'article'` (default): the article writer's result, with `teljesKep` and `emberiLepes`. `'site'`: a write of the
+     * site itself (a menu): the counts and the voice warning only, the two article sentences (`cikk_audit`, the
+     * article's publish step) mean nothing there.
+     */
+    readonly scope?: 'article' | 'site';
   } = {},
 ): Promise<IroKontextus> {
   const most = (opts.most ?? (() => new Date()))();
@@ -162,8 +168,12 @@ export async function iroKontextus(
     lapok,
     ezACikk,
     ...(figyelmeztetes === undefined ? {} : { figyelmeztetes }),
-    teljesKep: resolveCopy('mcp.next.writerContext.fullPicture', null, lang),
-    // The Studio buttons it names come from the `studio.*` keys the pane shows (`uiLabelVars`).
-    emberiLepes: resolveCopy('mcp.next.writerContext.humanStep', uiLabelVars(lang), lang),
+    ...(opts.scope === 'site'
+      ? {}
+      : {
+          teljesKep: resolveCopy('mcp.next.writerContext.fullPicture', null, lang),
+          // The Studio buttons it names come from the `studio.*` keys the pane shows (`uiLabelVars`).
+          emberiLepes: resolveCopy('mcp.next.writerContext.humanStep', uiLabelVars(lang), lang),
+        }),
   };
 }

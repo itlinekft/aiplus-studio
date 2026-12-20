@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { PageDocument } from '../blocks/block-model.ts';
-import { diffPage, diffSorHely, diffSorSzoveg, ertekSzoveg, kiemeles } from './lap-diff.ts';
+import { diffFieldWords, diffPage, diffSorHely, diffSorSzoveg, ertekSzoveg, kiemeles } from './lap-diff.ts';
 import { resolveCopy } from '../copy-resolver.ts';
+import { vanCimke } from './mezo-cimkek.ts';
 
 /** ⚠ A `PageSeo` típusa `Localized`, a tárolt dokumentum sztringet visz (l. `store-page.ts`). */
 const seo = (title: string) => ({ title, description: 'd' }) as unknown as PageDocument['seo'];
@@ -88,8 +89,48 @@ test('a kiemelés szóhatárra igazodik, és a nem-szöveg értéket JSON-ként 
 test('DIFF-PLACE-EN: the block part of a row place is translated with a translator, Hungarian pinned', () => {
   const sor = { fajta: 'mezo', lap: 'p', nyelv: 'hu', blokk: 'faq', mezo: 'props.a' } as never;
   assert.equal(diffSorHely(sor), '/p (hu) · blokk „faq" · a');
-  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'en')), '/p (hu) · block “faq” · a');
-  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'hu')), '/p (hu) · blokk „faq" · a');
+  // `a` has a field label in the block editor (`studio.fieldLabel.a`): the place says it in words
+  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'en')), '/p (hu) · block “faq” · Answer');
+  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'hu')), '/p (hu) · blokk „faq" · Válasz');
+});
+
+test('DIFF-FIELD-UNKNOWN: a leaf with no field label is „egy mező” in hu and en, never the raw segment', () => {
+  const sor = { fajta: 'mezo', lap: 'p', nyelv: 'hu', blokk: 'faq', mezo: 'props.xyzzy' } as never;
+  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'hu')), '/p (hu) · blokk „faq" · egy mező');
+  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'en')), '/p (hu) · block “faq” · a field');
+  assert.equal(diffSorHely(sor), '/p (hu) · blokk „faq" · xyzzy', 'without a translator today’s text stays');
+});
+
+test('DIFF-FIELD-WORDS: header, seo and list-item fields print no dots or brackets with the real translator, hu and en', () => {
+  const at = (lang: 'hu' | 'en', mezo: string, blokk?: string) =>
+    diffSorHely({ fajta: 'mezo', lap: 'p', nyelv: 'hu', ...(blokk ? { blokk } : {}), mezo } as never, (key, vars) => resolveCopy(key, vars ?? {}, lang));
+  for (const lang of ['hu', 'en'] as const) {
+    for (const mezo of ['header.title', 'header.lede', 'seo', 'seo.title', 'seo.description']) {
+      const text = at(lang, mezo);
+      assert.doesNotMatch(text.slice('/p (hu)'.length), /[.[\]]|header|seo\b/, `${lang} ${mezo}: ${text}`);
+    }
+    for (const mezo of ['rows[row-1].name', 'rows[row-1].what', 'items[k2].a', 'props.title']) {
+      const text = at(lang, mezo, 'tab');
+      assert.doesNotMatch(text.slice('/p (hu) · '.length).replace(/^[^·]*·/, ''), /[.[\]]/, `${lang} ${mezo}: ${text}`);
+    }
+  }
+  assert.equal(at('hu', 'header.title'), '/p (hu) · cím');
+  assert.equal(at('hu', 'header.lede'), '/p (hu) · bevezető');
+  assert.equal(at('hu', 'seo'), '/p (hu) · keresőoptimalizálás');
+  assert.equal(at('hu', 'seo.title'), '/p (hu) · keresőcím');
+  assert.equal(at('hu', 'seo.description'), '/p (hu) · keresőleírás');
+  assert.equal(at('hu', 'rows[row-1].name', 'tab'), '/p (hu) · blokk „tab" · Név (egy elem mezője)');
+  // `what` has a field label too (`studio.fieldLabel.what`), so it is named by it
+  assert.equal(vanCimke('what'), true);
+  assert.equal(at('hu', 'rows[row-1].what', 'tab'), '/p (hu) · blokk „tab" · Mit csinál (egy elem mezője)');
+  assert.match(at('en', 'rows[row-1].name', 'tab'), /^\/p \(hu\) · block “tab” · Name \(/);
+  assert.equal(at('en', 'rows[row-1].xyzzy', 'tab').includes('xyzzy'), false);
+});
+
+test('DIFF-FIELD-AGENT: Claude’s exact text keeps the raw path', () => {
+  const sor = { fajta: 'mezo', lap: 'p', nyelv: 'hu', blokk: 'tab', mezo: 'rows[row-1].name', regi: 'a', uj: 'b' } as never;
+  assert.match(diffSorSzoveg(sor), /rows\[row-1\]\.name/);
+  assert.match(diffSorSzoveg({ fajta: 'mezo', lap: 'p', nyelv: 'hu', mezo: 'header.title', regi: 'a', uj: 'b' } as never), /header\.title/);
 });
 
 test('DIFF-PLACE-ITEM: a bare list-item address is dropped from the place, a field under an item keeps its key', () => {
@@ -109,4 +150,12 @@ test('the pane shows a new form field as its texts, not as raw JSON', () => {
   assert.equal(ertekSzoveg(3), '3');
   assert.equal(ertekSzoveg(true), 'true', 'a changed flag on its own still shows');
   assert.equal(ertekSzoveg(undefined), '');
+});
+
+test('DIFF-FIELD-DOC-ONLY: a block prop named seo or constructor is not a document field', () => {
+  const words = (mezo: string) => diffFieldWords(mezo)?.key;
+  assert.equal(words('seo'), 'studio.actionBar.diffField.seo');
+  assert.notEqual(words('props.seo'), 'studio.actionBar.diffField.seo');
+  assert.equal(words('props.constructor'), 'studio.actionBar.diffField.unknown');
+  assert.equal(words('constructor'), 'studio.actionBar.diffField.unknown');
 });

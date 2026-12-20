@@ -98,6 +98,17 @@ export function prepareNewPage(
   return { ok: true, form: { ...form, path } };
 }
 
+/**
+ * Why „Létrehozás” cannot act yet, in the order the person fixes it: no page to start from, no title, no usable path;
+ * `null` when the form can be sent. `pathEmpty` is the same rule as `prepareNewPage` (the path normalises to nothing).
+ */
+export function createBlockedReason(form: NewPageForm): 'noSource' | 'titleEmpty' | 'pathEmpty' | null {
+  if (noPageToStartFrom(form.pages)) return 'noSource';
+  if (form.title.trim() === '') return 'titleEmpty';
+  if (normalisePath(form.path) === '') return 'pathEmpty';
+  return null;
+}
+
 /** The source page of both starts: the chosen one if the site has it, else the first page; `null` with no page. */
 export function sourcePage(form: Pick<NewPageForm, 'sourcePath' | 'pages'>): string | null {
   if (noPageToStartFrom(form.pages)) return null;

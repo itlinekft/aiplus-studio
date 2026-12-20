@@ -72,14 +72,46 @@ test('5b.1 — az összefoglaló DARABSZÁMOT, ÁLLAPOTOT és a teljes képet ad
     assert.equal(linkkel.ezACikk?.studioUrl, 'https://pelda-studio.example/studio/?cikk=proba-cikk&mod=agent');
 
     // ⚠ A SZÁMOK ÖNMAGUKBAN ZSÁKUTCÁK: a teljes képet adó tool NEVE is ott van.
-    assert.match(ctx.teljesKep, /cikk_audit/);
-    assert.match(ctx.emberiLepes, /publikálás/i);
+    assert.match(ctx.teljesKep ?? "", /cikk_audit/);
+    assert.match(ctx.emberiLepes ?? "", /publikálás/i);
     // ⚠ `article-lifecycle` 5.1: a Studióban MA VAN cikk-nézet a gombokkal — a szöveg arra küld, és
     // nem a régi „fejlesztői lépés"-re (az akkor igaz volt, ma félrevezetne).
     // the view's whole address comes in `ezACikk.studioUrl`, and the step says to hand it over.
-    assert.match(ctx.emberiLepes, /ezACikk\.studioUrl/);
-    assert.match(ctx.emberiLepes, /Publikálás…/);
-    assert.doesNotMatch(ctx.emberiLepes, /fejlesztői lépés|NINCS cikk-publikáló gomb/);
+    assert.match(ctx.emberiLepes ?? "", /ezACikk\.studioUrl/);
+    assert.match(ctx.emberiLepes ?? "", /Publikálás…/);
+    assert.doesNotMatch(ctx.emberiLepes ?? "", /fejlesztői lépés|NINCS cikk-publikáló gomb/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('SM-11 — the `site` scope (a menu write) has no article-writer sentences; the default scope is unchanged', async () => {
+  const k = kornyezet();
+  try {
+    await ir(k.store, DOC());
+    const site = await iroKontextus(k.store, { scope: 'site', most: () => ORA });
+    assert.equal(site.cikkek, 1);
+    assert.equal(site.lapok, 0);
+    assert.equal('teljesKep' in site, false);
+    assert.equal('emberiLepes' in site, false);
+    const sorosan = JSON.stringify(site);
+    assert.doesNotMatch(sorosan, /cikk_audit|ezACikk|tervAzonosito|DRAFTJÁ/);
+    // the voice warning stays with the site scope
+    const hibas = await iroKontextus(k.store, {
+      scope: 'site',
+      hangnemOlvaso: () => {
+        throw new Error('olvasasi-hiba');
+      },
+    });
+    assert.match(hibas.figyelmeztetes ?? '', /olvasasi-hiba/);
+    assert.equal('teljesKep' in hibas, false);
+
+    // the default scope keeps both sentences, with and without a document
+    for (const ctx of [await iroKontextus(k.store, { doc: DOC(), most: () => ORA }), await iroKontextus(k.store, { most: () => ORA })]) {
+      assert.match(ctx.teljesKep ?? '', /cikk_audit/);
+      assert.match(ctx.emberiLepes ?? '', /publikálás/i);
+    }
+    assert.equal(JSON.stringify(await iroKontextus(k.store, { most: () => ORA })), JSON.stringify(await iroKontextus(k.store, { scope: 'article', most: () => ORA })));
   } finally {
     k.takarit();
   }
@@ -132,7 +164,7 @@ test('⚠ dokumentum nélkül (bukott írás) is megy kontextus — az elakadt h
   try {
     const ctx = await iroKontextus(k.store, { most: () => ORA });
     assert.equal(ctx.ezACikk, undefined);
-    assert.match(ctx.teljesKep, /cikk_audit/);
+    assert.match(ctx.teljesKep ?? "", /cikk_audit/);
   } finally {
     k.takarit();
   }

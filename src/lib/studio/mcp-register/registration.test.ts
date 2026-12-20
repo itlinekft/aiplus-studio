@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -53,4 +53,12 @@ test('REG-4 the phase rules of the whole-surface source (on a temporary tree)', 
   } finally {
     rmSync(tmp, { recursive: true });
   }
+});
+
+test('REG-MENU-SCOPE a menu write passes the site scope to the writer context; every other writer keeps the default', () => {
+  const shared = readFileSync(new URL('./shared.ts', import.meta.url), 'utf8');
+  assert.match(shared, /scope: 'menu' in valasz \? 'site' : 'article',/);
+  // the article writer's call (`doc`, the Studio origin) names no scope: it stays on the default
+  const articleCall = shared.slice(shared.indexOf('kontextus: await iroKontextus(store, { doc,'));
+  assert.ok(articleCall.length > 0 && !articleCall.split('\n')[0]!.includes('scope'));
 });

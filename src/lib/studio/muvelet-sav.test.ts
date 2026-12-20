@@ -369,6 +369,28 @@ test('HISTORY-02: the restore button is held with `restoreBlocked`, and the edit
   assert.match(editor, /restoreAnswerToSaveAnswer\(await restorePageVersionAction\(/);
 });
 
+test('SM-7: „Továbbiak” opened by keyboard focuses its first enabled action; Escape and Tab-out hand focus back / close; arrows move', () => {
+  const a = kod(forras('components/studio/muvelet-sav.tsx'));
+  // only a click with no pointer (`detail === 0`: Enter, Space) moves focus
+  assert.match(a, /tovabbiByKeyboard\.current = e\.detail === 0;/);
+  // the effect on opening: first enabled button of the list, then the flag is cleared
+  assert.match(a, /button:not\(\[disabled\]\):not\(\[aria-disabled="true"\]\)/);
+  assert.match(
+    a,
+    /if \(!tovabbiNyitva \|\| !tovabbiByKeyboard\.current\) return;\s+tovabbiByKeyboard\.current = false;\s+tovabbiGombok\(\)\[0\]\?\.focus\(\);\s+\}, \[tovabbiNyitva\]\);/,
+  );
+  // Escape: focus back on the trigger when it was inside the wrapper
+  assert.match(a, /e\.key !== 'Escape'\) return;\s+[\s\S]*?tovabbiRef\.current\?\.contains\(document\.activeElement\)\) tovabbiGombRef\.current\?\.focus\(\);/);
+  assert.match(a, /ref=\{tovabbiGombRef\}[\s\S]*?data-tovabbiak=""/);
+  // focusout: the list closes when focus leaves the wrapper for an element outside it
+  assert.match(a, /onBlur=\{\(e\) => \{[\s\S]*?e\.relatedTarget instanceof Node && !e\.currentTarget\.contains\(e\.relatedTarget\)\) setTovabbiNyitva\(false\);/);
+  // arrow keys, Home and End
+  for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) assert.ok(a.includes(`'${key}'`), `${key} is handled`);
+  assert.match(a, /ref=\{tovabbiListaRef\}/);
+  // the handler ignores the button-look radios in the same group
+  assert.match(a, /if \(!\(e\.target instanceof HTMLButtonElement\)\) return;\s+if \(e\.key !== 'ArrowDown'/);
+});
+
 test('HISTORY-FOCUS: the dialog takes focus on its title on open and gives it back on close, with no aria-modal', () => {
   const dialog = kod(forras('components/studio/page-history-dialog.tsx'));
   assert.doesNotMatch(dialog, /aria-modal/);

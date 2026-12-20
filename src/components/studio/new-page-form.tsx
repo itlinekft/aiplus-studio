@@ -31,6 +31,7 @@ import {
   noPageToStartFrom,
   normalisePath,
   pagesMissingLocale,
+  createBlockedReason,
   pathFromTitle,
   prepareNewPage,
   refusalText,
@@ -79,7 +80,9 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
   const menu: NewPageMenuPlace =
     place === 'none' ? { kind: 'none' } : place === 'top' ? { kind: 'top' } : { kind: 'under', parentHref: place.slice('under:'.length) };
   const form: NewPageForm = { title, path, start, sourcePath, pages, menu };
-  const canCreate = !noSource && !busy && title.trim() !== '' && path.trim() !== '';
+  const canCreate = !busy && createBlockedReason(form) === null;
+  /** The path is empty (or normalises to nothing): the sentence under the field says why „Létrehozás” is held. */
+  const pathEmpty = normalisePath(path) === '';
 
   const onTitle = (v: string) => {
     setTitle(v);
@@ -198,13 +201,18 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
               type="text"
               value={path}
               disabled={busy}
-              aria-describedby="new-page-path-hint"
+              aria-describedby={pathEmpty ? 'new-page-path-hint new-page-path-why' : 'new-page-path-hint'}
               onChange={(e) => (setPath(e.target.value), setPathEdited(true))}
               onBlur={() => setPath(normalisePath(path))}
             />
             <p id="new-page-path-hint" className="studio-label">
               {t('studio.newPage.pathHint')}
             </p>
+            {pathEmpty ? (
+              <p id="new-page-path-why" role="status" className="border-l-2 border-amber-500 pl-2 text-amber-200" data-new-page-path-why="">
+                {t('studio.newPage.pathEmpty')}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-1">
