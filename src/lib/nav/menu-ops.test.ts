@@ -730,3 +730,33 @@ test('UG-LABEL an ambiguity refusal keeps its keys: they are the only thing that
   assert.equal(err.copy?.vars.keys, 'planned:#1, planned:#2');
   assert.match(sentence(err), /planned:#1, planned:#2/);
 });
+
+// ── studio-ui-gaps-minors 6.2 (SM-1): the seat-limit refusals are the person's sentences ─────────────────────────────
+
+test('SM-1 the seat-limit refusals carry no internal reference: the entry maximum and the next step, in hu and en', () => {
+  // A full top row is one entry short of the seat limit: the contact anchor holds a seat.
+  const full = barWith(NAV_SEAT_LIMIT - 2, 1);
+  const moved = refused(() => moveEntry(full, { href: '/polok/k0' }, { parent: null, position: 1 }));
+  const inserted = refused(() => insertEntry(full, { labels: Object.fromEntries(LOCALES.map((l) => [l, 'Új'])), planned: true }));
+  const lifted = refused(() => liftChildrenAndRemove(barWith(NAV_SEAT_LIMIT - 2, 2), { href: '/polok' }));
+  assert.equal(moved.copy?.key, 'studio.menuOps.moveOverLimit');
+  assert.equal(inserted.copy?.key, 'studio.menuOps.barFull');
+  assert.equal(lifted.copy?.key, 'studio.menuOps.moveOverLimit');
+
+  const nextStep = { hu: /vegyél ki egyet/, en: /remove one/ } as const;
+  const nothingChanged = { hu: /Semmi nem változott\.$/, en: /Nothing was changed\.$/ } as const;
+  for (const err of [moved, inserted, lifted]) {
+    // the server text is a log line: no reference to an internal document there either
+    assert.doesNotMatch(err.message, /§|brief/i);
+    for (const lang of ['hu', 'en'] as const) {
+      const text = sentence(err, lang);
+      assert.doesNotMatch(text, /§/, `${err.copy!.key} ${lang}`);
+      assert.doesNotMatch(text, /brief|döntésnapló|decision log/i, `${err.copy!.key} ${lang}`);
+      assert.doesNotMatch(text, /[{}]/, `${err.copy!.key} ${lang}: an unresolved placeholder`);
+      // the number the person can count: the entries the top row takes, not the seat limit
+      assert.ok(text.includes(` ${NAV_SEAT_LIMIT - 1} `), `${err.copy!.key} ${lang}: ${text}`);
+      assert.match(text, nextStep[lang], `${err.copy!.key} ${lang}`);
+      assert.match(text, nothingChanged[lang], `${err.copy!.key} ${lang}`);
+    }
+  }
+});

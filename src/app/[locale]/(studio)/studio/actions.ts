@@ -74,7 +74,7 @@ import {
   listPageVersions,
   pageVersionDiff,
   restorePageVersion,
-  versionAuthors,
+  versionDetails,
   type PageVersionKind,
 } from '@/lib/studio/page-history';
 import type { PageHistoryAnswer, PageVersionDiffAnswer, RestoreAnswer as PageRestoreAnswer } from '@/lib/studio/page-history-view';
@@ -795,7 +795,8 @@ export async function pageHistoryAction(path: string, locale: string, page?: num
     if (refused !== null) return refused;
     const r = await listPageVersions(f.store, { path, locale, ...(page === undefined ? {} : { page }) }, f.lang);
     if (!r.ok) return r;
-    const authors = await versionAuthors(f.store, { path: r.path, locale: r.locale }, r.versions);
+    const details = await versionDetails(f.store, { path: r.path, locale: r.locale }, r.versions);
+    const authors = details.map((d) => d.author);
     const ids = authors.flatMap((a) => (a.kind === 'known' ? [a.editorId] : []));
     // The names only decorate the rows: an editor list that cannot be read leaves them "not recorded", never a failed list.
     const names = await editorDisplayNames(createEditorStore(f.store), ids).catch(() => new Map<string, string>());
@@ -807,10 +808,10 @@ export async function pageHistoryAction(path: string, locale: string, page?: num
       limit: r.limit,
       more: r.more,
       today: r.today,
-      // only `authorName` leaves the server per row: no editor id, no e-mail
+      // only `authorName` and the visibility leave the server per row: no editor id, no e-mail
       versions: r.versions.map((v, i) => {
         const a = authors[i];
-        return { ...v, authorName: a?.kind === 'known' ? (names.get(a.editorId) ?? null) : null };
+        return { ...v, authorName: a?.kind === 'known' ? (names.get(a.editorId) ?? null) : null, visibility: details[i]?.visibility ?? null };
       }),
     };
   } catch (err) {

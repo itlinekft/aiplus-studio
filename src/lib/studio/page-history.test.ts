@@ -11,7 +11,7 @@ import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { canReadHistory, historyReadRefusal, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors } from './page-history.ts';
+import { canReadHistory, historyReadRefusal, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors, versionDetails } from './page-history.ts';
 import { getPageHistoryAnswer, oidWithKind, restorePageVersionAnswer } from './page-history-mcp.ts';
 import type { EditorRole, Subject } from './types.ts';
 
@@ -331,6 +331,38 @@ test('studio-ui-gaps D3 versionAuthors: the last editor of each listed version, 
     assert.deepEqual(authors, [{ kind: 'known', editorId: 'e-anna' }, { kind: 'legacy' }]);
     // the list function is untouched: asking for the authors does not change what it answers
     assert.deepEqual(await listPageVersions(e.store, { path: UT }), before);
+  } finally {
+    e.done();
+  }
+});
+
+test('SM-4 versionDetails: a published version says whether the visitor sees it; a draft, and a failed read, say nothing', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const today = (await e.read(PUB('hu')))!;
+    const now = new Date('2026-12-20T12:00:00Z');
+    const live = { ...today, updatedBy: 'e-anna' } as PageDocument;
+    delete (live as { publishAt?: unknown }).publishAt;
+    const hidden = { ...today, publishAt: null, updatedBy: 'e-anna' } as PageDocument;
+    const scheduled = { ...today, publishAt: '2027-01-05T08:00:00.000Z' } as PageDocument;
+    const pastSchedule = { ...today, publishAt: '2026-12-01T08:00:00.000Z' } as PageDocument;
+    e.addVersion('fffffff5', '2026-12-05T10:00:00Z', 'studio: draft KÖZZÉTÉVE', { [PUB('hu')]: live, [DRAFT('hu')]: null });
+    e.addVersion('fffffff4', '2026-12-04T10:00:00Z', 'studio: lap IDŐZÍTVE', { [PUB('hu')]: scheduled, [DRAFT('hu')]: null });
+    e.addVersion('fffffff3', '2026-12-03T10:00:00Z', 'studio: lap IDŐZÍTVE', { [PUB('hu')]: pastSchedule, [DRAFT('hu')]: null });
+    e.addVersion('fffffff2', '2026-12-02T10:00:00Z', 'studio: új lap a (b klónja, hu)', { [PUB('hu')]: hidden, [DRAFT('hu')]: null });
+    // a draft over a hidden published document: the row is the draft's, and a draft has no visibility
+    e.addVersion('fffffff1', '2026-12-01T10:00:00Z', 'studio: mentve a draftba', { [DRAFT('hu')]: hidden });
+    const listed = await listPageVersions(e.store, { path: UT });
+    assert.ok(listed.ok);
+    if (!listed.ok) return;
+    assert.deepEqual(listed.versions.map((v) => v.kind), ['published', 'published', 'published', 'published', 'draft']);
+    const details = await versionDetails(e.store, { path: UT, locale: 'hu' }, listed.versions, now);
+    assert.deepEqual(details.map((d) => d.visibility), ['live', 'scheduled', 'live', 'hidden', null]);
+    // the same read still names the last editor, and `versionAuthors` is that column of it
+    assert.deepEqual(details[0]!.author, { kind: 'known', editorId: 'e-anna' });
+    assert.deepEqual(await versionAuthors(e.store, { path: UT, locale: 'hu' }, listed.versions), details.map((d) => d.author));
+    // a store without history: no visibility is claimed
+    assert.deepEqual((await versionDetails(e.file, { path: UT }, listed.versions, now)).map((d) => d.visibility), [null, null, null, null, null]);
   } finally {
     e.done();
   }

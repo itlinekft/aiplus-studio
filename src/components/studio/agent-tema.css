@@ -282,13 +282,18 @@
   color: var(--color-neutral-200);
   cursor: pointer;
 }
-:is([data-studio-tema], [data-studio-look]) .studio-button:hover:not(:disabled) {
+:is([data-studio-tema], [data-studio-look]) .studio-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--studio-raised);
   color: var(--color-neutral-100);
 }
 :is([data-studio-tema], [data-studio-look]) .studio-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+/* A button that cannot act but stays focusable and tappable (it shows its reason on a tap): the disabled look, a plain cursor. */
+:is([data-studio-tema], [data-studio-look]) .studio-button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
 }
 /* Inside a row the buttons are denser, so a row of actions does not outgrow its text. */
 :is([data-studio-tema], [data-studio-look]) .studio-row .studio-button {

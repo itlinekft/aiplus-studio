@@ -713,7 +713,7 @@ test.describe('REQ-STUDIO-027: A mentés a draftba megy; közzététel és elvet
       await page.getByRole('button', { name: 'Elvetés…' }).click();
       await expect(page.locator('[data-elvetes-megerosites]')).toContainText('ELVESZNEK');
       await page.getByRole('button', { name: 'Igen, elvetem' }).click();
-      await expect(statuszJelzes(page)).toContainText('A draft elvetve');
+      await expect(statuszJelzes(page)).toContainText('A piszkozat elvetve');
     };
     const nyilvanos = async () => (await request.get(`/${LAP}/`)).text();
     const elonezet = async () => {

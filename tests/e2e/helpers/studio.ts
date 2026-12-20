@@ -460,7 +460,7 @@ export async function elvetesAgentben(page: Page): Promise<void> {
   await page.locator('[data-tovabbiak]').click();
   await page.locator('[data-tovabbiak-lista]').getByRole('button', { name: 'Elvetés…' }).click();
   await page.getByRole('button', { name: 'Igen, elvetem' }).click();
-  await expect(statuszJelzes(page)).toContainText('A draft elvetve');
+  await expect(statuszJelzes(page)).toContainText('A piszkozat elvetve');
 }
 
 /**

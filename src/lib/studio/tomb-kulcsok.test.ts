@@ -10,9 +10,9 @@ test('ARRAY-KEYS-EN: the publish refusal is English, and the Hungarian is pinned
   const hu = tombKulcsHibaUzenet(hibas, 'proba', 'hu');
   assert.ok(hu);
   const sorok = hu.split('\n');
-  assert.equal(sorok[0], 'A(z) /proba (hu) draftjában van olyan lista, amelynek egy eleme nem kapott saját azonosítót, ezért a lap nem közzétehető:');
+  assert.equal(sorok[0], 'A(z) /proba (hu) piszkozatában van olyan lista, amelynek egy eleme nem kapott saját azonosítót, ezért a lap nem közzétehető:');
   assert.match(sorok[1]!, /^• faq\.items\[0\]: nincs „.+”$|^• faq\.items\[0\]: nincs „.+"$/);
-  assert.match(sorok.at(-1)!, /^Adj a draftban minden ilyen elemnek a listán belül egyedi „.+” értéket, aztán kérj új tervet\.$|^Adj a draftban minden ilyen elemnek a listán belül egyedi „.+" értéket, aztán kérj új tervet\.$/);
+  assert.match(sorok.at(-1)!, /^Adj a piszkozatban minden ilyen elemnek a listán belül egyedi „.+” értéket, aztán kérj új tervet\.$|^Adj a piszkozatban minden ilyen elemnek a listán belül egyedi „.+" értéket, aztán kérj új tervet\.$/);
   const en = tombKulcsHibaUzenet(hibas, 'proba', 'hu', 'en')!;
   assert.match(en, /^The \/proba \(hu\) draft has a list where an item is missing its key, so the page cannot be published:\n• faq\.items\[0\]: missing “/);
   assert.match(en, /In the draft, give every such item a unique “.+” value within its list, then request a new plan\.$/);

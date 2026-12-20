@@ -7,13 +7,16 @@
  * pinned to the server's by `page-history-view.test.ts`.
  */
 import type { MentesValasz } from './lap-mentes.ts';
-import type { PageVersion, PageVersionKind, VersionChange } from './page-history.ts';
+import type { PageVersion, PageVersionKind, VersionChange, VersionVisibility } from './page-history.ts';
 
 /** The store's history window; the same value as `page-history.ts` `HISTORY_WINDOW` (a test pins them together). */
 export const VIEW_HISTORY_WINDOW = 100;
 
-/** A listed version with its last editor's display name (`null` = not recorded), as `pageHistoryAction` sends it. */
-export type PageVersionRow = PageVersion & { readonly authorName: string | null };
+/**
+ * A listed version with its last editor's display name (`null` = not recorded), as `pageHistoryAction` sends it.
+ * `visibility`: whether the visitor sees a published version's document (`null` or absent = a draft, or not read).
+ */
+export type PageVersionRow = PageVersion & { readonly authorName: string | null; readonly visibility?: VersionVisibility | null };
 
 /** The refusal shape of the history actions: the tool's own (`{ ok: false, error, message }`). */
 export type HistoryRefusal = { readonly ok: false; readonly error: string; readonly message: string };
@@ -47,6 +50,8 @@ export type VersionRow = {
   readonly authorName: string | null;
   /** The person-worded action, as a catalogue key under `studio.pageHistory`; the commit message is never printed. */
   readonly action: VersionActionKey;
+  /** The „Állapot” badge's text, as a catalogue key under `studio.pageHistory`. */
+  readonly state: VersionStateKey;
 };
 
 const pad = (n: string) => n.padStart(2, '0');
@@ -91,12 +96,19 @@ export type VersionActionKey =
   | 'actionBatch'
   | 'actionMenuException'
   | 'actionMenuExceptionUndone'
+  | 'actionPageCreated'
+  | 'actionArchived'
+  | 'actionRestoredFromArchive'
+  | 'actionVariantCreated'
   | 'actionOther';
 
 /**
  * The fixed prefixes of the page commit messages `lap-mentes.ts` writes (the closed list `commit-messages.test.ts`
  * pins), in match order: a longer prefix stands before the shorter one it starts with. They are patterns of a log
  * line, never shown: the person reads the catalogue sentence of the key.
+ *
+ * The last four are the page lifecycle's own messages (`pages/lifecycle.ts`: archive, restore from the archive, a new
+ * page cloned from another, a language variant; `nyelvi-valtozat.ts` writes the variant line for several pages too).
  */
 const ACTION_PREFIXES: readonly (readonly [RegExp, VersionActionKey])[] = [
   [/^studio: draft KÖZZÉTÉVE és ÉLESÍTVE/, 'actionPublishedLive'],
@@ -105,6 +117,10 @@ const ACTION_PREFIXES: readonly (readonly [RegExp, VersionActionKey])[] = [
   [/^studio: KÖTEGES /, 'actionBatch'],
   [/^studio: menü-kivétel VISSZAVONVA/, 'actionMenuExceptionUndone'],
   [/^studio: menü-kivétel /, 'actionMenuException'],
+  [/^studio: lap ARCHIVÁLVA /, 'actionArchived'],
+  [/^studio: lap VISSZAÁLLÍTVA /, 'actionRestoredFromArchive'],
+  [/^studio: új lap /, 'actionPageCreated'],
+  [/^studio: nyelvi változat /, 'actionVariantCreated'],
 ];
 /** The save and the restore start with the page's path, so their fixed part is the end of the line. */
 const SAVED = /^studio: .+ \([a-z]{2}\) mentve a draftba$/;
@@ -125,13 +141,33 @@ export function versionActionLabel(message: string): VersionActionKey {
   return 'actionOther';
 }
 
-export function formatVersionRow(version: PageVersion, authorName: string | null | undefined, timeZone: string): VersionRow {
+/** The catalogue keys (under `studio.pageHistory`) of the „Állapot” badge. */
+export type VersionStateKey = 'badgeDraft' | 'badgePublished' | 'badgePublishedHidden' | 'badgePublishedScheduled';
+
+/**
+ * The „Állapot” badge of a version row. „publikált” alone would read as „the visitor sees it”, so a published version
+ * whose document is hidden or waits for its time says so; a version whose visibility was not read stays „publikált”.
+ */
+export function versionStateKey(kind: PageVersionKind, visibility: VersionVisibility | null | undefined): VersionStateKey {
+  if (kind === 'draft') return 'badgeDraft';
+  if (visibility === 'hidden') return 'badgePublishedHidden';
+  if (visibility === 'scheduled') return 'badgePublishedScheduled';
+  return 'badgePublished';
+}
+
+export function formatVersionRow(
+  version: PageVersion,
+  authorName: string | null | undefined,
+  timeZone: string,
+  visibility?: VersionVisibility | null,
+): VersionRow {
   return {
     oid: version.oid,
     kind: version.kind,
     time: formatLocalTime(version.at, timeZone),
     authorName: authorName ?? null,
     action: versionActionLabel(version.message),
+    state: versionStateKey(version.kind, visibility),
   };
 }
 

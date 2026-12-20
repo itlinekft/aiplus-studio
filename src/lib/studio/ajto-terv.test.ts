@@ -292,7 +292,7 @@ test('PUBLIVE 3.4 egy terv, egy commit: a draft szövege ÉLŐ és LÁTHATÓ, dr
   }
   const { terv, eredmeny } = await ketLepes(t.f, { fajta: 'kozzetetel-elesites', cel: { tipus: 'lap', ut: LAP } });
   assert.match(terv.figyelmeztetes, /LÁTHATÓVÁ/);
-  assert.match(terv.figyelmeztetes, /DRAFTJA/);
+  assert.match(terv.figyelmeztetes, /PISZKOZATA/);
   assert.equal(eredmeny.fazis, 'alkalmazva', JSON.stringify(eredmeny));
   assert.equal(t.commitek(), 1, 'nem EGY commit — a köztes állapot látszana');
   for (const l of NYELVEK) {

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { resolveCopy } from '@/lib/copy-resolver';
-import type { PreviewSource } from '@/lib/studio/preview-source';
+import { PREVIEW_BAR_FONT_SIZE, type PreviewSource } from '@/lib/studio/preview-source';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import PreviewHydrated from './preview-hydrated';
 
@@ -23,6 +23,9 @@ import PreviewHydrated from './preview-hydrated';
  *
  * `unpublished` (`studio-ui-gaps-minors` D7): a draft of a page that has no published document. Its sentence never says
  * „the published version”; the page preview picks it (`preview-source.ts`), the article preview does not.
+ *
+ * The text is `text-sm` (14 px) and wraps: nothing truncates it at a phone's width. Inside the Studio's scaled frame the
+ * size is divided by the frame's scale (`PREVIEW_BAR_FONT_SIZE`), and the padding is in `em`, so both stay readable there.
  */
 export type ElonezetForras = PreviewSource;
 
@@ -48,7 +51,8 @@ export default async function ElonezetSav({ forras }: { forras: ElonezetForras }
     <>
       <div
         data-studio-elonezet-forras={forras}
-        className={`sticky top-0 z-[60] px-3 py-1 text-center text-xs font-semibold ${SZIN[forras]}`}
+        className={`sticky top-0 z-[60] px-[0.85em] py-[0.35em] text-center text-sm font-semibold whitespace-normal break-words ${SZIN[forras]}`}
+        style={{ fontSize: PREVIEW_BAR_FONT_SIZE }}
       >
         {mondat}
       </div>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { LapAllapot } from './lap-allapot.ts';
-import { previewSource } from './preview-source.ts';
+import { PREVIEW_BAR_FONT_SIZE, PREVIEW_SCALE_VAR, applyPreviewScale, previewSource } from './preview-source.ts';
 
 const state = (s: LapAllapot) => async () => s;
 
@@ -27,4 +27,30 @@ test('PREVIEW-SOURCE: a throwing read keeps today\'s bar and does not throw', as
   };
   assert.equal(await previewSource('draft', corrupt), 'draft');
   assert.equal(await previewSource('published', corrupt), 'published');
+});
+
+// ── studio-ui-gaps-minors 6.4 (SM-2): the bar's text keeps its size in the Studio's scaled frame ──────────────────────
+
+/** A stand-in for the frame's document: it records the custom properties written on its root. */
+const frame = () => {
+  const props = new Map<string, string>();
+  return { props, doc: { documentElement: { style: { setProperty: (name: string, value: string) => void props.set(name, value) } } } };
+};
+
+test('PREVIEW-SCALE: the bar divides 14 px by the scale the Studio wrote, and reads plain without one', () => {
+  // 0.875rem is `text-sm` (14 px); the fallback of the custom property is 1, so a preview opened on its own is 14 px
+  assert.equal(PREVIEW_BAR_FONT_SIZE, `calc(0.875rem / var(${PREVIEW_SCALE_VAR}, 1))`);
+  // a 390 px pane shows the 1280 px frame at about 0.3: the scale reaches the frame as written
+  const narrow = frame();
+  applyPreviewScale(narrow.doc, 390 / 1280);
+  assert.equal(narrow.props.get(PREVIEW_SCALE_VAR), String(390 / 1280));
+});
+
+test('PREVIEW-SCALE: a scale that is not a positive number is written as 1, and a frame without a root is left alone', () => {
+  for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const f = frame();
+    applyPreviewScale(f.doc, bad);
+    assert.equal(f.props.get(PREVIEW_SCALE_VAR), '1', String(bad));
+  }
+  assert.doesNotThrow(() => applyPreviewScale({ documentElement: null }, 0.5));
 });

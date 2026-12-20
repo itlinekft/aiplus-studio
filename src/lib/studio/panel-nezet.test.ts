@@ -77,7 +77,9 @@ test('⚠ a LAP-ÁLLAPOT nincs React-state-ben — a tár az egyetlen forrása',
   // until the next server render; the bar's „Publikálás…” reads it. Not the page's content, which stays in the store.
   // `storedDraft` (studio-ui-gaps-minors 3.1): whether a local draft is stored in this browser for this page and
   // language, so the restore guard does not read `localStorage` in render. A yes/no about the browser, not the page.
-  const ENGEDETT = ['tarolasMukodik', 'draftAjanlat', 'torlendo', 'nyitva', 'nezet', 'buildCount', 'ujraolvasottDraft', 'storedDraft'];
+  // `whyRow` (studio-ui-gaps-minors 6.1): which refused „Beljebb" / „Feljebb" was tapped or focused last, so only its
+  // reason line shows. It lives in the menu editor (`nav-szerkeszto.tsx`); it is a pointer at a row, not the menu.
+  const ENGEDETT = ['tarolasMukodik', 'draftAjanlat', 'torlendo', 'nyitva', 'nezet', 'buildCount', 'ujraolvasottDraft', 'storedDraft', 'whyRow'];
   const talalt = [...s.matchAll(/const \[(\w+),/g)].map((m) => m[1]);
   const useStateValtozok = talalt.filter((v) => {
     const sor = s.slice(s.indexOf(`const [${v},`));
@@ -86,4 +88,25 @@ test('⚠ a LAP-ÁLLAPOT nincs React-state-ben — a tár az egyetlen forrása',
   for (const v of useStateValtozok) {
     assert.ok(ENGEDETT.includes(v), `új React-state a szerkesztőben: ${v} — lap-állapot?`);
   }
+});
+
+test('the menu editor shows a refused move\'s reason only for the touched row (studio-ui-gaps-minors 6.1)', () => {
+  const s = forras('components/studio/nav-szerkeszto.tsx');
+  // one state names the touched row and move; nothing shows at rest
+  assert.match(s, /const \[whyRow, setWhyRow\] = useState<\{ readonly key: string; readonly move: 'in' \| 'out' \} \| null>\(null\);/);
+  // the move buttons stay reachable: aria-disabled, and no `disabled` attribute
+  for (const marker of ['data-menu-beljebb', 'data-menu-feljebb']) {
+    const tag = new RegExp(`<button[^>]*${marker}[^>]*`).exec(s)?.[0] ?? '';
+    assert.match(tag, /aria-disabled=\{moves\.(indent|outdent) \? undefined : true\}/, marker);
+    assert.doesNotMatch(tag, /\sdisabled=/, marker);
+    assert.match(tag, /aria-describedby=\{show(In|Out)Reason \? (in|out)ReasonId : undefined\}/, marker);
+  }
+  // the reason block is conditional on the row state, never on the reason alone
+  assert.match(s, /\{showOutReason \|\| showInReason \? \(/);
+  assert.doesNotMatch(s, /\{outReason !== null \|\| inReason !== null \? \(/);
+  // set on a tap or a focus of a refused button, cleared when focus leaves the row or another row is touched
+  assert.match(s, /onFocus=\{\(\) => \{ if \(!moves\.indent\) setWhyRow\(\{ key: k, move: 'in' \}\); \}\}/);
+  assert.match(s, /onFocus=\{\(\) => \{ if \(!moves\.outdent\) setWhyRow\(\{ key: k, move: 'out' \}\); \}\}/);
+  assert.match(s, /if \(whyRow\?\.key === k && !ev\.currentTarget\.contains\(ev\.relatedTarget\)\) setWhyRow\(null\);/);
+  assert.match(s, /if \(whyRow !== null && whyRow\.key !== k\) setWhyRow\(null\);/);
 });

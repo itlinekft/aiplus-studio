@@ -275,6 +275,12 @@ function seatsUsed(doc: NavDocument): number {
   return menuFor(doc, 'nav').length + 1;
 }
 
+/**
+ * The seat limit as the refusal sentences say it. `limit` is the bar's seat count; one seat is the contact anchor's
+ * (`seatsUsed`), so the person can place `entries` menu entries in the top row, and the sentence names that number.
+ */
+const seatVars = (): { limit: number; entries: number } => ({ limit: NAV_SEAT_LIMIT, entries: NAV_SEAT_LIMIT - 1 });
+
 export type InsertSpec = {
   /** A szülő kulcsa; `undefined` = legfelső szint. */
   parent?: string;
@@ -341,9 +347,8 @@ export function insertEntry(docs: NavDocs, spec: InsertSpec, tarLapok: ReadonlyS
   // A plafont a beszúrás UTÁN mérjük, és csak a legfelső szintre: a lenyíló nem ül a sávban.
   if (spec.parent === undefined && seatsUsed(navDoc(next, KANONIKUS)) > NAV_SEAT_LIMIT) {
     throw new MenuOpError(
-      `[menu] a sáv tele van: ${seatsUsed(navDoc(next, KANONIKUS))} ülés a ${NAV_SEAT_LIMIT}-os plafonnál ` +
-        `(brief §13.2). Hetedik tétel a döntésnapló írásos módosításával jöhet.`, 'sav-plafon',
-      copy('barFull', { used: seatsUsed(navDoc(next, KANONIKUS)), limit: NAV_SEAT_LIMIT }),
+      `[menu] a sáv tele van: ${seatsUsed(navDoc(next, KANONIKUS))} ülés a ${NAV_SEAT_LIMIT}-os plafonnál.`, 'sav-plafon',
+      copy('barFull', { used: seatsUsed(navDoc(next, KANONIKUS)), ...seatVars() }),
     );
   }
   return next;
@@ -440,8 +445,8 @@ function moveEntryCore(
 
   if (opts.checkSeats && seatsUsed(navDoc(next, KANONIKUS)) > NAV_SEAT_LIMIT) {
     throw new MenuOpError(
-      `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját (brief §13.2).`, 'sav-plafon',
-      copy('moveOverLimit', { limit: NAV_SEAT_LIMIT }),
+      `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját.`, 'sav-plafon',
+      copy('moveOverLimit', seatVars()),
     );
   }
   return next;
@@ -604,8 +609,8 @@ export function liftChildrenAndRemove(docs: NavDocs, target: Target): NavDocs {
   const removed = removeEntry(next, { key });
   if (seatsUsed(navDoc(removed, KANONIKUS)) > NAV_SEAT_LIMIT) {
     throw new MenuOpError(
-      `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját (brief §13.2).`, 'sav-plafon',
-      copy('moveOverLimit', { limit: NAV_SEAT_LIMIT }),
+      `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját.`, 'sav-plafon',
+      copy('moveOverLimit', seatVars()),
     );
   }
   return removed;

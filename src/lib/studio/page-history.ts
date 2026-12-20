@@ -19,6 +19,7 @@ import type { ApiHibaKod } from './error-codes.ts';
 import { diffPage, type DiffSor } from './lap-diff.ts';
 import { actorOf, type Actor } from './actor-trace.ts';
 import { can } from './authz.ts';
+import { lapAllapot } from './lap-allapot.ts';
 import { mentLapot, olvasSzerkesztoiForrassal, type MentesFuggosegek } from './lap-mentes.ts';
 import { formatServerTime } from './page-history-view.ts';
 import { uiLabelVars } from './tool-katalogus.ts';
@@ -151,22 +152,50 @@ export async function versionAuthors(
   k: { path: string; locale?: string },
   versions: readonly PageVersion[],
 ): Promise<Actor[]> {
+  return (await versionDetails(store, k, versions)).map((d) => d.author);
+}
+
+/**
+ * Whether the visitor sees a published version's document: the pill's page state (`lapAllapot`) of that document. A
+ * hidden page's published document exists too, so „published” alone does not say the page is visible.
+ */
+export type VersionVisibility = 'live' | 'hidden' | 'scheduled';
+
+/** What the list shows of a version beyond its commit: the last editor, and a published version's visibility. */
+export type VersionDetail = { readonly author: Actor; readonly visibility: VersionVisibility | null };
+
+const NO_DETAIL: VersionDetail = { author: actorOf(undefined), visibility: null };
+
+/**
+ * One read per listed version (the same read `versionAuthors` describes): the last editor, and for a published version
+ * its visibility, judged at `now` (a version scheduled for a time that has passed counts as live). A draft version, and a
+ * version that cannot be read or parsed, has no visibility (`null`); the list never fails on it.
+ */
+export async function versionDetails(
+  store: ContentStore,
+  k: { path: string; locale?: string },
+  versions: readonly PageVersion[],
+  now: Date = new Date(),
+): Promise<VersionDetail[]> {
   const pageRef = target(store, k, undefined);
-  if ('ok' in pageRef) return versions.map(() => actorOf(undefined));
+  if ('ok' in pageRef) return versions.map(() => NO_DETAIL);
   const rows = versions.slice(0, HISTORY_DEFAULT_LIMIT);
   const read = await Promise.all(
-    rows.map(async (v): Promise<Actor> => {
+    rows.map(async (v): Promise<VersionDetail> => {
       try {
         const key = v.kind === 'draft' ? draftDocumentKey(pageRef.path, pageRef.locale) : documentKey(pageRef.path, pageRef.locale);
         const bytes = await pageRef.history.readAt(key, v.oid);
-        if (bytes === null) return actorOf(undefined);
-        return actorOf(parsePageDocument(bytes).updatedBy);
+        if (bytes === null) return NO_DETAIL;
+        const doc = parsePageDocument(bytes);
+        const state = v.kind === 'published' ? lapAllapot(doc, now) : null;
+        const visibility: VersionVisibility | null = state === 'el' ? 'live' : state === 'nem-el' ? 'hidden' : state === 'utemezett' ? 'scheduled' : null;
+        return { author: actorOf(doc.updatedBy), visibility };
       } catch {
-        return actorOf(undefined);
+        return NO_DETAIL;
       }
     }),
   );
-  return [...read, ...versions.slice(rows.length).map(() => actorOf(undefined))];
+  return [...read, ...versions.slice(rows.length).map(() => NO_DETAIL)];
 }
 
 /**

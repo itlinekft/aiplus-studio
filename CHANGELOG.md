@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.14.51
+
+### The Studio pane: fixes from the first Windows test round
+
+- A menu entry's reason for not moving shows only when a refused Beljebb or Feljebb is tapped or focused. The lines
+  under every row are gone.
+- When the top row of the menu is full, the refusal says so in plain words, without an internal reference.
+- The pane and the plan sentences say „piszkozat” instead of „draft”.
+- The text of the preview bar is larger.
+- The save bar no longer covers the new menu item form.
+- The page history names page creation, archive, restore and a language variant.
+
+Not yet seen in Cowork.
+
+### Editor plugin
+
+The shared editor plugin this core expects is still `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+None.
+
 ## v0.14.50
 
 ### The Studio pane says what happened, in the person's words

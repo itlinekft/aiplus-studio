@@ -372,8 +372,8 @@ test('AC-10 a gép-alany mentése a draftba kerül, és a válasz ezt KIMONDJA',
     await publikal(k.store, szoveg('Élő.'));
     const v = await mentLapot(k.f, { lap: szoveg('Agent írta.'), locale: 'hu', expectedVersion: await k.store.head() });
     assert.equal(v.ok && v.draft, true, 'a válasz nem jelzi a draftot');
-    assert.match(v.ok ? (v.uzenet ?? '') : '', /draft/);
-    assert.match(v.ok ? (v.uzenet ?? '') : '', /a draftot a Publikálás… viszi ki, a szerkesztő igenje után/);
+    assert.match(v.ok ? (v.uzenet ?? '') : '', /mentve a piszkozatba/);
+    assert.match(v.ok ? (v.uzenet ?? '') : '', /a piszkozatot a Publikálás… viszi ki, a szerkesztő igenje után/);
     // ⚠ A régi mondat hamis az ajtó 1.6.0 óta (kétfázisú `kozzetetel()`), és az agentet félrevitte.
     assert.doesNotMatch(v.ok ? (v.uzenet ?? '') : '', /emberi lépés/);
     assert.match((await nyers(k.store, PUB)) ?? '', /Élő\./);

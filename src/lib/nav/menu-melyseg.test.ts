@@ -308,6 +308,7 @@ test('MD-20 outdent over the seat limit is refused with the bar-full sentence, t
   const full = docsOf(() => ({ entries: [...entries.map((e) => ({ ...e })), { href: '/t-last', label: 'Last', order: NAV_SEAT_LIMIT - 1 }] }));
   const err = refusal(() => outdentEntry(full, { href: '/polok/gyerek' }));
   assert.equal(err.kod, 'sav-plafon');
-  assert.deepEqual(err.copy, { key: 'studio.menuOps.moveOverLimit', vars: { limit: NAV_SEAT_LIMIT } });
+  // `entries` is what the sentence names: the menu entries the top row takes, one less than the seats (the anchor's seat).
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.moveOverLimit', vars: { limit: NAV_SEAT_LIMIT, entries: NAV_SEAT_LIMIT - 1 } });
   assert.equal(JSON.stringify(input), before);
 });

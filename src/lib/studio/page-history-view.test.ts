@@ -13,6 +13,7 @@ import {
   restoreBlocked,
   restoreConfirmParts,
   versionActionLabel,
+  versionStateKey,
   type VersionActionKey,
 } from './page-history-view.ts';
 import { resolveCopy } from '../copy-resolver.ts';
@@ -151,9 +152,65 @@ test('a save or a restore that also healed the structure shows the same sentence
 });
 
 test('a message outside the closed list is „Módosítás”, never the raw text', () => {
-  for (const message of ['mai', 'm', '', 'oldal: élesítve (Studio, Indulás)', 'studio: lap VISSZAÁLLÍTVA — a (hu), nem láthatóan', 'Merge branch main', 'studio: teli-faultetes (hu) mentve']) {
+  for (const message of ['mai', 'm', '', 'oldal: élesítve (Studio, Indulás)', 'studio: lap ÁTNEVEZVE — a (hu)', 'Merge branch main', 'studio: teli-faultetes (hu) mentve']) {
     assert.equal(versionActionLabel(message), 'actionOther', message);
     assert.equal(action(message), 'Módosítás');
     assert.equal(action(message, 'en'), 'Change');
   }
+});
+
+// ── studio-ui-gaps-minors 6.6 (SM-4): the page lifecycle's messages, and the state badge of a hidden page ──────────
+
+// The REAL message shapes `pages/lifecycle.ts` and `nyelvi-valtozat.ts` write, with invented pages.
+const LIFECYCLE: readonly (readonly [string, VersionActionKey, string, string])[] = [
+  ['studio: új lap rolunk/csapat (rolunk klónja, hu)', 'actionPageCreated', 'Lap létrehozva', 'Page created'],
+  ['studio: új lap rolunk/csapat (rolunk klónja, hu, en)', 'actionPageCreated', 'Lap létrehozva', 'Page created'],
+  ['studio: lap ARCHIVÁLVA — teli-faultetes (hu, en)', 'actionArchived', 'Archiválva', 'Archived'],
+  ['studio: lap VISSZAÁLLÍTVA — teli-faultetes (hu), nem láthatóan', 'actionRestoredFromArchive', 'Visszaállítva az archívumból', 'Restored from the archive'],
+  ['studio: nyelvi változat teli-faultetes (hu → en)', 'actionVariantCreated', 'Nyelvi változat létrehozva', 'Language variant created'],
+  ['studio: nyelvi változat teli-faultetes (en), rolunk (en)', 'actionVariantCreated', 'Nyelvi változat létrehozva', 'Language variant created'],
+];
+
+test('SM-4 the page lifecycle messages have their own sentences: a page creation is not „Módosítás”', () => {
+  for (const [message, key, hu, en] of LIFECYCLE) {
+    assert.equal(versionActionLabel(message), key, message);
+    assert.equal(action(message), hu, message);
+    assert.equal(action(message, 'en'), en, message);
+    assert.notEqual(action(message), 'Módosítás', message);
+    assert.ok(!action(message).includes('studio:'), message);
+  }
+  // The archive restore is not the version restore, and neither is read as the other.
+  assert.equal(action('studio: lap VISSZAÁLLÍTVA — a (hu), nem láthatóan'), 'Visszaállítva az archívumból');
+  assert.equal(action('studio: a (hu) korábbi változat abc1234 a draftba'), 'Korábbi változat visszaállítva a piszkozatba');
+  // The sentences of the whole column stay distinct.
+  const all = [...REAL.map(([m]) => action(m)), ...new Set(LIFECYCLE.map(([m]) => action(m)))];
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('SM-4 the lifecycle patterns in the source are the messages `lifecycle.ts` writes', () => {
+  const lifecycle = readFileSync(new URL('../pages/lifecycle.ts', import.meta.url), 'utf8');
+  for (const start of ['`studio: lap ARCHIVÁLVA — ${page}', '`studio: lap VISSZAÁLLÍTVA — ${page}', '`studio: új lap ${spec.to}', '`studio: nyelvi változat ${spec.page}']) {
+    assert.ok(lifecycle.includes(start), `lifecycle.ts no longer writes ${start}`);
+  }
+  const variants = readFileSync(new URL('./nyelvi-valtozat.ts', import.meta.url), 'utf8');
+  assert.ok(variants.includes('`studio: nyelvi változat ${sorok.map('), 'nyelvi-valtozat.ts no longer writes the variant line');
+});
+
+test('SM-4 the state badge: a published version of a hidden or scheduled page says so, a draft never does', () => {
+  const state = (kind: 'draft' | 'published', visibility: 'live' | 'hidden' | 'scheduled' | null | undefined, lang: 'hu' | 'en' = 'hu') =>
+    resolveCopy(`studio.pageHistory.${versionStateKey(kind, visibility)}`, {}, lang);
+  assert.equal(state('published', 'hidden'), 'publikált, rejtett');
+  assert.equal(state('published', 'scheduled'), 'publikált, ütemezett');
+  assert.equal(state('published', 'live'), 'publikált');
+  // not read (an older row, a failed read): the plain word, nothing is claimed about the visitor
+  assert.equal(state('published', null), 'publikált');
+  assert.equal(state('published', undefined), 'publikált');
+  for (const v of ['live', 'hidden', 'scheduled', null] as const) assert.equal(state('draft', v), 'piszkozat');
+  assert.equal(state('published', 'hidden', 'en'), 'published, hidden');
+  assert.equal(state('published', 'scheduled', 'en'), 'published, scheduled');
+
+  // the row carries the key, from the visibility the list answer sends
+  assert.equal(formatVersionRow(version(), 'Anna', 'UTC', 'hidden').state, 'badgePublishedHidden');
+  assert.equal(formatVersionRow(version(), 'Anna', 'UTC').state, 'badgePublished');
+  assert.equal(formatVersionRow(version({ kind: 'draft' }), 'Anna', 'UTC', 'hidden').state, 'badgeDraft');
 });

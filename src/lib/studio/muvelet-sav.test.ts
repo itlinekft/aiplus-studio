@@ -420,15 +420,93 @@ test('PREVIEW-UNPUBLISHED: the bar has a third source with its own sentence, and
   assert.match(kod(forras('lib/studio/preview-source.ts')), /try \{[\s\S]*?\} catch \{\s*return source;/);
 });
 
-test('MENU-REASON: a disabled Beljebb / Feljebb shows its reason as visible text, described by aria-describedby', () => {
+test('MENU-REASON: a Beljebb / Feljebb that cannot act is aria-disabled, and shows its reason only when tapped or focused', () => {
   const nav = kod(forras('components/studio/nav-szerkeszto.tsx'));
   assert.match(nav, /rowMoveReasons\(docs, exact\)/);
-  assert.match(nav, /data-menu-beljebb[^>]*disabled=\{!moves\.indent\} aria-describedby=\{inReason !== null \? inReasonId : undefined\}/);
-  assert.match(nav, /data-menu-feljebb[^>]*disabled=\{!moves\.outdent\} aria-describedby=\{outReason !== null \? outReasonId : undefined\}/);
-  // The sentence is rendered as text with the id the button points at.
-  assert.match(nav, /<p id=\{outReasonId\}>\{outReason\}<\/p>/);
-  assert.match(nav, /<p id=\{inReasonId\}>\{inReason\}<\/p>/);
+  // Reachable by touch and keyboard: `aria-disabled`, never the `disabled` attribute, on both move buttons.
+  assert.match(nav, /data-menu-beljebb[^>]*aria-disabled=\{moves\.indent \? undefined : true\} aria-describedby=\{showInReason \? inReasonId : undefined\}/);
+  assert.match(nav, /data-menu-feljebb[^>]*aria-disabled=\{moves\.outdent \? undefined : true\} aria-describedby=\{showOutReason \? outReasonId : undefined\}/);
+  assert.doesNotMatch(nav, /data-menu-(beljebb|feljebb)[^>]*\sdisabled=/);
+  // A refused button's click only shows its reason; an enabled one runs the move as before.
+  assert.match(nav, /onClick=\{\(\) => \(moves\.outdent \? muvelet\(\(d\) => outdentEntry\(d, exact\), k\) : setWhyRow\(\{ key: k, move: 'out' \}\)\)\}/);
+  assert.match(nav, /onClick=\{\(\) => \(moves\.indent \? muvelet\(\(d\) => indentEntry\(d, exact\), k\) : setWhyRow\(\{ key: k, move: 'in' \}\)\)\}/);
+  // The sentence is rendered as text with the id the button points at, and only for the touched row and move.
+  assert.match(nav, /const showOutReason = outReason !== null && whyRow\?\.key === k && whyRow\.move === 'out';/);
+  assert.match(nav, /const showInReason = inReason !== null && whyRow\?\.key === k && whyRow\.move === 'in';/);
+  assert.match(nav, /\{showOutReason \|\| showInReason \? \(\s*<div[^>]*data-menu-why=\{k\}>/);
+  assert.match(nav, /\{showOutReason \? <p id=\{outReasonId\}>\{outReason\}<\/p> : null\}/);
+  assert.match(nav, /\{showInReason \? <p id=\{inReasonId\}>\{inReason\}<\/p> : null\}/);
+  // The up / down buttons are unchanged: plainly disabled at the ends.
+  assert.match(nav, /title=\{names\.up\} disabled=\{!moves\.up\}/);
+  assert.match(nav, /title=\{names\.down\} disabled=\{!moves\.down\}/);
   // Lift-then-delete is the one-step helper, not two calls with the interim seat check.
   assert.match(nav, /liftChildrenAndRemove\(d, exact\)/);
   assert.doesNotMatch(nav, /removeEntry\(liftChildren\(/);
+});
+
+// ── studio-ui-gaps-minors group 6: the fixes of the win-test round 1 ─────────────────────────────────────────────────
+
+test('MENU-REFUSAL (SM-1): a refused move or lift shows next to its row as well as in the save bar', () => {
+  const nav = kod(forras('components/studio/nav-szerkeszto.tsx'));
+  // one state carries the sentence and the row it is about
+  assert.match(nav, /setUzenet\(\{ ok: false, szoveg, \.\.\.\(rowKey === undefined \? \{\} : \{ row: rowKey \}\) \}\)/);
+  assert.match(nav, /const refusal = uzenet !== null && !uzenet\.ok && uzenet\.row === k \? uzenet\.szoveg : null;/);
+  assert.match(nav, /<p[^>]*data-menu-refusal=\{k\}>\s*\{refusal\}\s*<\/p>/);
+  assert.match(nav, /muvelet\(\(d\) => liftChildrenAndRemove\(d, exact\), k\)/);
+  // the save bar still says it
+  assert.match(nav, /<p role="status"[^>]*>\s*\{uzenet\.szoveg\}\s*<\/p>/);
+});
+
+test('MENU-SAVE-BAR (SM-5): the form above the sticky save bar keeps the bar\'s height free under it', () => {
+  const nav = kod(forras('components/studio/nav-szerkeszto.tsx'));
+  assert.match(nav, /const SAVE_BAR_CLEARANCE = 'pb-16';/);
+  assert.match(nav, /<fieldset data-menu-new-item className=\{`[^`]*\$\{SAVE_BAR_CLEARANCE\}[^`]*`\}>/);
+  // the bar follows the form in the flow, sticky at the bottom, with no margin of its own on top of the clearance
+  const form = nav.indexOf('data-menu-new-item');
+  const bar = nav.indexOf('data-menu-save-bar');
+  assert.ok(form > 0 && bar > form, 'the save bar stands after the form');
+  assert.match(nav, /<div data-menu-save-bar className="sticky bottom-0 flex /);
+});
+
+test('PREVIEW-BAR-SIZE (SM-2): the bar\'s text is text-sm, wraps, and is sized against the scale of the Studio frame', () => {
+  const bar = kod(forras('components/studio/elonezet-sav.tsx'));
+  const className = /className=\{`([^`]*)`\}/.exec(bar)?.[1] ?? '';
+  assert.match(className, /(^| )text-sm( |$)/);
+  assert.doesNotMatch(className, /text-xs|truncate|whitespace-nowrap|line-clamp|overflow-hidden/);
+  assert.match(className, /whitespace-normal/);
+  assert.match(bar, /style=\{\{ fontSize: PREVIEW_BAR_FONT_SIZE \}\}/);
+  // the Studio hands its scale to the frame before it measures the page, and again when the pane's width changes
+  const frame = forras('components/studio/elonezet.tsx');
+  const scaled = frame.indexOf('applyPreviewScale(doc, scaleRef.current)');
+  assert.ok(scaled > 0 && scaled < frame.indexOf('const m = doc?.documentElement?.scrollHeight'), 'the scale is written before the measurement');
+  assert.match(kod(frame), /if \(doc && scaledDoc\.current === doc\) applyPreviewScale\(doc, skala\);\s*\}, \[skala\]\);/);
+});
+
+test('NO-DRAFT-WORD (SM-3): the Hungarian Studio copy the person reads says „piszkozat”, never „draft”', () => {
+  const studio = (HU_KATALOGUS as { studio: Record<string, unknown> }).studio;
+  const flat = (node: unknown, path: string, out: [string, string][]): [string, string][] => {
+    if (typeof node === 'string') out.push([path, node]);
+    else if (node !== null && typeof node === 'object') for (const [k, v] of Object.entries(node)) flat(v, `${path}.${k}`, out);
+    return out;
+  };
+  const all = flat(studio, 'studio', []);
+  const text = (key: string): string => all.find(([k]) => k === key)?.[1] ?? assert.fail(`no hu message: ${key}`);
+  // the two sentences the round-1 proof saw
+  assert.equal(text('studio.actionBar.draftLanguages'), ' · piszkozat: {languages}');
+  assert.doesNotMatch(text('studio.actionBar.noDifference'), /draft/i);
+  assert.match(text('studio.actionBar.noDifference'), /csak a piszkozatot szünteti meg/);
+
+  /*
+   * The rest of `studio.*`: a key outside this list may not carry the English word. The list is the text an AGENT reads
+   * (the door's plans and refusals, the structure notes), where `draft` is also the name of a field or a state.
+   */
+  // Agent-only text (tool notes and door errors the agent reads); the door's plan sentences are shown to the
+  // editor unchanged (mcp.instructions), so they are NOT exempt.
+  const AGENT_FACING = [
+    /^studio\.doorState\.draftWrongPage$/,
+    /^studio\.siteStructure\.(menuPlanNote|articleNote|scheduleNote)$/,
+    /^studio\.editor\.articleNotSupported$/,
+  ];
+  const offenders = all.filter(([key, value]) => /\bdraft/i.test(value) && !AGENT_FACING.some((re) => re.test(key))).map(([key]) => key);
+  assert.deepEqual(offenders, [], 'person-facing Hungarian copy with the word „draft”');
 });

@@ -7,6 +7,7 @@ import type { PageDocument } from '@/lib/blocks/block-model';
 import type { SzerkesztoTar } from '@/lib/studio/ajto-allapot';
 import { csatolReteg } from '@/lib/studio/elonezet-reteg';
 import { afterIframeHydrated, type PreviewHydrationWindow } from '@/lib/studio/preview-hydration';
+import { applyPreviewScale } from '@/lib/studio/preview-source';
 import { rogzitVh } from './elonezet-vh';
 import { ELONEZET_KERET_ATTR } from './mezo-mutat';
 
@@ -107,6 +108,9 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
   const lapFigyelo = useRef<ResizeObserver | null>(null);
   const reteg = useRef<(() => void) | null>(null);
   const waitCancel = useRef<(() => void) | null>(null);
+  /** The frame's scale as `mer` reads it, and the frame document that already carries it (see the effect below). */
+  const scaleRef = useRef(1);
+  const scaledDoc = useRef<Document | null>(null);
   const mer = useCallback(() => {
     lapFigyelo.current?.disconnect();
     reteg.current?.();
@@ -121,6 +125,11 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
           'body > header, body > footer, header[role="banner"], footer[role="contentinfo"] { display: none !important; }';
         doc.head.append(agentStyle);
       }
+    }
+    // Before the measurement too: the source bar sizes its text from the frame's scale, and its height is part of the page's.
+    if (doc) {
+      applyPreviewScale(doc, scaleRef.current);
+      scaledDoc.current = doc;
     }
     // ⚠ MÉRÉS ELŐTT: a keretben a `vh` a keret magassága — rögzítés nélkül a mért magasság
     // a saját `vh`-ját növeli, és a hős negyvenezer pixelre nyílik (`elonezet-vh.ts`).
@@ -170,6 +179,17 @@ export default function Elonezet({ url, uzenetek, agent = false, tar, mentett }:
   }, [frissites, scheduleMer]);
 
   const skala = hasab > 0 ? Math.min(1, hasab / DESKTOP_SZELESSEG) : 1;
+
+  /*
+   * The frame's scale, handed to the frame's document (`applyPreviewScale`): the source bar keeps its text 14 px on the
+   * screen with it. `mer` writes it after the frame hydrated (BH-16); a later change of the pane's width is written here,
+   * only into the document `mer` has already touched.
+   */
+  scaleRef.current = skala;
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (doc && scaledDoc.current === doc) applyPreviewScale(doc, skala);
+  }, [skala]);
 
   return (
     <div>

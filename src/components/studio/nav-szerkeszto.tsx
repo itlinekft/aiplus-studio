@@ -76,6 +76,12 @@ const GOMB = 'studio-button';
 /** A repeated row action: an icon in a 40 px square (`agent-tema.css`); its name is the aria-label and the title. */
 const IKON_GOMB = 'studio-button studio-icon-button';
 
+/**
+ * The free space under the „Új menüpont" form, as tall as the sticky save bar (a 40 px button and its `py-3`): the bar's
+ * resting place is below it, so the bar never lies over the form at the end of the scroll.
+ */
+const SAVE_BAR_CLEARANCE = 'pb-16';
+
 const byOrder = (a: NavEntry, b: NavEntry) => a.order - b.order;
 
 export default function NavSzerkeszto({
@@ -118,7 +124,8 @@ export default function NavSzerkeszto({
   const [stored, setStored] = useState({ docs: kezdeti, verzio: kezdetiVerzio });
   /** What the follow found, once the stored menu moved: its sentence replaces the plan's banner. */
   const [followNote, setFollowNote] = useState<'planSaved' | 'changedElsewhere' | 'changedKeptEdits' | null>(null);
-  const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string } | null>(null);
+  /** The save bar's sentence. `row`: the row a refused move or lift was started from; the refusal shows next to it too. */
+  const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string; row?: string } | null>(null);
   const [fut, setFut] = useState(false);
   /** The editor holds the proposal's menu: the save marks the proposal applied in the same commit. */
   const [javaslatbol, setJavaslatbol] = useState(false);
@@ -130,6 +137,12 @@ export default function NavSzerkeszto({
   const [kivetelKerdes, setKivetelKerdes] = useState(false);
   /** The parent whose × asked „lift the children first?" (D7): the notice shows under its row. */
   const [liftAsk, setLiftAsk] = useState<string | null>(null);
+  /**
+   * The refused „Beljebb" / „Feljebb" the person tapped or focused last: only that button's reason line shows, so a
+   * menu at rest carries no reason under any row. Cleared when focus leaves the row, another row is touched, or an
+   * operation runs.
+   */
+  const [whyRow, setWhyRow] = useState<{ readonly key: string; readonly move: 'in' | 'out' } | null>(null);
   /**
    * The first-row fields' typed text, by `<entry key>|<locale>` (D8). A field controlled straight over the documents
    * would snap back while typing; the text is applied on blur or Enter and the draft dropped.
@@ -280,8 +293,12 @@ export default function NavSzerkeszto({
     visszaALapra(celLap.lap);
   };
 
-  /** A menü-művelet: siker → új állapot; szabálysértés → kimondva, az állapot marad. */
-  const muvelet = (fn: (d: NavDocs) => NavDocs) => {
+  /**
+   * A menü-művelet: siker → új állapot; szabálysértés → kimondva, az állapot marad. `rowKey` is the row a move or a
+   * lift was started from: its refusal also shows next to that row, not only in the save bar.
+   */
+  const muvelet = (fn: (d: NavDocs) => NavDocs, rowKey?: string) => {
+    setWhyRow(null);
     try {
       setDocs(fn(docs));
       setUzenet(null);
@@ -289,7 +306,8 @@ export default function NavSzerkeszto({
       if (!(err instanceof MenuOpError)) throw err;
       // The refusal in the editor's UI language from its catalogue key; an older error without one shows its own text.
       const sajat = err.message.replace(/^\[menu\]\s*/, '');
-      setUzenet({ ok: false, szoveg: err.copy ? (partResolver(t as unknown as HasTranslator)(err.copy.key, err.copy.vars) ?? sajat) : sajat });
+      const szoveg = err.copy ? (partResolver(t as unknown as HasTranslator)(err.copy.key, err.copy.vars) ?? sajat) : sajat;
+      setUzenet({ ok: false, szoveg, ...(rowKey === undefined ? {} : { row: rowKey }) });
     }
   };
 
@@ -306,7 +324,8 @@ export default function NavSzerkeszto({
     // Exact target by key: a planned entry has no href, and its label may repeat.
     const exact: Target = { key: k };
     const moves = rowMoves(docs, exact);
-    // A disabled Beljebb / Feljebb says why as visible text under the row (a disabled button takes no focus, touch has no hover).
+    // A Beljebb / Feljebb that cannot act stays focusable and tappable (`aria-disabled`, not `disabled`: a disabled
+    // button takes no focus, and touch has no hover). Its tap or focus shows why, as visible text under this row only.
     const reasons = rowMoveReasons(docs, exact);
     const resolveReason = partResolver(t as unknown as HasTranslator);
     const reasonOf = (c: typeof reasons.indent): string | null => (c === null ? null : (resolveReason(c.key, c.vars) ?? null));
@@ -314,6 +333,9 @@ export default function NavSzerkeszto({
     const inReason = moves.indent ? null : reasonOf(reasons.indent);
     const outReasonId = `nav-why-out-${k}`;
     const inReasonId = `nav-why-in-${k}`;
+    const showOutReason = outReason !== null && whyRow?.key === k && whyRow.move === 'out';
+    const showInReason = inReason !== null && whyRow?.key === k && whyRow.move === 'in';
+    const refusal = uzenet !== null && !uzenet.ok && uzenet.row === k ? uzenet.szoveg : null;
     const kids = gyerekek(k);
     const names = {
       up: t('studio.navEditor.moveUp', { label: e.label }),
@@ -325,7 +347,17 @@ export default function NavSzerkeszto({
     const indent = { paddingLeft: `${szint * 1.25}rem` };
     return (
       <li key={k} data-nav-pont={k}>
-        <div className={VAN_ANGOL ? "grid grid-cols-2 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto]" : "grid grid-cols-1 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto]"} style={indent}>
+        {/* The reason line goes when focus leaves this row, or when another row is touched (a tap does not always move focus). */}
+        <div
+          className={VAN_ANGOL ? "grid grid-cols-2 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto]" : "grid grid-cols-1 items-center gap-2 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto]"}
+          style={indent}
+          onBlur={(ev) => {
+            if (whyRow?.key === k && !ev.currentTarget.contains(ev.relatedTarget)) setWhyRow(null);
+          }}
+          onPointerDown={() => {
+            if (whyRow !== null && whyRow.key !== k) setWhyRow(null);
+          }}
+        >
           <input
             aria-label={t('studio.navEditor.huLabelAria', { label: e.label })}
             className={INPUT}
@@ -353,19 +385,26 @@ export default function NavSzerkeszto({
               onClick={() => muvelet((d) => moveEntry(d, exact, { position: i - 1 }))}><ArrowUpIcon /></button>
             <button type="button" className={IKON_GOMB} aria-label={names.down} title={names.down} disabled={!moves.down}
               onClick={() => muvelet((d) => moveEntry(d, exact, { position: i + 1 }))}><ArrowDownIcon /></button>
-            <button type="button" className={IKON_GOMB} data-menu-feljebb aria-label={names.out} title={outReason ?? names.out} disabled={!moves.outdent} aria-describedby={outReason !== null ? outReasonId : undefined}
-              onClick={() => muvelet((d) => outdentEntry(d, exact))}><OutdentIcon /></button>
-            <button type="button" className={IKON_GOMB} data-menu-beljebb aria-label={names.in} title={inReason ?? names.in} disabled={!moves.indent} aria-describedby={inReason !== null ? inReasonId : undefined}
-              onClick={() => muvelet((d) => indentEntry(d, exact))}><IndentIcon /></button>
+            <button type="button" className={IKON_GOMB} data-menu-feljebb aria-label={names.out} title={outReason ?? names.out} aria-disabled={moves.outdent ? undefined : true} aria-describedby={showOutReason ? outReasonId : undefined}
+              onFocus={() => { if (!moves.outdent) setWhyRow({ key: k, move: 'out' }); }}
+              onClick={() => (moves.outdent ? muvelet((d) => outdentEntry(d, exact), k) : setWhyRow({ key: k, move: 'out' }))}><OutdentIcon /></button>
+            <button type="button" className={IKON_GOMB} data-menu-beljebb aria-label={names.in} title={inReason ?? names.in} aria-disabled={moves.indent ? undefined : true} aria-describedby={showInReason ? inReasonId : undefined}
+              onFocus={() => { if (!moves.indent) setWhyRow({ key: k, move: 'in' }); }}
+              onClick={() => (moves.indent ? muvelet((d) => indentEntry(d, exact), k) : setWhyRow({ key: k, move: 'in' }))}><IndentIcon /></button>
             <button type="button" className={IKON_GOMB} data-variant="danger" aria-label={names.remove} title={names.remove}
               onClick={() => (kids.length > 0 ? setLiftAsk(k) : muvelet((d) => removeEntry(d, cel(e))))}><RemoveIcon /></button>
           </span>
         </div>
-        {outReason !== null || inReason !== null ? (
+        {showOutReason || showInReason ? (
           <div className="pb-1 text-xs text-neutral-400" style={indent} data-menu-why={k}>
-            {outReason !== null ? <p id={outReasonId}>{outReason}</p> : null}
-            {inReason !== null ? <p id={inReasonId}>{inReason}</p> : null}
+            {showOutReason ? <p id={outReasonId}>{outReason}</p> : null}
+            {showInReason ? <p id={inReasonId}>{inReason}</p> : null}
           </div>
+        ) : null}
+        {refusal !== null ? (
+          <p className="pb-1 text-xs text-amber-300" style={indent} data-menu-refusal={k}>
+            {refusal}
+          </p>
         ) : null}
         {liftAsk === k && kids.length > 0 ? (
           <div data-menu-lift={k} className="mb-2 border-l-2 border-amber-500 pl-2 text-xs text-amber-200" style={indent}>
@@ -378,7 +417,7 @@ export default function NavSzerkeszto({
                 data-menu-lift-igen
                 onClick={() => {
                   setLiftAsk(null);
-                  muvelet((d) => liftChildrenAndRemove(d, exact));
+                  muvelet((d) => liftChildrenAndRemove(d, exact), k);
                 }}
               >
                 {t('studio.navEditor.liftAndRemove')}
@@ -533,7 +572,8 @@ export default function NavSzerkeszto({
         {csucsok.map((e, _, t) => sor(e, t, 0))}
       </ul>
 
-      <fieldset className="mt-6 grid gap-2 border-t border-neutral-800 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      {/* The bottom padding is the sticky save bar's height (`SAVE_BAR_CLEARANCE`): scrolled to the end, the form stands clear above the bar. */}
+      <fieldset data-menu-new-item className={`mt-6 grid gap-2 border-t border-neutral-800 pt-4 ${SAVE_BAR_CLEARANCE} sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]`}>
         <legend className="studio-label mb-2">{t('studio.navEditor.newItem')}</legend>
         <select aria-label={t('studio.navEditor.newItemPageAria')} className={INPUT} value={uj.href} onChange={(ev) => setUj({ ...uj, href: ev.target.value })}>
           <option value="">{t('studio.navEditor.plannedOption')}</option>
@@ -578,7 +618,7 @@ export default function NavSzerkeszto({
         </button>
       </fieldset>
 
-      <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-3 border-t border-neutral-800 bg-neutral-950/95 py-3">
+      <div data-menu-save-bar className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-neutral-800 bg-neutral-950/95 py-3">
         <button
           type="button"
           disabled={!mentetlen || fut}

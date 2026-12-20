@@ -54,7 +54,7 @@ const focusable = (el: Element | null): el is HTMLElement => el instanceof HTMLE
 
 export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, diff, restore, close, osztaly }: PageHistoryDialogProps) {
   const t = useTranslations();
-  // the key is built from a closed list (`diffKindKey`, `versionActionLabel`), so it is not part of the typed key union
+  // the key is built from a closed list (`diffKindKey`, `versionActionLabel`, `versionStateKey`), so it is not part of the typed key union
   const dynamicText = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   const timeZone = useMemo(browserZone, []);
   const [rows, setRows] = useState<readonly PageVersionRow[]>([]);
@@ -163,7 +163,7 @@ export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, d
 
       <ul className="mt-2" data-valtozatok-lista="">
         {rows.map((v) => {
-          const row = formatVersionRow(v, v.authorName, timeZone);
+          const row = formatVersionRow(v, v.authorName, timeZone, v.visibility);
           const open = shown.includes(v.oid);
           const d = diffs[v.oid];
           return (
@@ -179,7 +179,7 @@ export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, d
                     className={`rounded border px-1.5 py-0.5 ${row.kind === 'draft' ? 'border-amber-500/60 text-amber-200' : 'border-success text-success'}`}
                     data-valtozat-jelveny={row.kind}
                   >
-                    {t(row.kind === 'draft' ? 'studio.pageHistory.badgeDraft' : 'studio.pageHistory.badgePublished')}
+                    {dynamicText(`studio.pageHistory.${row.state}`)}
                   </span>
                 </dd>
                 <dt className="studio-label">{t('studio.pageHistory.columnOperation')}</dt>
