@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { resolveCopy } from '@/lib/copy-resolver';
+import type { PreviewSource } from '@/lib/studio/preview-source';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import PreviewHydrated from './preview-hydrated';
 
@@ -17,14 +18,18 @@ import PreviewHydrated from './preview-hydrated';
  * draftot ír, tehát amit a keret mutat, az MENTETT — a `draft` állapot igazat mond róla.
  *
  * ⚠ `studio-i18n-en` D2: the preview pages do NOT render `StudioHatter`, so there is no nested
- * provider here — the bar resolves its two sentences on the server, in the editor's UI language
+ * provider here — the bar resolves its sentences on the server, in the editor's UI language
  * (`resolveCopy`, `studio.signIn`'s pages do the same).
+ *
+ * `unpublished` (`studio-ui-gaps-minors` D7): a draft of a page that has no published document. Its sentence never says
+ * „the published version”; the page preview picks it (`preview-source.ts`), the article preview does not.
  */
-export type ElonezetForras = 'draft' | 'published';
+export type ElonezetForras = PreviewSource;
 
 const MONDAT_KULCS: Readonly<Record<ElonezetForras, string>> = {
   draft: 'studio.previewBar.draft',
   published: 'studio.previewBar.published',
+  unpublished: 'studio.previewBar.unpublished',
 };
 
 // Claude Design round (9.1): a draft is amber, the live page green, the same meanings as the status pills.
@@ -33,6 +38,8 @@ const MONDAT_KULCS: Readonly<Record<ElonezetForras, string>> = {
 const SZIN: Readonly<Record<ElonezetForras, string>> = {
   draft: 'bg-amber-100 text-neutral-900',
   published: 'bg-emerald-100 text-neutral-900',
+  // Not on the site yet: the draft's amber, never the live page's green.
+  unpublished: 'bg-amber-100 text-neutral-900',
 };
 
 export default async function ElonezetSav({ forras }: { forras: ElonezetForras }): Promise<ReactElement> {

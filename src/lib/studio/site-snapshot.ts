@@ -29,6 +29,7 @@ import { validateBeallitas, validateSarokkartya } from '../sarokkartya/kartya.ts
 import { withAudit, type AuditContext } from './audit/index.ts';
 import { MissingCapabilityError, requireCapability } from './authz.ts';
 import { assertContentWriteScope, isDeniedForContentWrite } from './content-scope.ts';
+import { formatServerTime } from './page-history-view.ts';
 import { storeErrorSentence } from './store-error.ts';
 import type { ApiHibaKod } from './error-codes.ts';
 import { ketFazisu } from './terv.ts';
@@ -216,7 +217,7 @@ export async function createSiteSnapshot(
         expectedVersion: anchor,
       }),
     );
-    return { ok: true, snapshot: view(record), message: t('created', { name, at: record.at }, lang) };
+    return { ok: true, snapshot: view(record), message: t('created', { name, at: formatServerTime(record.at) }, lang) };
   } catch (err) {
     return refusalOf(err, lang);
   }
@@ -532,7 +533,7 @@ export async function restoreSiteSnapshot(f: SnapshotDeps, k: { id: string; plan
     snapshot: view(snapshot),
     changes,
     counts: { ...counts, goesLive, goesHidden, byKind: countByKind(changes) },
-    warning: t('warning', { name: snapshot.name, at: snapshot.at, ...counts, goesLive, goesHidden }, lang),
+    warning: t('warning', { name: snapshot.name, at: formatServerTime(snapshot.at), ...counts, goesLive, goesHidden }, lang),
     message: t('planned', { name: snapshot.name, total: changes.length }, lang),
   });
 

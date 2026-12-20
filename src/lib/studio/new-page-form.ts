@@ -46,9 +46,61 @@ export function pathFromTitle(title: string): string {
 
 const cleanPath = (path: string): string => path.trim().replace(/^\/+|\/+$/g, '');
 
+/**
+ * A typed path as the site stores it: every `/`-separated segment goes through `pathFromTitle` (lower-case, accents
+ * folded, anything else a hyphen), the `/` between segments is kept, an empty segment is dropped. `''` when nothing
+ * usable is left (an all-symbol path).
+ */
+export function normalisePath(path: string): string {
+  return path
+    .split('/')
+    .map(pathFromTitle)
+    .filter((segment) => segment !== '')
+    .join('/');
+}
+
+/** True when the site has no page to start from: neither start is possible, creation is not offered. */
+export function noPageToStartFrom(pages: readonly string[]): boolean {
+  return pages.length === 0;
+}
+
+/** The sentence of any door refusal: the tool-shaped ones carry `message`, the door-shaped ones `uzenet`. */
+export function refusalText(r: object): string {
+  const o = r as { uzenet?: unknown; message?: unknown; hiba?: unknown };
+  if (typeof o.uzenet === 'string') return o.uzenet;
+  if (typeof o.message === 'string') return o.message;
+  return typeof o.hiba === 'string' ? o.hiba : '';
+}
+
+/**
+ * What the form does with a door's answer: a refused one (`ok: false`) keeps the form as it is (title, path, start,
+ * place) and shows the door's sentence; an accepted one is not a refusal (`null`).
+ */
+export function keepFormOnRefusal(answer: { ok: boolean }): { keepForm: true; error: string } | null {
+  return answer.ok ? null : { keepForm: true, error: refusalText(answer) };
+}
+
+/** The locales a variant can be made in: every locale of the site but the base one. */
+export function variantLocalesOf<L extends string>(locales: readonly L[], defaultLocale: string): L[] {
+  return locales.filter((l) => l !== defaultLocale);
+}
+
+/**
+ * The form as it is sent: the path normalised (a LOCAL value, never a state write read back in the same tick), or why
+ * nothing is sent. `noSource` stays a silent return in the component; `pathEmpty` shows `studio.newPage.pathEmpty`.
+ */
+export function prepareNewPage(
+  form: NewPageForm,
+): { ok: true; form: NewPageForm } | { ok: false; reason: 'noSource' | 'pathEmpty' } {
+  if (noPageToStartFrom(form.pages)) return { ok: false, reason: 'noSource' };
+  const path = normalisePath(form.path);
+  if (path === '') return { ok: false, reason: 'pathEmpty' };
+  return { ok: true, form: { ...form, path } };
+}
+
 /** The source page of both starts: the chosen one if the site has it, else the first page; `null` with no page. */
 export function sourcePage(form: Pick<NewPageForm, 'sourcePath' | 'pages'>): string | null {
-  if (form.pages.length === 0) return null;
+  if (noPageToStartFrom(form.pages)) return null;
   return form.pages.includes(form.sourcePath) ? form.sourcePath : form.pages[0]!;
 }
 
@@ -74,14 +126,16 @@ export type NewPageRequest =
     };
 
 /**
- * The door call for the form, or `null` when the site has no page to start from.
+ * The door call for the form, or `null` when the site has no page to start from (or the path normalises to nothing:
+ * `prepareNewPage` tells the two apart).
  * For the empty start `sourceBlockIds` are the source page's block ids (from `lapSzerkezetAjtonAction`): all are dropped.
  */
 export function newPageRequest(form: NewPageForm, sourceBlockIds: readonly string[] = []): NewPageRequest | null {
   const source = sourcePage(form);
   if (source === null) return null;
   const title = form.title.trim();
-  const path = cleanPath(form.path);
+  const path = normalisePath(cleanPath(form.path));
+  if (path === '') return null;
   if (form.start === 'layout') {
     return { start: 'layout', source, path, options: { uresSzovegekkel: true, mezok: { 'header/title': title } } };
   }
@@ -116,7 +170,7 @@ export function menuPlanOps(form: Pick<NewPageForm, 'title' | 'path' | 'menu'>):
       fajta: 'beszur',
       szulo: form.menu.kind === 'under' ? form.menu.parentHref : null,
       label: form.title.trim(),
-      href: `/${cleanPath(form.path)}`,
+      href: `/${normalisePath(form.path)}`,
     },
   ];
 }
@@ -130,7 +184,7 @@ export function studioPathFor(localePrefix: string, path: string): string {
 /** Where the browser goes after the page exists: the pre-filled menu plan with a menu place, else the page. */
 export function afterCreateUrl(localePrefix: string, form: Pick<NewPageForm, 'title' | 'path' | 'menu'>): string {
   const ops = menuPlanOps(form);
-  return ops.length > 0 ? menuTervUrl(localePrefix, ops) : studioPathFor(localePrefix, form.path);
+  return ops.length > 0 ? menuTervUrl(localePrefix, ops) : studioPathFor(localePrefix, normalisePath(form.path));
 }
 
 /** A page and the locales it lacks (the page passes them, as the full view's `lapNyelvei` does). */

@@ -26,9 +26,14 @@ import {
 } from '@/app/[locale]/(studio)/studio/actions';
 import {
   afterCreateUrl,
+  keepFormOnRefusal,
   newPageRequest,
+  noPageToStartFrom,
+  normalisePath,
   pagesMissingLocale,
   pathFromTitle,
+  prepareNewPage,
+  refusalText,
   studioPathFor,
   type NewPageForm,
   type NewPageMenuPlace,
@@ -56,14 +61,6 @@ type Refused = { field: string; reason: string };
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The sentence of any door refusal: the tool-shaped ones carry `message`, the door-shaped ones `uzenet`. */
-function refusalText(r: object): string {
-  const o = r as { uzenet?: unknown; message?: unknown; hiba?: unknown };
-  if (typeof o.uzenet === 'string') return o.uzenet;
-  if (typeof o.message === 'string') return o.message;
-  return typeof o.hiba === 'string' ? o.hiba : '';
-}
-
 export default function NewPageFormPanel({ pages, pageLocales, variantLocales, baseLocale, menuParents, localePrefix }: NewPageFormProps) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
@@ -78,7 +75,7 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
   /** After a creation that refused a field: the page exists, the person goes on with the link. */
   const [created, setCreated] = useState<{ path: string; refused: Refused[]; next: string } | null>(null);
 
-  const noSource = pages.length === 0;
+  const noSource = noPageToStartFrom(pages);
   const menu: NewPageMenuPlace =
     place === 'none' ? { kind: 'none' } : place === 'top' ? { kind: 'top' } : { kind: 'under', parentHref: place.slice('under:'.length) };
   const form: NewPageForm = { title, path, start, sourcePath, pages, menu };
@@ -93,23 +90,30 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
     setBusy(true);
     setError(null);
     try {
-      let request = newPageRequest(form);
+      // the typed path is normalised LOCALLY: a `setPath` here would not be readable in the same tick
+      const prepared = prepareNewPage(form);
+      if (!prepared.ok) {
+        if (prepared.reason === 'pathEmpty') setError(t('studio.newPage.pathEmpty'));
+        return;
+      }
+      const sendForm = prepared.form;
+      let request = newPageRequest(sendForm);
       if (request === null) return;
       let refused: Refused[] = [];
       if (request.start === 'layout') {
         const r = await lapLetrehozAjtonAction(request.source, request.path, request.options);
-        if (!r.ok) return setError(refusalText(r));
+        if (!r.ok) return setError(keepFormOnRefusal(r)?.error ?? refusalText(r));
         refused = r.elutasitottMezok.map((m) => ({ field: m.mezo, reason: m.ok }));
       } else {
         const structure = await lapSzerkezetAjtonAction(request.source);
-        if (!structure.ok) return setError(refusalText(structure));
-        request = newPageRequest(form, structure.blokkok.map((b) => b.id));
+        if (!structure.ok) return setError(keepFormOnRefusal(structure)?.error ?? refusalText(structure));
+        request = newPageRequest(sendForm, structure.blokkok.map((b) => b.id));
         if (request === null || request.start !== 'empty') return;
         const r = await sablonLetrehozAjtonAction(request.source, request.path, request.template, request.options);
-        if (!r.ok) return setError(refusalText(r));
+        if (!r.ok) return setError(keepFormOnRefusal(r)?.error ?? refusalText(r));
         refused = r.refusedFields ?? [];
       }
-      const next = afterCreateUrl(localePrefix, form);
+      const next = afterCreateUrl(localePrefix, sendForm);
       if (refused.length > 0) setCreated({ path: request.path, refused, next });
       else window.location.assign(next);
     } catch (err) {
@@ -196,6 +200,7 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
               disabled={busy}
               aria-describedby="new-page-path-hint"
               onChange={(e) => (setPath(e.target.value), setPathEdited(true))}
+              onBlur={() => setPath(normalisePath(path))}
             />
             <p id="new-page-path-hint" className="studio-label">
               {t('studio.newPage.pathHint')}

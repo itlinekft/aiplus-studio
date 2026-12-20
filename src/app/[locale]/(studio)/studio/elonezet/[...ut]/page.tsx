@@ -3,8 +3,10 @@ import { notFound, redirect } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 
 import { routing, type Locale } from '@/i18n/routing';
-import { resolveEditorPage } from '@/lib/blocks/read';
+import { readDocument, resolveEditorPage } from '@/lib/blocks/read';
 import { storePath } from '@/lib/blocks/store-page';
+import { lapAllapot } from '@/lib/studio/lap-allapot';
+import { previewSource } from '@/lib/studio/preview-source';
 import { currentSubject } from '@/lib/studio/server';
 import StorePage from '@/tenant/layout/StorePage';
 import ElonezetSav from '@/components/studio/elonezet-sav';
@@ -59,12 +61,16 @@ export default async function DraftElonezet({ params }: Props) {
     );
   }
   if (lap === null) notFound();
+  // A page the visitor cannot see (no published document, hidden, or scheduled) is `unpublished`: the pill's own rule
+  // (`lapAllapot`). The read is strict and may throw on a corrupt published document; `previewSource` then keeps the
+  // draft/published bar, so the preview never fails on this read.
+  const forras = await previewSource(lap.source, async () => lapAllapot(await readDocument(path, locale)));
 
   return (
     <>
       {/* ⚠ JELÖLÉS (spec: „a felület MEGJELÖLI"): a szerkesztő tudja, melyik változatot látja.
           A mondatok EGY helyen (`elonezet-sav.tsx`) — a vázlat-út ugyanazt a sávot rendereli. */}
-      <ElonezetSav forras={lap.source === 'draft' ? 'draft' : 'published'} />
+      <ElonezetSav forras={forras} />
       <StorePage doc={lap.doc} locale={locale} />
     </>
   );

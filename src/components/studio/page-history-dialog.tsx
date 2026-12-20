@@ -15,7 +15,7 @@
  * while the editor has unsaved work (`restoreBlocked`): the editor reloads the page after a restore and the work would go.
  */
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { routing } from '@/i18n/routing';
 import type { PageVersionKind } from '@/lib/studio/page-history';
@@ -49,9 +49,12 @@ type DiffState = 'loading' | PageVersionDiffAnswer;
 /** The browser's own zone; the helpers take it as an argument, so tests never read the machine's. */
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** Whether a node can take focus now: connected, and not inside a `hidden` holder. */
+const focusable = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el.isConnected && el.closest('[hidden]') === null;
+
 export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, diff, restore, close, osztaly }: PageHistoryDialogProps) {
   const t = useTranslations();
-  // the key is built from a closed list (`diffKindKey`), so it is not part of the typed key union
+  // the key is built from a closed list (`diffKindKey`, `versionActionLabel`), so it is not part of the typed key union
   const dynamicText = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   const timeZone = useMemo(browserZone, []);
   const [rows, setRows] = useState<readonly PageVersionRow[]>([]);
@@ -65,6 +68,23 @@ export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, d
   const [diffs, setDiffs] = useState<Record<string, DiffState | undefined>>({});
   const [shown, setShown] = useState<readonly string[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+
+  /*
+   * Focus (`page-version-history`, the dialog grammar of the family's accessibility notes): on open it moves to the title,
+   * on close back to „Korábbi változatok…”. The pane behind stays reachable, so the dialog carries no `aria-modal`.
+   * The agent view closes its „Továbbiak” menu when the dialog opens, which hides the entry; then focus goes to the
+   * „Továbbiak” button that held it.
+   */
+  useEffect(() => {
+    const opener = document.activeElement;
+    titleRef.current?.focus();
+    return () => {
+      const entry = focusable(opener) ? opener : Array.from(document.querySelectorAll('[data-valtozatok-gomb]')).find(focusable);
+      const target = entry ?? Array.from(document.querySelectorAll('[data-tovabbiak]')).find(focusable);
+      target?.focus();
+    };
+  }, []);
 
   const load = (next: number) => {
     setLoading(true);
@@ -124,7 +144,9 @@ export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, d
       aria-label={t('studio.pageHistory.title', { page: lap })}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="studio-heading">{t('studio.pageHistory.title', { page: lap })}</p>
+        <p ref={titleRef} tabIndex={-1} className="studio-heading" data-valtozatok-cim="">
+          {t('studio.pageHistory.title', { page: lap })}
+        </p>
         <button type="button" className="studio-button" data-variant="quiet" data-valtozatok-bezar="" onClick={close}>
           {t('studio.pageHistory.close')}
         </button>
@@ -161,7 +183,9 @@ export default function PageHistoryDialog({ lap, locale, restoreBlocked, list, d
                   </span>
                 </dd>
                 <dt className="studio-label">{t('studio.pageHistory.columnOperation')}</dt>
-                <dd className="break-words text-neutral-300">{row.message}</dd>
+                <dd className="break-words text-neutral-300" data-valtozat-muvelet={row.action}>
+                  {dynamicText(`studio.pageHistory.${row.action}`)}
+                </dd>
               </dl>
 
               <div className="mt-2 flex flex-wrap gap-2">

@@ -26,12 +26,13 @@ import {
   KANONIKUS,
   LOCALES,
   keyOf,
-  liftChildren,
+  liftChildrenAndRemove,
   moveEntry,
   navDoc,
   outdentEntry,
   removeEntry,
   renameEntry,
+  rowMoveReasons,
   rowMoves,
   setAllLabel,
   type Locale,
@@ -305,6 +306,14 @@ export default function NavSzerkeszto({
     // Exact target by key: a planned entry has no href, and its label may repeat.
     const exact: Target = { key: k };
     const moves = rowMoves(docs, exact);
+    // A disabled Beljebb / Feljebb says why as visible text under the row (a disabled button takes no focus, touch has no hover).
+    const reasons = rowMoveReasons(docs, exact);
+    const resolveReason = partResolver(t as unknown as HasTranslator);
+    const reasonOf = (c: typeof reasons.indent): string | null => (c === null ? null : (resolveReason(c.key, c.vars) ?? null));
+    const outReason = moves.outdent ? null : reasonOf(reasons.outdent);
+    const inReason = moves.indent ? null : reasonOf(reasons.indent);
+    const outReasonId = `nav-why-out-${k}`;
+    const inReasonId = `nav-why-in-${k}`;
     const kids = gyerekek(k);
     const names = {
       up: t('studio.navEditor.moveUp', { label: e.label }),
@@ -344,14 +353,20 @@ export default function NavSzerkeszto({
               onClick={() => muvelet((d) => moveEntry(d, exact, { position: i - 1 }))}><ArrowUpIcon /></button>
             <button type="button" className={IKON_GOMB} aria-label={names.down} title={names.down} disabled={!moves.down}
               onClick={() => muvelet((d) => moveEntry(d, exact, { position: i + 1 }))}><ArrowDownIcon /></button>
-            <button type="button" className={IKON_GOMB} data-menu-feljebb aria-label={names.out} title={names.out} disabled={!moves.outdent}
+            <button type="button" className={IKON_GOMB} data-menu-feljebb aria-label={names.out} title={outReason ?? names.out} disabled={!moves.outdent} aria-describedby={outReason !== null ? outReasonId : undefined}
               onClick={() => muvelet((d) => outdentEntry(d, exact))}><OutdentIcon /></button>
-            <button type="button" className={IKON_GOMB} data-menu-beljebb aria-label={names.in} title={names.in} disabled={!moves.indent}
+            <button type="button" className={IKON_GOMB} data-menu-beljebb aria-label={names.in} title={inReason ?? names.in} disabled={!moves.indent} aria-describedby={inReason !== null ? inReasonId : undefined}
               onClick={() => muvelet((d) => indentEntry(d, exact))}><IndentIcon /></button>
             <button type="button" className={IKON_GOMB} data-variant="danger" aria-label={names.remove} title={names.remove}
               onClick={() => (kids.length > 0 ? setLiftAsk(k) : muvelet((d) => removeEntry(d, cel(e))))}><RemoveIcon /></button>
           </span>
         </div>
+        {outReason !== null || inReason !== null ? (
+          <div className="pb-1 text-xs text-neutral-400" style={indent} data-menu-why={k}>
+            {outReason !== null ? <p id={outReasonId}>{outReason}</p> : null}
+            {inReason !== null ? <p id={inReasonId}>{inReason}</p> : null}
+          </div>
+        ) : null}
         {liftAsk === k && kids.length > 0 ? (
           <div data-menu-lift={k} className="mb-2 border-l-2 border-amber-500 pl-2 text-xs text-amber-200" style={indent}>
             <p>{t('studio.navEditor.liftNotice', { label: e.label, children: kids.map((c) => c.label).join(', ') })}</p>
@@ -363,7 +378,7 @@ export default function NavSzerkeszto({
                 data-menu-lift-igen
                 onClick={() => {
                   setLiftAsk(null);
-                  muvelet((d) => removeEntry(liftChildren(d, exact), exact));
+                  muvelet((d) => liftChildrenAndRemove(d, exact));
                 }}
               >
                 {t('studio.navEditor.liftAndRemove')}

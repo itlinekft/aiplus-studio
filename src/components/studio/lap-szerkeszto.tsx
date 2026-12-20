@@ -78,7 +78,7 @@ import {
   valtozasokAction,
   visszavonAction,
 } from '@/app/[locale]/(studio)/studio/actions';
-import { restoreAnswerToSaveAnswer } from '@/lib/studio/page-history-view';
+import { restoreAnswerToSaveAnswer, restoreBlocked as isRestoreBlocked } from '@/lib/studio/page-history-view';
 import { AJTO_KEP_MERES, AJTO_KOTEGES, AJTO_LAPOK } from './ajto-lapok';
 import { KepSlotFeltolto } from './kep-slot-feltolto';
 import { UrlapPanel } from './urlap-panel';
@@ -238,6 +238,11 @@ export default function LapSzerkeszto({
    */
   const draftNyelvekKulcs = draftNyelvek.join(',');
   const [ujraolvasottDraft, setUjraolvasottDraft] = useState<{ kulcs: string; nyelvek: readonly string[] } | null>(null);
+  /**
+   * Whether a local draft is stored for this page and language. State, not a `localStorage` read in render: it is
+   * measured in the mount effect, set by the draft write and cleared where the draft is cleared (the restore guard reads it).
+   */
+  const [storedDraft, setStoredDraft] = useState(false);
   const hatasosDraftNyelvek =
     ujraolvasottDraft !== null && ujraolvasottDraft.kulcs === draftNyelvekKulcs ? ujraolvasottDraft.nyelvek : draftNyelvek;
   /** The door may hold an older `ujraolvas` closure: it reads the current server-rendered languages from here. */
@@ -330,12 +335,12 @@ export default function LapSzerkeszto({
             if (v === RETIRED_STORE_REFUSAL || ('stale' in v && v.stale)) {
               // a stale answer that still landed on the server: the local draft equal to what it sent is saved, and a
               // leftover would block the re-read and the pane's follower with no unsaved work in sight
-              if ('stale' in v && v.ok) torolDraftotHaMentett(typeof window === 'undefined' ? null : window.localStorage, aktualis, locale);
+              if ('stale' in v && v.ok && torolDraftotHaMentett(typeof window === 'undefined' ? null : window.localStorage, aktualis, locale)) setStoredDraft(false);
               return { ok: false, hiba: 'konfliktus', uzenet: t('studio.editor.retiredSave') };
             }
             // ⚠ A vázlat-út (szerkezeti művelet, sarokkártya) IS itt ment: a helyi draftot ilyenkor is el kell
             // dobni, különben a frissítés után „mentetlen munkaként" jönne vissza, ami már a szerveren van.
-            if (v.ok) torolDraftotHaMentett(typeof window === 'undefined' ? null : window.localStorage, aktualis, locale);
+            if (v.ok && torolDraftotHaMentett(typeof window === 'undefined' ? null : window.localStorage, aktualis, locale)) setStoredDraft(false);
             return jelez(v);
           },
         });
@@ -452,6 +457,7 @@ export default function LapSzerkeszto({
     const tarolo = typeof window === 'undefined' ? null : window.localStorage;
     setTarolasMukodik(tarolasElerheto(tarolo));
     const draft = olvasDraftot(tarolo, lap.path, locale);
+    setStoredDraft(draft !== null);
     // ⚠ Csak akkor ajánljuk fel, ha TÉNYLEG más. Egy azonos draft felajánlása
     // megtanítaná a szerkesztőt elkattintani a kérdés mellett.
     if (draft !== null && JSON.stringify(draft.dokumentum) !== lapTartalom) {
@@ -465,7 +471,7 @@ export default function LapSzerkeszto({
     () =>
       tar.feliratkoz(() => {
         const tarolo = typeof window === 'undefined' ? null : window.localStorage;
-        if (tar.allapot().mentetlen) irjDraftot(tarolo, tar.lapMost(), locale);
+        if (tar.allapot().mentetlen && irjDraftot(tarolo, tar.lapMost(), locale)) setStoredDraft(true);
       }),
     [tar, locale],
   );
@@ -507,6 +513,7 @@ export default function LapSzerkeszto({
     // retire the old store at once: its pending autosave is refused, never sent (it would conflict at worst)
     committed.current?.session.retire();
     torolDraftot(tarolo, lap.path, locale);
+    setStoredDraft(false);
     setDraftAjanlat(null);
     setTorlendo(null);
     const elotte = aktualisKezelo();
@@ -690,12 +697,9 @@ export default function LapSzerkeszto({
   /*
    * `studio-ui-gaps` D2: the page history's restore reloads the page (the open-page path), so it is held while the editor
    * has work a reload would drop. The same condition as `mentetlenMunka()` in `ujraolvas` (the reload guard), as a value:
-   * unsaved store state, a pending local draft offer, or a stored local draft.
+   * unsaved store state, a pending local draft offer, or a stored local draft (`storedDraft`, component state).
    */
-  const restoreBlocked =
-    allapot.mentetlen ||
-    draftAjanlat !== null ||
-    olvasDraftot(typeof window === 'undefined' ? null : window.localStorage, lap.path, locale) !== null;
+  const restoreBlocked = isRestoreBlocked({ unsaved: allapot.mentetlen, offerPending: draftAjanlat !== null, storedDraft });
 
   return (
     <section aria-label={t('studio.editor.ariaLabel')} className="text-sm">
@@ -784,6 +788,7 @@ export default function LapSzerkeszto({
               className="studio-button" data-variant="quiet"
               onClick={() => {
                 torolDraftot(window.localStorage, lap.path, locale);
+                setStoredDraft(false);
                 setDraftAjanlat(null);
               }}
             >

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { resolveCopy } from '../copy-resolver.ts';
 import { NAV_SEAT_LIMIT, siteMap } from '../site-map.ts';
 import { loadNavDocument, menuFor, type NavDocument } from './nav-document.ts';
 import { TEST_STORE_SKIP, tesztNav } from '../../../tests/fixtures/teszt-tar.ts';
@@ -15,12 +16,14 @@ import {
   insertEntry,
   keyOf,
   liftChildren,
+  liftChildrenAndRemove,
   moveEntry,
   navDoc,
   outdentEntry,
   removeEntry,
   renameEntry,
   resolve,
+  rowMoveReasons,
   rowMoves,
   setAllLabel,
   type NavDocs,
@@ -594,4 +597,136 @@ test('UG-ROWMOVES which of up, down, indent and outdent apply to a row', () => {
       assert.equal(flag, ok, `${e.href}`);
     }
   }
+});
+
+/** A full bar: the parent `/polok` plus `others` more top-level entries (the Kapcsolat anchor takes one more seat). */
+const barWith = (others: number, kids: number): NavDocs => {
+  const tops: Fixture = [{ href: '/polok', label: 'Pólók', order: 1 }];
+  for (let i = 0; i < others; i += 1) tops.push({ href: `/t${i}`, label: `T${i}`, order: i + 2 });
+  const children: Fixture = [];
+  for (let i = 0; i < kids; i += 1) children.push({ href: `/polok/k${i}`, label: `K${i}`, parent: '/polok', order: i + 1 });
+  return fixture([...tops, ...children]);
+};
+
+test('UG-LIFTDEL a full bar, a parent with one child: lift then delete succeeds, the child takes the parent\'s place', () => {
+  const input = barWith(NAV_SEAT_LIMIT - 2, 1);
+  const before = JSON.stringify(input);
+  // The plain lift is refused while the parent still holds its seat …
+  assert.equal(refused(() => liftChildren(input, { href: '/polok' })).kod, 'sav-plafon');
+  // … the pair is checked on the final state.
+  const out = liftChildrenAndRemove(input, { href: '/polok' });
+  for (const l of LOCALES) assert.equal(out[l]!.entries.some((e) => e.href === '/polok'), false);
+  assert.deepEqual(hrefsUnder(out, undefined).slice(0, 2), ['/polok/k0', '/t0']);
+  assert.equal(navDoc(out, LOCALES[0]).entries.length, navDoc(input, LOCALES[0]).entries.length - 1);
+  assert.equal(JSON.stringify(input), before, 'the input is untouched');
+});
+
+test('UG-LIFTDEL over the limit on the final state: refused with sav-plafon, the documents unchanged', () => {
+  const input = barWith(NAV_SEAT_LIMIT - 2, 2);
+  const before = JSON.stringify(input);
+  const err = refused(() => liftChildrenAndRemove(input, { href: '/polok' }));
+  assert.equal(err.kod, 'sav-plafon');
+  assert.equal(err.copy?.key, 'studio.menuOps.moveOverLimit');
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('UG-LIFTDEL the public moveEntry still refuses an over-limit move (sav-plafon)', () => {
+  const input = barWith(NAV_SEAT_LIMIT - 2, 1);
+  const err = refused(() => moveEntry(input, { href: '/polok/k0' }, { parent: null, position: 1 }));
+  assert.equal(err.kod, 'sav-plafon');
+});
+
+test('UG-LIFTDEL without room problems it equals liftChildren then removeEntry', () => {
+  const a = liftChildrenAndRemove(family(), { href: '/polok' });
+  const b = removeEntry(liftChildren(family(), { href: '/polok' }), { href: '/polok' });
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+});
+
+test('UG-ROWREASON a disabled Beljebb / Feljebb carries the refusal sentence, an enabled one carries none', () => {
+  const planned = fixture([
+    { label: 'Hamarosan', order: 1, planned: true },
+    { href: '/mas', label: 'Más', order: 2 },
+  ]);
+  assert.deepEqual(rowMoveReasons(planned, { href: '/mas' }).indent, { key: 'studio.menuOps.plannedParent', vars: { label: 'Más', parent: 'Hamarosan' } });
+  // Feljebb at the top level.
+  assert.deepEqual(rowMoveReasons(planned, { href: '/mas' }).outdent, { key: 'studio.menuOps.alreadyTop', vars: { label: 'Más' } });
+  // The first top entry cannot go under anything.
+  assert.equal(rowMoveReasons(family(), { href: '/polok' }).indent?.key, 'studio.menuOps.noEntryAbove');
+  // An enabled move has no reason, and the reason is there exactly where `rowMoves` disables.
+  const d = family();
+  assert.equal(rowMoveReasons(d, { href: '/mas' }).indent, null);
+  assert.equal(rowMoveReasons(d, { href: '/polok/gyerek' }).outdent, null);
+  for (const e of navDoc(d, LOCALES[0]).entries) {
+    const m = rowMoves(d, { href: e.href! });
+    const r = rowMoveReasons(d, { href: e.href! });
+    assert.equal(r.indent === null, m.indent, `${e.href} indent`);
+    assert.equal(r.outdent === null, m.outdent, `${e.href} outdent`);
+  }
+});
+
+// ── studio-ui-gaps-minors 4.6: a refusal about a named entry names it by its label (UG-10) ──────────────────────────
+
+/** The sentence the pane and `edit_menu` show for a refusal, in one UI language. */
+const sentence = (err: MenuOpError, lang: 'hu' | 'en' = 'hu'): string => resolveCopy(err.copy!.key, err.copy!.vars, lang);
+
+/** A parent with a linked and a planned child, then a planned top entry: the planned keys are `planned:/polok#2` and `planned:#2`. */
+const withPlanned = (): NavDocs =>
+  fixture([
+    { href: '/polok', label: 'Pólók', order: 1 },
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+    { label: 'Teszt gyerek', parent: '/polok', order: 2, planned: true },
+    { label: 'Hamarosan', order: 2, planned: true },
+  ]);
+
+test('UG-LABEL hasChildren names the parent and its children, a planned one too, by their labels, with the next step and no key', () => {
+  const err = refused(() => removeEntry(withPlanned(), { href: '/polok' }));
+  assert.equal(err.kod, 'gyerekes-torles');
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.hasChildren', vars: { label: 'Pólók', count: 2, labels: 'Gyerek, Teszt gyerek' } });
+  const hu = sentence(err);
+  assert.match(hu, /„Pólók” nem törölhető, mert 2 almenüpont van alatta: Gyerek, Teszt gyerek\./);
+  assert.match(hu, /Előbb vidd őket máshová, vagy töröld őket/, 'the next step');
+  assert.doesNotMatch(hu, /planned:|\/polok|\{/);
+  const en = sentence(err, 'en');
+  assert.match(en, /"Pólók" cannot be deleted, because it has 2 sub-items: Gyerek, Teszt gyerek\. Move or delete them first/);
+  assert.doesNotMatch(en, /planned:/);
+});
+
+test('UG-LABEL entryMissing names a planned entry by its label and the language by its name, with the next step', { skip: HAS_EN ? false : 'a one-language tenant has no second menu to miss an entry' }, () => {
+  // The canonical menu has the planned entry, the other language's lacks it.
+  const input = withPlanned();
+  const other = LOCALES.find((l) => l !== LOCALES[0])!;
+  input[other] = { entries: input[other]!.entries.filter((e) => e.label !== 'Hamarosan') };
+  const names: Partial<Record<(typeof LOCALES)[number], string>> = {};
+  names[LOCALES[0]] = 'Új név';
+  names[other] = 'New name';
+  const err = refused(() => renameEntry(input, { key: 'planned:#2' }, names));
+  assert.equal(err.kod, 'nincs-cel');
+  // The label is the stored one, not the name the refused rename was writing.
+  assert.deepEqual(err.copy, { key: 'studio.menuOps.entryMissing', vars: { label: 'Hamarosan', locale: other } });
+  const hu = sentence(err);
+  assert.match(hu, /„Hamarosan” nincs benne az angol menüben/);
+  assert.match(hu, /Előbb vedd fel oda is, utána próbáld újra/, 'the next step');
+  assert.doesNotMatch(hu, /planned:|\ben\b|\{/);
+});
+
+test('UG-LABEL the entryMissing sentence shows the language as a name in both UI languages, never the code', () => {
+  for (const [locale, hu, en] of [['hu', 'a magyar menüben', 'the Hungarian menu'], ['en', 'az angol menüben', 'the English menu']] as const) {
+    const vars = { label: 'Hamarosan', locale };
+    assert.ok(resolveCopy('studio.menuOps.entryMissing', vars, 'hu').includes(`„Hamarosan” nincs benne ${hu}`), locale);
+    assert.ok(resolveCopy('studio.menuOps.entryMissing', vars, 'en').includes(`"Hamarosan" is missing from ${en}`), locale);
+    assert.ok(resolveCopy('studio.menuOps.entryMissingUnnamed', { locale }, 'hu').includes(`Ez a menüpont nincs benne ${hu}`), locale);
+  }
+});
+
+test('UG-LABEL an ambiguity refusal keeps its keys: they are the only thing that tells the two entries apart', () => {
+  const twins = fixture([
+    { label: 'Hamarosan', order: 1, planned: true },
+    { label: 'Hamarosan', order: 2, planned: true },
+  ]);
+  const labels: Partial<Record<(typeof LOCALES)[number], string>> = {};
+  labels[LOCALES[0]] = 'Hamarosan';
+  const err = refused(() => resolve(twins, { labels }));
+  assert.equal(err.kod, 'ketertelmu-cel');
+  assert.equal(err.copy?.vars.keys, 'planned:#1, planned:#2');
+  assert.match(sentence(err), /planned:#1, planned:#2/);
 });

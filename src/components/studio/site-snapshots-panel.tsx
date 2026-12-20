@@ -23,6 +23,8 @@ import { formatLocalTime } from '@/lib/studio/page-history-view';
 import {
   EMPTY_RESTORE_STATE,
   VIEW_SNAPSHOT_NAME_MAX,
+  documentLabel,
+  documentLabelText,
   nextPlanState,
   planView,
   type RestoreState,
@@ -38,12 +40,16 @@ export type SiteSnapshotsPanelProps = {
   canRestore: boolean;
   /** Inside a `studio-kartya` card (the agent overview): the card is the frame, so the panel draws none of its own. */
   card?: boolean;
+  /** The site has more than one language: a per-language document's line also names its language. */
+  multiLocale?: boolean;
 };
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export default function SiteSnapshotsPanel({ canCreate, canRestore, card = false }: SiteSnapshotsPanelProps) {
+export default function SiteSnapshotsPanel({ canCreate, canRestore, card = false, multiLocale = false }: SiteSnapshotsPanelProps) {
   const t = useTranslations();
+  // the document names' keys come from a closed list (`documentLabel`), so they are not part of the typed key union
+  const dynamicText = t as unknown as (key: string, values?: Record<string, string>) => string;
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const [rows, setRows] = useState<readonly Row[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -253,7 +259,9 @@ export default function SiteSnapshotsPanel({ canCreate, canRestore, card = false
                         <ul className="mt-2 flex flex-col gap-1" data-snapshot-changes="">
                           {view.shown.map((c) => (
                             <li key={`${c.change}:${c.key}`} className="break-words">
-                              <span className="font-mono text-xs text-neutral-300">{c.key}</span>{' '}
+                              <span className="text-neutral-100" data-snapshot-document="">
+                                {documentLabelText(documentLabel(c, multiLocale), dynamicText)}
+                              </span>{' '}
                               <span className="studio-label">
                                 {t(changeText[c.change])} · {t(layerText[c.layer])}
                                 {c.visibility === undefined

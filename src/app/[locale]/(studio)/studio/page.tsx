@@ -25,7 +25,8 @@ import { readPageSource, readPickerRows } from '@/lib/studio/page-sources';
 import { berloSablonIranymutatasai } from '@/lib/tartalmi-iranymutatas-berlo';
 import LapKeszletPanel from '@/components/studio/lap-keszlet-panel';
 import NewPageFormPanel from '@/components/studio/new-page-form';
-import { menuParentOptions } from '@/lib/studio/new-page-form';
+import { menuParentOptions, variantLocalesOf } from '@/lib/studio/new-page-form';
+import { defaultLocale as tenantDefaultLocale, locales as tenantLocales } from '@/tenant/nyelvek';
 import StudioTabok, { type StudioFulPanel } from '@/components/studio/studio-tabok';
 import TartalomJegyzek from '@/components/studio/tartalom-jegyzek';
 import ArchivumLista from '@/components/studio/archivum-lista';
@@ -288,7 +289,7 @@ export default async function StudioHome({
       <LapKeszletPanel
         aktualisLap={aktualis}
         lapok={[...lapKulcsok].sort()}
-        hianyzoNyelvek={aktualis === null ? [] : routing.locales.filter((l) => !lapNyelvei(aktualis).includes(l))}
+        hianyzoNyelvek={aktualis === null ? [] : variantLocalesOf(tenantLocales, tenantDefaultLocale).filter((l) => !lapNyelvei(aktualis).includes(l))}
         alapNyelv={routing.defaultLocale}
         elotag={elotagUrl}
       />
@@ -591,7 +592,12 @@ export default async function StudioHome({
   // buttons follow the person's rights and the server checks again.
   const showSnapshots = store.history !== undefined && can(subject, 'content.read');
   const snapshotsPanel = (card: boolean) => (
-    <SiteSnapshotsPanel canCreate={can(subject, 'content.write')} canRestore={can(subject, 'content.publish')} card={card} />
+    <SiteSnapshotsPanel
+      canCreate={can(subject, 'content.write')}
+      canRestore={can(subject, 'content.publish')}
+      card={card}
+      multiLocale={routing.locales.length > 1}
+    />
   );
   // `studio-agent-pane-layout` D1: the agent view's tab row, on every agent screen, with its current entry.
   const agentTabs =
@@ -863,7 +869,7 @@ export default async function StudioHome({
                     <NewPageFormPanel
                       pages={[...lapKulcsok].sort()}
                       pageLocales={[...lapKulcsok].sort().map((ut) => ({ path: ut, missing: routing.locales.filter((l) => !lapNyelvei(ut).includes(l)) }))}
-                      variantLocales={routing.locales.filter((l) => l !== routing.defaultLocale)}
+                      variantLocales={variantLocalesOf(tenantLocales, tenantDefaultLocale)}
                       baseLocale={routing.defaultLocale}
                       menuParents={menuParentOptions(navKanon.entries)}
                       localePrefix={elotagUrl}

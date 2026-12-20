@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.14.50
+
+### The Studio pane says what happened, in the person's words
+
+- The page history's „Művelet” column uses words a person knows, and shows local dated times instead of hashes and UTC.
+  The history dialog moves focus into itself.
+- The site snapshot plan is written in the person's words.
+- „+ Új lap” is shown once, and the new-page path is normalised.
+- The preview bar says when visitors cannot see a page.
+- Menu refusals name the entry they are about. A disabled Beljebb/Feljebb shows its reason.
+- A menu change that lifts an entry and then deletes one checks the seat limit on the final state, not on each step.
+
+Not yet seen in Cowork.
+
+### Editor plugin
+
+The shared editor plugin this core expects is still `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+None.
+
 ## v0.14.49
 
 ### A second site language: a plain no instead of a broken build

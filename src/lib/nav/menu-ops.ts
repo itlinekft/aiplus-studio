@@ -361,18 +361,31 @@ export function renameEntry(
     const label = labels[loc];
     if (label === undefined) continue;
     const entry = entryByKey(navDoc(next, loc), key);
-    if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
+    if (!entry) throw entryMissing(docs, key, loc);
     entry.label = label;
     validateWritten(navDoc(next, loc), `rename/${loc}`);
   }
   return next;
 }
 
-/** Mozgatás: új szülő és/vagy új pozíció (2.3). */
+/** Mozgatás: új szülő és/vagy új pozíció (2.3). The seat limit is always checked here. */
 export function moveEntry(
   docs: NavDocs,
   target: Target,
   to: { parent?: string | null; position?: number },
+): NavDocs {
+  return moveEntryCore(docs, target, to, { checkSeats: true });
+}
+
+/**
+ * The body of `moveEntry`. `checkSeats: false` is for a caller that checks the top-level count itself on its own final
+ * state (`liftChildrenAndRemove`); the public `moveEntry` never passes it.
+ */
+function moveEntryCore(
+  docs: NavDocs,
+  target: Target,
+  to: { parent?: string | null; position?: number },
+  opts: { checkSeats: boolean },
 ): NavDocs {
   const key = resolve(docs, target);
   const next = clone(docs);
@@ -380,7 +393,7 @@ export function moveEntry(
   for (const loc of LOCALES) {
     const doc = navDoc(next, loc);
     const entry = entryByKey(doc, key);
-    if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
+    if (!entry) throw entryMissing(docs, key, loc);
 
     const oldParent = entry.parent;
     if (to.parent !== undefined) {
@@ -425,7 +438,7 @@ export function moveEntry(
     validateWritten(doc, `move/${loc}`);
   }
 
-  if (seatsUsed(navDoc(next, KANONIKUS)) > NAV_SEAT_LIMIT) {
+  if (opts.checkSeats && seatsUsed(navDoc(next, KANONIKUS)) > NAV_SEAT_LIMIT) {
     throw new MenuOpError(
       `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját (brief §13.2).`, 'sav-plafon',
       copy('moveOverLimit', { limit: NAV_SEAT_LIMIT }),
@@ -445,11 +458,14 @@ export function removeEntry(docs: NavDocs, target: Target): NavDocs {
   const key = resolve(docs, target);
   const kids = childrenOf(navDoc(docs, KANONIKUS), key);
   if (kids.length > 0) {
+    // The person's sentence names the entry and its children by their labels; the keys stay in the log message.
+    const label = nameOf(docs, key);
+    const labels = kids.map((k) => k.label).join(', ');
     throw new MenuOpError(
       `[menu] a(z) ${key} menüpontnak ${kids.length} gyereke van (${kids
         .map((k) => keyOf(k))
         .join(', ')}). Előbb mozgasd vagy töröld őket — a néma kaszkád tiltott.`, 'gyerekes-torles',
-      copy('hasChildren', { key, count: kids.length, keys: kids.map((k) => keyOf(k)).join(', ') }),
+      label === null ? copy('hasChildrenUnnamed', { count: kids.length, labels }) : copy('hasChildren', { label, count: kids.length, labels }),
     );
   }
 
@@ -457,7 +473,7 @@ export function removeEntry(docs: NavDocs, target: Target): NavDocs {
   for (const loc of LOCALES) {
     const doc = navDoc(next, loc);
     const entry = entryByKey(doc, key);
-    if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
+    if (!entry) throw entryMissing(docs, key, loc);
     const parent = entry.parent;
     doc.entries = doc.entries.filter((e) => e !== entry);
     renumber(doc, parent);
@@ -471,8 +487,27 @@ export function removeEntry(docs: NavDocs, target: Target): NavDocs {
 /** The top-level entries of one document, in order. */
 const topsOf = (doc: NavDocument): NavEntry[] => doc.entries.filter((e) => e.parent === undefined).sort(byOrder);
 
-/** An entry's label in the canonical language, for a refusal sentence. */
-const nameOf = (docs: NavDocs, key: string): string => entryByKey(navDoc(docs, KANONIKUS), key)?.label ?? key;
+/**
+ * An entry's label for a refusal sentence: the canonical language's, else another language's. `null` when no document
+ * has the entry. Never the key: a planned entry's key (`planned:#4`) is not a name the person knows, so a caller
+ * without a label shows its `…Unnamed` sentence instead.
+ */
+function nameOf(docs: NavDocs, key: string): string | null {
+  for (const loc of [KANONIKUS, ...LOCALES]) {
+    const label = docs[loc]?.entries.find((e) => keyOf(e) === key)?.label;
+    if (label !== undefined) return label;
+  }
+  return null;
+}
+
+/**
+ * The refusal for an entry that one language's menu lacks. The sentence names the entry by its label and the language
+ * by its name (the catalogue maps `locale`), and tells the next step; the key stays in the log message.
+ */
+function entryMissing(docs: NavDocs, key: string, loc: Locale, message = `[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`): MenuOpError {
+  const label = nameOf(docs, key);
+  return new MenuOpError(message, 'nincs-cel', label === null ? copy('entryMissingUnnamed', { locale: loc }) : copy('entryMissing', { label, locale: loc }));
+}
 
 /**
  * „Beljebb": the entry goes under the top-level entry above it, at the end of that entry's children. The move itself is
@@ -539,12 +574,41 @@ export function liftChildren(docs: NavDocs, target: Target): NavDocs {
     const parent = entryByKey(doc, key);
     const child = childrenOf(doc, key)[0];
     if (parent === undefined || child === undefined || child.href !== href) {
-      throw new MenuOpError(`[menu] a(z) ${key} gyerekei közben megváltoztak.`, 'nincs-cel', copy('entryMissing', { key, locale: KANONIKUS }));
+      throw entryMissing(docs, key, KANONIKUS, `[menu] a(z) ${key} gyerekei közben megváltoztak.`);
     }
     const level = doc.entries.filter((e) => e.parent === parent.parent).sort(byOrder);
     next = moveEntry(next, { key: keyOf(child) }, { parent: parent.parent ?? null, position: level.indexOf(parent) + 1 + i });
   }
   return next;
+}
+
+/**
+ * Lifts every child of an entry to the parent's level and removes the parent, as one step. The lifts skip the seat check
+ * (the parent still holds its seat in the interim state, so a full bar would refuse a lift that fits once the parent is
+ * gone); the top-level count is checked once, on the final state. Nothing is changed if anything is refused.
+ */
+export function liftChildrenAndRemove(docs: NavDocs, target: Target): NavDocs {
+  const key = resolve(docs, target);
+  const read = childrenOf(navDoc(docs, KANONIKUS), key).map((c) => c.href);
+  let next = docs;
+  for (const [i, href] of read.entries()) {
+    const doc = navDoc(next, KANONIKUS);
+    const parent = entryByKey(doc, key);
+    const child = childrenOf(doc, key)[0];
+    if (parent === undefined || child === undefined || child.href !== href) {
+      throw entryMissing(docs, key, KANONIKUS, `[menu] a(z) ${key} gyerekei közben megváltoztak.`);
+    }
+    const level = doc.entries.filter((e) => e.parent === parent.parent).sort(byOrder);
+    next = moveEntryCore(next, { key: keyOf(child) }, { parent: parent.parent ?? null, position: level.indexOf(parent) + 1 + i }, { checkSeats: false });
+  }
+  const removed = removeEntry(next, { key });
+  if (seatsUsed(navDoc(removed, KANONIKUS)) > NAV_SEAT_LIMIT) {
+    throw new MenuOpError(
+      `[menu] a mozgatás túllépné a sáv ${NAV_SEAT_LIMIT}-os plafonját (brief §13.2).`, 'sav-plafon',
+      copy('moveOverLimit', { limit: NAV_SEAT_LIMIT }),
+    );
+  }
+  return removed;
 }
 
 /**
@@ -560,14 +624,15 @@ export function setAllLabel(
 ): NavDocs {
   const key = resolve(docs, target);
   if (childrenOf(navDoc(docs, KANONIKUS), key).length === 0) {
-    throw new MenuOpError(`[menu] '${nameOf(docs, key)}' has no children, so it has no first row.`, 'no-children', copy('noChildren', { label: nameOf(docs, key) }));
+    const name = nameOf(docs, key) ?? '';
+    throw new MenuOpError(`[menu] '${name}' has no children, so it has no first row.`, 'no-children', copy('noChildren', { label: name }));
   }
   const next = clone(docs);
   for (const loc of LOCALES) {
     const value = labels[loc];
     if (value === undefined) continue;
     const entry = entryByKey(navDoc(next, loc), key);
-    if (!entry) throw new MenuOpError(`[menu] a(z) ${key} nincs meg a(z) ${loc} dokumentumban.`, 'nincs-cel', copy('entryMissing', { key, locale: loc }));
+    if (!entry) throw entryMissing(docs, key, loc);
     const text = value === null ? '' : value.trim();
     if (text === '') delete entry.allLabel;
     else entry.allLabel = text;
@@ -601,4 +666,21 @@ export function rowMoves(docs: NavDocs, target: Target): RowMoves {
     }
   };
   return { up: at > 0, down: at >= 0 && at < siblings.length - 1, indent: works(indentEntry), outdent: works(outdentEntry) };
+}
+
+/** Why „Beljebb" / „Feljebb" is disabled: the refusal's catalogue sentence, or `null` where the move works. */
+export type RowMoveReasons = { readonly indent: MenuOpCopy | null; readonly outdent: MenuOpCopy | null };
+
+export function rowMoveReasons(docs: NavDocs, target: Target): RowMoveReasons {
+  const key = resolve(docs, target);
+  const why = (fn: (d: NavDocs, t: Target) => NavDocs): MenuOpCopy | null => {
+    try {
+      fn(docs, { key });
+      return null;
+    } catch (err) {
+      if (err instanceof MenuOpError) return err.copy ?? null;
+      throw err;
+    }
+  };
+  return { indent: why(indentEntry), outdent: why(outdentEntry) };
 }

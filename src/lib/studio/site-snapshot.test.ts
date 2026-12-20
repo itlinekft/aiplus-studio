@@ -196,6 +196,23 @@ test('3.1 a record is a closed shape; anything else is not a record', () => {
   assert.equal(snapshotId(new Date('2026-11-29T10:00:00Z'), 'ABCDEF1234'), '20261129-100000-abcdef1');
 });
 
+// `studio-ui-gaps-minors` 4.4: the person reads Budapest time; the record and the answer's `at` stay ISO.
+test('4.4 the created message and the plan warning show the snapshot time in Budapest, not a UTC ISO string', async () => {
+  const m = memoryGitStore(BASE);
+  const { f } = deps(m.store);
+  // 19:37 UTC on a winter day is 20:37 in Budapest.
+  const snap = await createSiteSnapshot({ ...f, now: () => new Date('2026-12-19T19:37:00Z') }, { name: 'este' });
+  assert.ok(snap.ok);
+  assert.equal(snap.snapshot.at, '2026-12-19T19:37:00.000Z', 'the data field is unchanged');
+  assert.match(snap.message, /ideje 2026\. 12\. 19\. 20:37\./);
+  assert.doesNotMatch(snap.message, /\dT\d\d:\d\d|\dZ\b/);
+  m.write('media/kep1.json', { alt: 'Átírt leírás' });
+  const plan = await restoreSiteSnapshot(f, { id: snap.snapshot.id });
+  assert.ok(plan.ok && plan.phase === 'plan');
+  assert.match(plan.warning, /„este”, ideje 2026\. 12\. 19\. 20:37\.$/);
+  assert.doesNotMatch(plan.warning, /\dT\d\d:\d\d|\dZ\b/);
+});
+
 test('3.1 create writes one record naming the head, changes no site content, and is audited', async () => {
   const m = memoryGitStore(BASE);
   const before = (await m.store.head()).oid;

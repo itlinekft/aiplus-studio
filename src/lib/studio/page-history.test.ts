@@ -11,7 +11,7 @@ import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { canReadHistory, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors } from './page-history.ts';
+import { canReadHistory, historyReadRefusal, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors } from './page-history.ts';
 import { getPageHistoryAnswer, oidWithKind, restorePageVersionAnswer } from './page-history-mcp.ts';
 import type { EditorRole, Subject } from './types.ts';
 
@@ -214,6 +214,75 @@ test('3.2 another language with an older structure is refused with szerkezet_zar
   }
 });
 
+// ── studio-ui-gaps-minors 4.3: the restore notice names the version by its time ─────────────────────────────────────
+
+/** A 7-to-40 character hex word: what a commit hash looks like in a sentence. */
+const HASH = /\b[0-9a-f]{7,40}\b/;
+
+test('4.3 the restore notice names the version by its full Budapest date and time, never by a hash', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    // A version from another day than the restore; a winter date, so Budapest is UTC+1.
+    e.addVersion('abcdef12', '2026-12-19T19:12:00Z', 'studio: draft KÖZZÉTÉVE — x (hu)', { [PUB('hu')]: await olderHu(e, 'Tegnapi szöveg.') });
+    const r = await restorePageVersion(e.f, { path: UT, oid: 'abcdef12', kind: 'published' });
+    assert.ok(r.ok, JSON.stringify(r));
+    if (!r.ok) return;
+    assert.match(r.message, /^A 2026\. 12\. 19\. 20:12 időpontú változat lett a lap piszkozata\./);
+    assert.doesNotMatch(r.message, HASH);
+    assert.ok(!r.message.includes('abcdef1'));
+    // The MCP answer carries the same sentence.
+    assert.equal(restorePageVersionAnswer(r).message, r.message);
+
+    // The clock-change nights: the notice shows the Budapest wall time of the instant, on both sides of each change.
+    const nights = [
+      ['a0000001', '2026-03-29T00:30:00Z', '2026. 03. 29. 01:30'],
+      ['a0000002', '2026-03-29T01:30:00Z', '2026. 03. 29. 03:30'],
+      ['a0000003', '2026-10-25T00:30:00Z', '2026. 10. 25. 02:30'],
+      ['a0000004', '2026-10-25T01:30:00Z', '2026. 10. 25. 02:30'],
+    ] as const;
+    for (const [oid, at, shown] of nights) {
+      e.addVersion(oid, at, 'm', { [PUB('hu')]: await olderHu(e, `Szöveg ${oid}.`) });
+      const night = await restorePageVersion(e.f, { path: UT, oid, kind: 'published' });
+      assert.ok(night.ok, JSON.stringify(night));
+      if (!night.ok) return;
+      assert.ok(night.message.includes(shown), `${at}: ${night.message}`);
+      assert.doesNotMatch(night.message, HASH);
+    }
+
+    // The English notice names the same time.
+    e.addVersion('b0000001', '2026-12-19T19:12:00Z', 'm', { [PUB('hu')]: await olderHu(e, 'English notice.') });
+    const en = await restorePageVersion({ ...e.f, lang: 'en' }, { path: UT, oid: 'b0000001', kind: 'published' });
+    assert.ok(en.ok && en.message.startsWith('The version of 2026. 12. 19. 20:12 is now the page\'s draft.'), JSON.stringify(en));
+  } finally {
+    e.done();
+  }
+});
+
+test('4.3 a version outside the history window, or an unreadable listing, is „the chosen version”: no time, no hash, no failure', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    e.addVersion('c0000001', '2026-12-19T19:12:00Z', 'm', { [PUB('hu')]: await olderHu(e, 'Ablakon kívüli szöveg.') });
+    const history = e.store.history!;
+    const listings: Record<string, typeof history.versionsOf> = {
+      outside: async () => ({ entries: [], more: true }),
+      unreadable: async () => {
+        throw new Error('the listing is down');
+      },
+    };
+    for (const [name, versionsOf] of Object.entries(listings)) {
+      const f = { ...e.f, store: { ...e.store, history: { ...history, versionsOf } } };
+      const r = await restorePageVersion(f, { path: UT, oid: 'c0000001', kind: 'published' });
+      assert.ok(r.ok, `${name}: ${JSON.stringify(r)}`);
+      if (!r.ok) return;
+      assert.match(r.message, /^A kiválasztott változat lett a lap piszkozata\./, name);
+      assert.doesNotMatch(r.message, HASH, name);
+      assert.doesNotMatch(r.message, /\d{4}\. \d{2}\./, name);
+    }
+  } finally {
+    e.done();
+  }
+});
+
 test('3.2 on a Hungarian-only tenant a restore in another language is refused with ismeretlen_nyelv, and nothing is written', {
   skip: TEST_STORE_SKIP || ((locales as readonly string[]).includes('en') ? 'the tenant has a second language: the structure lock is measured above' : false),
 }, async () => {
@@ -304,4 +373,28 @@ test('studio-ui-gaps D1 canReadHistory follows content.read', () => {
   assert.equal(canReadHistory(revoked), false);
   const unknownRole = { origin: 'human', editor: { ...ADMIN.editor, role: 'nincs' as unknown as EditorRole } } as Subject;
   assert.equal(canReadHistory(unknownRole), false);
+});
+
+test('studio-ui-gaps-minors 3.3 historyReadRefusal: a subject without content.read is refused with its own sentence per kind, one with it gets null', () => {
+  const revoked: Subject = { origin: 'human', editor: { ...ADMIN.editor, status: 'revoked' } };
+  const history = historyReadRefusal(revoked, 'hu', 'history');
+  const snapshot = historyReadRefusal(revoked, 'hu', 'snapshot');
+  assert.ok(history !== null && snapshot !== null);
+  for (const r of [history, snapshot]) {
+    assert.equal(r.ok, false);
+    assert.equal(r.error, 'nincs_jogosultsag');
+    assert.ok(r.message.length > 0);
+  }
+  // each kind keeps its own sentence
+  assert.notEqual(history.message, snapshot.message);
+  assert.match(history.message, /változatait/);
+  assert.match(snapshot.message, /content\.read/);
+  // the sentence follows the language
+  const en = historyReadRefusal(revoked, 'en', 'history');
+  assert.ok(en !== null && en.message.length > 0 && en.message !== history.message);
+  // with the right: no refusal, for either kind
+  for (const role of ['admin', 'publikalo', 'olvaso'] as const) {
+    assert.equal(historyReadRefusal(subjectOf(role), 'hu', 'history'), null);
+    assert.equal(historyReadRefusal(subjectOf(role), 'hu', 'snapshot'), null);
+  }
 });

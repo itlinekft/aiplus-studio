@@ -4,7 +4,9 @@
  * ⚠ CLIENT-SAFE: only TYPES come from `site-snapshot.ts` (it imports `copy-resolver.ts`, the server-only catalogue; a
  * `'use client'` file may not reach it, `copy-resolver.test.ts`). The sentences here are the SERVER's, carried verbatim:
  * the warning and the message are never rewritten, so the pane and the agent show the same words (`ajto-terv.ts` D3).
+ * The one value import, `document-key.ts`, is a pure module with no imports of its own.
  */
+import { LANDING_PATH } from '../blocks/document-key.ts';
 import type { RestoreAnswer, RestorePlanAnswer, SiteChange } from './site-snapshot.ts';
 
 /** The name field's limit; the same value as `site-snapshot.ts` `SNAPSHOT_NAME_MAX` (a test pins them together). */
@@ -36,6 +38,60 @@ export function planView(plan: RestorePlanAnswer, shown: number = PLAN_SHOWN): P
     message: plan.message,
     snapshotName: plan.snapshot.name,
   };
+}
+
+/**
+ * A changed document's name in the person's words, as catalogue codes: the name's key with its values, and the language
+ * to append (`null` = none). The panel resolves them with `documentLabelText`; a file name is never shown.
+ */
+export type DocumentLabel = {
+  readonly key: string;
+  readonly vars: Readonly<Record<string, string>>;
+  readonly locale: string | null;
+};
+
+const DOC = 'studio.snapshots';
+/** `<name>.<locale>`: the file name of a per-language document, without `.json`. */
+const PER_LOCALE = /^(.*)\.([a-z]{2})$/;
+
+/**
+ * Names one document of a restore plan from its key and kind („a menü”, „a cég adatai”, „a kép hero.jpg”), never by its
+ * file name. A page or an article is named by its path: the plan's change carries no title. On a site with more than
+ * one language (`multiLocale`) a per-language document also carries its language („a menü (angol)”).
+ */
+export function documentLabel(change: Pick<SiteChange, 'key' | 'kind'>, multiLocale: boolean): DocumentLabel {
+  // The file's own name, without its folder and `.json`. The archive keeps a page's draft as `….hu.draft.json`.
+  const base = change.key.slice(change.key.lastIndexOf('/') + 1).replace(/\.json$/, '');
+  const file = change.kind === 'page' || change.kind === 'article' ? base.replace(/\.draft$/, '') : base;
+  const perLocale = PER_LOCALE.exec(file);
+  const name = perLocale?.[1] ?? file;
+  const locale = multiLocale ? (perLocale?.[2] ?? null) : null;
+  switch (change.kind) {
+    case 'menu':
+      return { key: `${DOC}.docMenu`, vars: {}, locale };
+    case 'frame':
+      return { key: `${DOC}.docFrame`, vars: {}, locale };
+    case 'company':
+      return { key: `${DOC}.docCompany`, vars: {}, locale: null };
+    case 'cornerCard':
+      // `sarokkartya.json` is the site's default card; `sarokkartyak/<name>.<locale>.json` is a named one.
+      return change.key.includes('/') ? { key: `${DOC}.docCornerCardNamed`, vars: { name }, locale } : { key: `${DOC}.docCornerCard`, vars: {}, locale: null };
+    case 'image':
+      // `media/<asset name>.json`: the asset's own name may hold dots, so it is never split for a language.
+      return { key: `${DOC}.docImage`, vars: { name: file }, locale: null };
+    case 'article':
+      return { key: `${DOC}.docArticle`, vars: { slug: file }, locale: null };
+    case 'page': {
+      const path = name.replaceAll('__', '/');
+      return path === LANDING_PATH ? { key: `${DOC}.docHome`, vars: {}, locale } : { key: `${DOC}.docPage`, vars: { path }, locale };
+    }
+  }
+}
+
+/** The label as text: the name from the catalogue, with the language appended when the label carries one. */
+export function documentLabelText(label: DocumentLabel, t: (key: string, vars?: Record<string, string>) => string): string {
+  const name = t(label.key, label.vars);
+  return label.locale === null ? name : t(`${DOC}.docInLanguage`, { label: name, locale: label.locale });
 }
 
 /** What an applied restore tells: its counts, and the before-restore snapshot that undoes it. */

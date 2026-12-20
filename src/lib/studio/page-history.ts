@@ -20,6 +20,7 @@ import { diffPage, type DiffSor } from './lap-diff.ts';
 import { actorOf, type Actor } from './actor-trace.ts';
 import { can } from './authz.ts';
 import { mentLapot, olvasSzerkesztoiForrassal, type MentesFuggosegek } from './lap-mentes.ts';
+import { formatServerTime } from './page-history-view.ts';
 import { uiLabelVars } from './tool-katalogus.ts';
 import type { Subject } from './types.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
@@ -125,6 +126,20 @@ export async function listPageVersions(
  */
 export const canReadHistory = (subject: Subject): boolean => can(subject, 'content.read');
 
+/** The refusal of a read without the right: the tool's own shape, `nincs_jogosultsag` and a sentence. */
+export type ReadRefusal = { readonly ok: false; readonly error: 'nincs_jogosultsag'; readonly message: string };
+
+/**
+ * The read-right guard of the page-history and snapshot server actions, as one pure helper: the refusal when the subject
+ * lacks `content.read`, else `null`. Each kind keeps its own sentence: `history` the page-history one, `snapshot` the
+ * content-read one (the snapshot reads and the page read share it).
+ */
+export function historyReadRefusal(subject: Subject, lang: CopyLang | undefined, kind: 'history' | 'snapshot'): ReadRefusal | null {
+  if (canReadHistory(subject)) return null;
+  const key = kind === 'history' ? 'studio.pageHistory.readRefused' : 'studio.actions.contentReadNeeded';
+  return { ok: false, error: 'nincs_jogosultsag', message: resolveCopy(key, {}, lang) };
+}
+
 /**
  * The last editor of each listed version (`studio-ui-gaps` D3): the version's own document, read at its commit (the draft
  * or the published key, as `pageVersionDiff` picks it), and its `updatedBy`. At most one page of versions is read, in
@@ -154,21 +169,45 @@ export async function versionAuthors(
   return [...read, ...versions.slice(rows.length).map(() => actorOf(undefined))];
 }
 
-/** Reads and parses one version's document. A refusal names why it cannot be shown. */
+/**
+ * When a version was made: the `at` of the page's history entry with that oid, from the same listing the rows' times
+ * come from (`listPageVersions`). `null` when the oid is outside the history window, or the listing cannot be read:
+ * the time only names the version in a sentence, so its absence never fails the caller.
+ */
+async function versionTime(
+  history: NonNullable<ContentStore['history']>,
+  k: { path: string; locale: Locale; oid: string },
+): Promise<string | null> {
+  try {
+    const { entries } = await history.versionsOf([documentKey(k.path, k.locale), draftDocumentKey(k.path, k.locale)], HISTORY_WINDOW);
+    const oid = k.oid.toLowerCase();
+    return entries.find((e) => e.oid.toLowerCase().startsWith(oid))?.at ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads and parses one version's document. A refusal names why it cannot be shown. With `withTime` the answer also
+ * carries the version's `at` (`versionTime`); the difference view does not ask for it, so it pays no listing.
+ */
 async function readVersion(
   history: NonNullable<ContentStore['history']>,
   k: { path: string; locale: Locale; oid: string; kind: PageVersionKind },
   lang: Lang,
-): Promise<{ ok: true; doc: PageDocument } | PageHistoryRefusal> {
+  opts: { withTime?: boolean } = {},
+): Promise<{ ok: true; doc: PageDocument; at: string | null } | PageHistoryRefusal> {
   if (!isOid(k.oid)) return refuse('bad_request', t('badOid', {}, lang));
   const key = k.kind === 'draft' ? draftDocumentKey(k.path, k.locale) : documentKey(k.path, k.locale);
   const bytes = await history.readAt(key, k.oid);
   if (bytes === null) return refuse('not_found', t('noSuchVersion', { oid: k.oid.slice(0, 7), kind: k.kind }, lang));
+  let doc: PageDocument;
   try {
-    return { ok: true, doc: parsePageDocument(bytes) };
+    doc = parsePageDocument(bytes);
   } catch {
     return refuse('regi_valtozat_ervenytelen', t('versionInvalid', { oid: k.oid.slice(0, 7) }, lang));
   }
+  return { ok: true, doc, at: opts.withTime === true ? await versionTime(history, k) : null };
 }
 
 const cut = (v: unknown): string | undefined => {
@@ -264,7 +303,7 @@ export async function restorePageVersion(
   // The head is read FIRST: a write that lands after the version and today's page were read is then a conflict, not
   // silently overwritten.
   const expectedVersion = await f.store.head();
-  const v = await readVersion(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid, kind: k.kind }, lang);
+  const v = await readVersion(pageRef.history, { path: pageRef.path, locale: pageRef.locale, oid: k.oid, kind: k.kind }, lang, { withTime: true });
   if (!v.ok) return v;
   const today = await olvasSzerkesztoiForrassal(f.store, pageRef.path, pageRef.locale);
   if (today === null) return refuse('nincs_lap', t('noSuchPage', { path: pageRef.path, locale: pageRef.locale }, lang));
@@ -283,6 +322,9 @@ export async function restorePageVersion(
     return refuse(saved.hiba === 'konfliktus' ? 'draft_conflict' : (saved.hiba as ApiHibaKod), saved.uzenet ?? '');
   }
   const replacedDraft = today.forras === 'draft';
+  // The notice names the version by its time, in the house zone (the server and the MCP path have no browser zone),
+  // never by its commit hash; a version outside the history window is „the chosen version”.
+  const restored = v.at === null ? t('restoredNoTime', {}, lang) : t('restored', { time: formatServerTime(v.at) }, lang);
   return {
     ok: true,
     path: pageRef.path,
@@ -291,6 +333,6 @@ export async function restorePageVersion(
     replacedDraft,
     languages: saved.nyelvek ?? [pageRef.locale],
     message:
-      t('restored', { oid: k.oid.slice(0, 7) }, lang) + (replacedDraft ? ` ${t('replacedDraft', {}, lang)}` : '') + ` ${t('liveUntouched', uiLabelVars(lang ?? 'hu'), lang)}` + (saved.scheduleNotice === undefined ? '' : ` ${saved.scheduleNotice}`),
+      restored + (replacedDraft ? ` ${t('replacedDraft', {}, lang)}` : '') + ` ${t('liveUntouched', uiLabelVars(lang ?? 'hu'), lang)}` + (saved.scheduleNotice === undefined ? '' : ` ${saved.scheduleNotice}`),
   };
 }

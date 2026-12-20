@@ -10,8 +10,12 @@ import {
   formatVersionRow,
   hasOlder,
   restoreAnswerToSaveAnswer,
+  restoreBlocked,
   restoreConfirmParts,
+  versionActionLabel,
+  type VersionActionKey,
 } from './page-history-view.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 
 // `studio-ui-gaps` 1.2 — the dialog's pure helpers, on invented data. The time zone is always passed in.
 
@@ -33,11 +37,12 @@ test('a row shows the local time of the injected zone: Budapest and UTC differ, 
   assert.equal(formatLocalTime('2026-07-01T22:05:00Z', 'UTC'), '2026. 07. 01. 22:05');
 });
 
-test('a row carries the badge kind, the operation line and the author name, or null when it is not recorded', () => {
+test('a row carries the badge kind, the action key and the author name, or null when it is not recorded', () => {
   const named = formatVersionRow(version({ kind: 'draft' }), 'Szerkesztő Anna', 'UTC');
   assert.equal(named.kind, 'draft');
   assert.equal(named.authorName, 'Szerkesztő Anna');
-  assert.equal(named.message, 'studio: draft KÖZZÉTÉVE');
+  assert.equal(named.action, 'actionPublished');
+  assert.ok(!('message' in named), 'the raw commit message is not part of what the row prints');
   assert.equal(formatVersionRow(version(), null, 'UTC').authorName, null);
   assert.equal(formatVersionRow(version(), undefined, 'UTC').authorName, null);
   assert.equal(formatVersionRow(version(), 'x', 'UTC').oid, 'abc1234');
@@ -93,5 +98,62 @@ test('every difference kind has its own key, and the key is in the Hungarian and
       studio: { pageHistory: Record<string, string> };
     }).studio.pageHistory;
     for (const kind of kinds) assert.equal(typeof history[diffKindKey(kind)], 'string', `${lang}: ${diffKindKey(kind)}`);
+  }
+});
+
+test('the restore guard: each of the three conditions blocks alone, none does not', () => {
+  const none = { unsaved: false, offerPending: false, storedDraft: false };
+  assert.equal(restoreBlocked(none), false);
+  assert.equal(restoreBlocked({ ...none, unsaved: true }), true);
+  assert.equal(restoreBlocked({ ...none, offerPending: true }), true);
+  assert.equal(restoreBlocked({ ...none, storedDraft: true }), true);
+});
+
+// ── studio-ui-gaps-minors 4.2: the „Művelet” column names the action in the person's words ─────────────────────────
+
+/** The sentence a row shows for a commit message, in one UI language. */
+const action = (message: string, lang: 'hu' | 'en' = 'hu'): string => resolveCopy(`studio.pageHistory.${versionActionLabel(message)}`, {}, lang);
+
+// The REAL messages `lap-mentes.ts` writes (the closed list `commit-messages.test.ts` pins), with invented pages.
+const REAL: readonly (readonly [string, VersionActionKey, string])[] = [
+  ['studio: szolgaltatasok/teli-faultetes (hu) mentve a draftba', 'actionSaved', 'Mentve a piszkozatba'],
+  ['studio: szolgaltatasok/teli-faultetes (hu) korábbi változat abc1234 a draftba', 'actionRestored', 'Korábbi változat visszaállítva a piszkozatba'],
+  ['studio: draft KÖZZÉTÉVE — teli-faultetes (hu)', 'actionPublished', 'Közzétéve'],
+  ['studio: draft KÖZZÉTÉVE és ÉLESÍTVE — teli-faultetes (hu, en)', 'actionPublishedLive', 'Közzétéve és élesítve'],
+  ['studio: draft ELVETVE — teli-faultetes (hu)', 'actionDiscarded', 'Piszkozat elvetve'],
+  ['studio: KÖTEGES elrejtes — teli-faultetes, rolunk', 'actionBatch', 'Több lap együtt módosítva'],
+  ['studio: menü-kivétel (kampany-lap) — teli-faultetes, döntött: szerkeszto-1', 'actionMenuException', 'Menü-kivétel'],
+  ['studio: menü-kivétel VISSZAVONVA — teli-faultetes', 'actionMenuExceptionUndone', 'Menü-kivétel visszavonva'],
+];
+
+test('each real commit message maps to its own sentence, and the raw message is never returned', () => {
+  for (const [message, key, hu] of REAL) {
+    assert.equal(versionActionLabel(message), key, message);
+    assert.equal(action(message), hu, message);
+    assert.notEqual(action(message), message);
+    assert.ok(!action(message).includes('studio:'), message);
+    assert.ok(action(message, 'en').length > 0 && action(message, 'en') !== hu, `${message}: the English catalogue has its own sentence`);
+  }
+  // Every key has one sentence of its own.
+  assert.equal(new Set(REAL.map(([m]) => action(m))).size, REAL.length);
+});
+
+test('the longer KÖZZÉTÉVE és ÉLESÍTVE and the menu-exception undo are not read as their shorter neighbours', () => {
+  assert.equal(action('studio: draft KÖZZÉTÉVE és ÉLESÍTVE — teli-faultetes (hu)'), 'Közzétéve és élesítve');
+  assert.equal(action('studio: draft KÖZZÉTÉVE — teli-faultetes (hu)'), 'Közzétéve');
+  assert.equal(action('studio: menü-kivétel VISSZAVONVA — teli-faultetes'), 'Menü-kivétel visszavonva');
+});
+
+test('a save or a restore that also healed the structure shows the same sentence as without the suffix', () => {
+  const suffix = '; szerkezet igazítva: hero, cta';
+  assert.equal(action(`studio: teli-faultetes (hu) mentve a draftba${suffix}`), 'Mentve a piszkozatba');
+  assert.equal(action(`studio: teli-faultetes (en) korábbi változat 0f9e8d7 a draftba${suffix}`), 'Korábbi változat visszaállítva a piszkozatba');
+});
+
+test('a message outside the closed list is „Módosítás”, never the raw text', () => {
+  for (const message of ['mai', 'm', '', 'oldal: élesítve (Studio, Indulás)', 'studio: lap VISSZAÁLLÍTVA — a (hu), nem láthatóan', 'Merge branch main', 'studio: teli-faultetes (hu) mentve']) {
+    assert.equal(versionActionLabel(message), 'actionOther', message);
+    assert.equal(action(message), 'Módosítás');
+    assert.equal(action(message, 'en'), 'Change');
   }
 });

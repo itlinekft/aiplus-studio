@@ -368,3 +368,67 @@ test('HISTORY-02: the restore button is held with `restoreBlocked`, and the edit
   assert.match(editor, /restoreBlocked=\{/);
   assert.match(editor, /restoreAnswerToSaveAnswer\(await restorePageVersionAction\(/);
 });
+
+test('HISTORY-FOCUS: the dialog takes focus on its title on open and gives it back on close, with no aria-modal', () => {
+  const dialog = kod(forras('components/studio/page-history-dialog.tsx'));
+  assert.doesNotMatch(dialog, /aria-modal/);
+  // the title: a ref and `tabIndex={-1}`
+  assert.match(dialog, /const titleRef = useRef<HTMLParagraphElement>\(null\)/);
+  assert.match(dialog, /<p ref=\{titleRef\} tabIndex=\{-1\}/);
+  // the effect: focus the title on open; the cleanup (close) focuses the trigger
+  assert.match(dialog, /titleRef\.current\?\.focus\(\)/);
+  assert.match(dialog, /return \(\) => \{[\s\S]*?\[data-valtozatok-gomb\][\s\S]*?target\?\.focus\(\)/);
+});
+
+test('HISTORY-ACTION: the „Művelet” cell shows the person-worded action, never the commit message', () => {
+  const dialog = kod(forras('components/studio/page-history-dialog.tsx'));
+  assert.match(dialog, /dynamicText\(`studio\.pageHistory\.\$\{row\.action\}`\)/);
+  assert.doesNotMatch(dialog, /row\.message/);
+});
+
+test('SNAPSHOT-LABEL: a plan line shows the document label, never the content key, and the page passes the language count', () => {
+  const panel = kod(forras('components/studio/site-snapshots-panel.tsx'));
+  assert.match(panel, /documentLabelText\(documentLabel\(c, multiLocale\), dynamicText\)/);
+  assert.doesNotMatch(panel, />\{c\.key\}</);
+  assert.match(kod(forras('app/[locale]/(studio)/studio/page.tsx')), /<SiteSnapshotsPanel[\s\S]*?multiLocale=\{routing\.locales\.length > 1\}/);
+});
+
+test('PREVIEW-UNPUBLISHED: the bar has a third source with its own sentence, and the page preview picks it from the published read', async () => {
+  const bar = kod(forras('components/studio/elonezet-sav.tsx'));
+  assert.match(bar, /unpublished: 'studio\.previewBar\.unpublished'/);
+  for (const lang of ['hu', 'en']) {
+    const sentences = (JSON.parse(forras(`../messages/mag/${lang}.json`)) as { studio: { previewBar: Record<string, string> } }).studio.previewBar;
+    assert.equal(typeof sentences.unpublished, 'string', lang);
+    assert.doesNotMatch(sentences.unpublished, /publikált változat|published version/, `${lang}: a never-published page has no published version`);
+    assert.match(sentences.unpublished, /Publikálás…|Publish…/, `${lang}: the next step`);
+  }
+  // „piszkozat”, not „draft”, in every Hungarian sentence of the bar.
+  const hu = (JSON.parse(forras('../messages/mag/hu.json')) as { studio: { previewBar: Record<string, string> } }).studio.previewBar;
+  for (const [key, text] of Object.entries(hu)) {
+    assert.doesNotMatch(text, /draft/i, key);
+    assert.match(text, /piszkozat/i, key);
+  }
+
+  // The page preview: one extra published read, through the helper that owns the fallback.
+  const page = kod(forras('app/[locale]/(studio)/studio/elonezet/[...ut]/page.tsx'));
+  assert.match(page, /const forras = await previewSource\(lap\.source, async \(\) => lapAllapot\(await readDocument\(path, locale\)\)\)/);
+  assert.match(page, /<ElonezetSav forras=\{forras\} \/>/);
+  // The article preview is out of this change: it keeps its two sources.
+  assert.doesNotMatch(kod(forras('app/[locale]/(studio)/studio/elonezet-cikk/[slug]/page.tsx')), /previewSource|unpublished/);
+
+  // The behaviour is pinned in `preview-source.test.ts`.
+  assert.match(kod(forras('lib/studio/preview-source.ts')), /try \{[\s\S]*?\} catch \{\s*return source;/);
+});
+
+test('MENU-REASON: a disabled Beljebb / Feljebb shows its reason as visible text, described by aria-describedby', () => {
+  const nav = kod(forras('components/studio/nav-szerkeszto.tsx'));
+  assert.match(nav, /rowMoveReasons\(docs, exact\)/);
+  assert.match(nav, /data-menu-beljebb[^>]*disabled=\{!moves\.indent\} aria-describedby=\{inReason !== null \? inReasonId : undefined\}/);
+  assert.match(nav, /data-menu-feljebb[^>]*disabled=\{!moves\.outdent\} aria-describedby=\{outReason !== null \? outReasonId : undefined\}/);
+  // The sentence is rendered as text with the id the button points at.
+  assert.match(nav, /<p id=\{outReasonId\}>\{outReason\}<\/p>/);
+  assert.match(nav, /<p id=\{inReasonId\}>\{inReason\}<\/p>/);
+  // Lift-then-delete is the one-step helper, not two calls with the interim seat check.
+  assert.match(nav, /liftChildrenAndRemove\(d, exact\)/);
+  assert.doesNotMatch(nav, /removeEntry\(liftChildren\(/);
+});

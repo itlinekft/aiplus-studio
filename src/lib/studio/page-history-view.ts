@@ -45,8 +45,8 @@ export type VersionRow = {
   readonly time: string;
   /** The last editor's display name, or `null` ("not recorded"). */
   readonly authorName: string | null;
-  /** The operation line the Studio wrote into the commit. */
-  readonly message: string;
+  /** The person-worded action, as a catalogue key under `studio.pageHistory`; the commit message is never printed. */
+  readonly action: VersionActionKey;
 };
 
 const pad = (n: string) => n.padStart(2, '0');
@@ -71,13 +71,67 @@ export function formatLocalTime(iso: string, timeZone: string): string {
   return `${get('year')}. ${pad(get('month'))}. ${pad(get('day'))}. ${pad(get('hour'))}:${pad(get('minute'))}`;
 }
 
+/**
+ * The zone of every person-facing time built on the server or on the MCP path: there is no browser zone there, so the
+ * house zone is used (the precedent: `pages/schedule-time-format.ts`, `site-structure.ts`). The dialog's own rows keep
+ * the browser's zone.
+ */
+export const SERVER_TIME_ZONE = 'Europe/Budapest';
+
+/** A server-side time as the person reads it: the full date and time in the house zone, `2026. 12. 19. 20:12`. */
+export const formatServerTime = (iso: string): string => formatLocalTime(iso, SERVER_TIME_ZONE);
+
+/** The catalogue keys (under `studio.pageHistory`) of the „Művelet” column's sentences. */
+export type VersionActionKey =
+  | 'actionSaved'
+  | 'actionRestored'
+  | 'actionPublished'
+  | 'actionPublishedLive'
+  | 'actionDiscarded'
+  | 'actionBatch'
+  | 'actionMenuException'
+  | 'actionMenuExceptionUndone'
+  | 'actionOther';
+
+/**
+ * The fixed prefixes of the page commit messages `lap-mentes.ts` writes (the closed list `commit-messages.test.ts`
+ * pins), in match order: a longer prefix stands before the shorter one it starts with. They are patterns of a log
+ * line, never shown: the person reads the catalogue sentence of the key.
+ */
+const ACTION_PREFIXES: readonly (readonly [RegExp, VersionActionKey])[] = [
+  [/^studio: draft KÖZZÉTÉVE és ÉLESÍTVE/, 'actionPublishedLive'],
+  [/^studio: draft KÖZZÉTÉVE/, 'actionPublished'],
+  [/^studio: draft ELVETVE/, 'actionDiscarded'],
+  [/^studio: KÖTEGES /, 'actionBatch'],
+  [/^studio: menü-kivétel VISSZAVONVA/, 'actionMenuExceptionUndone'],
+  [/^studio: menü-kivétel /, 'actionMenuException'],
+];
+/** The save and the restore start with the page's path, so their fixed part is the end of the line. */
+const SAVED = /^studio: .+ \([a-z]{2}\) mentve a draftba$/;
+const RESTORED = /^studio: .+ \([a-z]{2}\) korábbi változat [0-9a-f]{7} a draftba$/;
+/** A save or a restore that also healed the structure carries this part on the same line. */
+const STRUCTURE_SUFFIX = /; szerkezet igazítva: .*$/;
+
+/**
+ * The person-worded action of a version row, as a catalogue key under `studio.pageHistory`: the commit message is
+ * matched by its fixed part only and is never shown. A message outside the closed list is `actionOther` („Módosítás”);
+ * the raw message stays in the MCP read (`studio_get_page_history`).
+ */
+export function versionActionLabel(message: string): VersionActionKey {
+  for (const [prefix, key] of ACTION_PREFIXES) if (prefix.test(message)) return key;
+  const line = message.replace(STRUCTURE_SUFFIX, '');
+  if (RESTORED.test(line)) return 'actionRestored';
+  if (SAVED.test(line)) return 'actionSaved';
+  return 'actionOther';
+}
+
 export function formatVersionRow(version: PageVersion, authorName: string | null | undefined, timeZone: string): VersionRow {
   return {
     oid: version.oid,
     kind: version.kind,
     time: formatLocalTime(version.at, timeZone),
     authorName: authorName ?? null,
-    message: version.message,
+    action: versionActionLabel(version.message),
   };
 }
 
@@ -89,6 +143,15 @@ export function formatVersionRow(version: PageVersion, authorName: string | null
 export function hasOlder(page: number, limit: number): boolean {
   const maxPage = Math.max(1, Math.floor(VIEW_HISTORY_WINDOW / Math.max(1, limit)));
   return page < maxPage;
+}
+
+/**
+ * Whether the restore button is held: the restore reloads the page, so it waits while the editor has work a reload would
+ * drop (the same three conditions as the editor's reload guard). `storedDraft` is the editor's state of the local
+ * draft, never a storage read made during render.
+ */
+export function restoreBlocked(k: { readonly unsaved: boolean; readonly offerPending: boolean; readonly storedDraft: boolean }): boolean {
+  return k.unsaved || k.offerPending || k.storedDraft;
 }
 
 /** What the restore action answers: the tool's success, or its refusal (`{ ok: false, error, message }`). */

@@ -70,7 +70,7 @@ import {
 import { editorDisplayNames } from '@/lib/studio/editors/colleague-invite';
 import { setAutoConnect, type SetAutoConnectResult } from '@/lib/studio/auto-connect';
 import {
-  canReadHistory,
+  historyReadRefusal,
   listPageVersions,
   pageVersionDiff,
   restorePageVersion,
@@ -791,7 +791,8 @@ export async function pageHistoryAction(path: string, locale: string, page?: num
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return historyRefusal(f);
-    if (!canReadHistory(f.subject)) return { ok: false, error: 'nincs_jogosultsag', message: resolveCopy('studio.pageHistory.readRefused', {}, f.lang) };
+    const refused = historyReadRefusal(f.subject, f.lang, 'history');
+    if (refused !== null) return refused;
     const r = await listPageVersions(f.store, { path, locale, ...(page === undefined ? {} : { page }) }, f.lang);
     if (!r.ok) return r;
     const authors = await versionAuthors(f.store, { path: r.path, locale: r.locale }, r.versions);
@@ -821,7 +822,8 @@ export async function pageVersionDiffAction(path: string, locale: string, oid: s
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return historyRefusal(f);
-    if (!canReadHistory(f.subject)) return { ok: false, error: 'nincs_jogosultsag', message: resolveCopy('studio.pageHistory.readRefused', {}, f.lang) };
+    const refused = historyReadRefusal(f.subject, f.lang, 'history');
+    if (refused !== null) return refused;
     if (!isVersionKind(kind) || typeof oid !== 'string') return { ok: false, error: 'bad_request', message: resolveCopy('mcp.pageHistory.badOid', {}, f.lang) };
     const r = await pageVersionDiff(f.store, { path, locale, oid, kind }, f.lang);
     return r.ok ? { ok: true, today: r.today, changes: r.changes } : r;
@@ -848,7 +850,8 @@ export async function listSiteSnapshotsAction(page?: number) {
   try {
     const f = await fuggosegek();
     if (alanyHiba(f)) return historyRefusal(f);
-    if (!can(f.subject, 'content.read')) return { ok: false as const, error: 'nincs_jogosultsag' as const, message: resolveCopy('studio.actions.contentReadNeeded', {}, f.lang) };
+    const refused = historyReadRefusal(f.subject, f.lang, 'snapshot');
+    if (refused !== null) return refused;
     return await listSiteSnapshots(f.store, { ...(page === undefined ? {} : { page }) }, f.lang);
   } catch (err) {
     return historyFailure(err);

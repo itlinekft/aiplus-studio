@@ -75,7 +75,9 @@ test('⚠ a LAP-ÁLLAPOT nincs React-state-ben — a tár az egyetlen forrása',
   // ref (a committed prop or a re-read answer); the page's state stays in the store.
   // `ujraolvasottDraft` (page-version-history 5.2): which locales hold a draft, as the last in-place re-read measured it,
   // until the next server render; the bar's „Publikálás…” reads it. Not the page's content, which stays in the store.
-  const ENGEDETT = ['tarolasMukodik', 'draftAjanlat', 'torlendo', 'nyitva', 'nezet', 'buildCount', 'ujraolvasottDraft'];
+  // `storedDraft` (studio-ui-gaps-minors 3.1): whether a local draft is stored in this browser for this page and
+  // language, so the restore guard does not read `localStorage` in render. A yes/no about the browser, not the page.
+  const ENGEDETT = ['tarolasMukodik', 'draftAjanlat', 'torlendo', 'nyitva', 'nezet', 'buildCount', 'ujraolvasottDraft', 'storedDraft'];
   const talalt = [...s.matchAll(/const \[(\w+),/g)].map((m) => m[1]);
   const useStateValtozok = talalt.filter((v) => {
     const sor = s.slice(s.indexOf(`const [${v},`));
