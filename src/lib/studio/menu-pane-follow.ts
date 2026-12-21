@@ -165,3 +165,16 @@ export function forgetDiscardedPlan(store: () => NoteStore): void {
     // no storage: nothing was kept
   }
 }
+
+/**
+ * The status note after a menu save: the server's success line by its catalogue key (`studio.navSave.saved*`, the same
+ * choice `nav-mentes.ts` makes from the site's languages), so it follows a later UI language switch; the server's
+ * sentence stays as the fallback when the key does not resolve.
+ */
+export function savedStatusNote(localeCount: number, serverText: string): StatusNote {
+  return {
+    ok: true,
+    copy: { key: localeCount > 1 ? 'studio.navSave.savedMultiLang' : 'studio.navSave.savedSingleLang' },
+    ...(serverText ? { text: serverText } : {}),
+  };
+}

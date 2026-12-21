@@ -57,6 +57,7 @@ import {
   menuUnsaved,
   planBanner,
   savedMenu,
+  savedStatusNote,
   statusLine,
   takeSavedNote,
   type StatusNote,
@@ -309,7 +310,9 @@ export default function NavSzerkeszto({
       return;
     }
     if (r.step === 'saved') {
-      const note: StatusNote = r.message ? { ok: true, text: r.message } : { ok: true, copy: { key: 'studio.navEditor.menuSaved' } };
+      // TL-3 (win-test 2026-12-21): the server's success sentence is a catalogue line resolved in the language of the save,
+      // so it stayed Hungarian after a switch. Keep its key (the same choice as nav-mentes.ts) and the sentence as fallback.
+      const note = savedStatusNote(LOCALES.length, r.message);
       setUzenet(note);
       keepSavedNote(() => window.sessionStorage, note);
       // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.

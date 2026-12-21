@@ -14,6 +14,7 @@ import {
   planBanner,
   planParamKey,
   savedMenu,
+  savedStatusNote,
   statusLine,
   takeSavedNote,
   type StatusNote,
@@ -225,4 +226,19 @@ test('PB-6 no pane source names the plugin_verzio field', () => {
       if (file.isFile()) assert.ok(!readFileSync(join(file.parentPath, file.name), 'utf8').includes('hibaEseten'), file.name);
     }
   }
+});
+
+test('TL-3 a saved note keeps the server line by its key, so it follows the UI language', () => {
+  const hu = JSON.parse(readFileSync(new URL('../../../messages/mag/hu.json', import.meta.url), 'utf8'));
+  const en = JSON.parse(readFileSync(new URL('../../../messages/mag/en.json', import.meta.url), 'utf8'));
+  const by = (cat: Record<string, unknown>) => (key: string) =>
+    key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], cat) as string | null ?? null;
+  const one = savedStatusNote(1, 'A menü mentve.');
+  assert.equal(statusLine(one, by(hu)), 'A menü mentve.');
+  assert.equal(statusLine(one, by(en)), 'The menu was saved.');
+  assert.equal(statusLine(savedStatusNote(2, 'x'), by(en)), 'The menu was saved in all languages.');
+  // an unresolved key falls back to the server's sentence; no sentence and no key → the key's own fallback is absent
+  assert.equal(statusLine(one, () => null), 'A menü mentve.');
+  const src = readFileSync(new URL('../../components/studio/nav-szerkeszto.tsx', import.meta.url), 'utf8');
+  assert.match(src, /savedStatusNote\(LOCALES\.length, r\.message\)/);
 });

@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.67
+
+### Menü fül
+
+- Menü mentése után a rövid „mentve” sor is az új nyelven jelenik meg, ha közben átváltod a Studio nyelvét. Eddig ez az egy sor a mentés nyelvén maradt.
+
+A javítást Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.66
 
 ### Menü fül és a Studio címe
