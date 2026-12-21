@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.53
+
+### Továbbiak lista
+
+- A „Továbbiak” lista bezáródik, ha a Tab billentyűvel kilépsz belőle az oldalsáv utolsó eleme után.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.52
 
 ### Az oldalsáv maradék javításai

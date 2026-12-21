@@ -384,6 +384,8 @@ test('SM-7: „Továbbiak” opened by keyboard focuses its first enabled action
   assert.match(a, /ref=\{tovabbiGombRef\}[\s\S]*?data-tovabbiak=""/);
   // focusout: the list closes when focus leaves the wrapper for an element outside it
   assert.match(a, /onBlur=\{\(e\) => \{[\s\S]*?e\.relatedTarget instanceof Node && !e\.currentTarget\.contains\(e\.relatedTarget\)\) setTovabbiNyitva\(false\);/);
+  // PL-1: after a Tab (also past the pane's last element, null relatedTarget) the list closes once focus is gone.
+  assert.match(a, /if \(e\.key !== 'Tab'\) return;[\s\S]*?window\.setTimeout\(\(\) => \{\s*if \(!wrapper\.contains\(document\.activeElement\)\) setTovabbiNyitva\(false\);/);
   // arrow keys, Home and End
   for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) assert.ok(a.includes(`'${key}'`), `${key} is handled`);
   assert.match(a, /ref=\{tovabbiListaRef\}/);

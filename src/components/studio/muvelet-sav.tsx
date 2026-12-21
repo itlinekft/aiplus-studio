@@ -1007,9 +1007,18 @@ export default function MuveletSav({
             ref={tovabbiRef}
             className="relative ml-auto"
             onBlur={(e) => {
-              // Focus left the wrapper (Tab past the last item): close. A null `relatedTarget` (a click on nothing
-              // focusable, the window losing focus) is left to the outside-click handler.
+              // Focus left the wrapper (Tab past the last item): close.
               if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setTovabbiNyitva(false);
+            }}
+            onKeyDown={(e) => {
+              // Tab past the pane's last element leaves the document with a null `relatedTarget` (PL-1, win-test
+              // 2026-12-21), which the blur above cannot tell from a click on nothing. After a Tab, close when focus
+              // is no longer inside the wrapper.
+              if (e.key !== 'Tab') return;
+              const wrapper = e.currentTarget;
+              window.setTimeout(() => {
+                if (!wrapper.contains(document.activeElement)) setTovabbiNyitva(false);
+              }, 0);
             }}
           >
             <button
