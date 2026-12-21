@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.59
+
+### Ha nem látod a böngészőpanelt
+
+- Amikor Claude a beépített böngészőben megnyit egy Studio- vagy oldal-lapot, most egy mondatban azt is megmondja, hogyan hozod elő a panelt, ha nem látod: a chatben megjelent kártyára kattintva, a földgömb ikonos Browser gombbal, vagy Windowson a Ctrl+Shift+B, Macen a Cmd+Shift+B billentyűkkel. Ezt egy beszélgetésben csak egyszer mondja el.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.58
 
 ### A Studio a beszélgetés mellett nyílik
