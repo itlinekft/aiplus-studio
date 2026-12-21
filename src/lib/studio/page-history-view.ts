@@ -131,7 +131,7 @@ const STRUCTURE_SUFFIX = /; szerkezet igazítva: .*$/;
 /**
  * The person-worded action of a version row, as a catalogue key under `studio.pageHistory`: the commit message is
  * matched by its fixed part only and is never shown. A message outside the closed list is `actionOther` („Módosítás”);
- * the raw message stays in the MCP read (`studio_get_page_history`).
+ * the MCP read (`studio_get_page_history`) carries the same action word, not the message.
  */
 export function versionActionLabel(message: string): VersionActionKey {
   for (const [prefix, key] of ACTION_PREFIXES) if (prefix.test(message)) return key;

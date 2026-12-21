@@ -27,6 +27,11 @@ export type DiffSor = {
   fajta: 'uj-lap' | 'blokk-uj' | 'blokk-torolt' | 'sorrend' | 'elem-uj' | 'elem-torolt' | 'mezo';
   regi?: unknown;
   uj?: unknown;
+  /**
+   * `studio-copy-tail` 2.3 (PL-6). Absent: not a table row field. A string: the table column's header the field sits
+   * under. `null`: a table row field whose header is empty or missing.
+   */
+  tableColumn?: string | null;
 };
 
 const NEM_MUTATOTT = new Set(['publishAt', 'createdBy', 'updatedBy', 'blocks']);
@@ -103,7 +108,14 @@ export function diffPage(published: PageDocument | null, draft: PageDocument, lo
     }
     const { id: _ri, ...rTobbi } = r;
     const { id: _ui, ...uTobbi } = b;
+    const from = sorok.length;
     mezok(rTobbi, uTobbi, '', { ...ki, blokk: b.id }, sorok);
+    for (let i = from; i < sorok.length; i++) {
+      const row = sorok[i];
+      if (row.fajta !== 'mezo' || row.mezo === undefined) continue;
+      const column = tableColumnLabel(b, row.mezo);
+      if (column !== undefined) row.tableColumn = column;
+    }
   }
   const kozos = (t: PageDocument['blocks'], m: Map<string, unknown>) => t.map((b) => b.id).filter((id) => m.has(id));
   if (kozos(published.blocks, ujB).join('\u0000') !== kozos(draft.blocks, regiB).join('\u0000')) {
@@ -211,6 +223,26 @@ export function diffFieldWords(mezo: string): { key: string; vars: Record<string
     : { key: labelKey, vars: {} };
 }
 
+const TABLE_ROW_FIELD = /^rows\[[^\]]*\]\.(name|what)$/;
+
+/**
+ * The header of the column a `content-table` row field sits under (`studio-copy-tail` 2.3, PL-6): `name` is the first
+ * column, `what` the second. `undefined` when the block is not a table or the path is no such row field; `null` when
+ * that header is missing or empty (a stored block's props are not validated, so a missing or non-array `columns`
+ * counts as a missing header, never a throw).
+ */
+export function tableColumnLabel(block: { type: string; props?: unknown }, mezo: string): string | null | undefined {
+  if (block.type !== 'content-table') return undefined;
+  const m = TABLE_ROW_FIELD.exec(mezo.replace(/^props\./, ''));
+  if (m === null) return undefined;
+  const props = block.props;
+  const columns = objektum(props) ? props.columns : undefined;
+  if (!Array.isArray(columns)) return null;
+  const header = columns[m[1] === 'name' ? 0 : 1];
+  const text = typeof header === 'string' ? header.trim() : '';
+  return text === '' ? null : text;
+}
+
 /**
  * A sor HELYE emberi alakban: lap, nyelv, blokk, mező. With a translator the field is named in words
  * (`diffFieldWords`); without one it keeps the old text (`props.` stripped, a list-item address dropped).
@@ -221,8 +253,14 @@ export function diffSorHely(s: DiffSor, tr?: (key: string, vars?: Record<string,
   const blokk = (id: string) => tr?.('studio.actionBar.diffBlockAt', { id }) ?? `blokk „${id}"`;
   let word = mezo;
   if (tr !== undefined && s.mezo !== undefined && mezo !== undefined) {
-    const w = diffFieldWords(s.mezo);
-    if (w !== null) word = tr(w.key, w.labelKey === undefined ? w.vars : { ...w.vars, field: tr(w.labelKey) });
+    if (s.tableColumn !== undefined) {
+      word = s.tableColumn === null
+        ? tr('studio.actionBar.diffField.unknown')
+        : tr('studio.actionBar.diffField.column', { column: s.tableColumn });
+    } else {
+      const w = diffFieldWords(s.mezo);
+      if (w !== null) word = tr(w.key, w.labelKey === undefined ? w.vars : { ...w.vars, field: tr(w.labelKey) });
+    }
   }
   return `/${s.lap} (${s.nyelv})${s.blokk ? ` · ${blokk(s.blokk)}` : ''}${word ? ` · ${word}` : ''}`;
 }

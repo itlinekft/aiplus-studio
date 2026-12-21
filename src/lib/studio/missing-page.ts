@@ -19,3 +19,14 @@ export function missingPageNotice(path: string, locale: string, multiLocale: boo
     ? { key: 'studio.home.noSuchPageInLocale', vars: { path: shown, locale } }
     : { key: 'studio.home.noSuchPage', vars: { path: shown } };
 }
+
+export type MissingArticleNotice = {
+  key: 'studio.home.noSuchArticle';
+  vars: { slug: string };
+};
+
+/** `studio-copy-tail` 2.1 (box 26): the notice for a `?cikk=` that names no article, by its public address (D1). */
+export function missingArticleNotice(slug: string): MissingArticleNotice {
+  const shown = slug.length > MISSING_PAGE_PATH_MAX ? `${slug.slice(0, MISSING_PAGE_PATH_MAX)}…` : slug;
+  return { key: 'studio.home.noSuchArticle', vars: { slug: shown } };
+}

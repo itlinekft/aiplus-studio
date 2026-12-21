@@ -304,9 +304,12 @@ test('ML-02 edit_menu speaks the language it is given; Hungarian stays the old s
     const en = await menuSzerkeszt(k.f, { muveletek: [] }, new Date(), 'en');
     assert.ok(!en.ok && !HU_BETU.test(en.hiba), JSON.stringify(en));
     const hu = await menuSzerkeszt(k.f, { muveletek: [] }, new Date(), 'hu');
-    assert.equal(hu.ok ? '' : hu.hiba, "[menu] a `muveletek` nem üres tömb: [{ fajta: 'beszur' | 'atnevez' | 'mozgat' | 'torol', … }].");
+    assert.equal(hu.ok ? '' : hu.hiba, "a `muveletek` nem üres tömb: [{ fajta: 'beszur' | 'atnevez' | 'mozgat' | 'torol', … }].");
     const nincsHu = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'torol', cel: '/nincs-ilyen' }] }, new Date(), 'hu');
-    assert.equal(nincsHu.ok ? '' : nincsHu.hiba, '[menu] a(z) 1. művelet: nincs ilyen menüpont: /nincs-ilyen A teljes lista elutasítva, a menü nem változott.');
+    assert.equal(nincsHu.ok ? '' : nincsHu.hiba, 'a(z) 1. művelet: nincs ilyen menüpont: /nincs-ilyen A teljes lista elutasítva, a menü nem változott.');
+    // PL-8: no refusal the person reads begins with, or holds, the internal `[menu]` tag.
+    const nincsEn = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'torol', cel: '/nincs-ilyen' }] }, new Date(), 'en');
+    for (const r of [hu, nincsHu, en, nincsEn]) assert.ok(!r.ok && !r.hiba.includes('[menu]'), JSON.stringify(r));
     const terv = await menuSzerkeszt(k.f, { muveletek: [ASCII_BESZUR] }, new Date(), 'en');
     assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
     if (terv.ok) assert.ok(!HU_BETU.test(terv.terv.figyelmeztetes), terv.terv.figyelmeztetes);
@@ -487,4 +490,9 @@ test('UG-ALLLABEL an atnevez with neither field, a record missing a locale, and 
   } finally {
     k.takarit();
   }
+});
+
+test('PL-8 the internal `[menu]` tag stays in menu-ops (source match), only the person-facing hiba drops it', () => {
+  const src = readFileSync(join(import.meta.dirname, '../nav/menu-ops.ts'), 'utf8');
+  assert.ok(src.includes("'[menu]"), "menu-ops.ts lost its internal '[menu] tag");
 });

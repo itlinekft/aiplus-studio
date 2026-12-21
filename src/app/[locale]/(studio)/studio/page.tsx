@@ -80,7 +80,7 @@ import MeresPanel from '@/components/studio/meres-panel';
 import SiteSnapshotsPanel from '@/components/studio/site-snapshots-panel';
 import EditorsPanel from '@/components/studio/editors-panel';
 import { getAutoConnect } from '@/lib/studio/auto-connect';
-import { missingPageNotice } from '@/lib/studio/missing-page';
+import { missingArticleNotice, missingPageNotice } from '@/lib/studio/missing-page';
 import { listEditors } from '@/lib/studio/editors/colleague-invite';
 import { createEditorStore } from '@/lib/studio/editors/store';
 import { integrationRows } from '@/lib/integrations/rows';
@@ -413,14 +413,17 @@ export default async function StudioHome({
           <div className="studio-box text-sm text-neutral-200">
             <p className="font-semibold text-neutral-100">{resolveCopy('studio.home.articleArchived', { szlug: cikkSzlug }, uiLang)}</p>
             <p className="mt-1 text-neutral-400">
-              {resolveCopy('studio.home.contentKeptBefore', {}, uiLang)}
-              <code className="font-mono text-xs">{articleArchiveKey(cikkSzlug)}</code>
-              {resolveCopy('studio.home.contentKeptAfter', {}, uiLang)}
+              {resolveCopy('studio.home.articleContentInArchive', {}, uiLang)}
+              {' '}{resolveCopy('studio.home.restoreFromArchive', {}, uiLang)}
             </p>
           </div>
         ) : (
+          /* Names the article by its address, never by its store key or the word „szlug” (box 26). */
           <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-            {resolveCopy('studio.home.noArticleOnSlug', {}, uiLang)}<code className="font-mono">{cikkSzlug}</code>
+            {(() => {
+              const notice = missingArticleNotice(cikkSzlug);
+              return resolveCopy(notice.key, notice.vars, uiLang);
+            })()}
           </p>
         )}
         <div className="mt-4">{lapValaszto}</div>

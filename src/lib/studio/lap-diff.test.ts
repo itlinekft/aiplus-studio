@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { PageDocument } from '../blocks/block-model.ts';
-import { diffFieldWords, diffPage, diffSorHely, diffSorSzoveg, ertekSzoveg, kiemeles } from './lap-diff.ts';
+import { diffFieldWords, diffPage, diffSorHely, diffSorSzoveg, ertekSzoveg, kiemeles, tableColumnLabel } from './lap-diff.ts';
 import { resolveCopy } from '../copy-resolver.ts';
 import { vanCimke } from './mezo-cimkek.ts';
 
@@ -158,4 +158,58 @@ test('DIFF-FIELD-DOC-ONLY: a block prop named seo or constructor is not a docume
   assert.notEqual(words('props.seo'), 'studio.actionBar.diffField.seo');
   assert.equal(words('props.constructor'), 'studio.actionBar.diffField.unknown');
   assert.equal(words('constructor'), 'studio.actionBar.diffField.unknown');
+});
+
+// `studio-copy-tail` 2.3 (PL-6): a table row field is named by its column header, not by a generic label.
+
+const TABLE_DOC = (columns: unknown, rows: Array<Record<string, string>>): PageDocument =>
+  ({
+    path: 'p',
+    template: 'l2-solution',
+    allow: ['content-table'],
+    blocks: [{ id: 't', type: 'content-table', props: { label: 'L', ...(columns === undefined ? {} : { columns }), rows } }],
+  }) as unknown as PageDocument;
+const ROW = (over: Record<string, string> = {}) => ({ key: 'r1', name: 'N', what: 'W', ...over });
+const placeOf = (columns: unknown, change: Record<string, string>, lang: 'hu' | 'en' = 'hu') => {
+  const sorok = diffPage(TABLE_DOC(columns, [ROW()]), TABLE_DOC(columns, [ROW(change)]), 'hu');
+  assert.equal(sorok.length, 1);
+  return diffSorHely(sorok[0], (key, vars) => resolveCopy(key, vars ?? {}, lang));
+};
+
+test('PL-6 the helper names the column of `props.rows[r1].what` from the block’s own columns', () => {
+  const block = { type: 'content-table', props: { columns: ['Szolgáltatás', ' Ár '] } };
+  assert.equal(tableColumnLabel(block, 'props.rows[r1].what'), 'Ár');
+  assert.equal(tableColumnLabel(block, 'rows[r1].what'), 'Ár');
+  assert.equal(tableColumnLabel(block, 'props.rows[r1].name'), 'Szolgáltatás');
+  assert.equal(tableColumnLabel(block, 'props.rows[r1].note'), undefined);
+  assert.equal(tableColumnLabel({ type: 'solution-faq', props: { columns: ['a', 'b'] } }, 'props.rows[r1].what'), undefined);
+});
+
+test('PL-6 through diffPage the place line ends with the column header, hu and en', () => {
+  const columns = ['Szolgáltatás', 'Ár'];
+  const hu = placeOf(columns, { what: 'W2' });
+  assert.ok(hu.endsWith('· Ár oszlop'), hu);
+  assert.ok(!hu.includes('Mit csinál'), hu);
+  assert.ok(placeOf(columns, { what: 'W2' }, 'en').endsWith('· Ár column'));
+  assert.ok(placeOf(columns, { name: 'N2' }).endsWith('· Szolgáltatás oszlop'));
+});
+
+test('PL-6 an empty, missing or non-array columns is „egy mező” and never throws', () => {
+  assert.ok(placeOf(['', ''], { what: 'W2' }).endsWith('· egy mező'));
+  assert.ok(placeOf(undefined, { what: 'W2' }).endsWith('· egy mező'));
+  assert.ok(placeOf('Szolgáltatás', { what: 'W2' }).endsWith('· egy mező'));
+  assert.equal(tableColumnLabel({ type: 'content-table' }, 'props.rows[r1].what'), null);
+});
+
+test('PL-6 other table fields keep their label word, and a non-table field is unchanged', () => {
+  const note = placeOf(['Szolgáltatás', 'Ár'], { note: 'új' });
+  assert.ok(!note.includes('oszlop'), note);
+  const sor = { fajta: 'mezo', lap: 'p', nyelv: 'hu', blokk: 'faq', mezo: 'props.a' } as never;
+  assert.equal(diffSorHely(sor, (key, vars) => resolveCopy(key, vars ?? {}, 'hu')), '/p (hu) · blokk „faq" · Válasz');
+});
+
+test('PL-6 Claude’s own diff text keeps the raw path', () => {
+  const sorok = diffPage(TABLE_DOC(['A', 'B'], [ROW()]), TABLE_DOC(['A', 'B'], [ROW({ what: 'W2' })]), 'hu');
+  assert.equal(sorok[0].tableColumn, 'B');
+  assert.ok(diffSorSzoveg(sorok[0]).includes('props.rows[r1].what'), diffSorSzoveg(sorok[0]));
 });

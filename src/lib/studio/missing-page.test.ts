@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { COPY_LANGS, resolveCopy } from '../copy-resolver.ts';
-import { MISSING_PAGE_PATH_MAX, missingPageNotice } from './missing-page.ts';
+import { MISSING_PAGE_PATH_MAX, missingArticleNotice, missingPageNotice } from './missing-page.ts';
 
 // `studio-pane-leftovers` 3.1 (SL-1): the missing-page notice names the page by its address, never the store key.
 
@@ -55,4 +55,69 @@ test('SL-1 the pane page no longer prints a store key (source match)', () => {
   assert.ok(!src.includes('contentInArchiveBefore'), 'contentInArchiveBefore still in page.tsx');
   assert.ok(!src.includes('noDocumentAtKey'), 'noDocumentAtKey still in page.tsx');
   assert.ok(src.includes('missingPageNotice('));
+});
+
+// `studio-copy-tail` 2.1 (box 26): the missing-article notice names the article by its address.
+
+const PAGE_SRC = () => readFileSync(join(ROOT, 'src/app/[locale]/(studio)/studio/page.tsx'), 'utf8');
+/** The article notice block: from its data attribute to the picker that closes it. */
+const noticeBlock = (src: string) => {
+  const from = src.indexOf('data-studio-nincs-cikk');
+  assert.ok(from > 0, 'data-studio-nincs-cikk not found');
+  const end = src.indexOf('{lapValaszto}', from);
+  assert.ok(end > from, '{lapValaszto} not found after the notice');
+  return src.slice(from, end + '{lapValaszto}'.length);
+};
+
+test('box 26 a short slug is named by its public address', () => {
+  const n = missingArticleNotice('elso-cikk');
+  assert.equal(n.key, 'studio.home.noSuchArticle');
+  assert.deepEqual(n.vars, { slug: 'elso-cikk' });
+  assert.match(resolveCopy(n.key, n.vars, 'hu'), /\/articles\/elso-cikk\.html/);
+});
+
+test('box 26 a 200-character slug is cut with an ellipsis', () => {
+  const n = missingArticleNotice('a'.repeat(200));
+  assert.equal(n.vars.slug, `${'a'.repeat(MISSING_PAGE_PATH_MAX)}…`);
+  assert.equal(missingArticleNotice('b'.repeat(60)).vars.slug, 'b'.repeat(60));
+});
+
+test('box 26 the result resolves in hu and en with no slug word, no .json, no archive key', () => {
+  for (const slug of ['elso-cikk', 'x'.repeat(200)]) {
+    const n = missingArticleNotice(slug);
+    for (const lang of COPY_LANGS) {
+      const text = resolveCopy(n.key, n.vars, lang);
+      assert.ok(text.length > 0);
+      assert.ok(!/szlug/i.test(text), text);
+      assert.ok(!text.includes('.json'), text);
+      assert.ok(!text.includes('articles-archive/'), text);
+      assert.ok(!text.includes('{'), text);
+      assert.ok(!text.startsWith('[studio.'), text);
+    }
+  }
+});
+
+test('box 26 the pane page prints no store key in the article notice (source match)', () => {
+  const block = noticeBlock(PAGE_SRC());
+  assert.ok(!block.includes('noArticleOnSlug'), 'noArticleOnSlug still in the notice');
+  assert.ok(!block.includes('contentKeptBefore'), 'contentKeptBefore still in the notice');
+  assert.ok(!block.includes('contentKeptAfter'), 'contentKeptAfter still in the notice');
+  assert.ok(!block.includes('<code className="font-mono text-xs">{articleArchiveKey('), 'the archive key is still printed');
+  assert.ok(block.includes('missingArticleNotice('));
+  assert.ok(block.includes('articleContentInArchive'));
+});
+
+test('box 26 the picker with the Archívum list stands under both article notices (source match)', () => {
+  const src = PAGE_SRC();
+  assert.ok(noticeBlock(src).includes('{lapValaszto}'));
+  const from = src.indexOf('const lapValaszto');
+  assert.ok(from > 0, 'the lapValaszto definition not found');
+  const def = src.slice(from, src.indexOf('\n  );', from));
+  assert.ok(def.includes('data-studio-lapvalaszto'), 'the picker lost data-studio-lapvalaszto');
+  assert.ok(def.includes('{archivumLista}'), 'the picker lost the Archívum list');
+});
+
+test('box 26 the Archívum list still renders the restore label the archived sentence points at (source match)', () => {
+  const src = readFileSync(join(ROOT, 'src/components/studio/archivum-lista.tsx'), 'utf8');
+  assert.ok(src.includes("t('studio.archive.restore')"));
 });

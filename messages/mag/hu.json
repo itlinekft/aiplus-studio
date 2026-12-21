@@ -872,9 +872,11 @@
       "contentInArchiveAfter": "), és visszaállíthatók. Az útja mostantól 404, és a lap kiesett a sitemapből.",
       "contentInArchive": "A tartalom nem veszett el, az archívumban van, és visszaállítható. Az útja mostantól 404, és a lap kiesett a sitemapből.",
       "restoreFromArchive": "Visszaállítani a lenti Archívum-listából lehet (Visszaállítás…).",
+      "articleContentInArchive": "A cikk tartalma nem veszett el, az archívumban van, és az útja most 404.",
       "noDocumentAtKey": "Nincs dokumentum ezen a kulcson: ",
       "noSuchPage": "Nincs ilyen lap: /{path}. Válassz a lenti listából.",
       "noSuchPageInLocale": "Nincs ilyen lap: /{path} ({locale, select, hu {magyar} en {angol} other {{locale}}}). Válassz a lenti listából.",
+      "noSuchArticle": "Nincs ilyen cikk: /articles/{slug}.html. Válassz a lenti listából.",
       "draftUnreadableTitle": "A /{lap} lap piszkozata a mostani oldalon nem jeleníthető meg.",
       "draftUnreadableWhy": "Ez leggyakrabban azért van, mert olyan blokk maradt benne, amelyet egy azóta elvetett design hozott magával. A piszkozat megvan, nem törlődött.",
       "draftUnreadableLiveKept": "A látogatók a publikált változatot látják, és az nem változott. Az „{button}” gomb törli a piszkozatot, utána a lap a publikált változattal nyílik meg szerkesztésre. Ha nem veted el, minden marad, ahogy most van.",
@@ -1047,7 +1049,8 @@
         "seoTitle": "keresőcím",
         "seoDescription": "keresőleírás",
         "unknown": "egy mező",
-        "itemField": "{field} (egy elem mezője)"
+        "itemField": "{field} (egy elem mezője)",
+        "column": "{column} oszlop"
       },
       "pageLabel": "Lap:",
       "versionLabel": "Változat:",
@@ -2977,7 +2980,7 @@
       },
       "studio_get_page_history": {
         "title": "Egy lap korábbi változatai (csak olvas)",
-        "returns": "Lista: `'{' ok, path, locale, page, limit, versions: ['{' oid, at, kind, message '}'], more, today '}'`, a legújabb elöl. `oid`-dal és `kind`-dal egy változat eltérései a mai laptól: `'{' ok, oid, kind, today, changes: ['{' kind, block, field, today, version '}'] '}'`.",
+        "returns": "Lista: `'{' ok, path, locale, page, limit, versions: ['{' oid, at, kind, action '}'], more, today '}'`, a legújabb elöl. Az `action` a változat művelete, úgy, ahogy a Studio panel mutatja. `oid`-dal és `kind`-dal egy változat eltérései a mai laptól: `'{' ok, oid, kind, today, changes: ['{' kind, block, field, today, version '}'] '}'`.",
         "when": "AKKOR válaszd, ha a szerkesztő azt kérdezi, mi változott egy lapon, mikor írták át, vagy vissza akar hozni egy korábbi szöveget. Ha egy korábbi állapotot kér vissza („hozd vissza”, „állítsd vissza”), innen állítsd vissza, és ne gépeld be újra a régi szöveget.",
         "cannot": "Nem ír semmit, és nem mutat cikket, menüt vagy képet: csak egy lap változatait, nyelvenként.",
         "next": "Mondd el a szerkesztőnek a saját szavaiddal, mi más a változatban (a `today` a mai érték, a `version` a régi). Ha vissza akarja hozni, nevezd meg a változatot az idejével, és csak az igenje után hívd a `studio_restore_page_version`-t. Az eszköz nem mutatja, ki mentette: ne találgass."
@@ -3458,7 +3461,7 @@
         "singleLocaleOperator": "ezen az oldalon egyetlen nyelv van: {base}. Másik nyelvet a Studióból egyelőre nem lehet hozzáadni. Az oldal kódjában se kapcsolj be nyelvet kézzel: az oldalnak előbb az új nyelv tartalma kell, és enélkül az oldal nem épül fel. Ha második nyelvre van szükség, szólj az oldal üzemeltetőjének."
       },
       "pageHistory": {
-        "list": "Mondd el a szerkesztőnek a változatokat az idejükkel. Egy változat eltéréseit ugyanez a tool adja `oid`-dal és `kind`-dal.",
+        "list": "Mondd el a szerkesztőnek a változatokat az idejükkel és a műveletükkel (`action`). Az `oid` csak a következő hívásodhoz kell, a szerkesztőnek soha ne mutasd meg. Egy változat eltéréseit ugyanez a tool adja `oid`-dal és `kind`-dal.",
         "diff": "Mondd el a saját szavaiddal, mi más a változatban (`today` a mai, `version` a régi érték). Visszaállítani a `studio_restore_page_version` tud, a szerkesztő igenje után.",
         "restored": "A változat a piszkozatban van, a látogató a régit látja. Közzétenni a Studio panel „{publishButton}” gombjával lehet. A többi nyelvet a `languages` mutatja.",
         "conflict": "Közben más írt a lapra: kérd le újra a listát, és hívd újra.",

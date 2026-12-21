@@ -127,7 +127,6 @@ export const MENU_FAJTAK: ReadonlySet<string> = new Set(['beszur', 'atnevez', 'm
 
 // ── segédek ──────────────────────────────────────────────────────────────────────────────────
 
-const CIMKE = '[menu]';
 /** One sentence of the menu's catalogue (`studio.menuPlan.*`) in `lang`. */
 const m = (key: string, lang: CopyLang, vars: Record<string, string | number> = {}) =>
   resolveCopy(`studio.menuPlan.${key}`, vars, lang);
@@ -142,7 +141,8 @@ type Elutasitas = Extract<MenuEredmeny, { ok: false }>;
 const elut = (kod: MenuElutasitasKod, uzenet: string, extra: Partial<Elutasitas> = {}): Elutasitas => ({
   ok: false,
   kod,
-  hiba: `${CIMKE} ${uzenet}`,
+  // No internal `[menu]` tag, and none carried in by a save refusal, reaches the person (`studio-copy-tail` 2.4, PL-8).
+  hiba: levag(uzenet),
   ...extra,
 });
 const elutE = (x: unknown): x is Elutasitas => typeof x === 'object' && x !== null && (x as Elutasitas).ok === false;

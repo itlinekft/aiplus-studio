@@ -872,9 +872,11 @@
       "contentInArchiveAfter": "), and can be restored. Its path answers 404 from now on, and the page left the sitemap.",
       "contentInArchive": "The content is not lost: it is in the archive and can be restored. Its path answers 404 from now on, and the page left the sitemap.",
       "restoreFromArchive": "Restore it from the Archive list below (Restore…).",
+      "articleContentInArchive": "The article's content is not lost: it is in the archive, and its path answers 404 now.",
       "noDocumentAtKey": "No document at this key: ",
       "noSuchPage": "No such page: /{path}. Pick one from the list below.",
       "noSuchPageInLocale": "No such page: /{path} ({locale, select, hu {Hungarian} en {English} other {{locale}}}). Pick one from the list below.",
+      "noSuchArticle": "No such article: /articles/{slug}.html. Pick one from the list below.",
       "draftUnreadableTitle": "The draft of the /{lap} page cannot be shown on today''s site.",
       "draftUnreadableWhy": "The usual cause is a block left in it that came with a design discarded since. The draft is kept; nothing was deleted.",
       "draftUnreadableLiveKept": "Visitors see the published version, and it has not changed. The \"{button}\" button deletes the draft; the page then opens for editing with the published version. If you do not discard it, everything stays as it is now.",
@@ -1047,7 +1049,8 @@
         "seoTitle": "search title",
         "seoDescription": "search description",
         "unknown": "a field",
-        "itemField": "{field} (a field of a list item)"
+        "itemField": "{field} (a field of a list item)",
+        "column": "{column} column"
       },
       "pageLabel": "Page:",
       "versionLabel": "Version:",
@@ -2977,7 +2980,7 @@
       },
       "studio_get_page_history": {
         "title": "A page's earlier versions (read-only)",
-        "returns": "List: `'{' ok, path, locale, page, limit, versions: ['{' oid, at, kind, message '}'], more, today '}'`, newest first. With `oid` and `kind`, one version's differences from today's page: `'{' ok, oid, kind, today, changes: ['{' kind, block, field, today, version '}'] '}'`.",
+        "returns": "List: `'{' ok, path, locale, page, limit, versions: ['{' oid, at, kind, action '}'], more, today '}'`, newest first. `action` is the version's operation, as the Studio pane shows it. With `oid` and `kind`, one version's differences from today's page: `'{' ok, oid, kind, today, changes: ['{' kind, block, field, today, version '}'] '}'`.",
         "when": "Choose it WHEN the editor asks what changed on a page, when it was rewritten, or wants an earlier text back. When the editor asks for an earlier state back (“bring it back”, “restore it”), restore it from here; do not retype the old text.",
         "cannot": "Writes nothing, and shows no article, menu or image: only one page's versions, per language.",
         "next": "Tell the editor in your own words what differs in the version (`today` is today's value, `version` the old one). If they want it back, name the version by its time, and call `studio_restore_page_version` only after their yes. This tool does not show who saved it: do not guess."
@@ -3458,7 +3461,7 @@
         "singleLocaleOperator": "this site has a single language: {base}. Another language cannot be added through the Studio yet. Do not switch a language on in the site's code by hand either: the site needs that language's content first, and the site does not build without it. If a second language is needed, ask the site's operator."
       },
       "pageHistory": {
-        "list": "Tell the editor the versions with their times. This tool gives one version's differences with `oid` and `kind`.",
+        "list": "Tell the editor the versions with their times and their operation (`action`). `oid` is only for your next call: never show it to the editor. This tool gives one version's differences with `oid` and `kind`.",
         "diff": "Say in your own words what differs in the version (`today` is today's value, `version` the old one). `studio_restore_page_version` restores it, after the editor's yes.",
         "restored": "The version is in the draft; visitors still see the old one. Publishing is the Studio pane's “{publishButton}” button. `languages` shows the other languages it aligned.",
         "conflict": "Someone else wrote to the page meanwhile: fetch the list again and call again.",

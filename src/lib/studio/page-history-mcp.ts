@@ -6,8 +6,11 @@
  */
 import { z } from 'zod';
 
+import { resolveCopy } from '../copy-resolver.ts';
+import { aiSurfaceLanguage, resultLang } from './ai-surface-language.ts';
 import { mcpNext, mcpParam } from './mcp-copy.ts';
 import type { listPageVersions, pageVersionDiff, restorePageVersion } from './page-history.ts';
+import { versionActionLabel } from './page-history-view.ts';
 
 const Kind = z.enum(['draft', 'published']);
 
@@ -35,6 +38,17 @@ type RestoreResult = Awaited2<ReturnType<typeof restorePageVersion>>;
 /** The `studio_get_page_history` answer: the list or one version's differences, each with its `nextStep`. */
 export function getPageHistoryAnswer(r: ListResult | DiffResult): Record<string, unknown> {
   if (!r.ok) return { ...r, nextStep: mcpNext('pageHistory.fixRequest') };
+  if ('versions' in r) {
+    // Each row carries the person's action word, never the raw commit subject (`studio-copy-tail` 2.2, PL-2).
+    const lang = resultLang(aiSurfaceLanguage());
+    const versions = r.versions.map((v) => ({
+      oid: v.oid,
+      at: v.at,
+      kind: v.kind,
+      action: resolveCopy(`studio.pageHistory.${versionActionLabel(v.message)}`, {}, lang),
+    }));
+    return { ...r, versions, nextStep: mcpNext('pageHistory.list') };
+  }
   return { ...r, nextStep: mcpNext('changes' in r ? 'pageHistory.diff' : 'pageHistory.list') };
 }
 

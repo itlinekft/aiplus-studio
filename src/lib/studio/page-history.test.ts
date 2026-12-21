@@ -12,6 +12,8 @@ import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
 import { canReadHistory, historyReadRefusal, listPageVersions, pageVersionDiff, restorePageVersion, versionAsDraft, versionAuthors, versionDetails } from './page-history.ts';
+import { resolveCopy } from '../copy-resolver.ts';
+import { versionActionLabel } from './page-history-view.ts';
 import { getPageHistoryAnswer, oidWithKind, restorePageVersionAnswer } from './page-history-mcp.ts';
 import type { EditorRole, Subject } from './types.ts';
 
@@ -89,6 +91,37 @@ test('2.2 the list derives the kind, drops a discard, and names today’s docume
     );
     assert.equal(r.today, 'published');
     assert.equal(getPageHistoryAnswer(r).nextStep !== undefined, true);
+  } finally {
+    e.done();
+  }
+});
+
+test('the MCP version list carries each row’s action word, never the raw version line', { skip: TEST_STORE_SKIP }, async () => {
+  const e = env();
+  try {
+    const v1 = await olderHu(e, 'Régi szöveg.');
+    const lines = [
+      'studio: /x (hu) mentve a draftba',
+      'studio: draft KÖZZÉTÉVE — x (hu)',
+      'studio: /x (hu) korábbi változat abc1234 a draftba',
+      'valami egész más sor',
+    ];
+    e.addVersion('ccccccc1', '2026-11-01T10:00:00Z', lines[0], { [DRAFT('hu')]: v1 });
+    e.addVersion('ccccccc2', '2026-11-02T10:00:00Z', lines[1], { [PUB('hu')]: v1, [DRAFT('hu')]: null });
+    e.addVersion('ccccccc3', '2026-11-03T10:00:00Z', lines[2], { [DRAFT('hu')]: v1 });
+    e.addVersion('ccccccc4', '2026-11-04T10:00:00Z', lines[3], { [DRAFT('hu')]: v1 });
+    const r = await listPageVersions(e.store, { path: `/${UT}/` });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    const answer = getPageHistoryAnswer(r) as { versions: Array<Record<string, unknown>> };
+    const byOid = new Map(answer.versions.map((row) => [row.oid as string, row]));
+    const expected = (line: string) => resolveCopy('studio.pageHistory.' + versionActionLabel(line), {}, 'hu');
+    lines.forEach((line, i) => assert.equal(byOid.get(`ccccccc${i + 1}`)?.action, expected(line), line));
+    assert.equal(byOid.get('ccccccc4')?.action, 'Módosítás');
+    for (const row of answer.versions) assert.ok(!('message' in row));
+    const json = JSON.stringify(answer.versions.map(({ oid: _oid, ...rest }) => rest));
+    assert.ok(!json.includes('studio:'), json);
+    assert.ok(!/[0-9a-f]{7}/.test(json), json);
   } finally {
     e.done();
   }

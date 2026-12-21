@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v0.14.54
+
+### Szövegek a Studio panelben és Claude válaszaiban
+
+- Ha egy cikk nem található, a Studio szavakkal mondja meg, mi történt, és nem használja a „szlug” szót.
+- A lap előzményeit, amit Claude olvas, a művelet szavaival kapja, ugyanúgy, ahogy a panel mutatja. A nyers commit-sor nem kerül bele.
+- A közzétételi listában a táblázat mezőjét az oszlop fejléce nevezi meg, például „Ár oszlop”.
+- A menü elutasításai nem kezdődnek többé „[menu]” jelöléssel.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.53
 
 ### Továbbiak lista
