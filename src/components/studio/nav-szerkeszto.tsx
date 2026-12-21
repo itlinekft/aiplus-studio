@@ -57,7 +57,9 @@ import {
   menuUnsaved,
   planBanner,
   savedMenu,
+  statusLine,
   takeSavedNote,
+  type StatusNote,
 } from '@/lib/studio/menu-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
 import { ArrowDownIcon, ArrowUpIcon, IndentIcon, OutdentIcon, RemoveIcon } from './muvelet-ikonok';
@@ -148,7 +150,7 @@ export default function NavSzerkeszto({
   const [planShown, setPlanShown] = useState(elokeszitett !== null);
   const sectionRef = useRef<HTMLElement>(null);
   /** The save bar's sentence. `row`: the row a refused move or lift was started from; the refusal shows next to it too. */
-  const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string; row?: string } | null>(null);
+  const [uzenet, setUzenet] = useState<StatusNote | null>(null);
   const [fut, setFut] = useState(false);
   /** The editor holds the proposal's menu: the save marks the proposal applied in the same commit. */
   const [javaslatbol, setJavaslatbol] = useState(false);
@@ -176,7 +178,7 @@ export default function NavSzerkeszto({
   // the sentence of the save that reloaded this page (`keepSavedNote`)
   useEffect(() => {
     const kept = takeSavedNote(() => window.sessionStorage);
-    if (kept !== null) setUzenet({ ok: true, szoveg: kept });
+    if (kept !== null) setUzenet(kept);
   }, []);
 
   /** The newest stored menu read, taken over or not: the watch compares the head with it, and discard goes to it. */
@@ -268,7 +270,7 @@ export default function NavSzerkeszto({
       setPlanShown(false);
       dropPlanParam();
       if (planParam !== null) keepDiscardedPlan(() => window.sessionStorage, planParam);
-      setUzenet({ ok: true, szoveg: t('studio.navEditor.planDiscarded') });
+      setUzenet({ ok: true, copy: { key: 'studio.navEditor.planDiscarded' } });
       sectionRef.current?.focus();
     } else {
       setUzenet(null);
@@ -303,12 +305,12 @@ export default function NavSzerkeszto({
     );
     setFut(false);
     if (r.step === 'refused' || r.step === 'saveFailed') {
-      setUzenet({ ok: false, szoveg: r.message });
+      setUzenet({ ok: false, text: r.message });
       return;
     }
     if (r.step === 'saved') {
-      const note = r.message || t('studio.navEditor.menuSaved');
-      setUzenet({ ok: true, szoveg: note });
+      const note: StatusNote = r.message ? { ok: true, text: r.message } : { ok: true, copy: { key: 'studio.navEditor.menuSaved' } };
+      setUzenet(note);
       keepSavedNote(() => window.sessionStorage, note);
       // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
       // Claude's applied plan leaves the link, so the reload does not plan it a second time.
@@ -317,10 +319,10 @@ export default function NavSzerkeszto({
     }
     if (r.step === 'liveFailed') {
       // ⚠ A menüpont MEGMARADT, a lap rejtett — a fejléc a rejtett lapot nem linkeli, tehát nincs törött pont.
-      setUzenet({ ok: false, szoveg: t('studio.navEditor.savedPublishFailed', { error: r.message }) });
+      setUzenet({ ok: false, copy: { key: 'studio.navEditor.savedPublishFailed', vars: { error: r.message } } });
       return;
     }
-    setUzenet({ ok: true, szoveg: t('studio.navEditor.savedAndPublished', { detail: r.message }).trim() });
+    setUzenet({ ok: true, copy: { key: 'studio.navEditor.savedAndPublished', vars: { detail: r.message } } });
     visszaALapra(celLap!.lap);
   };
 
@@ -335,11 +337,11 @@ export default function NavSzerkeszto({
     });
     setFut(false);
     if (r.step === 'refused' || r.step === 'saveFailed') {
-      setUzenet({ ok: false, szoveg: r.message });
+      setUzenet({ ok: false, text: r.message });
       return;
     }
     if (r.step === 'liveFailed') {
-      setUzenet({ ok: false, szoveg: t('studio.navEditor.exceptionPublishFailed', { error: r.message }) });
+      setUzenet({ ok: false, copy: { key: 'studio.navEditor.exceptionPublishFailed', vars: { error: r.message } } });
       return;
     }
     visszaALapra(celLap.lap);
@@ -358,8 +360,7 @@ export default function NavSzerkeszto({
       if (!(err instanceof MenuOpError)) throw err;
       // The refusal in the editor's UI language from its catalogue key; an older error without one shows its own text.
       const sajat = err.message.replace(/^\[menu\]\s*/, '');
-      const szoveg = err.copy ? (partResolver(t as unknown as HasTranslator)(err.copy.key, err.copy.vars) ?? sajat) : sajat;
-      setUzenet({ ok: false, szoveg, ...(rowKey === undefined ? {} : { row: rowKey }) });
+      setUzenet({ ok: false, copy: err.copy, text: sajat, ...(rowKey === undefined ? {} : { row: rowKey }) });
     }
   };
 
@@ -387,7 +388,7 @@ export default function NavSzerkeszto({
     const inReasonId = `nav-why-in-${k}`;
     const showOutReason = outReason !== null && whyRow?.key === k && whyRow.move === 'out';
     const showInReason = inReason !== null && whyRow?.key === k && whyRow.move === 'in';
-    const refusal = uzenet !== null && !uzenet.ok && uzenet.row === k ? uzenet.szoveg : null;
+    const refusal = uzenet !== null && !uzenet.ok && uzenet.row === k ? statusLine(uzenet, resolveReason) : null;
     const kids = gyerekek(k);
     const names = {
       up: t('studio.navEditor.moveUp', { label: e.label }),
@@ -543,6 +544,7 @@ export default function NavSzerkeszto({
   };
 
   const planState = planBanner({ shown: planShown, plan, stored: stored.docs });
+  const statusText = statusLine(uzenet, partResolver(t as unknown as HasTranslator));
 
   return (
     <section ref={sectionRef} tabIndex={-1} aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
@@ -585,7 +587,7 @@ export default function NavSzerkeszto({
               onClick={() => {
                 setDocs(javaslat.docs);
                 setJavaslatbol(true);
-                setUzenet({ ok: true, szoveg: t('studio.navEditor.designMenuLoaded') });
+                setUzenet({ ok: true, copy: { key: 'studio.navEditor.designMenuLoaded' } });
               }}
             >
               {t('studio.navEditor.takeDesignMenu')}
@@ -694,9 +696,9 @@ export default function NavSzerkeszto({
             {t('studio.navEditor.discard')}
           </button>
         ) : null}
-        {uzenet === null ? null : (
-          <p role="status" className={uzenet.ok ? 'text-xs text-emerald-300' : 'text-xs text-amber-300'}>
-            {uzenet.szoveg}
+        {statusText === null ? null : (
+          <p role="status" className={uzenet?.ok ? 'text-xs text-emerald-300' : 'text-xs text-amber-300'}>
+            {statusText}
           </p>
         )}
       </div>

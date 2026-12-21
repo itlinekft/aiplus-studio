@@ -60,7 +60,8 @@ export default function StudioTabok({
     setAktiv(id);
     const url = new URL(window.location.href);
     url.searchParams.set(TAB_KULCS, id);
-    window.history.replaceState(window.history.state, '', url);
+    // `null` state: with Next's own state its patched replaceState skips the router sync, see `dropPlanParam`.
+    window.history.replaceState(null, '', url);
   }
 
   function billentyu(e: KeyboardEvent) {

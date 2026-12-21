@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -14,7 +14,9 @@ import {
   planBanner,
   planParamKey,
   savedMenu,
+  statusLine,
   takeSavedNote,
+  type StatusNote,
 } from './menu-pane-follow.ts';
 
 const docs = (...labels: string[]): NavDocs => ({ hu: { entries: labels.map((label, order) => ({ label, href: `/${label}`, order })) } }) as unknown as NavDocs;
@@ -80,14 +82,15 @@ test('MPF-08 the save\'s confirmation survives the reload and shows once', () =>
     setItem: (k: string, v: string) => void kept.set(k, v),
     removeItem: (k: string) => void kept.delete(k),
   });
-  keepSavedNote(store, 'A menü mentve.');
-  assert.equal(takeSavedNote(store), 'A menü mentve.');
+  const copy = { key: 'studio.navEditor.menuSaved' };
+  keepSavedNote(store, { ok: true, copy });
+  assert.deepEqual(takeSavedNote(store), { ok: true, copy });
   assert.equal(takeSavedNote(store), null);
   // storage refused (private mode, a sandboxed pane): no throw, no sentence
   const refused = () => {
     throw new Error('denied');
   };
-  assert.doesNotThrow(() => keepSavedNote(refused, 'x'));
+  assert.doesNotThrow(() => keepSavedNote(refused, { ok: true, text: 'x' }));
   assert.equal(takeSavedNote(refused), null);
 
   const source = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
@@ -142,7 +145,7 @@ test('MPF-11 the tab clears the plan banner and link on discard and save', () =>
   };
 
   const discard = block('const discard = async', '\n  };');
-  for (const call of ['setPlanShown(false)', 'dropPlanParam()', 'keepDiscardedPlan(', "t('studio.navEditor.planDiscarded')"]) {
+  for (const call of ['setPlanShown(false)', 'dropPlanParam()', 'keepDiscardedPlan(', "'studio.navEditor.planDiscarded'"]) {
     assert.ok(discard.includes(call), `discard: ${call}`);
   }
 
@@ -164,4 +167,62 @@ test('PB-4 dropPlanParam hands Next a null state, so the router URL drops menuTe
   const fn = src.slice(src.indexOf('function dropPlanParam()'), src.indexOf('function dropPlanParam()') + 900);
   assert.match(fn, /window\.history\.replaceState\(null, '', uj\)/);
   assert.doesNotMatch(fn, /replaceState\(window\.history\.state/);
+});
+
+/** A catalogue-backed resolver, as the pane's `t()` is in one language. */
+const resolverOf = (lang: 'hu' | 'en') => (key: string, vars: Readonly<Record<string, string | number>> = {}): string | null => {
+  let v: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'messages', 'mag', `${lang}.json`), 'utf8'));
+  for (const part of key.split('.')) v = (v as Record<string, unknown> | undefined)?.[part];
+  return typeof v === 'string' ? v.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name])) : null;
+};
+
+test('MPF-12 the status line is translated when shown; server text stays as it came', () => {
+  const hu = resolverOf('hu');
+  const en = resolverOf('en');
+  for (const key of ['studio.navEditor.planDiscarded', 'studio.navEditor.menuSaved']) {
+    const note: StatusNote = { ok: true, copy: { key } };
+    assert.equal(statusLine(note, hu), hu(key));
+    assert.equal(statusLine(note, en), en(key));
+    assert.notEqual(statusLine(note, hu), statusLine(note, en), key);
+  }
+  const server: StatusNote = { ok: false, text: 'A mentés nem sikerült.' };
+  assert.equal(statusLine(server, hu), 'A mentés nem sikerült.');
+  assert.equal(statusLine(server, en), 'A mentés nem sikerült.');
+
+  const mixed: StatusNote = { ok: false, copy: { key: 'studio.navEditor.savedPublishFailed', vars: { error: 'Store is read only.' } } };
+  const line = statusLine(mixed, hu)!;
+  assert.equal(line, hu(mixed.copy!.key, mixed.copy!.vars!)!.trim());
+  assert.ok(line.includes('Store is read only.'));
+  assert.notEqual(line, statusLine(mixed, en));
+
+  assert.equal(statusLine({ ok: false, copy: { key: 'studio.navEditor.menuSaved' }, text: 'fallback' }, () => null), 'fallback');
+  assert.equal(statusLine({ ok: true, text: ' x ' }, hu), 'x');
+  assert.equal(statusLine(null, hu), null);
+  assert.equal(statusLine({ ok: true, text: '  ' }, hu), null);
+});
+
+test('MPF-13 the kept note is read structured; anything else is the sentence itself', () => {
+  const read = (raw: string): StatusNote | null =>
+    takeSavedNote(() => ({ getItem: () => raw, setItem: () => undefined, removeItem: () => undefined }));
+  assert.deepEqual(read('{"copy":{"key":"a.b","vars":{"detail":"d"}}}'), { ok: true, copy: { key: 'a.b', vars: { detail: 'd' } } });
+  assert.deepEqual(read('{"text":"Mentve."}'), { ok: true, text: 'Mentve.' });
+  for (const raw of ['A menü mentve.', '123', 'null', '"x"', '{"text":5}', '{"copy":{"key":5}}']) {
+    assert.deepEqual(read(raw), { ok: true, text: raw }, raw);
+  }
+});
+
+test('MPF-14 the tab keeps no translated sentence in its status state', () => {
+  const tab = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
+  assert.doesNotMatch(tab, /szoveg:/);
+  assert.match(tab, /const statusText = statusLine\(/);
+  assert.match(tab, /\{statusText\}/);
+});
+
+test('PB-6 no pane source names the plugin_verzio field', () => {
+  for (const dir of ['components', 'app']) {
+    const root = join(import.meta.dirname, '..', '..', dir);
+    for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+      if (file.isFile()) assert.ok(!readFileSync(join(file.parentPath, file.name), 'utf8').includes('hibaEseten'), file.name);
+    }
+  }
 });

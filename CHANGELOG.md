@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.66
+
+### Menü fül és a Studio címe
+
+- A Menü fülön a rövid állapotsor, például „A menü mentve.”, a Studio nyelvének átváltása után már az új nyelven jelenik meg.
+- Ha átváltod a Studio nyelvét, a lap címe már nem hoz vissza egy korábban megnyitott fület vagy nézetet: az marad nyitva, amelyiken éppen dolgozol.
+
+A javítást Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.65
 
 ### Claude menü-terve a Menü fülön

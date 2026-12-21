@@ -56,6 +56,28 @@ export function planBanner(o: { shown: boolean; plan: NavDocs | null; stored: Na
   return menuUnsaved(o.plan, o.stored) ? 'prepared' : 'planSaved';
 }
 
+/**
+ * The status line's note. A catalogue sentence is kept as its key and values (`copy`) and translated when shown, so it
+ * follows the UI language switch; `text` is a sentence the server wrote, shown as it came, or `copy`'s fallback.
+ * `row`: the menu row the refused operation was started from.
+ */
+export type StatusNote = {
+  ok: boolean;
+  copy?: { key: string; vars?: Readonly<Record<string, string | number>> };
+  text?: string;
+  row?: string;
+};
+
+/** The sentence to render now, or `null` when there is none. */
+export function statusLine(
+  m: StatusNote | null,
+  resolve: (key: string, vars: Readonly<Record<string, string | number>>) => string | null,
+): string | null {
+  if (m === null) return null;
+  const line = (m.copy ? resolve(m.copy.key, m.copy.vars ?? {}) : null) ?? m.text;
+  return line?.trim() || null;
+}
+
 const SAVED_NOTE = 'studio.menu.savedNote';
 type NoteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -63,21 +85,45 @@ type NoteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
  * The save's own confirmation, carried over the reload that follows it: set only in the page, it was gone with that page
  * before anybody read it. A browser that refuses storage keeps the old behaviour, never a failed save.
  */
-export function keepSavedNote(store: () => NoteStore, text: string): void {
+export function keepSavedNote(store: () => NoteStore, note: StatusNote): void {
   try {
-    store().setItem(SAVED_NOTE, text);
+    store().setItem(SAVED_NOTE, JSON.stringify(note.copy ? { copy: note.copy } : { text: note.text }));
   } catch {
     // no storage: the reload shows no sentence
   }
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A kept value that is not a note is a finished sentence, as the previous release stored it. */
+function readNote(raw: string): StatusNote {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (isRecord(v)) {
+      const { copy, text } = v;
+      if (isRecord(copy) && typeof copy.key === 'string') {
+        const { key, vars } = copy;
+        if (vars === undefined) return { ok: true, copy: { key } };
+        if (isRecord(vars) && Object.values(vars).every((x) => typeof x === 'string')) {
+          return { ok: true, copy: { key, vars: vars as Record<string, string> } };
+        }
+      }
+      if (typeof text === 'string') return { ok: true, text };
+    }
+  } catch {
+    // not JSON: a plain sentence
+  }
+  return { ok: true, text: raw };
+}
+
 /** The kept confirmation, once. */
-export function takeSavedNote(store: () => NoteStore): string | null {
+export function takeSavedNote(store: () => NoteStore): StatusNote | null {
   try {
     const kept = store();
-    const text = kept.getItem(SAVED_NOTE);
-    if (text !== null) kept.removeItem(SAVED_NOTE);
-    return text;
+    const raw = kept.getItem(SAVED_NOTE);
+    if (raw === null) return null;
+    kept.removeItem(SAVED_NOTE);
+    return readNote(raw);
   } catch {
     return null;
   }

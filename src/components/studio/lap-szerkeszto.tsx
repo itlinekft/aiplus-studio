@@ -724,7 +724,8 @@ export default function LapSzerkeszto({
             const u = new URL(window.location.href);
             if (n === 'seo') u.searchParams.set('tab', 'seo');
             else u.searchParams.delete('tab');
-            window.history.replaceState(window.history.state, '', u.toString());
+            // `null` state: with Next's own state its patched replaceState skips the router sync, see `dropPlanParam`.
+            window.history.replaceState(null, '', u.toString());
           }}
         />
       ) : null}

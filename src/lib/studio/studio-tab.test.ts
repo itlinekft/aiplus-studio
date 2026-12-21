@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { resolveCopy } from '../copy-resolver.ts';
@@ -86,4 +88,15 @@ test('studio-agent-pane-layout D1: the current entry', () => {
   assert.equal(agentPaneCurrent('menu', null, null), 'menu');
   assert.equal(agentPaneCurrent(null, 'rolunk', null), 'cikkek', 'an open page belongs to Tartalmak, also with ?tab=menu');
   assert.equal(agentPaneCurrent(null, null, 'hir'), 'cikkek', 'an open article belongs to Tartalmak');
+});
+
+test('the tab and view switches write the address with a null state, so the router follows', () => {
+  const root = join(import.meta.dirname, '..', '..', 'components');
+  for (const name of ['studio-tabok.tsx', 'lap-szerkeszto.tsx']) {
+    assert.ok(readFileSync(join(root, 'studio', name), 'utf8').includes('replaceState(null,'), name);
+  }
+  for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile()) continue;
+    assert.ok(!readFileSync(join(file.parentPath, file.name), 'utf8').includes('replaceState(window.history.state'), file.name);
+  }
 });

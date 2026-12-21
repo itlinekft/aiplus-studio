@@ -518,12 +518,12 @@ test('MENU-REASON: a Beljebb / Feljebb that cannot act is aria-disabled, and sho
 test('MENU-REFUSAL (SM-1): a refused move or lift shows next to its row as well as in the save bar', () => {
   const nav = kod(forras('components/studio/nav-szerkeszto.tsx'));
   // one state carries the sentence and the row it is about
-  assert.match(nav, /setUzenet\(\{ ok: false, szoveg, \.\.\.\(rowKey === undefined \? \{\} : \{ row: rowKey \}\) \}\)/);
-  assert.match(nav, /const refusal = uzenet !== null && !uzenet\.ok && uzenet\.row === k \? uzenet\.szoveg : null;/);
+  assert.match(nav, /setUzenet\(\{ ok: false, copy: err\.copy, text: sajat, \.\.\.\(rowKey === undefined \? \{\} : \{ row: rowKey \}\) \}\)/);
+  assert.match(nav, /const refusal = uzenet !== null && !uzenet\.ok && uzenet\.row === k \? statusLine\(uzenet, resolveReason\) : null;/);
   assert.match(nav, /<p[^>]*data-menu-refusal=\{k\}>\s*\{refusal\}\s*<\/p>/);
   assert.match(nav, /muvelet\(\(d\) => liftChildrenAndRemove\(d, exact\), k\)/);
   // the save bar still says it
-  assert.match(nav, /<p role="status"[^>]*>\s*\{uzenet\.szoveg\}\s*<\/p>/);
+  assert.match(nav, /<p role="status"[^>]*>\s*\{statusText\}\s*<\/p>/);
 });
 
 test('MENU-SAVE-BAR (SM-5): the form above the sticky save bar keeps the bar\'s height free under it', () => {
