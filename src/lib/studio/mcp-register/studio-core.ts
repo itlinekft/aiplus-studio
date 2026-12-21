@@ -23,6 +23,7 @@ import { AddRuleEntrySchema, addRuleEntry } from '@/lib/studio/rule-list-writer'
 import { SetSkillSupplementSchema, readSupplements, setSkillSupplement } from '@/lib/studio/skill-supplements';
 import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 import { studioStatusFromRequest } from '@/lib/studio/site-identity';
+import { studioAgentUrl } from '@/lib/studio/studio-url';
 import { SITE_URL } from '@/lib/seo';
 import { berlo } from '@/tenant';
 import { cegAdatok } from '@/lib/ceg-adatok';
@@ -75,7 +76,9 @@ export function registerStudioCoreTools(server: McpToolServer): void {
             defaultLocale: routing.defaultLocale,
             deploymentMode: sajatVonalon() ? 'self-hosted' : 'hosted',
           });
-          return { content: [{ type: 'text' as const, text: JSON.stringify(answer, null, 2) }] };
+          // The first read names the Studio's agent-view address (the site address is the public site, not the Studio).
+          const withStudio = { ...answer, studioUrl: studioAgentUrl(studioEredet(extra)) };
+          return { content: [{ type: 'text' as const, text: JSON.stringify(withStudio, null, 2) }] };
         },
       ),
   );
@@ -155,12 +158,19 @@ export function registerStudioCoreTools(server: McpToolServer): void {
       inputSchema: z.object(GetGuideSchema),
       annotations: leirat('studio_get_guide').annotations,
     },
-    async ({ topic }) =>
+    async ({ topic }, extra) =>
       toolFutas('studio_get_guide', kontextus().subject, { resource: 'guide' }, kontextus().audit, async () => ({
         content: [
           {
             type: 'text' as const,
-            text: JSON.stringify(guideAnswer(topic, resultLang(AI_NYELV), { ownLine: sajatVonalon(), locales: routing.locales }), null, 2),
+            text: JSON.stringify(
+              {
+                ...guideAnswer(topic, resultLang(AI_NYELV), { ownLine: sajatVonalon(), locales: routing.locales }),
+                studioUrl: studioAgentUrl(studioEredet(extra)),
+              },
+              null,
+              2,
+            ),
           },
         ],
       })),

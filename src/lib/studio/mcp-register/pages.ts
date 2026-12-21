@@ -39,7 +39,7 @@ import { LEGAL_PAGE_PATH } from '@/lib/legal-pages/paths';
 import { setPageFields } from '@/lib/studio/page-fields';
 import { SetPageFieldsSchema, setPageFieldsAnswer } from '@/lib/studio/page-fields-mcp';
 import { auditNotes } from '@/lib/studio/audit';
-import { pageViewUrl } from '@/lib/studio/studio-url';
+import { pageViewUrl, studioAgentUrl } from '@/lib/studio/studio-url';
 import { sajatHostok } from '@/lib/link-audit/sajat-hostok';
 import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type McpToolServer } from '@/lib/studio/mcp-register/shared';
 
@@ -63,13 +63,14 @@ export function registerPagesTools(server: McpToolServer): void {
       }),
       annotations: leirat('get_site_structure').annotations,
     },
-    async ({ parts }) =>
+    async ({ parts }, extra) =>
       toolFutas('get_site_structure', kontextus().subject, { resource: 'site' }, kontextus().audit, async () => {
         const s = await getSiteStructure(contentStore().store);
         // ⚠ Az ismeretlen rész HANGOS hiba az érvényes listával — csendes üres vagy teljes válasz nem jöhet.
         const sz = szukitsdSiteStructure(s, parts as string[] | undefined);
         const valasz = sz.ok
-          ? { ok: true, ...sz.value }
+          // The first read of a session names the Studio's address, so "open the Studio" does not open the public site.
+          ? { ok: true, ...sz.value, studioUrl: studioAgentUrl(studioEredet(extra)) }
           : {
               ok: false,
               error: 'unknown_part',

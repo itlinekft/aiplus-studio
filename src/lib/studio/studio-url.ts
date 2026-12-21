@@ -18,6 +18,11 @@ export function studioHomeUrl(origin: string): string {
   return base(origin);
 }
 
+/** The Studio's agent view, where no page or article is named. */
+export function studioAgentUrl(origin: string): string {
+  return `${base(origin)}?mod=agent`;
+}
+
 /** The article view in the pane's agent mode. */
 export function articleViewUrl(origin: string, slug: string): string {
   return `${base(origin)}?cikk=${encodeURIComponent(slug)}&mod=agent`;

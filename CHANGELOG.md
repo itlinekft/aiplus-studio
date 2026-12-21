@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.58
+
+### A Studio a beszélgetés mellett nyílik
+
+- Ha azt kéred Claude-tól, hogy nyissa meg a Studiót, most a Studio nyílik meg a beszélgetés mellett, és nem a nyilvános oldal. Amit Claude a beszélgetés elején kiolvas a Studióból, abban most a Studio címe is benne van, ezért Claude tudja, hová kell mennie.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.57
 
 ### Hiányzó cikk a teljes nézetben
