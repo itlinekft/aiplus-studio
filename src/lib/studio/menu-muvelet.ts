@@ -413,6 +413,18 @@ export const TOP_LABEL_WARN = 28;
 /** The other languages' label line of the warning, by language. */
 const FELIRAT_KULCS: Record<Locale, string> = { hu: 'labelsHu', en: 'labelsEn' };
 
+/**
+ * One lift line of the plan text. The labels follow the reader's language when the site has it; a site without that
+ * language (a Hungarian-only site read in the English UI, MD-9, win-test 2026-12-21) names them in the site's canonical
+ * language, the same labels the plan's operation lines use, instead of dropping the line.
+ */
+export function liftLine(x: MenuLift, lang: CopyLang, q: (s: string) => string = (s) => (lang === 'en' ? `"${s}"` : `„${s}"`)): string[] {
+  const own = (x.labels[lang as Locale]?.length ?? 0) > 0 ? (lang as Locale) : KANONIKUS;
+  const children = x.labels[own] ?? [];
+  if (children.length === 0) return [];
+  return [m(x.kind === 'liftChildren' ? 'childrenLifted' : 'childrenMovedUp', lang, { label: q(x.label[own] ?? ''), children: children.join(', ') })];
+}
+
 function figyelmeztetes(
   sorok: readonly MenuTervSor[],
   rejtett: readonly string[],
@@ -459,11 +471,7 @@ function figyelmeztetes(
       .map((e) => q(e.label));
   });
   const tobbi = LOCALES.filter((l) => l !== KANONIKUS).map((l) => ({ l, f: sorok.filter((s) => s.nyelv === l && s.ujFelirat !== undefined).map((s) => q(s.ujFelirat)) }));
-  const liftLines = lifts.flatMap((x) => {
-    const children = x.labels[lang as Locale] ?? [];
-    if (children.length === 0) return [];
-    return [m(x.kind === 'liftChildren' ? 'childrenLifted' : 'childrenMovedUp', lang, { label: q(x.label[lang as Locale]), children: children.join(', ') })];
-  });
+  const liftLines = lifts.flatMap((x) => liftLine(x, lang, q));
   return [
     m(LOCALES.length > 1 ? 'headerAllLocales' : 'headerOneLocale', lang, { count: leiras.length }),
     ...liftLines,

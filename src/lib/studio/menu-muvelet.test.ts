@@ -9,7 +9,7 @@ import { LOCALES, navDoc, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
 import { MenuMuveletSchema } from './menu-mcp.ts';
 import type { NavDocument } from '../nav/nav-document.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
-import { MAR_MENTVE, TOP_LABEL_WARN, menuElokeszites, menuSzerkeszt, tervezMenuMuveleteket, type MenuMuvelet } from './menu-muvelet.ts';
+import { MAR_MENTVE, TOP_LABEL_WARN, menuElokeszites, menuSzerkeszt, liftLine, tervezMenuMuveleteket, type MenuLift, type MenuMuvelet } from './menu-muvelet.ts';
 import { agentPanelTab, menuTervOlvas, menuTervParam, menuTervUrl, tervNelkuliUrl } from './studio-tab.ts';
 
 // F29: ezek a tesztek kétnyelvű menüt mérnek; csak magyar bérlő fáján kimaradnak (a csak magyar eset: `src/lib/nav/csak-magyar.test.ts`).
@@ -676,4 +676,12 @@ test('LC-i the liftChildren flag survives the schema and the plan link round tri
   assert.deepEqual(back, [{ fajta: 'torol', cel: '/megoldasok', liftChildren: true }]);
   const viaUrl = menuTervOlvas(new URL(menuTervUrl('https://x.hu', list)).searchParams.get('menuTerv'));
   assert.deepEqual(viaUrl, back);
+});
+
+test('MD-9 a lift line in the English UI on a site without English names the canonical labels, never drops the line', () => {
+  const x = { index: 0, kind: 'liftChildren' as const, label: { hu: 'Szolgáltatások' }, labels: { hu: ['Szakdolgozat-kötés'] } } as unknown as MenuLift;
+  assert.deepEqual(liftLine(x, 'en'), ['The sub-items of "Szolgáltatások" move up into its place: Szakdolgozat-kötés.']);
+  assert.deepEqual(liftLine(x, 'hu'), ['A(z) „Szolgáltatások" helyére feljebb kerülnek az almenüpontjai: Szakdolgozat-kötés.']);
+  const none = { ...x, labels: { hu: [] } } as unknown as MenuLift;
+  assert.deepEqual(liftLine(none, 'en'), []);
 });

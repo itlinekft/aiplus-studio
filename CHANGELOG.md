@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.63
+
+### Almenüs menüpont törlése angol Studióban
+
+- Ha a Studio angolul fut egy olyan oldalon, amely csak magyar nyelvű, és egy almenüs menüpont törlését kéred, a terv most már ott is felsorolja, melyik almenüpontok kerülnek feljebb. Eddig angol nyelvű Studióban ez a sor kimaradt a tervből, magyarul megvolt.
+
+A javítást Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.62
 
 ### Almenüs menüpont törlése Claude-dal
