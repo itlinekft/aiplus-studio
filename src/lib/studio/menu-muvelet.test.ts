@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import { LOCALES, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
+import { LOCALES, navDoc, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
+import { MenuMuveletSchema } from './menu-mcp.ts';
 import type { NavDocument } from '../nav/nav-document.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
-import { MAR_MENTVE, TOP_LABEL_WARN, menuElokeszites, menuSzerkeszt, type MenuMuvelet } from './menu-muvelet.ts';
+import { MAR_MENTVE, TOP_LABEL_WARN, menuElokeszites, menuSzerkeszt, tervezMenuMuveleteket, type MenuMuvelet } from './menu-muvelet.ts';
 import { agentPanelTab, menuTervOlvas, menuTervParam, menuTervUrl, tervNelkuliUrl } from './studio-tab.ts';
 
 // F29: ezek a tesztek kétnyelvű menüt mérnek; csak magyar bérlő fáján kimaradnak (a csak magyar eset: `src/lib/nav/csak-magyar.test.ts`).
@@ -495,4 +496,184 @@ test('UG-ALLLABEL an atnevez with neither field, a record missing a locale, and 
 test('PL-8 the internal `[menu]` tag stays in menu-ops (source match), only the person-facing hiba drops it', () => {
   const src = readFileSync(join(import.meta.dirname, '../nav/menu-ops.ts'), 'utf8');
   assert.ok(src.includes("'[menu]"), "menu-ops.ts lost its internal '[menu] tag");
+});
+
+// ── studio-menu-delete-children-same-answer 1.6: `liftChildren` on a `torol` ─────────────────────────────────────────
+
+/** A small menu cut from the fixture's: the entries with these hrefs (a parent keeps its drop-down row only with children), orders renumbered. */
+function smallNav(l: 'hu' | 'en', hrefs: readonly string[], reparent: Readonly<Record<string, string>> = {}): NavDocument {
+  const all = JSON.parse(readFileSync(`tests/fixtures/tar/nav.${l}.json`, 'utf8')) as NavDocument;
+  const entries = all.entries
+    .filter((e) => e.href !== undefined && hrefs.includes(e.href))
+    .map((e) => ({ ...e, ...(reparent[e.href!] !== undefined ? { parent: reparent[e.href!] } : {}) }));
+  const seen = new Map<string, number>();
+  for (const e of entries) {
+    const at = (seen.get(e.parent ?? '') ?? 0) + 1;
+    seen.set(e.parent ?? '', at);
+    e.order = at;
+    if (!entries.some((c) => c.parent === e.href)) delete e.allLabel;
+  }
+  return { entries };
+}
+
+const smallDocs = (hrefs: readonly string[], reparent: Readonly<Record<string, string>> = {}): NavDocs => ({
+  hu: smallNav('hu', hrefs, reparent),
+  en: smallNav('en', hrefs, reparent),
+});
+
+/** The store of `kornyezet()` with the menu replaced by the small one (the shared fixture's top row is already past the seat limit). */
+function kicsiKornyezet(docs: NavDocs) {
+  const k = kornyezet();
+  for (const l of ['hu', 'en'] as const) writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify(docs[l]));
+  return k;
+}
+
+const KICSI = ['/termekek', '/megoldasok', '/megoldasok/vallalatiranyitas', '/megoldasok/ugyviteli-rend', '/mibe-kerul'];
+const KICSI_GYEREKEK = 'Vállalatirányítás és kereskedelem, Ügyviteli rend kis cégnek';
+const TOROL_SZULO: MenuMuvelet = { fajta: 'torol', cel: '/megoldasok' };
+const topHrefs = (d: NavDocument) => d.entries.filter((e) => e.parent === undefined).sort((a, b) => a.order - b.order).map((e) => e.href);
+
+test('LC-a a bare torol of a parent stays refused, names the lift, and changes nothing', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const before = [k.nav('hu'), k.nav('en')];
+    const r = await menuSzerkeszt(k.f, { muveletek: [TOROL_SZULO] });
+    assert.equal(!r.ok && r.kod, 'gyerekes-torles', JSON.stringify(r));
+    assert.match(!r.ok ? r.hiba : '', /Előbb feljebb kerülhetnek a helyére/);
+    assert.deepEqual([k.nav('hu'), k.nav('en')], before);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-b liftChildren: the children land on the parent’s level where it was, the plan counts one operation and names them second', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const docs = smallDocs(KICSI);
+  const op: MenuMuvelet = { ...TOROL_SZULO, liftChildren: true } as MenuMuvelet;
+  const t = tervezMenuMuveleteket(docs, [op], new Set());
+  assert.ok(t.ok, JSON.stringify(t));
+  if (!t.ok) return;
+  assert.deepEqual(topHrefs(navDoc(t.ujDocs, 'hu')), ['/termekek', '/megoldasok/vallalatiranyitas', '/megoldasok/ugyviteli-rend', '/mibe-kerul']);
+  assert.deepEqual(topHrefs(navDoc(t.ujDocs, 'en')), topHrefs(navDoc(t.ujDocs, 'hu')));
+  assert.ok(!navDoc(t.ujDocs, 'hu').entries.some((e) => e.href === '/megoldasok'));
+  assert.equal(t.sorok.filter((s) => s.nyelv === 'hu').length, 1, 'no per-child rows');
+  const k = kicsiKornyezet(docs);
+  try {
+    const before = [k.nav('hu'), k.nav('en')];
+    const r = await menuSzerkeszt(k.f, { muveletek: [op] });
+    assert.ok(r.ok && r.fazis === 'terv', JSON.stringify(r));
+    if (!r.ok || r.fazis !== 'terv') return;
+    const lines = r.terv.figyelmeztetes.split('\n');
+    assert.match(lines[0], /\(1 /, 'the header counts one operation');
+    assert.equal(lines[1], `A(z) „Megoldások" helyére feljebb kerülnek az almenüpontjai: ${KICSI_GYEREKEK}.`);
+    assert.deepEqual([k.nav('hu'), k.nav('en')], before, 'the plan wrote');
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-c two explicit mozgat to the parent’s level plus the torol say the children moved up to its level, not into its place', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const docs = smallDocs(KICSI);
+  const muveletek: MenuMuvelet[] = [
+    { fajta: 'mozgat', cel: '/megoldasok/vallalatiranyitas', szulo: null },
+    { fajta: 'mozgat', cel: '/megoldasok/ugyviteli-rend', szulo: null },
+    TOROL_SZULO,
+  ];
+  const k = kicsiKornyezet(docs);
+  try {
+    const r = await menuSzerkeszt(k.f, { muveletek });
+    assert.ok(r.ok && r.fazis === 'terv', JSON.stringify(r));
+    if (!r.ok || r.fazis !== 'terv') return;
+    assert.match(r.terv.figyelmeztetes, new RegExp(`A\\(z\\) „Megoldások" törlése előtt az almenüpontjai feljebb kerülnek, az ő szintjére: ${KICSI_GYEREKEK}\\.`));
+    assert.doesNotMatch(r.terv.figyelmeztetes, /helyére/);
+    const allowed = new Set(['nyelv', 'index', 'fajta', 'cel', 'szulo', 'pozicio', 'regiFelirat', 'ujFelirat', 'href', 'firstRow']);
+    for (const sor of r.terv.sorok) for (const f of Object.keys(sor)) assert.ok(allowed.has(f), `a new field on a plan row: ${f}`);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-d liftChildren on an entry without children is a plain delete: no lift line', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const t = tervezMenuMuveleteket(smallDocs(KICSI), [{ fajta: 'torol', cel: '/mibe-kerul', liftChildren: true }], new Set());
+  assert.ok(t.ok, JSON.stringify(t));
+  if (!t.ok) return;
+  assert.deepEqual(topHrefs(navDoc(t.ujDocs, 'hu')), ['/termekek', '/megoldasok']);
+  assert.deepEqual(t.lifts, []);
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const r = await menuElokeszites(k.store, [{ fajta: 'torol', cel: '/mibe-kerul', liftChildren: true }]);
+    assert.ok(r.ok, JSON.stringify(r));
+    if (r.ok) assert.doesNotMatch(r.figyelmeztetes, /feljebb kerülnek/);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-e a liftChildren that is not the boolean true (the door runs no schema) keeps the refusal', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const before = [k.nav('hu'), k.nav('en')];
+    const r = await menuSzerkeszt(k.f, { muveletek: [{ ...TOROL_SZULO, liftChildren: 'igen' as never }] });
+    assert.equal(!r.ok && r.kod, 'gyerekes-torles', JSON.stringify(r));
+    assert.deepEqual([k.nav('hu'), k.nav('en')], before);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-f a lift that would pass the seat limit is refused with sav-plafon and changes nothing', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  // Five top-level entries (the limit) and a parent with three children: the lift alone overflows the top row.
+  const k = kicsiKornyezet(
+    smallDocs(['/termekek', '/megoldasok', '/megoldasok/vallalatiranyitas', '/megoldasok/ugyviteli-rend', '/megoldasok/agent-vezerelt-feluletek', '/oktatas', '/open-source', '/mibe-kerul']),
+  );
+  try {
+    const before = [k.nav('hu'), k.nav('en')];
+    const r = await menuSzerkeszt(k.f, { muveletek: [{ ...TOROL_SZULO, liftChildren: true } as MenuMuvelet] });
+    assert.equal(!r.ok && r.kod, 'sav-plafon', JSON.stringify(r));
+    assert.equal(!r.ok && r.index, 0);
+    assert.deepEqual([k.nav('hu'), k.nav('en')], before);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-g a second-level parent lifts its children into its own parent, and the line says „a helyére"', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  // A menu saved with three levels: Megoldások > Vállalatirányítás > two children.
+  const docs = smallDocs(
+    ['/termekek', '/megoldasok', '/megoldasok/vallalatiranyitas', '/megoldasok/ugyviteli-rend', '/megoldasok/agent-vezerelt-feluletek'],
+    { '/megoldasok/ugyviteli-rend': '/megoldasok/vallalatiranyitas', '/megoldasok/agent-vezerelt-feluletek': '/megoldasok/vallalatiranyitas' },
+  );
+  const k = kicsiKornyezet(docs);
+  try {
+    const r = await menuElokeszites(k.store, [{ fajta: 'torol', cel: '/megoldasok/vallalatiranyitas', liftChildren: true }]);
+    assert.ok(r.ok, JSON.stringify(r));
+    if (!r.ok) return;
+    const kids = navDoc(r.ujDocs, 'hu').entries.filter((e) => e.parent === '/megoldasok').sort((a, b) => a.order - b.order).map((e) => e.href);
+    assert.deepEqual(kids, ['/megoldasok/ugyviteli-rend', '/megoldasok/agent-vezerelt-feluletek'], 'into the grandparent, in order');
+    assert.deepEqual(topHrefs(navDoc(r.ujDocs, 'hu')), ['/termekek', '/megoldasok'], 'not the top level');
+    assert.match(r.figyelmeztetes, /A\(z\) „Vállalatirányítás és kereskedelem" helyére feljebb kerülnek az almenüpontjai: Ügyviteli rend kis cégnek, Agent-vezérelt felületek\./);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-h the Menü tab’s pre-fill (menuElokeszites) carries the childrenLifted line', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const r = await menuElokeszites(k.store, [{ ...TOROL_SZULO, liftChildren: true }]);
+    assert.ok(r.ok, JSON.stringify(r));
+    if (r.ok) assert.equal(r.figyelmeztetes.split('\n')[1], `A(z) „Megoldások" helyére feljebb kerülnek az almenüpontjai: ${KICSI_GYEREKEK}.`);
+    const en = await menuElokeszites(k.store, [{ ...TOROL_SZULO, liftChildren: true }], new Date(), 'en');
+    assert.ok(en.ok, JSON.stringify(en));
+    if (en.ok) assert.equal(en.figyelmeztetes.split('\n')[1], 'The sub-items of "Solutions" move up into its place: Business management & trade, Back-office order for small firms.');
+  } finally {
+    k.takarit();
+  }
+});
+
+test('LC-i the liftChildren flag survives the schema and the plan link round trip', () => {
+  const list: unknown[] = MenuMuveletSchema.array().parse([{ fajta: 'torol', cel: '/megoldasok', liftChildren: true }]);
+  const back = menuTervOlvas(menuTervParam(list));
+  assert.deepEqual(back, [{ fajta: 'torol', cel: '/megoldasok', liftChildren: true }]);
+  const viaUrl = menuTervOlvas(new URL(menuTervUrl('https://x.hu', list)).searchParams.get('menuTerv'));
+  assert.deepEqual(viaUrl, back);
 });

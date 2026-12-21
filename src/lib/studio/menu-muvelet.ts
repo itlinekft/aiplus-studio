@@ -22,6 +22,7 @@ import {
   MenuOpError,
   insertEntry,
   keyOf,
+  liftChildrenAndRemove,
   moveEntry,
   navDoc,
   removeEntry,
@@ -70,7 +71,8 @@ export type MenuMuvelet =
   /** At least one of `label` and `allLabel`; `allLabel: null` deletes the drop-down's first row (the header uses the label). */
   | { fajta: 'atnevez'; cel: MenuCel; label?: MenuFelirat; allLabel?: MenuFelirat | null }
   | { fajta: 'mozgat'; cel: MenuCel; szulo: MenuCel | null; pozicio?: number }
-  | { fajta: 'torol'; cel: MenuCel };
+  /** `liftChildren: true` moves a parent's children up into its place first; any other value keeps the bare delete (refused for a parent). */
+  | { fajta: 'torol'; cel: MenuCel; liftChildren?: boolean };
 
 export type MenuTervSor = {
   nyelv: string;
@@ -222,6 +224,21 @@ function feliratok(label: MenuFelirat, index: number, lang: CopyLang): Partial<R
   return Object.fromEntries(LOCALES.map((l) => [l, label[l]]));
 }
 
+/** What a plan moved up out of a deleted entry, for the plan text only (never sent to Claude in `sorok`). */
+export type MenuLift = {
+  /** The `torol` operation's index in the list. */
+  index: number;
+  kind: 'liftChildren' | 'moved';
+  /** The deleted entry's own plain label, per language. */
+  label: Record<Locale, string>;
+  /** The children's labels per language, in their order. */
+  labels: Record<Locale, string[]>;
+};
+
+/** `[{hu, en}, …]` → `{hu: […], en: […]}`. */
+const perLocale = (rows: readonly Record<Locale, string>[]): Record<Locale, string[]> =>
+  Object.fromEntries(LOCALES.map((l) => [l, rows.map((r) => r[l])])) as Record<Locale, string[]>;
+
 // ── A TISZTA TERVEZŐ ─────────────────────────────────────────────────────────────────────────
 
 /**
@@ -233,9 +250,15 @@ export function tervezMenuMuveleteket(
   muveletek: readonly MenuMuvelet[],
   tarLapok: ReadonlySet<string>,
   lang: CopyLang = 'hu',
-): { ok: true; ujDocs: NavDocs; sorok: MenuTervSor[] } | Elutasitas {
+): { ok: true; ujDocs: NavDocs; sorok: MenuTervSor[]; lifts: MenuLift[] } | Elutasitas {
   let most = docs;
   const sorok: MenuTervSor[] = [];
+  const lifts: MenuLift[] = [];
+  // Children an explicit `mozgat` put on their parent's own level, by the parent's key, with their labels read BEFORE the
+  // move (a planned child's key changes with it): the `torol` of that parent names them (`childrenMovedUp`).
+  const movedUp = new Map<string, Record<Locale, string>[]>();
+  const labelsOf = (d: NavDocs, key: string): Record<Locale, string> =>
+    Object.fromEntries(LOCALES.map((l) => [l, navDoc(d, l).entries.find((e) => keyOf(e) === key)?.label ?? navDoc(d, KANONIKUS).entries.find((e) => keyOf(e) === key)?.label ?? ''])) as Record<Locale, string>;
   for (const [index, op] of muveletek.entries()) {
     try {
       if (op.fajta === 'beszur') {
@@ -299,7 +322,14 @@ export function tervezMenuMuveleteket(
         if (elutE(key)) return key;
         const szulo = op.szulo === null ? null : feloldCel(most, op.szulo, index, lang);
         if (elutE(szulo)) return szulo;
+        const kan = navDoc(most, KANONIKUS).entries;
+        const fromParent = kan.find((e) => keyOf(e) === key)?.parent;
+        const movedLabels = labelsOf(most, key);
+        const fromParentLevel = fromParent === undefined ? undefined : (kan.find((e) => keyOf(e) === fromParent)?.parent ?? null);
         const kov = moveEntry(most, celTarget(most, key), { parent: szulo, ...(op.pozicio !== undefined ? { position: op.pozicio } : {}) });
+        if (fromParent !== undefined && fromParentLevel !== undefined && szulo === fromParentLevel) {
+          movedUp.set(fromParent, [...(movedUp.get(fromParent) ?? []), movedLabels]);
+        }
         for (const l of LOCALES) {
           sorok.push({ nyelv: l, index, fajta: 'mozgat', cel: feliratUt(navDoc(most, l), key), szulo: szulo === null ? null : feliratUt(navDoc(kov, l), szulo), ...(op.pozicio !== undefined ? { pozicio: op.pozicio } : {}) });
         }
@@ -307,8 +337,20 @@ export function tervezMenuMuveleteket(
       } else if (op.fajta === 'torol') {
         const key = feloldCel(most, op.cel, index, lang);
         if (elutE(key)) return key;
-        const kov = removeEntry(most, celTarget(most, key));
+        const kids =
+          op.liftChildren === true
+            ? navDoc(most, KANONIKUS).entries.filter((e) => e.parent === key).sort((a, b) => a.order - b.order)
+            : [];
+        const ownLabel = labelsOf(most, key);
+        const childLabels = kids.map((c) => labelsOf(most, keyOf(c)));
+        // Only a literal `true` lifts; anything else (the door runs no schema) keeps the bare delete, which refuses a parent.
+        const kov = kids.length > 0 ? liftChildrenAndRemove(most, celTarget(most, key)) : removeEntry(most, celTarget(most, key));
         for (const l of LOCALES) sorok.push({ nyelv: l, index, fajta: 'torol', cel: feliratUt(navDoc(most, l), key) });
+        if (kids.length > 0) {
+          lifts.push({ index, kind: 'liftChildren', label: ownLabel, labels: perLocale(childLabels) });
+        } else if ((movedUp.get(key)?.length ?? 0) > 0) {
+          lifts.push({ index, kind: 'moved', label: ownLabel, labels: perLocale(movedUp.get(key) ?? []) });
+        }
         most = kov;
       } else {
         return elut('ervenytelen-keres', muveletHiba(index, m('unknownKind', lang, { kind: JSON.stringify((op as { fajta?: unknown }).fajta) }), lang), { index });
@@ -318,7 +360,7 @@ export function tervezMenuMuveleteket(
       throw err;
     }
   }
-  return { ok: true, ujDocs: most, sorok };
+  return { ok: true, ujDocs: most, sorok, lifts };
 }
 
 // ── A TÁR-OLDAL ──────────────────────────────────────────────────────────────────────────────
@@ -379,6 +421,8 @@ function figyelmeztetes(
   lang: CopyLang,
   /** The menu before the plan: MN-7 names only the top-level labels the plan changes. */
   oldDocs: NavDocs,
+  /** What the plan moved up out of a deleted entry: one line each, right under the header. */
+  lifts: readonly MenuLift[],
 ): string {
   const hova = (szulo: string | null | undefined) => szulo ?? m('barRoot', lang);
   // The quote marks around a label follow the reader's language (Hungarian low-high, English straight).
@@ -415,8 +459,14 @@ function figyelmeztetes(
       .map((e) => q(e.label));
   });
   const tobbi = LOCALES.filter((l) => l !== KANONIKUS).map((l) => ({ l, f: sorok.filter((s) => s.nyelv === l && s.ujFelirat !== undefined).map((s) => q(s.ujFelirat)) }));
+  const liftLines = lifts.flatMap((x) => {
+    const children = x.labels[lang as Locale] ?? [];
+    if (children.length === 0) return [];
+    return [m(x.kind === 'liftChildren' ? 'childrenLifted' : 'childrenMovedUp', lang, { label: q(x.label[lang as Locale]), children: children.join(', ') })];
+  });
   return [
     m(LOCALES.length > 1 ? 'headerAllLocales' : 'headerOneLocale', lang, { count: leiras.length }),
+    ...liftLines,
     ...leiras.map((l) => `  ${l}`),
     ...tobbi.filter((x) => x.f.length > 0).map((x) => m(FELIRAT_KULCS[x.l], lang, { labels: x.f.join(', ') })),
     ...(rejtett.length > 0 ? [m('hiddenPages', lang, { pages: rejtett.join(', ') })] : []),
@@ -470,7 +520,7 @@ export async function menuElokeszites(
     return {
       ok: true,
       ujDocs: t.ujDocs,
-      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs),
+      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts),
     };
   } catch (err) {
     if (docs !== null && marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
@@ -522,7 +572,7 @@ export async function menuSzerkeszt(
   const terv: MenuTerv = {
     nyelvek: [...LOCALES],
     sorok: t.sorok,
-    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs),
+    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts),
   };
 
   const eredmeny = await ketFazisu(

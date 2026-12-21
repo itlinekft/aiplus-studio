@@ -684,10 +684,10 @@ test('UG-LABEL hasChildren names the parent and its children, a planned one too,
   assert.deepEqual(err.copy, { key: 'studio.menuOps.hasChildren', vars: { label: 'Pólók', count: 2, labels: 'Gyerek, Teszt gyerek' } });
   const hu = sentence(err);
   assert.match(hu, /„Pólók” nem törölhető, mert 2 almenüpont van alatta: Gyerek, Teszt gyerek\./);
-  assert.match(hu, /Előbb vidd őket máshová, vagy töröld őket/, 'the next step');
+  assert.match(hu, /Előbb feljebb kerülhetnek a helyére, és utána törölhető/, 'the next step');
   assert.doesNotMatch(hu, /planned:|\/polok|\{/);
   const en = sentence(err, 'en');
-  assert.match(en, /"Pólók" cannot be deleted, because it has 2 sub-items: Gyerek, Teszt gyerek\. Move or delete them first/);
+  assert.match(en, /"Pólók" cannot be deleted, because it has 2 sub-items: Gyerek, Teszt gyerek\. They can move up into its place first/);
   assert.doesNotMatch(en, /planned:/);
 });
 

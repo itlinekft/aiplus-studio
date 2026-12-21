@@ -10,6 +10,7 @@ import { routing } from '../../i18n/routing.ts';
 import { descriptionLangs, resultLang, type AiSurfaceLanguage } from './ai-surface-language.ts';
 import { z } from 'zod';
 import { mcpParam } from './mcp-copy.ts';
+import { uiLabelVars } from './tool-katalogus.ts';
 
 import type { MenuElutasitasKod, MenuEredmeny } from './menu-muvelet.ts';
 
@@ -48,7 +49,12 @@ export const MenuMuveletSchema = z.discriminatedUnion('fajta', [
     szulo: MenuCelSchema.nullable(),
     pozicio: z.number().int().min(0).optional(),
   }),
-  z.object({ fajta: z.literal('torol'), cel: MenuCelSchema }),
+  z.object({
+    fajta: z.literal('torol'),
+    cel: MenuCelSchema,
+    // `true` lifts a parent's children up into its place before the delete; a bare delete of a parent is refused.
+    liftChildren: z.boolean().optional().describe(mcpParam('edit_menu', 'muveletek_liftChildren', undefined, (l) => uiLabelVars(l))),
+  }),
 ]);
 
 /** Maps each rejection code to its `mcp.menuMcp.*` catalogue key. A new code that is not listed here fails the build. */
@@ -77,14 +83,19 @@ const KIUT_KULCS: Record<MenuElutasitasKod, string> = {
  * since door 1.18.0 the person saves the menu, so there is no second call and no yes to ask (measured on a Windows test machine 2026-11-10:
  * the old „ask an explicit yes, then call again” sentence sent Claude round in a circle).
  */
-export function menuKovetkezoLepes(e: MenuEredmeny, tervLink?: string, lang: AiSurfaceLanguage = 'hu'): string {
+export function menuKovetkezoLepes(e: MenuEredmeny, tervLink?: string, lang: AiSurfaceLanguage = 'hu', muveletek?: readonly unknown[]): string {
   const l = resultLang(lang);
-  if (!e.ok) return resolveCopy(`mcp.menuMcp.${KIUT_KULCS[e.kod]}`, {}, l);
+  if (!e.ok) {
+    // A full header bar after a lift has its own way out: send some of the sub-items under another top entry.
+    const op = e.kod === 'sav-plafon' && e.index !== undefined ? muveletek?.[e.index] : undefined;
+    const lift = typeof op === 'object' && op !== null && (op as { fajta?: unknown }).fajta === 'torol' && (op as { liftChildren?: unknown }).liftChildren === true;
+    return resolveCopy(`mcp.menuMcp.${lift ? 'liftHeaderFull' : KIUT_KULCS[e.kod]}`, uiLabelVars(l), l);
+  }
   if (e.fazis === 'terv') {
     const link = tervLink ?? '/studio/?tab=menu&mod=agent';
-    return resolveCopy('mcp.menuMcp.planPhase', { link }, l);
+    return resolveCopy('mcp.menuMcp.planPhase', { ...uiLabelVars(l), link }, l);
   }
-  return resolveCopy('mcp.menuMcp.saved', {}, l);
+  return resolveCopy('mcp.menuMcp.saved', uiLabelVars(l), l);
 }
 
 /**

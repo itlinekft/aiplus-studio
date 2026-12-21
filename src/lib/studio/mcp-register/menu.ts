@@ -44,7 +44,7 @@ export function registerMenuTools(server: McpToolServer): void {
           muveletek: muveletek as MenuMuvelet[],
           ...(tervAzonosito ? { tervAzonosito: tervAzonosito as string } : {}),
         });
-        return iroValasz({ menu: { ...e, kovetkezoLepes: menuKovetkezoLepes(e, menuTervUrl(eredet, muveletek as unknown[]), resultLang(AI_NYELV)) } });
+        return iroValasz({ menu: { ...e, kovetkezoLepes: menuKovetkezoLepes(e, menuTervUrl(eredet, muveletek as unknown[]), resultLang(AI_NYELV), muveletek as unknown[]) } });
       }),
   );
 }

@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.62
+
+### Almenüs menüpont törlése Claude-dal
+
+- Ha Claude-tól azt kéred, hogy töröljön egy menüpontot, amely alatt almenüpontok vannak, most egy kérdésben ajánlja fel, hogy az almenüpontok feljebb kerülnek a menüpont helyére, és utána a menüpont törlődik. Ugyanezt csinálja a Menü fül gombja is. A tervben az is benne van, melyik almenüpontok kerülnek feljebb. Eddig a Studio paneljén és a csatlakozón ugyanerre a kérésre más-más válasz jöhetett: egyszer egy hosszú terv, máskor egy elutasítás.
+
+Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.61
 
 ### A Továbbiak lista billentyűvel

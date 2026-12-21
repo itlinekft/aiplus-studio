@@ -593,7 +593,7 @@ export async function menuSzerkesztAjtonAction(muveletek: unknown, tervAzonosito
       revalidatePath('/', 'layout');
       frissitStudiot();
     }
-    return { ...e, kovetkezoLepes: menuKovetkezoLepes(e, Array.isArray(muveletek) ? menuTervUrl('', muveletek) : undefined) };
+    return { ...e, kovetkezoLepes: menuKovetkezoLepes(e, Array.isArray(muveletek) ? menuTervUrl('', muveletek) : undefined, 'hu', Array.isArray(muveletek) ? muveletek : undefined) };
   } catch (err) {
     return { ok: false, hiba: 'mentes_sikertelen', uzenet: err instanceof Error ? err.message : String(err) };
   }

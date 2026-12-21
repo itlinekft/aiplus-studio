@@ -232,6 +232,7 @@ export const UI_LABEL_KEYS = {
   brandGoLiveButton: 'studio.brand.goLive',
   approveButton: 'studio.socialPost.approve',
   menuTab: 'studio.tabs.menu',
+  liftAndRemoveButton: 'studio.navEditor.liftAndRemove',
   launchTab: 'studio.tabs.indulas',
   companyTab: 'studio.tabs.ceg',
   frameTab: 'studio.tabs.keret',
