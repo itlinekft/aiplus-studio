@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { HEAD_POLL_MAX_MS, HEAD_POLL_MIN_MS, headWatch, weighFollow } from './pane-head-watch.ts';
 import { paneFollows } from './reload-anchor.ts';
@@ -352,4 +354,22 @@ test('WF-07 the reload gets the guard: a resolve, a stop or unsaved work during 
   });
   assert.equal(await g, false);
   assert.equal(stillAfter, false);
+});
+
+// `studio-article-notice-exit` 1.4 (box 40): the follow sends the preview refresh event once its reload succeeded.
+test('box 40 the follow dispatches ELONEZET_FRISSITES after an ok reload (source match)', () => {
+  const src = readFileSync(
+    fileURLToPath(new URL('../../components/studio/lap-szerkeszto.tsx', import.meta.url)),
+    'utf8',
+  );
+  const from = src.indexOf('weighFollow({');
+  assert.ok(from > 0, 'weighFollow({ not found');
+  const reloadAt = src.indexOf('reload:', from);
+  assert.ok(reloadAt > from, 'reload: not found in the weighFollow call');
+  const reload = src.slice(reloadAt, src.indexOf('});', reloadAt));
+  const call = reload.indexOf('kovetoUjraolvas.current(');
+  const dispatch = reload.indexOf('ELONEZET_FRISSITES');
+  assert.ok(call > 0, 'the follow reload no longer calls kovetoUjraolvas');
+  assert.ok(dispatch > call, 'the dispatch does not stand after the reload call');
+  assert.match(reload.slice(call, dispatch), /if \((\w+)\.ok\)/, 'the dispatch is not guarded by the result ok');
 });

@@ -145,3 +145,20 @@ test('box 26 the Archívum list still renders the restore label the archived sen
   const src = readFileSync(join(ROOT, 'src/components/studio/archivum-lista.tsx'), 'utf8');
   assert.ok(src.includes("t('studio.archive.restore')"));
 });
+
+// `studio-article-notice-exit` 1.3 (box 35): the missing-article notice leads to the Tartalmak tab.
+test('box 35 the article notice has an exit to the Tartalmak tab, after both branches (source match)', () => {
+  const block = noticeBlock(PAGE_SRC());
+  const exit = block.indexOf('data-studio-kiut="cikkek"');
+  assert.ok(exit > 0, 'data-studio-kiut="cikkek" not in the article block');
+  assert.ok(block.includes("'studio.home.toContentsTab'"));
+  assert.ok(block.includes('TAB_KULCS}=cikkek&${MOD_KULCS}=${mod}'));
+  assert.ok(exit > block.indexOf('articleArchived'), 'the exit stands before the archived branch');
+  assert.ok(exit > block.indexOf('missingArticleNotice('), 'the exit stands before the unknown branch');
+  assert.ok(exit < block.indexOf('{lapValaszto}'), 'the exit stands after the picker');
+  assert.ok(!block.includes('modotMegorzo('), 'modotMegorzo drops mod=teljes (BH-15)');
+  for (const lang of COPY_LANGS) {
+    const text = resolveCopy('studio.home.toContentsTab', {}, lang);
+    assert.ok(text.length > 0 && !text.startsWith('[studio.'), `${lang}: ${text}`);
+  }
+});

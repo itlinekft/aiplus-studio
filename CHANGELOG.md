@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.56
+
+### Hiányzó cikk a Studio panelben
+
+- Ha a cikk, amit keresel, nincs meg, az üzenet alatt most egy „Tovább a Tartalmak fülre” hivatkozás áll, és onnan a cikkeid között tudsz tovább keresni.
+- Amikor a panel követi a piszkozatot, amit Claude írt, az előnézet is frissül, és nem a régi állapotot mutatja.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.55
 
 ### Figyelmeztetések a Studio panelben

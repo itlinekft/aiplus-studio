@@ -577,7 +577,12 @@ export default function LapSzerkeszto({
         paneAnchor: () => anchorNow.current().oid,
         panePage: () => tar.lapMost(),
         // `ujraolvas` checks `still` and the unsaved work again after its own round trip, and then changes nothing
-        reload: async (still) => (await kovetoUjraolvas.current(undefined, still)).ok,
+        reload: async (still) => {
+          const r = await kovetoUjraolvas.current(undefined, still);
+          // the follow sends the refresh event itself, so the preview shows the draft without the button
+          if (r.ok) window.dispatchEvent(new Event(ELONEZET_FRISSITES));
+          return r.ok;
+        },
       });
     const figyelo = headWatch({
       readHead: async () => {

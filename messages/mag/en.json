@@ -884,6 +884,7 @@
       "draftUnreadableNeedsRight": "The draft can be discarded by someone with the right to publish.",
       "draftUnreadableOpenEditor": "Open the page in the Studio: the draft can be discarded there.",
       "backToStudioHome": "Continue to the Studio home page",
+      "toContentsTab": "Continue to the Contents tab",
       "searchabilityMeasuring": "Measuring searchability…",
       "searchConsoleReading": "Reading the Search Console data…",
       "desktopStart": "The site gets built in the Claude desktop app: open it, and tell it \"let's begin\".",

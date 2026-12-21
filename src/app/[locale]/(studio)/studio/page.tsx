@@ -426,6 +426,16 @@ export default async function StudioHome({
             })()}
           </p>
         )}
+        <div className="mt-3">
+          <a
+            className="studio-button"
+            data-variant="quiet"
+            href={`${elotagUrl}/studio/?${TAB_KULCS}=cikkek&${MOD_KULCS}=${mod}`}
+            data-studio-kiut="cikkek"
+          >
+            {resolveCopy('studio.home.toContentsTab', {}, uiLang)}
+          </a>
+        </div>
         <div className="mt-4">{lapValaszto}</div>
       </div>
     );
