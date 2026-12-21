@@ -410,7 +410,7 @@ export default async function StudioHome({
     ) : (
       <div data-studio-nincs-cikk={cikkArchivalt ? 'archivalt' : 'ismeretlen'}>
         {cikkArchivalt ? (
-          <div className="studio-box text-sm text-neutral-200">
+          <div className="studio-box text-sm text-neutral-200" role="status">
             <p className="font-semibold text-neutral-100">{resolveCopy('studio.home.articleArchived', { szlug: cikkSzlug }, uiLang)}</p>
             <p className="mt-1 text-neutral-400">
               {resolveCopy('studio.home.articleContentInArchive', {}, uiLang)}
@@ -419,7 +419,7 @@ export default async function StudioHome({
           </div>
         ) : (
           /* Names the article by its address, never by its store key or the word „szlug” (box 26). */
-          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
             {(() => {
               const notice = missingArticleNotice(cikkSzlug);
               return resolveCopy(notice.key, notice.vars, uiLang);
@@ -478,7 +478,7 @@ export default async function StudioHome({
        */
       <div data-studio-nincs-lap={archivalt ? 'archivalt' : 'ismeretlen'}>
         {archivalt ? (
-          <div className="studio-box text-sm text-neutral-200">
+          <div className="studio-box text-sm text-neutral-200" role="status">
             <p className="font-semibold text-neutral-100">
               {resolveCopy('studio.home.pageArchived', { lap: lapUt }, uiLang)}
             </p>
@@ -491,7 +491,7 @@ export default async function StudioHome({
           </div>
         ) : (
           /* Names the page by its address, never by its store key (SL-1). */
-          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+          <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
             {(() => {
               const notice = missingPageNotice(lapUt, locale, routing.locales.length > 1);
               return resolveCopy(notice.key, notice.vars, uiLang);

@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.55
+
+### Figyelmeztetések a Studio panelben
+
+- A „Nincs ilyen lap” és a „Nincs ilyen cikk” üzenetet, valamint az archivált lapról és cikkről szóló üzenetet a képernyőolvasó felolvassa, amikor megjelenik.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.54
 
 ### Szövegek a Studio panelben és Claude válaszaiban

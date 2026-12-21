@@ -69,6 +69,30 @@ const noticeBlock = (src: string) => {
   return src.slice(from, end + '{lapValaszto}'.length);
 };
 
+/** The page notice block: the twin of `noticeBlock`, from `data-studio-nincs-lap` to the picker that closes it. */
+const pageNoticeBlock = (src: string) => {
+  const from = src.indexOf('data-studio-nincs-lap');
+  assert.ok(from > 0, 'data-studio-nincs-lap not found');
+  const end = src.indexOf('{lapValaszto}', from);
+  assert.ok(end > from, '{lapValaszto} not found after the notice');
+  return src.slice(from, end + '{lapValaszto}'.length);
+};
+
+// `studio-notice-announce` 1.2 (box 33): each missing-content notice is a status region, its wrapper is not.
+for (const [name, pick, own] of [
+  ['article', noticeBlock, ['missingArticleNotice(', 'articleArchived']],
+  ['page', pageNoticeBlock, ['missingPageNotice(', 'pageArchived']],
+] as const) {
+  test(`box 33 the ${name} notice has two role="status" and none on its wrapper (source match)`, () => {
+    const block = pick(PAGE_SRC());
+    for (const needle of own) assert.ok(block.includes(needle), `${needle} not in the ${name} block`);
+    assert.equal(block.split('role="status"').length - 1, 2, 'expected exactly two role="status"');
+    const opening = block.slice(0, block.indexOf('>'));
+    assert.ok(!opening.includes('role='), `the wrapper carries a role: ${opening}`);
+    assert.ok(!opening.includes('aria-live'), `the wrapper carries aria-live: ${opening}`);
+  });
+}
+
 test('box 26 a short slug is named by its public address', () => {
   const n = missingArticleNotice('elso-cikk');
   assert.equal(n.key, 'studio.home.noSuchArticle');
