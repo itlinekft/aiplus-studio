@@ -929,7 +929,8 @@ export default async function StudioHome({
         fejlec={fejlec}
         mezoFa={
           <StudioTabok
-            kezdeti={aktivTab(egyErtek(TAB_KULCS), lap !== null || ajtoCikk !== null)}
+            // Any requested article opens on the page tabs: a missing or archived one shows its notice there.
+            kezdeti={aktivTab(egyErtek(TAB_KULCS), lap !== null || cikkSzlug !== null)}
             lapTerulet={lapTerulet}
             panelek={panelek}
           />

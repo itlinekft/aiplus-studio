@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.57
+
+### Hiányzó cikk a teljes nézetben
+
+- Ha egy hivatkozás a teljes nézetben olyan cikkre mutat, ami nincs meg vagy archiváltad, a Studio most az Előnézet fülön nyílik. Ott látod az üzenetet és a „Tovább a Tartalmak fülre” hivatkozást. Eddig a Tartalmak fülön nyílt, üzenet nélkül.
+
+Még nem láttuk Coworkben.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.56
 
 ### Hiányzó cikk a Studio panelben

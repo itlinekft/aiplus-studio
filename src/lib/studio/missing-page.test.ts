@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { COPY_LANGS, resolveCopy } from '../copy-resolver.ts';
 import { MISSING_PAGE_PATH_MAX, missingArticleNotice, missingPageNotice } from './missing-page.ts';
+import { aktivTab } from './studio-tab.ts';
 
 // `studio-pane-leftovers` 3.1 (SL-1): the missing-page notice names the page by its address, never the store key.
 
@@ -161,4 +162,13 @@ test('box 35 the article notice has an exit to the Tartalmak tab, after both bra
     const text = resolveCopy('studio.home.toContentsTab', {}, lang);
     assert.ok(text.length > 0 && !text.startsWith('[studio.'), `${lang}: ${text}`);
   }
+});
+
+test('box 35 a requested article, missing or archived, opens the full view on the page tabs (source match)', () => {
+  const src = PAGE_SRC();
+  assert.ok(src.includes('kezdeti={aktivTab(egyErtek(TAB_KULCS), lap !== null || cikkSzlug !== null)}'));
+  assert.ok(!src.includes('lap !== null || ajtoCikk !== null)}'));
+  // the notice is in the page area, which only the page tabs show
+  assert.equal(aktivTab(null, true), 'elonezet');
+  assert.equal(aktivTab('cikkek', true), 'cikkek');
 });
