@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.65
+
+### Claude menü-terve a Menü fülön
+
+- Ha Claude menü-tervét az „Elvetés” gombbal elvetetted, és utána átváltod a Studio nyelvét, az elvetett terv már nem kerül vissza a lap címébe.
+
+A javítást Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.64
 
 ### Claude menü-terve a Menü fülön

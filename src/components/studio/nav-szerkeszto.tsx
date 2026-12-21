@@ -70,7 +70,11 @@ function ujratoltesTervNelkul() {
 /** Claude's menu plan leaves the address at once, with no reload. */
 function dropPlanParam() {
   const uj = tervNelkuliUrl(window.location.href);
-  if (uj !== window.location.href) window.history.replaceState(window.history.state, '', uj);
+  // `null`, not `window.history.state`: Next's patched replaceState skips its router sync for a state carrying `__NA`
+  // (next/dist/client/components/app-router.js), so the router kept the old URL and the language switch's
+  // router.refresh() put the discarded `menuTerv` back (PB-4, win-test 2026-12-21). With `null` Next copies its own
+  // state and moves the router to the clean URL too.
+  if (uj !== window.location.href) window.history.replaceState(null, '', uj);
 }
 
 /** Élesítés után a lap szerkesztőjére vissza — a cél-paraméter nélkül, hogy a panel ne célozzon újra. */

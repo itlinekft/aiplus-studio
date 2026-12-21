@@ -158,3 +158,10 @@ test('MPF-11 the tab clears the plan banner and link on discard and save', () =>
   assert.match(tab, /data-menu-plan-state="planSaved"/);
   assert.match(block('useEffect(() => {\n    if (planParam === null)', '[planParam]'), /isDiscardedPlan\(/);
 });
+
+test('PB-4 dropPlanParam hands Next a null state, so the router URL drops menuTerv too', () => {
+  const src = readFileSync(new URL('../../components/studio/nav-szerkeszto.tsx', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function dropPlanParam()'), src.indexOf('function dropPlanParam()') + 900);
+  assert.match(fn, /window\.history\.replaceState\(null, '', uj\)/);
+  assert.doesNotMatch(fn, /replaceState\(window\.history\.state/);
+});
