@@ -24,7 +24,7 @@ import { hashSecret } from '../api-auth.ts';
 import { resolveCopy, type CopyLang } from '../../copy-resolver.ts';
 import type { Editor, EditorRole, EditorSecret, Subject } from '../types.ts';
 import type { EditorStore } from './store.ts';
-import type { StudioUiLang } from '../ui-lang.ts';
+import { DEFAULT_UI_LANG, type StudioUiLang } from '../ui-lang.ts';
 
 export type OperationDeps = {
   readonly editors: EditorStore;
@@ -67,8 +67,9 @@ export async function setOwnUiLang(subject: Subject, lang: StudioUiLang, deps: O
   if (subject.origin !== 'human') throw new EditorOperationError('only a browser session may set the UI language');
   if (subject.editor.status !== 'active') throw new EditorOperationError('only an active editor may set the UI language');
   const id = subject.editor.id;
-  // A choice equal to the stored one writes nothing: no commit, no audit entry (security review, Medium).
-  if ((await deps.editors.get(id))?.uiLang === lang) return;
+  // A pick equal to the effective choice (stored, else the default) writes nothing: no commit, no audit entry.
+  const effective = (await deps.editors.get(id))?.uiLang ?? DEFAULT_UI_LANG;
+  if (effective === lang) return;
 
   await withAudit(subject, { action: 'editor.uiLang', resource: id }, deps.audit, async () => {
     await deps.editors.mutate(`szerkesztő nyelve: ${id} → ${lang}`, (list) => {

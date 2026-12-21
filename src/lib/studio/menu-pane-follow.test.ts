@@ -242,3 +242,16 @@ test('TL-3 a saved note keeps the server line by its key, so it follows the UI l
   const src = readFileSync(new URL('../../components/studio/nav-szerkeszto.tsx', import.meta.url), 'utf8');
   assert.match(src, /savedStatusNote\(LOCALES\.length, r\.message\)/);
 });
+
+test('the first-row field says it follows the label, and „Automatikus szöveg" is off, by the stored allLabel', () => {
+  const tab = readFileSync(new URL('../../components/studio/nav-szerkeszto.tsx', import.meta.url), 'utf8');
+  assert.match(tab, /const hasOwnText = \(loc: Locale\) => docs\[loc\]\?\.entries\.find\(\(x\) => keyOf\(x\) === k\)\?\.allLabel !== undefined;/);
+  assert.match(tab, /const followsId = hasOwnText\(loc\) \? undefined :/);
+  assert.match(tab, /aria-describedby=\{followsId\}/);
+  assert.match(tab, /\{followsId === undefined \? null : \(\s*<span id=\{followsId\}[^>]*>\s*\{t\('studio\.navEditor\.firstRowFollows'\)\}/);
+  assert.match(tab, /disabled=\{!LOCALES\.some\(hasOwnText\)\}/);
+  for (const lang of ['hu', 'en']) {
+    const { studio } = JSON.parse(readFileSync(new URL(`../../../messages/mag/${lang}.json`, import.meta.url), 'utf8'));
+    assert.ok(studio.navEditor.firstRowFollows && studio.menuOps.renameFirstRowFollows, lang);
+  }
+});

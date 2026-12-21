@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { NAV_SEAT_LIMIT } from '../site-map.ts';
-import { LOCALES, MenuOpError, indentEntry, insertEntry, moveEntry, outdentEntry, removeEntry, renameEntry, type NavDocs } from './menu-ops.ts';
+import { LOCALES, MenuOpError, firstRowValue, indentEntry, insertEntry, moveEntry, outdentEntry, removeEntry, renameEntry, type NavDocs } from './menu-ops.ts';
 import { MENU_DEPTH_LIMIT, menuFor, menuRank, validateNavDocument, type NavDocument } from './nav-model.ts';
 
 // SELFTEST — `menu-third-level` 1.1, 1.2, 6.1–6.3: the live menu has at most two levels; a third level and a parent
@@ -207,25 +207,31 @@ test('MD-12 savedTooDeep only when the moved entry itself sits under its own chi
 
 const HAS_EN = (LOCALES as readonly string[]).includes('en');
 
-test('MD-13 the first child sets allLabel to the parent label, per locale; an existing allLabel stays', () => {
+test('MD-13 the first child writes no allLabel; an existing allLabel stays', () => {
   const input: NavDocs = { hu: twoLevels(), en: twoLevels() };
   input.en!.entries.find((e) => e.href === '/mas')!.label = 'More';
+  /** The entry's stored `allLabel` and the first row the header's model derives, per locale. */
+  const firstRowOf = (d: NavDocs, href: string, l: (typeof LOCALES)[number]) => ({
+    stored: d[l]!.entries.find((e) => e.href === href)!.allLabel,
+    shown: menuFor(d[l]!, 'nav').find((i) => i.href === href)!.allLabel,
+    label: d[l]!.entries.find((e) => e.href === href)!.label,
+  });
   // Insert: „Más" has no children and no allLabel.
   const ins = insertEntry(input, { parent: '/mas', href: '/polok/felnott', labels: { hu: 'Felnőtt', en: 'Adult' } }, PAGES);
-  assert.equal(ins.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
-  // The writers follow the site's own locales: a Hungarian-only site (a tenant tree runs these tests) has no en.
-  if (HAS_EN) assert.equal(ins.en!.entries.find((e) => e.href === '/mas')!.allLabel, 'More');
-  // A second child does not touch it.
-  const second = insertEntry(ins, { parent: '/mas', href: '/rolam2', labels: labelsOf('X') }, new Set([...PAGES, '/rolam2']));
-  assert.equal(second.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
   // Move: „Rólam" gets its first child.
   const mv = moveEntry(docs(), { href: '/mas' }, { parent: '/rolam' });
-  assert.equal(mv.hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Rólam');
-  // An existing allLabel is kept; a parent that already has children is not touched.
+  // The writers follow the site's own locales: a Hungarian-only site (a tenant tree runs these tests) has no en.
+  for (const l of LOCALES) {
+    for (const [d, href] of [[ins, '/mas'], [mv, '/rolam']] as const) {
+      const row = firstRowOf(d, href, l);
+      assert.equal(row.stored, undefined, `${l} ${href}`);
+      assert.equal(row.shown, row.label, `${l} ${href}`);
+    }
+  }
+  // An existing allLabel is kept.
   const kept = docs();
   kept.hu!.entries.find((e) => e.href === '/rolam')!.allLabel = 'Mind';
   assert.equal(moveEntry(kept, { href: '/mas' }, { parent: '/rolam' }).hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Mind');
-  assert.equal(moveEntry(docs(), { href: '/rolam' }, { parent: '/polok' }).hu!.entries.find((e) => e.href === '/polok')!.allLabel, undefined);
 });
 
 test('MD-14 moving an unrelated entry in a stored three-level document succeeds', () => {
@@ -252,12 +258,14 @@ test('MD-15 inserting under a parent inside a stored cycle is refused with tooDe
   assert.equal(JSON.stringify(input), before);
 });
 
-test('MD-16 moveEntry seeds allLabel per locale, in en with the English label', () => {
+test('MD-16 moveEntry stores no allLabel; the first row is the label of each language', () => {
   const input: NavDocs = { hu: twoLevels(), en: twoLevels() };
   input.en!.entries.find((e) => e.href === '/rolam')!.label = 'About me';
   const moved = moveEntry(input, { href: '/mas' }, { parent: '/rolam' });
-  if (HAS_EN) assert.equal(moved.en!.entries.find((e) => e.href === '/rolam')!.allLabel, 'About me');
-  assert.equal(moved.hu!.entries.find((e) => e.href === '/rolam')!.allLabel, 'Rólam');
+  for (const l of LOCALES) assert.equal(moved[l]!.entries.find((e) => e.href === '/rolam')!.allLabel, undefined, l);
+  const rolam = moved.hu!.entries.find((e) => e.href === '/rolam')!;
+  if (HAS_EN) assert.equal(firstRowValue(moved, rolam, 'en'), 'About me');
+  assert.equal(firstRowValue(moved, rolam, 'hu'), 'Rólam');
 });
 
 test('MD-17 moving an entry out of a stored cycle to the top succeeds', () => {

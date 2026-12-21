@@ -504,26 +504,40 @@ export default function NavSzerkeszto({
     muvelet((d) => setAllLabel(d, { key: keyOf(e) }, { [loc]: typed }));
   };
 
-  /** The parent's „Első sor a lenyílóban" row: one field per site language, prefilled with `allLabel ?? label`. */
+  /**
+   * The parent's „Első sor a lenyílóban" row: one field per site language, prefilled with `allLabel ?? label`. A language
+   * with no stored `allLabel` says under its field that it follows the label; with none stored there is nothing for
+   * „Automatikus szöveg" to undo.
+   */
   const firstRow = (e: NavEntry, szint: number) => {
     const k = keyOf(e);
+    const hasOwnText = (loc: Locale) => docs[loc]?.entries.find((x) => keyOf(x) === k)?.allLabel !== undefined;
     const field = (loc: Locale, aria: 'studio.navEditor.firstRowHuAria' | 'studio.navEditor.firstRowEnAria') => {
       const draftKey = `${k}|${loc}`;
+      const followsId = hasOwnText(loc) ? undefined : `nav-follows-${loc}-${k}`;
       return (
-        <input
-          aria-label={t(aria, { label: e.label })}
-          data-menu-elso-sor={loc}
-          className={`${INPUT} min-w-0 flex-1 basis-40`}
-          value={firstRowDraft[draftKey] ?? firstRowValue(docs, e, loc)}
-          onChange={(ev) => setFirstRowDraft({ ...firstRowDraft, [draftKey]: ev.target.value })}
-          onBlur={() => applyFirstRow(e, loc)}
-          onKeyDown={(ev) => {
-            if (ev.key === 'Enter') {
-              ev.preventDefault();
-              applyFirstRow(e, loc);
-            }
-          }}
-        />
+        <span className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+          <input
+            aria-label={t(aria, { label: e.label })}
+            aria-describedby={followsId}
+            data-menu-elso-sor={loc}
+            className={INPUT}
+            value={firstRowDraft[draftKey] ?? firstRowValue(docs, e, loc)}
+            onChange={(ev) => setFirstRowDraft({ ...firstRowDraft, [draftKey]: ev.target.value })}
+            onBlur={() => applyFirstRow(e, loc)}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter') {
+                ev.preventDefault();
+                applyFirstRow(e, loc);
+              }
+            }}
+          />
+          {followsId === undefined ? null : (
+            <span id={followsId} data-menu-first-row-follows={loc} className="text-xs text-neutral-500">
+              {t('studio.navEditor.firstRowFollows')}
+            </span>
+          )}
+        </span>
       );
     };
     return (
@@ -535,6 +549,8 @@ export default function NavSzerkeszto({
           type="button"
           className={GOMB}
           data-variant="quiet"
+          data-menu-first-row-auto
+          disabled={!LOCALES.some(hasOwnText)}
           onClick={() => {
             setFirstRowDraft(Object.fromEntries(Object.entries(firstRowDraft).filter(([key]) => !key.startsWith(`${k}|`))));
             muvelet((d) => setAllLabel(d, { key: k }, Object.fromEntries(LOCALES.map((l) => [l, null]))));

@@ -207,3 +207,62 @@ test.describe('REQ-STUDIO-UI-LANG-006: the English walk shows no Hungarian in th
     await page.evaluate(() => window.localStorage.clear());
   });
 });
+
+/**
+ * The HU↔EN switch in the agent view's Menü tab, each way followed by an address-bar reload: the copy, the address and
+ * the status line. The menu under test has a parent whose first drop-down row follows its label.
+ */
+test.describe('REQ-STUDIO-UI-LANG-007: the Menü tab keeps the language and the address across a switch and a reload', () => {
+  test.use({ viewport: { width: 420, height: 900 } });
+
+  const HINT = { hu: 'Követi a menüpont nevét.', en: "Follows the entry's label." } as const;
+  const HU_ACCENT = /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/;
+
+  /** A parent with no first-row text of its own in the stored menu: made here when the seed has none (the dev store is disposable). */
+  async function followingParent(page: Page) {
+    const rows = page.locator('[data-menu-elso-sor-sor]');
+    await expect(page.locator('[data-nav-pont]').first()).toBeVisible();
+    // `npm run dev`'s overlay badge sits over the sticky save bar at this width and takes the click.
+    await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+    if ((await rows.count()) === 0) {
+      // The dev seed's menu has a single top entry: give it a planned child through the new-item form.
+      const form = page.locator('[data-menu-new-item]');
+      await form.locator('select').nth(1).selectOption({ index: 1 });
+      const inputs = form.locator('input');
+      for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill(`E2E child ${i + 1}`);
+      await form.locator('button').click();
+    }
+    await expect(rows.first()).toBeVisible();
+    const auto = rows.first().locator('[data-menu-first-row-auto]');
+    if (await auto.isEnabled()) await auto.click();
+    const save = page.locator('[data-menu-save-bar] button[data-variant="primary"]');
+    if (await save.isEnabled()) {
+      await save.click();
+      await expect(save).toBeDisabled({ timeout: 15000 });
+    }
+    const key = await rows.first().getAttribute('data-menu-elso-sor-sor');
+    return page.locator(`[data-menu-elso-sor-sor="${key}"]`);
+  }
+
+  test('English and back, each with an address-bar reload', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto('/studio?mod=agent&tab=menu');
+    const row = await followingParent(page);
+    await expect(row.locator('[data-menu-first-row-follows="hu"]')).toHaveText(HINT.hu);
+
+    for (const lang of ['en', 'hu'] as const) {
+      await switchTo(page, lang);
+      await page.goto(page.url());
+      expect(await wrapperLang(page)).toBe(lang);
+      const address = new URL(page.url());
+      expect(address.searchParams.get('tab')).toBe('menu');
+      expect(address.searchParams.get('mod')).toBe('agent');
+      await expect(row.locator('[data-menu-first-row-follows="hu"]')).toHaveText(HINT[lang]);
+      await expect(row.locator('[data-menu-first-row-auto]')).toBeDisabled();
+      // The status line, if one is shown, is in the chosen language.
+      for (const line of await page.locator('[data-menu-save-bar] [role="status"]').allTextContents()) {
+        expect(HU_ACCENT.test(line), line).toBe(lang === 'hu');
+      }
+    }
+  });
+});

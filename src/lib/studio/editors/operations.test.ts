@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   EditorOperationError,
@@ -279,6 +282,61 @@ test('setOwnUiLang: the stored value again writes nothing and audits nothing', a
   await setOwnUiLang({ editor: editor({ uiLang: 'en' }), origin: 'human' }, 'en', deps);
   assert.equal(backend.entries.length, before);
   assert.deepEqual(await content.head(), head);
+});
+
+/** The audit entries of the language pick. */
+const langAudits = (backend: ReturnType<typeof createMemoryAuditBackend>) => backend.entries.filter((e) => e.action === 'editor.uiLang').length;
+
+test('setOwnUiLang: a record with no uiLang picks English, then Magyar: two commits, "hu" stored, a further Magyar none', async () => {
+  const start = editor({ passwordHash: 'scrypt$x', tokenVersion: 3 });
+  const { deps, content, editors, admin } = setup([start]);
+  await setOwnUiLang(admin, 'en', deps);
+  assert.deepEqual(await content.head(), { oid: 'h1' });
+  await setOwnUiLang(admin, 'hu', deps);
+  assert.deepEqual(await content.head(), { oid: 'h2' });
+  assert.deepEqual(await editors.get('admin-1'), { ...start, uiLang: 'hu' });
+  await setOwnUiLang(admin, 'hu', deps);
+  assert.deepEqual(await content.head(), { oid: 'h2' });
+});
+
+test('setOwnUiLang: Magyar on a record with no uiLang writes nothing and audits nothing', async () => {
+  const { deps, content, editors, backend, admin } = setup();
+  await setOwnUiLang(admin, 'hu', deps);
+  assert.deepEqual(await content.head(), { oid: 'h0' });
+  assert.equal(langAudits(backend), 0);
+  assert.equal((await editors.get('admin-1'))?.uiLang, undefined);
+});
+
+test('setOwnUiLang: a stored "hu" picked again writes nothing and audits nothing', async () => {
+  const { deps, content, backend, admin } = setup([editor({ uiLang: 'hu' })]);
+  await setOwnUiLang(admin, 'hu', deps);
+  assert.deepEqual(await content.head(), { oid: 'h0' });
+  assert.equal(langAudits(backend), 0);
+});
+
+// The effective-value check above covers every pick only while `setOwnUiLang` is the one writer of the field.
+const SRC = fileURLToPath(new URL('../../../', import.meta.url));
+/** A source file without its comments. */
+const code = (path: string): string =>
+  readFileSync(join(SRC, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+
+test('the language switch writes the cookie before it calls the action', () => {
+  const source = code('components/studio/ui-language-switch.tsx');
+  const cookie = source.indexOf('document.cookie = uiLangCookieLine(next)');
+  const action = source.indexOf('storeOwnUiLangAction(next)');
+  assert.ok(cookie >= 0 && action > cookie, `cookie at ${cookie}, action at ${action}`);
+});
+
+test('no source file but editors/operations.ts writes uiLang into an editor record', () => {
+  // A value under the key, an assignment to the field, or the shorthand after a spread.
+  const writes = /\buiLang\s*:|\.uiLang\s*=(?!=)|\.\.\.[\w.]+\s*,\s*uiLang\b/g;
+  // The record parser copies the stored value onto the record it reads: not a new choice.
+  const parserCopy = 'lang.uiLang = r.uiLang as StudioUiLang;';
+  const writers = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+    .map((p) => p.replaceAll('\\', '/'))
+    .filter((p) => /\.tsx?$/.test(p) && !/\.(test\.tsx?|spec\.ts)$/.test(p))
+    .filter((p) => code(p).replace(parserCopy, '').match(writes) !== null);
+  assert.deepEqual(writers, ['lib/studio/editors/operations.ts']);
 });
 
 test('EO-EN scriptModeInstruction speaks EN when lang is "en" (studio-i18n-en 5.1)', () => {

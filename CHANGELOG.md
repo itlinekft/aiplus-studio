@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v0.14.68
+
+### Menü fül
+
+- A menüpont lenyílójának első sora mostantól követi a menüpont átnevezését. Ahol a menü korábban már elmentett egy első sort, ott az a szöveg marad, és az „Automatikus szöveg” gomb állítja vissza a követést.
+- A Menü fülön az első sor mezője alatt látod, ha a sor a menüpont nevét követi. Ha Claude átnevez egy ilyen menüpontot, a terve ezt is kiírja.
+- Ha egy menüpontot elviszel, aztán visszateszel a régi helyére, a menü fájlja ugyanaz marad, mint előtte volt.
+
+### Nyelvválasztás
+
+- Ha azt a nyelvet választod, amelyen a Studio már most is megjelenik, a Studio nem ment el semmit.
+
+Coworkben egyiket sem láttuk még.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.67
 
 ### Menü fül

@@ -250,10 +250,12 @@ export function tervezMenuMuveleteket(
   muveletek: readonly MenuMuvelet[],
   tarLapok: ReadonlySet<string>,
   lang: CopyLang = 'hu',
-): { ok: true; ujDocs: NavDocs; sorok: MenuTervSor[]; lifts: MenuLift[] } | Elutasitas {
+): { ok: true; ujDocs: NavDocs; sorok: MenuTervSor[]; lifts: MenuLift[]; followingRenames: ReadonlySet<number> } | Elutasitas {
   let most = docs;
   const sorok: MenuTervSor[] = [];
   const lifts: MenuLift[] = [];
+  /** The label renames, by operation index: the plan text says where the drop-down's first row follows one. */
+  const renames: { index: number; key: string }[] = [];
   // Children an explicit `mozgat` put on their parent's own level, by the parent's key, with their labels read BEFORE the
   // move (a planned child's key changes with it): the `torol` of that parent names them (`childrenMovedUp`).
   const movedUp = new Map<string, Record<Locale, string>[]>();
@@ -306,6 +308,7 @@ export function tervezMenuMuveleteket(
         const renamed = labels === undefined ? most : renameEntry(most, celTarget(most, key), labels);
         const kov = firstRows === undefined ? renamed : setAllLabel(renamed, { key }, firstRows);
         if (labels !== undefined) {
+          renames.push({ index, key });
           for (const l of LOCALES) {
             sorok.push({ nyelv: l, index, fajta: 'atnevez', cel: feliratUt(navDoc(most, l), key), regiFelirat: navDoc(most, l).entries.find((e) => keyOf(e) === key)?.label, ujFelirat: labels[l] });
           }
@@ -360,7 +363,14 @@ export function tervezMenuMuveleteket(
       throw err;
     }
   }
-  return { ok: true, ujDocs: most, sorok, lifts };
+  // Read off the finished menu: a later operation may give the entry its first child, or a text of its own.
+  const { entries } = navDoc(most, KANONIKUS);
+  const followingRenames = new Set(
+    renames
+      .filter(({ key }) => entries.some((e) => e.parent === key) && entries.find((e) => keyOf(e) === key)?.allLabel === undefined)
+      .map(({ index }) => index),
+  );
+  return { ok: true, ujDocs: most, sorok, lifts, followingRenames };
 }
 
 // ── A TÁR-OLDAL ──────────────────────────────────────────────────────────────────────────────
@@ -435,6 +445,8 @@ function figyelmeztetes(
   oldDocs: NavDocs,
   /** What the plan moved up out of a deleted entry: one line each, right under the header. */
   lifts: readonly MenuLift[],
+  /** The `atnevez` operations whose parent has no first-row text of its own: its rename line says the row follows. */
+  followingRenames: ReadonlySet<number>,
 ): string {
   const hova = (szulo: string | null | undefined) => szulo ?? m('barRoot', lang);
   // The quote marks around a label follow the reader's language (Hungarian low-high, English straight).
@@ -446,7 +458,8 @@ function figyelmeztetes(
         case 'beszur':
           return `+ ${q(s.ujFelirat)}${s.href ? ` (${s.href})` : ` ${m('plannedNoLink', lang)}`} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : m('atEnd', lang)}`;
         case 'atnevez':
-          return s.firstRow ? `~ ${q(s.cel)} ${m('firstRow', lang)} → ${q(s.ujFelirat)}` : `~ ${q(s.cel)} → ${q(s.ujFelirat)}`;
+          if (s.firstRow) return `~ ${q(s.cel)} ${m('firstRow', lang)} → ${q(s.ujFelirat)}`;
+          return `~ ${q(s.cel)} → ${q(s.ujFelirat)}${followingRenames.has(s.index) ? `. ${resolveCopy('studio.menuOps.renameFirstRowFollows', {}, lang)}` : ''}`;
         case 'mozgat':
           return `↦ ${q(s.cel)} → ${hova(s.szulo)}${s.pozicio !== undefined ? m('atPosition', lang, { n: s.pozicio + 1 }) : ''}`;
         case 'torol':
@@ -528,7 +541,7 @@ export async function menuElokeszites(
     return {
       ok: true,
       ujDocs: t.ujDocs,
-      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts),
+      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames),
     };
   } catch (err) {
     if (docs !== null && marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
@@ -580,7 +593,7 @@ export async function menuSzerkeszt(
   const terv: MenuTerv = {
     nyelvek: [...LOCALES],
     sorok: t.sorok,
-    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts),
+    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames),
   };
 
   const eredmeny = await ketFazisu(

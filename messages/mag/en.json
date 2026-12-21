@@ -1451,6 +1451,7 @@
       "firstRowHuAria": "{label} — first row in the drop-down, Hungarian",
       "firstRowEnAria": "{label} — first row in the drop-down, English",
       "firstRowAuto": "Automatic text",
+      "firstRowFollows": "Follows the entry's label.",
       "menuAria": "Menu",
       "depthNote": "The menu has at most two levels: the top row, and one drop-down level under it.",
       "planSaved": "The menu plan from your assistant is saved; you are seeing the current menu.",
@@ -2085,6 +2086,7 @@
       "newsletterNotReady": "The page carries a newsletter sign-up, but the newsletter is not ready yet; missing: {missing}. Ask your Claude to check the newsletter status and complete the settings with set_integration, on the newsletter module. The key does not belong in the chat: it goes into the site's environment as STUDIO_NEWSLETTER_API_KEY, set by the editor on their own Vercel account, by the operator on a hosted site. Nothing was written."
     },
     "menuOps": {
+      "renameFirstRowFollows": "The drop-down's first row follows it, as it has no text of its own.",
       "noDocument": "There is no {locale} menu document.",
       "noEntry": "No such menu entry: {href}",
       "labelPathUnresolved": "The label path cannot be resolved ({locale}): {path}",

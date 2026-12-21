@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
+import { resolveCopy } from '../copy-resolver.ts';
 import { LOCALES, navDoc, renameEntry, type NavDocs } from '../nav/menu-ops.ts';
 import { MenuMuveletSchema } from './menu-mcp.ts';
 import type { NavDocument } from '../nav/nav-document.ts';
@@ -147,6 +148,59 @@ test('MENU-VALTOZATLAN ha a lista után a menü ugyanaz, nincs commit (verzio: n
   } finally {
     k.takarit();
   }
+});
+
+// Box 55: the move writes nothing beside the move itself, so a trip out and back is no change and nothing is committed.
+test('MENU-KORUT one plan that moves a child out and back is applied as unchanged, with no commit', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const muveletek: MenuMuvelet[] = [
+      { fajta: 'mozgat', cel: '/megoldasok/vallalatiranyitas', szulo: '/mibe-kerul' },
+      { fajta: 'mozgat', cel: '/megoldasok/vallalatiranyitas', szulo: '/megoldasok', pozicio: 0 },
+    ];
+    const terv = await menuSzerkeszt(k.f, { muveletek });
+    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
+    let commits = 0;
+    const commit = k.store.commit.bind(k.store);
+    k.store.commit = (...args) => {
+      commits += 1;
+      return commit(...args);
+    };
+    const v = await menuSzerkeszt(k.f, { muveletek, tervAzonosito: terv.tervAzonosito });
+    assert.ok(v.ok && v.fazis === 'alkalmazva', JSON.stringify(v));
+    assert.equal(v.verzio, null);
+    assert.equal(v.uzenet, resolveCopy('studio.menuPlan.unchanged', {}, 'hu'));
+    assert.equal(commits, 0);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-FOLLOW a rename plan of a parent that follows its label says the first row follows; a pinned or childless one does not', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const rename = (cel: string): MenuMuvelet => ({ fajta: 'atnevez', cel, label: { hu: 'Termekek', en: 'Goods' } });
+  const sentence = (lang: 'hu' | 'en') => resolveCopy('studio.menuOps.renameFirstRowFollows', {}, lang);
+  const following = smallDocs(KICSI);
+  for (const l of ['hu', 'en']) delete following[l as 'hu']!.entries.find((e) => e.href === '/megoldasok')!.allLabel;
+  const pinned = smallDocs(KICSI);
+  for (const l of ['hu', 'en']) assert.ok(pinned[l as 'hu']!.entries.find((e) => e.href === '/megoldasok')!.allLabel, l);
+  const planOf = async (docs: NavDocs, muveletek: MenuMuvelet[], lang: 'hu' | 'en' = 'hu') => {
+    const k = kicsiKornyezet(docs);
+    try {
+      const r = await menuSzerkeszt(k.f, { muveletek }, new Date(), lang);
+      assert.ok(r.ok && r.fazis === 'terv', JSON.stringify(r));
+      return r.terv.figyelmeztetes;
+    } finally {
+      k.takarit();
+    }
+  };
+  for (const lang of ['hu', 'en'] as const) {
+    assert.ok((await planOf(following, [rename('/megoldasok')], lang)).includes(sentence(lang)), lang);
+    assert.ok(!(await planOf(pinned, [rename('/megoldasok')], lang)).includes(sentence(lang)), lang);
+  }
+  assert.ok(!(await planOf(following, [rename('/mibe-kerul')])).includes(sentence('hu')), 'no children, no first row');
+  // The same plan pins a text after the rename: the row does not follow in the menu it ends with.
+  const pinnedLater = await planOf(following, [rename('/megoldasok'), { fajta: 'atnevez', cel: '/megoldasok', allLabel: 'Mind' }]);
+  assert.ok(!pinnedLater.includes(sentence('hu')), pinnedLater);
 });
 
 // ── `design-import-complete` 3.1: a section target must name a block of its page (draft or published) ──

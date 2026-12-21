@@ -1451,6 +1451,7 @@
       "firstRowHuAria": "{label} — első sor a lenyílóban, magyar",
       "firstRowEnAria": "{label} — első sor a lenyílóban, angol",
       "firstRowAuto": "Automatikus szöveg",
+      "firstRowFollows": "Követi a menüpont nevét.",
       "menuAria": "Menü",
       "depthNote": "A menünek legfeljebb két szintje van: a felső sor, és alatta egy lenyíló szint.",
       "planSaved": "Claude menü-terve el van mentve, a mostani menüt látod.",
@@ -2085,6 +2086,7 @@
       "newsletterNotReady": "A lapon hírlevél-feliratkozás van, de a hírlevél még nincs készen, hiányzik: {missing}. Kérd meg a Claude-odat, hogy nézze meg a hírlevél állapotát, és pótolja a beállítást a set_integration eszközzel, a newsletter modulon. A kulcs nem a chatbe való: az oldal környezetébe kerül STUDIO_NEWSLETTER_API_KEY néven, saját Vercel-fióknál a szerkesztő, üzemeltetett oldalnál az üzemeltető teszi be. Semmi nem íródott."
     },
     "menuOps": {
+      "renameFirstRowFollows": "A lenyíló első sora is követi, mert nincs saját szövege.",
       "noDocument": "nincs {locale} nyelvű menü-dokumentum.",
       "noEntry": "nincs ilyen menüpont: {href}",
       "labelPathUnresolved": "a felirat-útvonal nem oldható fel ({locale}): {path}",

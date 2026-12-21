@@ -98,14 +98,6 @@ function validateWritten(doc: unknown, where: string): NavDocument {
   return validateNavDocument(doc, where, { tolerant: true });
 }
 
-/** A parent with no children yet and no `allLabel` gets its own label as the drop-down's first row (6.3). */
-function seedAllLabel(doc: NavDocument, parentKey: string): void {
-  const parent = entryByKey(doc, parentKey);
-  if (parent === undefined || parent.allLabel !== undefined) return;
-  if (childrenOf(doc, parentKey).length > 0) return;
-  parent.allLabel = parent.label;
-}
-
 export class MenuOpError extends Error {
   /** ⚠ KÜLÖN mező, nem parameter property: a `--experimental-strip-types` azt nem ismeri (l. `authz.ts`). */
   readonly kod: MenuOpKod;
@@ -331,7 +323,6 @@ export function insertEntry(docs: NavDocs, spec: InsertSpec, tarLapok: ReadonlyS
         copy('tooDeep', { label: spec.labels[KANONIKUS] ?? label, limit: MENU_DEPTH_LIMIT }),
       );
     }
-    if (spec.parent !== undefined) seedAllLabel(doc, spec.parent);
     const siblings = doc.entries.filter((e) => e.parent === spec.parent);
     doc.entries.push({
       ...(spec.href !== undefined ? { href: spec.href } : {}),
@@ -428,7 +419,6 @@ function moveEntryCore(
             copy('tooDeep', { label: name, limit: MENU_DEPTH_LIMIT }),
           );
         }
-        seedAllLabel(doc, newParent);
         entry.parent = newParent;
       } else delete entry.parent;
     }
@@ -620,7 +610,8 @@ export function liftChildrenAndRemove(docs: NavDocs, target: Target): NavDocs {
  * Sets or deletes a parent's drop-down first row (`allLabel`), per language (D8). A non-empty string (trimmed) sets it;
  * `null` or an empty string deletes it, so the header falls back to the entry's label (`nav-model.ts`, `menuFor`). A
  * language the entry's site does not have is ignored, like in `renameEntry`. An entry without children is refused with
- * `no-children`: the first row exists only in a drop-down (`seedAllLabel` fills it when the first child arrives).
+ * `no-children`: the first row exists only in a drop-down, and the header shows the entry's label there while `allLabel`
+ * is unset.
  */
 export function setAllLabel(
   docs: NavDocs,

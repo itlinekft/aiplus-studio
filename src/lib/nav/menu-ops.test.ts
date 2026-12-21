@@ -28,6 +28,7 @@ import {
   setAllLabel,
   type NavDocs,
 } from './menu-ops.ts';
+import { menuUnsaved } from '../studio/menu-pane-follow.ts';
 
 // F29: ezek a tesztek kétnyelvű menüt mérnek; csak magyar bérlő fáján kimaradnak (a csak magyar eset: `src/lib/nav/csak-magyar.test.ts`).
 const KETNYELVU = { skip: LOCALES.includes('en') ? false : 'a bérlőnek nincs angol nyelve (F29)' };
@@ -384,11 +385,11 @@ test('UG-INDENT the entry goes under the top entry above it, at the end of its c
   }
   assert.deepEqual(hrefsUnder(out, undefined), ['/polok', '/rolam']);
   assert.equal(JSON.stringify(input), JSON.stringify(family()), 'the input is untouched');
-  // The first child of a parent seeds its first row (moveEntry's own rule).
+  // The first child of a parent writes no first row (box 55): the header derives it from the label.
   const solo = indentEntry(family(), { href: '/rolam' });
-  assert.equal(solo.hu!.entries.find((e) => e.href === '/mas')!.allLabel, 'Más');
+  assert.equal(solo.hu!.entries.find((e) => e.href === '/mas')!.allLabel, undefined);
   const kids = indentEntry(fixture([{ href: '/a', label: 'A', order: 1 }, { href: '/b', label: 'B', order: 2 }]), { href: '/b' });
-  assert.equal(kids.hu!.entries.find((e) => e.href === '/a')!.allLabel, 'A');
+  assert.equal(kids.hu!.entries.find((e) => e.href === '/a')!.allLabel, undefined);
 });
 
 test('UG-INDENT the first top entry and a child are refused with no-entry-above, the menu unchanged', () => {
@@ -758,5 +759,77 @@ test('SM-1 the seat-limit refusals carry no internal reference: the entry maximu
       assert.match(text, nextStep[lang], `${err.copy!.key} ${lang}`);
       assert.match(text, nothingChanged[lang], `${err.copy!.key} ${lang}`);
     }
+  }
+});
+
+// ── Box 55 (MD-8): a menu round trip is byte-stable ───────────────────────────────────────────────────────────────────
+
+/** „Árak" without children and „Szolgáltatások" with two, none with a stored `allLabel` unless one is given. */
+const services = (stored?: string): NavDocs =>
+  fixture([
+    { href: '/mas', label: 'Árak', order: 1 },
+    { href: '/polok', label: 'Szolgáltatások', ...(stored === undefined ? {} : { allLabel: stored }), order: 2 },
+    { href: '/polok/gyerek', label: 'Szakdolgozat-kötés', parent: '/polok', order: 1 },
+    { href: '/polok/felnott', label: 'Nyomtatás', parent: '/polok', order: 2 },
+  ]);
+
+test('MD-8 a child moved under another top entry and back leaves every document byte-equal', () => {
+  const start = services();
+  const out = moveEntry(start, { href: '/polok/gyerek' }, { parent: '/mas' });
+  const back = moveEntry(out, { href: '/polok/gyerek' }, { parent: '/polok', position: 0 });
+  assert.equal(JSON.stringify(back), JSON.stringify(start));
+});
+
+// A delete and re-add ends in the same menu, not the same bytes: `order` is renumbered, a lifted child gets `parent`
+// back as its last key, and the re-added parent goes to the end of `entries`. `menuUnsaved` ignores key order but not
+// array order, so it calls the two menus equal only where the parent was already stored last.
+const liftAndRefill = (start: NavDocs): NavDocs => {
+  const labels = Object.fromEntries(LOCALES.map((l) => [l, 'Szolgáltatások']));
+  let next = liftChildrenAndRemove(start, { href: '/polok' });
+  next = insertEntry(next, { href: '/polok', labels }, new Set(['/polok']));
+  next = moveEntry(next, { href: '/polok' }, { position: 1 });
+  next = moveEntry(next, { href: '/polok/gyerek' }, { parent: '/polok' });
+  return moveEntry(next, { href: '/polok/felnott' }, { parent: '/polok' });
+};
+
+/** Every document with its entries sorted by href: the menu, whatever the array order. */
+const byHref = (d: NavDocs): NavDocs =>
+  Object.fromEntries(
+    Object.entries(d).map(([l, doc]) => [l, { ...doc, entries: [...doc!.entries].sort((a, b) => a.href!.localeCompare(b.href!)) }]),
+  ) as NavDocs;
+
+test('MD-8 a parent removed with its children lifted, added again and refilled is the same menu, with no allLabel', () => {
+  const listed = services();
+  const parentLast = services();
+  for (const l of LOCALES) {
+    const entries = parentLast[l]!.entries;
+    entries.push(...entries.splice(entries.findIndex((e) => e.href === '/polok'), 1));
+  }
+  for (const [start, comparable] of [[parentLast, (d: NavDocs) => d], [listed, byHref]] as const) {
+    const next = liftAndRefill(start);
+    assert.equal(menuUnsaved(comparable(next), comparable(start)), false);
+    for (const l of LOCALES) assert.equal(next[l]!.entries.find((e) => e.href === '/polok')!.allLabel, undefined, l);
+  }
+});
+
+test('MD-8 a stored allLabel survives the only child leaving and coming back', () => {
+  const start = fixture([
+    { href: '/mas', label: 'Árak', order: 1 },
+    { href: '/polok', label: 'Pólók', allLabel: 'Minden póló', order: 2 },
+    { href: '/polok/gyerek', label: 'Gyerek', parent: '/polok', order: 1 },
+  ]);
+  const out = moveEntry(start, { href: '/polok/gyerek' }, { parent: '/mas' });
+  for (const l of LOCALES) assert.equal(out[l]!.entries.find((e) => e.href === '/polok')!.allLabel, 'Minden póló', l);
+  const back = moveEntry(out, { href: '/polok/gyerek' }, { parent: '/polok' });
+  assert.equal(JSON.stringify(back), JSON.stringify(start));
+});
+
+test('MD-8 a renamed parent: an unstored first row follows the new label, a stored one stays', () => {
+  const labels = Object.fromEntries(LOCALES.map((l) => [l, 'Termékek']));
+  const follows = renameEntry(services(), { href: '/polok' }, labels);
+  const pinned = renameEntry(services('Szolgáltatások'), { href: '/polok' }, labels);
+  for (const l of LOCALES) {
+    assert.equal(firstRowValue(follows, follows[l]!.entries.find((e) => e.href === '/polok')!, l), 'Termékek', l);
+    assert.equal(firstRowValue(pinned, pinned[l]!.entries.find((e) => e.href === '/polok')!, l), 'Szolgáltatások', l);
   }
 });
