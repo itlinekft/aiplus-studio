@@ -1458,6 +1458,7 @@
       "changedKeptEdits": "The menu also changed elsewhere in the meantime, so your changes are not saved yet. \"Discard\" loads the current menu.",
       "preparedTitle": "The menu plan from your assistant is loaded and not saved yet.",
       "preparedReview": "Review it below and, if it looks right, press the \"Save menu\" button.",
+      "planDiscarded": "Plan discarded; the saved menu is shown.",
       "designMenu": "The design''s menu: {items}.",
       "empty": "empty",
       "designMenuTaken": "Taken over on {date}.",

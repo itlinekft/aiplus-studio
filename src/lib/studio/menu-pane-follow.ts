@@ -48,6 +48,14 @@ export function menuFollow(o: {
   return { kind: 'adopt', note: o.plan !== null && canonical(o.plan) === saved ? 'planSaved' : 'changedElsewhere' };
 }
 
+/**
+ * Which banner Claude's plan gets: a plan whose menu is the stored one is not called unsaved. `null`: no banner.
+ */
+export function planBanner(o: { shown: boolean; plan: NavDocs | null; stored: NavDocs }): 'prepared' | 'planSaved' | null {
+  if (!o.shown || o.plan === null) return null;
+  return menuUnsaved(o.plan, o.stored) ? 'prepared' : 'planSaved';
+}
+
 const SAVED_NOTE = 'studio.menu.savedNote';
 type NoteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -72,5 +80,42 @@ export function takeSavedNote(store: () => NoteStore): string | null {
     return text;
   } catch {
     return null;
+  }
+}
+
+const DISCARDED_PLAN = 'studio.menu.discardedPlan';
+
+/** FNV-1a (32 bit, hex): the marker holds a short key of the link's plan, not the plan itself. */
+export function planParamKey(param: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < param.length; i += 1) hash = Math.imul(hash ^ param.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * The plan the person discarded, kept for the tab's session: the pane may re-open the link it remembers, and the address
+ * alone would plan it again. A browser that refuses storage keeps the old behaviour.
+ */
+export function keepDiscardedPlan(store: () => NoteStore, param: string): void {
+  try {
+    store().setItem(DISCARDED_PLAN, planParamKey(param));
+  } catch {
+    // no storage: a re-opened link plans again
+  }
+}
+
+export function isDiscardedPlan(store: () => NoteStore, param: string): boolean {
+  try {
+    return store().getItem(DISCARDED_PLAN) === planParamKey(param);
+  } catch {
+    return false;
+  }
+}
+
+export function forgetDiscardedPlan(store: () => NoteStore): void {
+  try {
+    store().removeItem(DISCARDED_PLAN);
+  } catch {
+    // no storage: nothing was kept
   }
 }

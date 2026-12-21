@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.64
+
+### Claude menü-terve a Menü fülön
+
+- Ha Claude előkészített egy menü-tervet, és az „Elvetés” gombot nyomod meg, a terv sávja eltűnik, a mentett menü jelenik meg, és egy rövid sor jelzi, hogy a tervet elvetetted. Újratöltés után a terv nem jön vissza.
+- Ha a tervet elmented, a sáv már nem írja, hogy a terv nincs elmentve.
+
+A javítást Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.63
 
 ### Almenüs menüpont törlése angol Studióban

@@ -48,16 +48,29 @@ import { campaignGoLive, saveMenuAndGoLive, type DraftCheckAnswer } from '@/lib/
 import { goLiveDraftAction, lathatovaAction, mentNavAction, menuKivetelAction, menuStateAction, tarFejAction } from '@/app/[locale]/(studio)/studio/actions';
 import { ELHELYEZ_KULCS, MENU_TERV_KULCS, TAB_KULCS, tervNelkuliUrl } from '@/lib/studio/studio-tab';
 import type { MenuCelLap } from '@/lib/studio/menu-cel';
-import { keepSavedNote, menuFollow, menuUnsaved, savedMenu, takeSavedNote } from '@/lib/studio/menu-pane-follow';
+import {
+  forgetDiscardedPlan,
+  isDiscardedPlan,
+  keepDiscardedPlan,
+  keepSavedNote,
+  menuFollow,
+  menuUnsaved,
+  planBanner,
+  savedMenu,
+  takeSavedNote,
+} from '@/lib/studio/menu-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
 import { ArrowDownIcon, ArrowUpIcon, IndentIcon, OutdentIcon, RemoveIcon } from './muvelet-ikonok';
 
 /** After a save: reload from the server, without Claude's menu plan in the link. */
 function ujratoltesTervNelkul() {
-  const most = window.location.href;
-  const uj = tervNelkuliUrl(most);
-  if (uj === most) window.location.reload();
-  else window.location.replace(uj);
+  window.location.replace(tervNelkuliUrl(window.location.href));
+}
+
+/** Claude's menu plan leaves the address at once, with no reload. */
+function dropPlanParam() {
+  const uj = tervNelkuliUrl(window.location.href);
+  if (uj !== window.location.href) window.history.replaceState(window.history.state, '', uj);
 }
 
 /** Élesítés után a lap szerkesztőjére vissza — a cél-paraméter nélkül, hogy a panel ne célozzon újra. */
@@ -96,6 +109,7 @@ export default function NavSzerkeszto({
   sehova = [],
   javaslat = null,
   elokeszitett = null,
+  planParam = null,
 }: {
   kezdeti: NavDocs;
   kezdetiVerzio: ContentVersion;
@@ -116,6 +130,8 @@ export default function NavSzerkeszto({
    * The editor opens with it (unsaved) and its warning; the person saves with „Menü mentése". `hiba`: not loadable.
    */
   elokeszitett?: { readonly docs: NavDocs; readonly figyelmeztetes: string } | { readonly hiba: string } | null;
+  /** The link's raw menu plan value: which plan this is, stable across server renders. */
+  planParam?: string | null;
 }) {
   const t = useTranslations();
   const plan = elokeszitett !== null && 'docs' in elokeszitett ? elokeszitett.docs : null;
@@ -124,6 +140,9 @@ export default function NavSzerkeszto({
   const [stored, setStored] = useState({ docs: kezdeti, verzio: kezdetiVerzio });
   /** What the follow found, once the stored menu moved: its sentence replaces the plan's banner. */
   const [followNote, setFollowNote] = useState<'planSaved' | 'changedElsewhere' | 'changedKeptEdits' | null>(null);
+  /** The link's plan (or why it cannot load) is still announced; a discard or a save ends that. */
+  const [planShown, setPlanShown] = useState(elokeszitett !== null);
+  const sectionRef = useRef<HTMLElement>(null);
   /** The save bar's sentence. `row`: the row a refused move or lift was started from; the refusal shows next to it too. */
   const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string; row?: string } | null>(null);
   const [fut, setFut] = useState(false);
@@ -184,6 +203,25 @@ export default function NavSzerkeszto({
     if (kezdetiVerzio.oid !== latest.current.verzio.oid) follow({ docs: kezdeti, verzio: kezdetiVerzio });
   }, [kezdetiVerzio.oid, follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // another plan link shows its banner again; a discarded one stays away, also when the pane re-opens it. Not keyed on
+  // `elokeszitett`: every server render makes a new object.
+  useEffect(() => {
+    if (planParam === null) {
+      setPlanShown(false);
+      return;
+    }
+    const store = () => window.sessionStorage;
+    if (isDiscardedPlan(store, planParam)) {
+      setDocs(latest.current.docs);
+      setPlanShown(false);
+      dropPlanParam();
+      return;
+    }
+    forgetDiscardedPlan(store);
+    setPlanShown(elokeszitett !== null);
+    if (plan !== null) setDocs(plan);
+  }, [planParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // a save from the chat reaches no event here: the head is watched, and only the menu is re-read
   useEffect(() => {
     const watch = headWatch({
@@ -222,7 +260,15 @@ export default function NavSzerkeszto({
     setDocs(latest.current.docs);
     setJavaslatbol(false);
     setFollowNote(null);
-    setUzenet(null);
+    if (planShown && elokeszitett !== null) {
+      setPlanShown(false);
+      dropPlanParam();
+      if (planParam !== null) keepDiscardedPlan(() => window.sessionStorage, planParam);
+      setUzenet({ ok: true, szoveg: t('studio.navEditor.planDiscarded') });
+      sectionRef.current?.focus();
+    } else {
+      setUzenet(null);
+    }
     setFut(false);
   };
   /** A célzott lap a mentendő menüben már szerepel — a mentés ekkor élesít is. */
@@ -242,6 +288,8 @@ export default function NavSzerkeszto({
             setStored(latest.current);
             setJavaslatbol(false);
             setFollowNote(null);
+            setPlanShown(false);
+            dropPlanParam();
           }
           return answer;
         },
@@ -490,19 +538,27 @@ export default function NavSzerkeszto({
     );
   };
 
+  const planState = planBanner({ shown: planShown, plan, stored: stored.docs });
+
   return (
-    <section aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
+    <section ref={sectionRef} tabIndex={-1} aria-label={t('studio.navEditor.menuAria')} className="max-w-4xl text-sm">
       <p data-menu-depth-note className="mb-3 text-xs text-neutral-400">{t('studio.navEditor.depthNote')}</p>
       {followNote !== null ? (
         <p role="status" data-menu-follow={followNote} className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
           {t(`studio.navEditor.${followNote}`)}
         </p>
-      ) : elokeszitett === null ? null : 'docs' in elokeszitett ? (
-        <div data-menu-elokeszitett className="mb-4 rounded border border-emerald-600/60 bg-emerald-500/5 p-3 text-xs text-emerald-100">
-          <p className="font-semibold">{t('studio.navEditor.preparedTitle')}</p>
-          <pre className="mt-2 whitespace-pre-wrap font-sans">{elokeszitett.figyelmeztetes}</pre>
-          <p className="mt-2">{t('studio.navEditor.preparedReview')}</p>
-        </div>
+      ) : elokeszitett === null || !planShown ? null : 'docs' in elokeszitett ? (
+        planState === 'prepared' ? (
+          <div data-menu-elokeszitett className="mb-4 rounded border border-emerald-600/60 bg-emerald-500/5 p-3 text-xs text-emerald-100">
+            <p className="font-semibold">{t('studio.navEditor.preparedTitle')}</p>
+            <pre className="mt-2 whitespace-pre-wrap font-sans">{elokeszitett.figyelmeztetes}</pre>
+            <p className="mt-2">{t('studio.navEditor.preparedReview')}</p>
+          </div>
+        ) : planState === 'planSaved' ? (
+          <p role="status" data-menu-plan-state="planSaved" className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
+            {t('studio.navEditor.planSaved')}
+          </p>
+        ) : null
       ) : (
         <p data-menu-elokeszitett-hiba className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
           {elokeszitett.hiba}

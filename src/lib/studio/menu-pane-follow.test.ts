@@ -4,7 +4,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { NavDocs } from '../nav/menu-ops.ts';
-import { keepSavedNote, menuFollow, menuUnsaved, savedMenu, takeSavedNote } from './menu-pane-follow.ts';
+import {
+  forgetDiscardedPlan,
+  isDiscardedPlan,
+  keepDiscardedPlan,
+  keepSavedNote,
+  menuFollow,
+  menuUnsaved,
+  planBanner,
+  planParamKey,
+  savedMenu,
+  takeSavedNote,
+} from './menu-pane-follow.ts';
 
 const docs = (...labels: string[]): NavDocs => ({ hu: { entries: labels.map((label, order) => ({ label, href: `/${label}`, order })) } }) as unknown as NavDocs;
 const before = docs('rolunk', 'teli-metszes');
@@ -36,7 +47,7 @@ test('MPF-05 each note has its sentence in both catalogues, and the tab follows 
   const root = join(import.meta.dirname, '..', '..', '..');
   for (const lang of ['hu', 'en']) {
     const nav = (JSON.parse(readFileSync(join(root, 'messages', 'mag', `${lang}.json`), 'utf8')) as { studio: { navEditor: Record<string, string> } }).studio.navEditor;
-    for (const note of ['planSaved', 'changedElsewhere', 'changedKeptEdits']) assert.ok(nav[note], `${lang} ${note}`);
+    for (const note of ['planSaved', 'changedElsewhere', 'changedKeptEdits', 'planDiscarded']) assert.ok(nav[note], `${lang} ${note}`);
   }
   const tab = readFileSync(join(root, 'src', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8');
   assert.match(tab, /headWatch\(/);
@@ -83,4 +94,67 @@ test('MPF-08 the save\'s confirmation survives the reload and shows once', () =>
   assert.ok(source.indexOf('keepSavedNote(') < source.indexOf('ujratoltesTervNelkul();'), 'the note is kept before the reload');
   assert.match(source, /takeSavedNote\(/);
   assert.match(source, /\{VAN_ANGOL && <span>\{t\('studio\.navEditor\.headerEn'\)\}<\/span>\}/, 'EN header column is hidden on single-locale sites');
+});
+
+test('MPF-09 the plan banner: none when hidden or without a plan, saved for a no-op plan, else prepared', () => {
+  assert.equal(planBanner({ shown: false, plan: saved, stored: before }), null);
+  assert.equal(planBanner({ shown: true, plan: null, stored: before }), null);
+  assert.equal(planBanner({ shown: true, plan: saved, stored: saved }), 'planSaved');
+  const reordered = { hu: { entries: saved.hu!.entries.map((e) => Object.fromEntries(Object.entries(e).reverse())) } } as unknown as NavDocs;
+  assert.equal(planBanner({ shown: true, plan: reordered, stored: saved }), 'planSaved', 'key order is not a change');
+  assert.equal(planBanner({ shown: true, plan: saved, stored: before }), 'prepared');
+});
+
+test('MPF-10 a discarded plan is remembered by its link value until another plan opens', () => {
+  const kept = new Map<string, string>();
+  const store = () => ({
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  });
+  assert.equal(isDiscardedPlan(store, 'plan-a'), false);
+  keepDiscardedPlan(store, 'plan-a');
+  assert.equal(isDiscardedPlan(store, 'plan-a'), true);
+  assert.equal(isDiscardedPlan(store, 'plan-b'), false);
+  forgetDiscardedPlan(store);
+  assert.equal(isDiscardedPlan(store, 'plan-a'), false);
+
+  assert.equal(planParamKey('plan-a'), planParamKey('plan-a'));
+  assert.notEqual(planParamKey('plan-a'), planParamKey('plan-b'));
+  assert.match(planParamKey('plan-a'), /^[0-9a-f]{8}$/);
+
+  const refused = () => {
+    throw new Error('denied');
+  };
+  assert.doesNotThrow(() => keepDiscardedPlan(refused, 'plan-a'));
+  assert.doesNotThrow(() => forgetDiscardedPlan(refused));
+  assert.equal(isDiscardedPlan(refused, 'plan-a'), false);
+});
+
+test('MPF-11 the tab clears the plan banner and link on discard and save', () => {
+  const tab = readFileSync(join(import.meta.dirname, '..', '..', 'components', 'studio', 'nav-szerkeszto.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  /** The source from `start` to the first `end` after it. */
+  const block = (start: string, end: string): string => {
+    const from = tab.indexOf(start);
+    const to = tab.indexOf(end, from);
+    assert.ok(from >= 0 && to > from, start);
+    return tab.slice(from, to);
+  };
+
+  const discard = block('const discard = async', '\n  };');
+  for (const call of ['setPlanShown(false)', 'dropPlanParam()', 'keepDiscardedPlan(', "t('studio.navEditor.planDiscarded')"]) {
+    assert.ok(discard.includes(call), `discard: ${call}`);
+  }
+
+  const afterSave = block('if (answer.ok) {', 'return answer;');
+  for (const call of ['setPlanShown(false)', 'dropPlanParam();']) assert.ok(afterSave.includes(call), `save: ${call}`);
+
+  const reload = block('function ujratoltesTervNelkul', '\n}');
+  assert.match(reload, /location\.replace\(/);
+  assert.doesNotMatch(reload, /location\.reload\(/);
+  assert.match(block('function dropPlanParam', '\n}'), /history\.replaceState\(/);
+
+  assert.match(tab, /planBanner\(\{/);
+  assert.match(tab, /data-menu-plan-state="planSaved"/);
+  assert.match(block('useEffect(() => {\n    if (planParam === null)', '[planParam]'), /isDiscardedPlan\(/);
 });

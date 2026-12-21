@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { resolveCopy } from '../copy-resolver.ts';
-import { AGENT_PANE_ORDER, AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPaneCurrent, agentPaneEntries, agentPanelTab, aktivTab, postArchiveUrl } from './studio-tab.ts';
+import { AGENT_PANE_ORDER, AGENT_PANEL_TABOK, LAP_TABOK, STUDIO_TABOK, TAB_LABEL_KEY, agentBelepok, agentPaneCurrent, agentPaneEntries, agentPanelTab, aktivTab, postArchiveUrl, tervNelkuliUrl } from './studio-tab.ts';
 
 // SELFTEST — `studio-menu-structure` 1.1.
 
@@ -56,6 +56,13 @@ test('BH-15: postArchiveUrl leaves the archived page/article and preserves view 
   assert.equal(
     postArchiveUrl('https://x.hu/en/studio/?lap=about&tab=elonezet', 'szerkeszto'),
     'https://x.hu/en/studio/?mod=teljes&tab=cikkek',
+  );
+});
+
+test('tervNelkuliUrl drops the menu plan and keeps the open page', () => {
+  assert.equal(
+    tervNelkuliUrl('https://x.hu/studio/?lap=rolunk&tab=menu&mod=agent&menuTerv=abc'),
+    'https://x.hu/studio/?lap=rolunk&tab=menu&mod=agent',
   );
 });
 

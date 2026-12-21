@@ -1458,6 +1458,7 @@
       "changedKeptEdits": "A menü közben máshol is megváltozott, ezért a te módosításaid még nincsenek elmentve. Az „Elvetés” a mostani menüt tölti be.",
       "preparedTitle": "Claude menü-terve be van töltve, még nincs elmentve.",
       "preparedReview": "Nézd át lent, és ha jó, nyomd meg a „Menü mentése” gombot.",
+      "planDiscarded": "A terv elvetve, a mentett menü látszik.",
       "designMenu": "A design menüje: {items}.",
       "empty": "üres",
       "designMenuTaken": "Átvéve {date}.",

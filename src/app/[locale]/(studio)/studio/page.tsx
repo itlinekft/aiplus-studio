@@ -865,6 +865,7 @@ export default async function StudioHome({
                     sehova={sehova}
                     javaslat={menuJavaslat}
                     elokeszitett={elokeszitettMenu}
+                    planParam={menuTervNyers}
                   />
                 ),
               },
