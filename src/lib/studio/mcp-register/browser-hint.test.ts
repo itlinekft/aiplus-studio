@@ -68,8 +68,8 @@ test('an error answer that names the Studio page keeps isError and gets the hint
 
 test('the catalogue carries the sentence in hu and en, and both name the built-in browser and the own Chrome', () => {
   for (const [lang, words] of [
-    ['hu', ['beépített böngész', 'Chrome', 'kártyára', 'földgömb', 'Ctrl+Shift+B', 'Cmd+Shift+B', 'egyszer']],
-    ['en', ['built-in browser', 'Chrome', 'card', 'globe', 'Ctrl+Shift+B', 'Cmd+Shift+B', 'once per conversation']],
+    ['hu', ['beépített böngész', 'Chrome', 'kártyán', 'Open browser', 'Side panel', 'Ctrl+Shift+B', 'Cmd+Shift+B', 'egyszer']],
+    ['en', ['built-in browser', 'Chrome', 'card', 'Open browser', 'Side panel', 'Ctrl+Shift+B', 'Cmd+Shift+B', 'once per conversation']],
   ] as const) {
     const cat = JSON.parse(readFileSync(new URL(`../../../../messages/mag/${lang}.json`, import.meta.url), 'utf8')) as {
       mcp: { next: Record<string, unknown> };

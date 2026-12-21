@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.60
+
+### A böngészőpanel gombjai a mai Claude Desktop szerint
+
+- Ha nem látod a böngészőpanelt, Claude most úgy mondja el, hogyan hozod elő, ahogy a Claude Desktop ma mutatja: a chatben megjelent kártyán az Open browser gombbal, az ablak címsorában a Side panel gombbal, vagy Windowson a Ctrl+Shift+B, Macen a Cmd+Shift+B billentyűkkel. Eddig egy földgömb ikonos Browser gombot és a kártyára kattintást említett, ezeket a tesztgépen nem így találtuk.
+
+Az új mondatot Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.59
 
 ### Ha nem látod a böngészőpanelt
