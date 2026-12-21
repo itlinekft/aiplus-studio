@@ -393,6 +393,51 @@ test('SM-7: „Továbbiak” opened by keyboard focuses its first enabled action
   assert.match(a, /if \(!\(e\.target instanceof HTMLButtonElement\)\) return;\s+if \(e\.key !== 'ArrowDown'/);
 });
 
+test('PL-7: a Tab out of the „Továbbiak” list\'s last stop (the button-look radios) lands on the trigger', () => {
+  const a = kod(forras('components/studio/muvelet-sav.tsx'));
+  // the wrapper's handler: Tab guard, then the radio branch, before the PL-1 timeout
+  const tab = a.indexOf("if (e.key !== 'Tab') return;");
+  assert.ok(tab > 0, 'the wrapper has no Tab guard');
+  const timeout = a.indexOf('window.setTimeout', tab);
+  assert.ok(timeout > tab, 'no PL-1 timeout after the Tab guard');
+  const ag = a.slice(tab, timeout);
+  for (const part of [
+    '!e.shiftKey',
+    '!e.ctrlKey',
+    '!e.altKey',
+    '!e.metaKey',
+    'e.target instanceof HTMLInputElement',
+    "e.target.type === 'radio'",
+    'tovabbiListaRef.current?.contains(e.target)',
+    'e.preventDefault()',
+    'setTovabbiNyitva(false)',
+    'tovabbiGombRef.current?.focus()',
+  ]) {
+    assert.ok(ag.includes(part), `the Tab-out branch lacks ${part}`);
+  }
+  // in that order
+  const order = ['!e.shiftKey', '!e.metaKey', 'HTMLInputElement', "type === 'radio'", 'contains(e.target)', 'e.preventDefault()', 'setTovabbiNyitva(false)', 'tovabbiGombRef.current?.focus()'];
+  const pos = order.map((p) => ag.indexOf(p));
+  assert.deepEqual([...pos].sort((x, y) => x - y), pos, 'the Tab-out branch is out of order');
+  assert.ok(pos.every((p) => p >= 0));
+
+  // the button-look group is the list's last child: nothing focusable after it
+  const s = agentSav();
+  const lista = s.indexOf('data-tovabbiak-lista');
+  assert.ok(lista > 0);
+  const csoport = s.indexOf('data-gomb-beallitas=""', lista);
+  assert.ok(csoport > lista, 'the button-look group is not in the list');
+  const utana = s.slice(csoport);
+  assert.equal(utana.includes('<SavGomb'), false, 'a SavGomb follows the button-look group');
+  assert.equal(utana.includes('<button'), false, 'a button follows the button-look group');
+  assert.equal(utana.split('<input').length - 1, 1, 'an input other than the radio follows the group');
+  assert.ok(utana.indexOf('<input') > utana.indexOf('GOMB_MEGJELENESEK.map'), 'the input is not inside the GOMB_MEGJELENESEK.map');
+
+  // the list stays after its trigger in the source (no reorder), and nothing sets a tabindex
+  assert.ok(SAV.indexOf('data-tovabbiak-lista') > SAV.indexOf('data-tovabbiak=""'));
+  assert.equal(/tabIndex/i.test(SAV), false, 'a tabIndex is set');
+});
+
 test('HISTORY-FOCUS: the dialog takes focus on its title on open and gives it back on close, with no aria-modal', () => {
   const dialog = kod(forras('components/studio/page-history-dialog.tsx'));
   assert.doesNotMatch(dialog, /aria-modal/);

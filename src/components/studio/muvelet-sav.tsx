@@ -1015,6 +1015,22 @@ export default function MuveletSav({
               // 2026-12-21), which the blur above cannot tell from a click on nothing. After a Tab, close when focus
               // is no longer inside the wrapper.
               if (e.key !== 'Tab') return;
+              // The list opens upward, so a Tab out of its last stop (the button-look radios) goes to the trigger
+              // under it, not to the top of the page.
+              if (
+                !e.shiftKey &&
+                !e.ctrlKey &&
+                !e.altKey &&
+                !e.metaKey &&
+                e.target instanceof HTMLInputElement &&
+                e.target.type === 'radio' &&
+                tovabbiListaRef.current?.contains(e.target)
+              ) {
+                e.preventDefault();
+                setTovabbiNyitva(false);
+                tovabbiGombRef.current?.focus();
+                return;
+              }
               const wrapper = e.currentTarget;
               window.setTimeout(() => {
                 if (!wrapper.contains(document.activeElement)) setTovabbiNyitva(false);

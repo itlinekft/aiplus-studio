@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.61
+
+### A Továbbiak lista billentyűvel
+
+- Ha a Studio paneljén billentyűvel járod be a nyitott Továbbiak listát, és az utolsó elemnél megnyomod a Tabot, a lista bezárul, és a fókusz a lista alatti Továbbiak gombra kerül. Eddig a lap tetejére, a Magyar gombra ugrott, és onnan kellett visszalépkedni.
+
+Coworkben még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.60
 
 ### A böngészőpanel gombjai a mai Claude Desktop szerint
