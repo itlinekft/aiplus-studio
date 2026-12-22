@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.14.70
+
+### Menü fül
+
+- Ha olyan menüváltoztatást kérsz, amely nem változtatna semmin, Claude egyetlen mondattal válaszol: a menü már most is így áll, ezért nincs mit menteni. A válasz belső mezőneveit nem írja ki.
+
+Coworkben a javítás után még nem láttuk.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.69
 
 ### Menü fül

@@ -2151,7 +2151,7 @@
       "badKind": "Operation {n} has an unknown kind ({kind}) — the possible kinds are: beszur, atnevez, mozgat, torol.",
       "noSection": "The menu would point to a section that does not exist: {sections}.",
       "unchanged": "The menu did not change; nothing was written.",
-      "noChange": "The menu already looks like this, so the request changes nothing. There is nothing to save.",
+      "noChange": "The menu already looks like this, so there is nothing to save.",
       "stale": "The plan is STALE: someone else has saved the menu since the plan was issued. NOTHING was written — review the NEW plan and confirm with that.",
       "saved": "The menu is saved in both languages. On a live site visitors already see the new menu."
     },
@@ -4266,7 +4266,7 @@
       "storeConflict": "The store changed between planning and saving: request a new plan and present it again.",
       "planPhase": "NOTHING was written. Show the `terv.figyelmeztetes` to the editor UNCHANGED and ask for a yes with ONE naming question (“Should I add the menu item to the header? Reply: yes”). Only call again with EXACTLY THE SAME `muveletek` list and this `tervAzonosito` after an explicit yes. If the editor wants to save it themselves, this link opens the menu pre-filled in the browser panel (agent mode): {link}",
       "saved": "Menu saved — on a live site visitors now see the new menu. To verify: `get_site_structure` `parts: [\"menu.tree\"]`.",
-      "unchanged": "Nothing was written: the menu already looks like this. Tell the editor so with the `terv.figyelmeztetes` text; ask for no yes, and do not call again with the same request."
+      "unchanged": "Nothing was written: the menu already looks like this. Tell the editor only the `terv.figyelmeztetes` sentence, with no field or tool names; ask for no yes, and do not call again with the same request."
     },
     "door": {
       "help": {

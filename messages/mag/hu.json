@@ -2151,7 +2151,7 @@
       "badKind": "a(z) {n}. művelet fajtája ismeretlen ({kind}) — a lehetségesek: beszur, atnevez, mozgat, torol.",
       "noSection": "a menü nem létező szakaszra mutatna: {sections}.",
       "unchanged": "A menü nem változott, semmi nem íródott.",
-      "noChange": "A menü már most is így áll, ez a kérés nem változtat rajta. Nincs mit menteni.",
+      "noChange": "A menü már most is így áll, ezért nincs mit menteni.",
       "stale": "a terv ELAVULT: a menüt a terv kiadása óta más is mentette. SEMMI nem íródott — nézd meg az ÚJ tervet, és azzal erősíts meg.",
       "saved": "A menü mentve, mindkét nyelven. Élesített oldalon a látogató már az új menüt látja."
     },
@@ -4266,7 +4266,7 @@
       "storeConflict": "A tár a terv és a mentés között változott: kérj új tervet, és mutasd meg újra.",
       "planPhase": "SEMMI nem íródott. Mutasd meg a `terv.figyelmeztetes`-t a szerkesztőnek VÁLTOZATLANUL, és EGY megnevező kérdéssel kérj igent („Felvegyem a menüpontot a fejlécbe? Írd: igen”). Csak kifejezett igen után hívd újra UGYANAZZAL a `muveletek` listával és ezzel a `tervAzonosito`-val. Ha a szerkesztő maga mentené, ez a link a tervvel kitöltve nyitja meg a menüt a böngésző-paneleden (agent módban): {link}",
       "saved": "A menü mentve, élesített oldalon a látogató már az új menüt látja. Ellenőrzésre: `get_site_structure` `parts: [\"menu.tree\"]`.",
-      "unchanged": "Semmi nem íródott, mert a menü már most is így áll. Ezt mondd meg a szerkesztőnek a `terv.figyelmeztetes` szövegével, igent ne kérj, és ne hívd újra ugyanezzel a kéréssel."
+      "unchanged": "Semmi nem íródott, mert a menü már most is így áll. A szerkesztőnek csak a `terv.figyelmeztetes` mondatát mondd el, mezőnév és eszköznév nélkül. Igent ne kérj, és ne hívd újra ugyanezzel a kéréssel."
     },
     "door": {
       "help": {
