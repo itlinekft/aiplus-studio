@@ -51,7 +51,25 @@ export type ResolveOptions = {
    * store (server.ts) keeps the head already, and a second, inner copy would outlive the webhook's head drop.
    */
   readonly gitHeadTtlMs?: number;
+  /**
+   * The git store's batched fill (`GitStoreConfig.prefetch`; `studio-first-refresh-fast` D5). When left out it comes
+   * from the env: on only where the Studio is enabled and the operator has not switched it off (`gitPrefetchFromEnv`).
+   */
+  readonly gitPrefetch?: boolean;
 };
+
+/** The `STUDIO_STORE_PREFETCH` values that switch the fill off (trimmed, case-insensitive). */
+const PREFETCH_OFF_VALUES: ReadonlySet<string> = new Set(['off', '0', 'false', 'no']);
+
+/**
+ * The fill's default: on only with `STUDIO_ENABLED` exactly `true` (the public build reads through its own cache) and
+ * `STUDIO_STORE_PREFETCH` not one of `off`, `0`, `false`, `no` (trimmed, case-insensitive). Read once, when the store is built: on Vercel a change takes effect at the next
+ * deployment, on a self-hosted box at a restart of the process.
+ */
+export function gitPrefetchFromEnv(env: ResolveEnv): boolean {
+  const off = PREFETCH_OFF_VALUES.has(env.STUDIO_STORE_PREFETCH?.trim().toLowerCase() ?? '');
+  return env.STUDIO_ENABLED?.trim() === 'true' && !off;
+}
 
 /** A `git` úthoz KÖTELEZŐ koordináták. A lista a hibaüzenetben is megjelenik. */
 const GIT_REQUIRED = ['STUDIO_CONTENT_REPO', 'STUDIO_CONTENT_BRANCH'] as const;
@@ -192,6 +210,7 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
 
   // ── `git` — MINDEN koordináta megvan, vagy dobunk. ─────────────────────────
   const { repo, branch } = gitCoordinates(env);
+  const prefetch = options.gitPrefetch ?? gitPrefetchFromEnv(env);
 
   // studio-vps-mode D1: on a host with a PERSISTENT disk (a VPS), the images may stay on that disk. The half-right state
   // D5 forbids (the document in git, the image on a disk that vanishes) stays unreachable: Vercel (`VERCEL` is set in
@@ -222,7 +241,7 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
     }
     return {
       kind,
-      store: createGitStore({ repo, branch, transport: options.gitTransport, root: contentDir(env.STUDIO_CONTENT_DIR), headTtlMs: options.gitHeadTtlMs }),
+      store: createGitStore({ repo, branch, transport: options.gitTransport, root: contentDir(env.STUDIO_CONTENT_DIR), headTtlMs: options.gitHeadTtlMs, prefetch }),
       assets: createDiskAssetStore(assetDir, env.STUDIO_ASSET_PREFIX ?? ''),
     };
   }
@@ -252,6 +271,7 @@ export function resolveBackend(env: ResolveEnv, options: ResolveOptions = {}): R
       // ⚠ UGYANAZ az érték, mint a `file`-ágon — csak más bázishoz értve (0.1).
       root: contentDir(env.STUDIO_CONTENT_DIR),
       headTtlMs: options.gitHeadTtlMs,
+      prefetch,
     }),
     assets: createBlobAssetStore({
       transport: options.blobTransport,

@@ -347,3 +347,66 @@ test('VPS-05c a relative STUDIO_ASSET_DIR is refused in production', () => {
 test('VPS-06 git without either asset answer still throws, and now names the VPS way out', () => {
   assert.throws(() => resolveBackend(VPS_GIT, opts), (e: Error) => /BLOB_READ_WRITE_TOKEN/.test(e.message) && /STUDIO_ASSET_DIR/.test(e.message));
 });
+
+// ── `studio-first-refresh-fast` D5: the batched fill is on only where the Studio is enabled ──────
+
+/** How many batched blob queries one read sends through a store the resolver built from this env. */
+async function batchedQueriesOf(env: ResolveEnv, options: { gitPrefetch?: boolean } = {}): Promise<number> {
+  let batched = 0;
+  const sha = 'a'.repeat(40);
+  const transport: GitTransport = {
+    async rest() {
+      return { truncated: false, tree: [{ path: 'content/pages/a.hu.json', type: 'blob', sha, size: 2 }] };
+    },
+    async graphql(query) {
+      if (query.includes('ref(qualifiedName')) return { repository: { ref: { target: { oid: 'c1' } } } };
+      if (query.includes('GitObjectID')) {
+        batched += 1;
+        return { repository: { b0: { isBinary: false, isTruncated: false, byteSize: 2, text: '{}' } } };
+      }
+      return { repository: { object: { isBinary: false, text: '{}' } } };
+    },
+  };
+  const { store } = resolveBackend(env, { gitTransport: transport, blobTransport, ...options });
+  const doc = await store.read('pages/a.hu.json');
+  assert.equal(new TextDecoder().decode(doc!.bytes), '{}');
+  return batched;
+}
+
+test('SFR-01 without STUDIO_ENABLED=true the store sends no batched query (the public build, a script)', async (t) => {
+  t.mock.method(console, 'info', () => {});
+  assert.equal(await batchedQueriesOf(FULL_GIT), 0);
+  // exactly `true`, as the public read cache's own switch reads it
+  for (const value of ['', 'false', 'TRUE', '1', 'yes']) {
+    assert.equal(await batchedQueriesOf({ ...FULL_GIT, STUDIO_ENABLED: value }), 0, `STUDIO_ENABLED=${JSON.stringify(value)}`);
+  }
+  // the positive control: the same env with the Studio on does fill
+  assert.equal(await batchedQueriesOf({ ...FULL_GIT, STUDIO_ENABLED: 'true' }), 1);
+  assert.equal(await batchedQueriesOf({ ...FULL_GIT, STUDIO_ENABLED: ' true ' }), 1);
+});
+
+test('SFR-02 STUDIO_STORE_PREFETCH off, 0, false or no switches the fill off (trimmed, any case); nothing else does', async (t) => {
+  t.mock.method(console, 'info', () => {});
+  const studio = { ...FULL_GIT, STUDIO_ENABLED: 'true' };
+  for (const value of ['off', 'OFF', ' Off ', '0', ' 0 ', 'false', 'FALSE', 'no', ' No ']) {
+    assert.equal(await batchedQueriesOf({ ...studio, STUDIO_STORE_PREFETCH: value }), 0, `STUDIO_STORE_PREFETCH=${JSON.stringify(value)}`);
+  }
+  for (const value of ['', 'on', '1', 'true', 'yes', 'offf', 'nope', '00']) {
+    assert.equal(await batchedQueriesOf({ ...studio, STUDIO_STORE_PREFETCH: value }), 1, `STUDIO_STORE_PREFETCH=${JSON.stringify(value)}`);
+  }
+});
+
+test('SFR-03 an explicit `gitPrefetch` option wins over the env, both ways', async (t) => {
+  t.mock.method(console, 'info', () => {});
+  assert.equal(await batchedQueriesOf({ ...FULL_GIT, STUDIO_ENABLED: 'true' }, { gitPrefetch: false }), 0);
+  assert.equal(await batchedQueriesOf(FULL_GIT, { gitPrefetch: true }), 1);
+});
+
+test('SFR-04 the disk-asset pair (a VPS) follows the same switch', async (t) => {
+  t.mock.method(console, 'info', () => {});
+  const { BLOB_READ_WRITE_TOKEN: _blob, ...noBlob } = FULL_GIT;
+  const vps = { ...noBlob, STUDIO_ASSET_DIR: mkdtempSync(join(tmpdir(), 'cs-resolve-assets-')) };
+  assert.equal(await batchedQueriesOf(vps), 0);
+  assert.equal(await batchedQueriesOf({ ...vps, STUDIO_ENABLED: 'true' }), 1);
+  assert.equal(await batchedQueriesOf({ ...vps, STUDIO_ENABLED: 'true', STUDIO_STORE_PREFETCH: 'off' }), 0);
+});

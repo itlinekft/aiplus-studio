@@ -43,6 +43,7 @@ import {
   type ContentVersion,
   type ContentWrite,
 } from './contract.ts';
+import { MAX_CONCURRENT_GITHUB_REQUESTS, SECONDARY_LIMIT_DEFAULT_WAIT_MS } from './transport-github.ts';
 
 /**
  * A GitHub felé menő KÉT hívásforma, kiemelve, hogy a selftest HÁLÓZAT NÉLKÜL mérhesse
@@ -81,6 +82,12 @@ export type GitStoreConfig = {
   readonly headTtlMs?: number;
   /** The wait before the one retry after a host internal error, in ms (2000 when left out; tests pass 0). */
   readonly retryDelayMs?: number;
+  /**
+   * Fill the blob cache for a commit's tree in batched queries the first time a read needs it
+   * (`studio-first-refresh-fast` D1, D5). Off when left out: the public build, `scripts/studio-admin` and every test
+   * store read per file as before. The resolver turns it on only where the Studio is enabled.
+   */
+  readonly prefetch?: boolean;
   /** Az idő forrása — a selftest injektálja, várakozás nélkül. */
   readonly now?: () => number;
 };
@@ -89,6 +96,94 @@ export type GitStoreConfig = {
 const DEFAULT_HEAD_TTL_MS = 2000;
 /** A blob- és fa-gyorsítótár plafonja — efölött ürül, hogy a példány memóriája ne nőjön korlátlanul. */
 const CACHE_PLAFON = 1000;
+/**
+ * The blob-SHA layer's byte bound, counted in UTF-8 bytes of the cached text (what the tree's `size` says). A JS
+ * string holds mostly-ASCII JSON as UTF-16, so the heap cost is up to about 2x this. It evicts least recently used
+ * first, never as a whole.
+ */
+export const CACHE_MAX_BYTES = 32 * 1024 * 1024;
+
+/*
+ * ── THE FILL (`studio-first-refresh-fast` D1, D2) ─────────────────────────────────────────────
+ * Measured 2026-12-22 on a demo tenant: the first Studio render on a new function instance made 61–65 GitHub calls,
+ * one per file (19–21 s of call time). The fill fetches the blobs the render reads in a few batched queries instead.
+ * It is a speed layer: anything it does not bring is read per file as before.
+ */
+
+/**
+ * What the Studio page render reads, as keys relative to the content root. A string is a key prefix, a pattern
+ * matches a whole key. Never under it: `design/v<n>/archivum/`, the design job folders (`design/munkak/<id>/` but for
+ * a job's `findings.json`, `design/munkak-archiv/`), `site-snapshots/` and `media/` (measured: ~95 % of a demo tree's
+ * bytes, read by no render).
+ *
+ * ⚠ A render reader that starts reading a new folder is still correct (per file) but slow. The drift test
+ * (`render-read-prefixes.test.ts`) turns red then: extend this list in the same change.
+ */
+export const RENDER_READ_PREFIXES: readonly (string | RegExp)[] = [
+  'pages/',
+  'pages-draft/',
+  'pages-archive/',
+  'articles/',
+  'articles-draft/',
+  'articles-archive/',
+  'social-posztok/',
+  'szabalyok/',
+  'studio/',
+  'marka/',
+  // the site's own files at the root: `nav.<l>.json`, `oldal*.json`, `ceg.json`, `kereso.json`, `editors.json`, …
+  /^[^/]+\.json$/,
+  // the design jobs, direct children only, as `designMunkak` reads them
+  /^design\/munkak\/[^/]+\.json$/,
+  /^design\/v\d+\/manifest\.json$/,
+  /^design\/elo\.json$/,
+  // Found by the drift test, 2026-12-22 (not in design D1's grep): the menu proposal the page reads per language on
+  // every render (`nav/menu-javaslat.ts`), and the findings of a design job that ended red on the gates
+  // (`design-munka/findings-answer.ts`). That one file only: the rest of a job folder stays out.
+  /^design\/menu-javaslat\.[^/]+\.json$/,
+  /^design\/munkak\/[^/]+\/findings\.json$/,
+];
+
+/** Whether a key (relative to the content root) is one the Studio page render reads. */
+export function isRenderReadKey(key: string): boolean {
+  return RENDER_READ_PREFIXES.some((p) => (typeof p === 'string' ? key.startsWith(p) : p.test(key)));
+}
+
+/** Blobs per batched query. */
+export const PREFETCH_BATCH = 40;
+/** Over this many missing scoped blobs: no fill, per-file reads as before. */
+export const PREFETCH_MAX_BLOBS = 400;
+/** Over this many bytes (the summed `size` of the missing scoped blobs): no fill. */
+export const PREFETCH_MAX_BYTES = 4 * 1024 * 1024;
+/** A bigger blob is skipped alone and read per file later. */
+export const PREFETCH_MAX_BLOB_BYTES = 256 * 1024;
+/** A read waits for its commit's fill at most this long after the fill began, then reads per file. */
+export const PREFETCH_DEADLINE_MS = 4000;
+
+/** A git object id as the tree gives it. Anything else never reaches a query: no fill for that tree. */
+const BLOB_SHA = /^[0-9a-f]{40,64}$/;
+
+/**
+ * Whether `text` is the blob `sha` names: git's blob id is the hash of `blob <byteLength>\0<bytes>`, SHA-1 for a
+ * 40-hex id and SHA-256 for a 64-hex one. A text that does not hash to its id is never cached under it, so a wrong
+ * answer (same length, other bytes) cannot poison the SHA-keyed layer that every later commit reads.
+ */
+export function isBlobText(sha: string, text: string): boolean {
+  const algo = sha.length === 40 ? 'sha1' : sha.length === 64 ? 'sha256' : null;
+  if (algo === null) return false;
+  const body = Buffer.from(text, 'utf8');
+  const id = createHash(algo).update(`blob ${body.length}\0`).update(body).digest('hex');
+  return id === sha;
+}
+
+/** The closed code of a failed batch for the log line: never GitHub's text (principle 8). */
+function prefetchErrorCode(err: unknown): string {
+  const e = (err ?? {}) as { rateLimited?: unknown; status?: unknown; graphqlType?: unknown; malformed?: unknown };
+  if (e.rateLimited === true) return 'rate-limit';
+  if (e.malformed === true) return 'malformed-answer';
+  if (typeof e.status === 'number' && Number.isInteger(e.status)) return `http-${e.status}`;
+  if (typeof e.graphqlType === 'string' && /^[A-Z_]{1,40}$/.test(e.graphqlType)) return `graphql-${e.graphqlType}`;
+  return 'error';
+}
 
 /** A GitHub `compare` fájl-plafonja. Efölött nem tudjuk, mi maradt ki. */
 export const COMPARE_FILE_CAP = 300;
@@ -177,12 +272,72 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
   let fejKep: { version: ContentVersion; at: number } | null = null;
   let fejKeres: Promise<ContentVersion> | null = null;
   const blobok = new Map<string, ContentDoc | null>();
-  type FaElem = { path?: string; type?: string; sha?: string };
-  const fak = new Map<string, { elemek: readonly FaElem[]; csonkolt: boolean; sha: Map<string, string> | null }>();
-  const shaTartalom = new Map<string, string>();
+  type FaElem = { path?: string; type?: string; sha?: string; size?: number };
+  /** One commit's tree. `fillTried` is set once a fill was planned for it (whatever the plan said). */
+  type Fa = { elemek: readonly FaElem[]; csonkolt: boolean; sha: Map<string, string> | null; fillTried?: boolean };
+  const fak = new Map<string, Fa>();
   const tarol = <V>(m: Map<string, V>, k: string, v: V) => {
     if (m.size >= CACHE_PLAFON) m.clear();
     m.set(k, v);
+  };
+
+  /*
+   * The blob-SHA layer has its own insert (`studio-first-refresh-fast` D2). `tarol` clears the whole map at the
+   * ceiling, which would empty the cache in the middle of a fill. Here an insert evicts the least recently used
+   * entries (Map order; a read hit or a repeated insert moves the entry to the end) until the count and the byte bound
+   * hold; nothing ever clears it as a whole.
+   */
+  const shaTartalom = new Map<string, { text: string; bytes: number }>();
+  let shaBytes = 0;
+  const evictSha = (sha: string) => {
+    const e = shaTartalom.get(sha);
+    if (e === undefined) return;
+    shaTartalom.delete(sha);
+    shaBytes -= e.bytes;
+  };
+  /** A held entry, moved to the end of the Map so it counts as recently used (LRU); `undefined` when not held. */
+  const touchSha = (sha: string) => {
+    const held = shaTartalom.get(sha);
+    if (held === undefined) return undefined;
+    shaTartalom.delete(sha);
+    shaTartalom.set(sha, held);
+    return held;
+  };
+  const insertSha = (sha: string, text: string) => {
+    // Content-addressed: a sha already held has this very text. A hit only refreshes its recency.
+    if (touchSha(sha) !== undefined) return;
+    const bytes = Buffer.byteLength(text, 'utf8');
+    // One text over the whole bound is not kept: it would push everything else out and still not fit.
+    if (bytes > CACHE_MAX_BYTES) return;
+    for (const oldest of shaTartalom.keys()) {
+      if (shaTartalom.size < CACHE_PLAFON && shaBytes + bytes <= CACHE_MAX_BYTES) break;
+      evictSha(oldest);
+    }
+    shaTartalom.set(sha, { text, bytes });
+    shaBytes += bytes;
+  };
+  /**
+   * Room for a fill of `count` blobs and `bytes` bytes: evicts only SHAs the tree being filled does not name, oldest
+   * first. `false` when the fill still does not fit: the caller then does no fill.
+   */
+  const makeRoomForFill = (count: number, bytes: number, current: ReadonlySet<string>): boolean => {
+    const fits = () => shaTartalom.size + count <= CACHE_PLAFON && shaBytes + bytes <= CACHE_MAX_BYTES;
+    if (fits()) return true;
+    // Would it fit with every absent SHA gone? If not, nothing is evicted for a fill that will not run.
+    let keptCount = 0;
+    let keptBytes = 0;
+    for (const [sha, e] of shaTartalom) {
+      if (!current.has(sha)) continue;
+      keptCount += 1;
+      keptBytes += e.bytes;
+    }
+    if (keptCount + count > CACHE_PLAFON || keptBytes + bytes > CACHE_MAX_BYTES) return false;
+    for (const sha of shaTartalom.keys()) {
+      if (current.has(sha)) continue;
+      evictSha(sha);
+      if (fits()) return true;
+    }
+    return fits();
   };
 
   const head = async (friss = false): Promise<ContentVersion> => {
@@ -243,8 +398,8 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
    * production build (3 workers): 21 tree reads where 3 commits' worth would do, every page that started before the
    * first answer asked again.
    */
-  const faKeres = new Map<string, Promise<{ elemek: readonly FaElem[]; csonkolt: boolean; sha: Map<string, string> | null }>>();
-  const faja = async (oid: string) => {
+  const faKeres = new Map<string, Promise<Fa>>();
+  const faja = async (oid: string): Promise<Fa> => {
     const fa = fak.get(oid);
     if (fa !== undefined) return fa;
     let keres = faKeres.get(oid);
@@ -258,7 +413,7 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
         const blobElemek = elemek.filter((e) => e.type === 'blob' && typeof e.path === 'string');
         // SHA-mód csak TELJES fán, és ha a blobok SHA-t visznek — különben a hiány nem bizonyít semmit.
         const shaMod = !res?.truncated && blobElemek.length > 0 && blobElemek.every((e) => typeof e.sha === 'string');
-        const uj = {
+        const uj: Fa = {
           elemek,
           csonkolt: res?.truncated === true,
           sha: shaMod ? new Map(blobElemek.map((e) => [e.path as string, e.sha as string])) : null,
@@ -274,6 +429,176 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
   /** One blob read in flight per key (`content-store-rate-limit` D3): pages rendered together share it. */
   const blobKeres = new Map<string, Promise<ContentDoc | null>>();
 
+  /*
+   * ── THE FILL of the blob-SHA layer (`studio-first-refresh-fast` D1, D2) ──────────────────────
+   * Started by the READ path only, once per tree; `list()` and `treeAt()` load trees for listings, snapshots and
+   * restores and never start one. One fill in flight per commit oid. It never throws and never rejects: whatever it
+   * does not bring, the read fetches per file, exactly as without it.
+   */
+  const prefetch = config.prefetch === true;
+  /** The fill in flight per commit oid: the SHAs it asked for, and a promise that settles when it ends OR at its deadline. */
+  type Fill = { readonly shas: ReadonlySet<string>; readonly settled: Promise<void> };
+  const fillRequests = new Map<string, Fill>();
+  /** After a rate-limit answer no fill starts on this store until this time (`now()` clock). */
+  let fillPausedUntil = 0;
+
+  type Wanted = { readonly sha: string; readonly size: number };
+
+  /**
+   * What a fill of this tree would fetch, or the code of why there is none. Scoped to `RENDER_READ_PREFIXES` under
+   * the store's root; a blob entry with no numeric `size` or a SHA that is not 40–64 hex means no fill for the tree.
+   */
+  const planFill = (fa: Fa): { want: Wanted[]; oversize: number } | { none: string; blobs: number } => {
+    const rootPrefix = root ? `${root}/` : '';
+    const want: Wanted[] = [];
+    const seen = new Set<string>();
+    let bytes = 0;
+    let oversize = 0;
+    for (const e of fa.elemek) {
+      if (e.type !== 'blob' || typeof e.path !== 'string') continue;
+      if (rootPrefix && !e.path.startsWith(rootPrefix)) continue;
+      if (typeof e.sha !== 'string' || !BLOB_SHA.test(e.sha)) return { none: 'bad-sha', blobs: 0 };
+      if (typeof e.size !== 'number' || !Number.isInteger(e.size) || e.size < 0) return { none: 'no-size', blobs: 0 };
+      if (!isRenderReadKey(toKey(e.path))) continue;
+      if (shaTartalom.has(e.sha) || seen.has(e.sha)) continue;
+      seen.add(e.sha);
+      if (e.size > PREFETCH_MAX_BLOB_BYTES) {
+        oversize += 1;
+        continue;
+      }
+      want.push({ sha: e.sha, size: e.size });
+      bytes += e.size;
+    }
+    if (want.length > PREFETCH_MAX_BLOBS) return { none: 'over-blob-cap', blobs: want.length };
+    if (bytes > PREFETCH_MAX_BYTES) return { none: 'over-byte-cap', blobs: want.length };
+    if (want.length > 0 && !makeRoomForFill(want.length, bytes, new Set(fa.sha?.values() ?? []))) {
+      return { none: 'no-room', blobs: want.length };
+    }
+    return { want, oversize };
+  };
+
+  /** One batched query: the SHAs travel as `GitObjectID!` variables, never in the query text. Returns how many it cached. */
+  const fetchBatch = async (batch: readonly Wanted[]): Promise<number> => {
+    const vars: Record<string, unknown> = { owner, name };
+    const fields = batch.map((b, i) => {
+      vars[`o${i}`] = b.sha;
+      return `b${i}: object(oid:$o${i}){ ... on Blob { isBinary isTruncated byteSize text } }`;
+    });
+    const data = (await transport.graphql(
+      `query($owner:String!,$name:String!,${batch.map((_, i) => `$o${i}:GitObjectID!`).join(',')}){
+         repository(owner:$owner,name:$name){ ${fields.join(' ')} }
+       }`,
+      vars,
+    )) as { repository?: Record<string, { isBinary?: unknown; isTruncated?: unknown; text?: unknown } | null | undefined> | null };
+    const answer = data?.repository;
+    if (answer === null || typeof answer !== 'object') {
+      throw Object.assign(new Error('[content-store] prefetch: malformed answer'), { malformed: true });
+    }
+    let cached = 0;
+    batch.forEach((b, i) => {
+      const o = answer[`b${i}`];
+      // Only a whole text blob of exactly the tree's size is kept. Binary, truncated, missing or mismatched: the
+      // read takes the per-file path and gives today's result (which throws on binary).
+      if (o === null || o === undefined || o.isBinary !== false || o.isTruncated !== false || typeof o.text !== 'string') return;
+      if (Buffer.byteLength(o.text, 'utf8') !== b.size) return;
+      // Same length is not same text: only a text that hashes to its SHA is kept.
+      if (!isBlobText(b.sha, o.text)) return;
+      insertSha(b.sha, o.text);
+      cached += 1;
+    });
+    return cached;
+  };
+
+  /** Set by the fill's deadline or a rate-limit answer: no lane starts a new batch after it (in-flight ones may land). */
+  type FillControl = { stopped: boolean };
+
+  const runFill = async (want: readonly Wanted[], oversize: number, ctl: FillControl): Promise<void> => {
+    const started = now();
+    const batches: Wanted[][] = [];
+    for (let i = 0; i < want.length; i += PREFETCH_BATCH) batches.push(want.slice(i, i + PREFETCH_BATCH));
+    let next = 0;
+    let sent = 0;
+    let cached = 0;
+    // The batches start together, up to the transport's own in-flight bound; one past it starts when a slot frees,
+    // unless the fill's deadline passed or a rate-limit answer (to this fill or to another one of this store) came
+    // meanwhile.
+    const lane = async (): Promise<void> => {
+      while (!ctl.stopped && now() >= fillPausedUntil && next < batches.length) {
+        const batch = batches[next];
+        next += 1;
+        sent += 1;
+        try {
+          // Not `cached += await …`: the lanes run together, and that form reads the count before the wait.
+          const kept = await fetchBatch(batch);
+          cached += kept;
+        } catch (err) {
+          // The batch is dropped; the good ones stay. Codes and counts only: the error's text may hold content.
+          if ((err as { rateLimited?: unknown } | null)?.rateLimited === true) {
+            // The hosted sites share one installation's secondary limit. No further batch, no retry of our own,
+            // and no new fill on this store object for a minute. The pause lives in this store's memory only: it
+            // is not shared with other function instances or other stores, which learn of the limit from their own
+            // answers. The reads go per file through the transport's policy.
+            ctl.stopped = true;
+            fillPausedUntil = now() + SECONDARY_LIMIT_DEFAULT_WAIT_MS;
+          }
+          console.warn(`[content-store/github] prefetch failed code=${prefetchErrorCode(err)} blobs=${batch.length}`);
+        }
+      }
+    };
+    await Promise.allSettled(Array.from({ length: Math.min(MAX_CONCURRENT_GITHUB_REQUESTS, batches.length) }, lane));
+    console.info(
+      `[content-store/github] prefetch blobs=${cached} skipped=${oversize + want.length - cached} queries=${sent} ms=${now() - started}`,
+    );
+  };
+
+  /** The fill a read of this tree may wait for: the one in flight, a new one, or `null` (none to wait for). */
+  const fillFor = (oid: string, fa: Fa): Fill | null => {
+    const running = fillRequests.get(oid);
+    if (running !== undefined) return running;
+    if (fa.fillTried === true || fa.sha === null) return null;
+    // Paused after a rate-limit answer: not planned and not marked, so a read after the pause may fill.
+    if (now() < fillPausedUntil) return null;
+    fa.fillTried = true;
+    try {
+      const plan = planFill(fa);
+      if ('none' in plan) {
+        console.warn(`[content-store/github] prefetch none code=${plan.none} blobs=${plan.blobs}`);
+        return null;
+      }
+      if (plan.want.length === 0) return null;
+      const ctl: FillControl = { stopped: false };
+      const done = runFill(plan.want, plan.oversize, ctl).catch(() => undefined);
+      // The transport takes no AbortSignal, so the deadline stops only what has not started: no lane takes a new
+      // batch after it, and a batch in flight that answers later still caches its text (keyed by sha and checked
+      // against it, so it is correct whenever it lands).
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          ctl.stopped = true;
+          resolve();
+        }, PREFETCH_DEADLINE_MS);
+        (timer as { unref?: () => void }).unref?.();
+      });
+      const fill: Fill = { shas: new Set(plan.want.map((w) => w.sha)), settled: Promise.race([done, deadline]) };
+      fillRequests.set(oid, fill);
+      // A batch that never settles must not pin the entry: at twice the deadline it is dropped (reads then go per file).
+      const sweep = setTimeout(() => {
+        if (fillRequests.get(oid) === fill) fillRequests.delete(oid);
+      }, 2 * PREFETCH_DEADLINE_MS);
+      (sweep as { unref?: () => void }).unref?.();
+      void done.then(() => {
+        clearTimeout(timer);
+        clearTimeout(sweep);
+        if (fillRequests.get(oid) === fill) fillRequests.delete(oid);
+      });
+      return fill;
+    } catch {
+      // A speed layer fails open: no fill, per-file reads.
+      console.warn('[content-store/github] prefetch failed code=plan blobs=0');
+      return null;
+    }
+  };
+
   const readAt = async (path: string, version: ContentVersion): Promise<ContentDoc | null> => {
     const fa = await faja(version.oid);
     let blobSha: string | null = null;
@@ -281,8 +606,16 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
       const sha = fa.sha.get(toRepo(path));
       // A teljes fában nem szereplő út NEM LÉTEZIK ebben a commitban — hívás nélkül.
       if (sha === undefined) return null;
-      const meglevo = shaTartalom.get(sha);
-      if (meglevo !== undefined) return { bytes: new TextEncoder().encode(meglevo), version };
+      let meglevo = touchSha(sha);
+      if (prefetch) {
+        const fill = fillFor(version.oid, fa);
+        // Only a read whose blob the fill asked for waits, and only until the fill's deadline.
+        if (meglevo === undefined && fill !== null && fill.shas.has(sha)) {
+          await fill.settled;
+          meglevo = touchSha(sha);
+        }
+      }
+      if (meglevo !== undefined) return { bytes: new TextEncoder().encode(meglevo.text), version };
       blobSha = sha;
     }
     const kulcs = `${version.oid}:${path}`;
@@ -329,7 +662,9 @@ export function createGitStore(config: GitStoreConfig): ContentStore {
       );
     }
     const doc = { bytes: new TextEncoder().encode(object.text), version };
-    if (blobSha !== null) tarol(shaTartalom, blobSha, object.text);
+    // The SHA layer takes only a text that hashes to its SHA; any other goes to the commit:path layer, which is
+    // keyed by the very expression this answer was read with.
+    if (blobSha !== null && isBlobText(blobSha, object.text)) insertSha(blobSha, object.text);
     else tarol(blobok, kulcs, doc);
     return doc;
   };

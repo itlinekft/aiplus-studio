@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.14.72
+
+### Gyorsabb első frissítés a Studióban
+
+- Ha a Studio egy ideig nem futott, az első frissítés eddig 13–15 másodpercig tartott, mert a lap minden fájlját egyenként kérte le. Most a lap által olvasott fájlok néhány kötegben jönnek, így saját gépen mérve az első betöltés 17–25 másodpercről 2–2,5 másodpercre rövidült.
+- Ha a köteg túl nagy lenne, vagy nem jön meg időben, a Studio a régi módon, fájlonként olvas, tehát semmi nem marad ki.
+- A `STUDIO_STORE_PREFETCH=off` kikapcsolja.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.71
 
 ### Nyelvváltás a Studióban
