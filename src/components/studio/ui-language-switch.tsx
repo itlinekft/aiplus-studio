@@ -14,12 +14,23 @@
  * The press is answered at once by one status region before the buttons (it grows leftward, so they do not move):
  * switching, then done, or did not complete, or not saved. Its texts come in the `copy` prop, in both languages,
  * because the client provider holds only the old language until the refresh lands.
+ *
+ * A pending press survives a page load in the same tab, and its last pick is re-sent after the old write
+ * (`ui-lang-pending.ts`).
  */
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { STUDIO_UI_LANGS, uiLangCookieLine, type StudioUiLang } from '@/lib/studio/ui-lang';
+import {
+  clearPendingSwitch,
+  keepPendingSwitch,
+  markWriteEnded,
+  markWriteStarted,
+  resendDelay,
+  takePendingSwitch,
+} from '@/lib/studio/ui-lang-pending';
 import type { UiLangStoreReply } from '@/lib/studio/ui-lang-store';
 import { createUiLangSync, type UiLangSync } from '@/lib/studio/ui-lang-sync';
 
@@ -39,21 +50,44 @@ export type UiLangSwitchCopy = Record<
 /** How long the done text stays. */
 const DONE_MS = 3000;
 
-/** The trailing slash is part of the address: without it the route answers with a redirect. */
+const tabStore = () => window.sessionStorage;
+
+const FAILED: UiLangStoreReply = { ok: false, stored: false };
+
+/** The trailing slash is part of the address: without it the route answers with a redirect. Throws when no answer came. */
 async function sendUiLang(lang: StudioUiLang): Promise<UiLangStoreReply> {
-  const failed = { ok: false, stored: false };
+  const res = await fetch('/api/studio/ui-lang/', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ lang }),
+    keepalive: true,
+    credentials: 'same-origin',
+  });
+  if (!res.ok) return FAILED;
   try {
-    const res = await fetch('/api/studio/ui-lang/', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ lang }),
-      keepalive: true,
-      credentials: 'same-origin',
-    });
-    return res.ok ? ((await res.json()) as UiLangStoreReply) : failed;
+    return (await res.json()) as UiLangStoreReply;
   } catch {
-    return failed;
+    return FAILED;
   }
+}
+
+/**
+ * The request, recorded while it runs: a page that replaces this one must not send another language before it ends.
+ * The record goes only when an answer came. A page load cuts this document's request off (fetch throws) while the
+ * keepalive write still runs on the server, so the loaded page must still find the record (measured: case (c) of
+ * REQ-STUDIO-UI-LANG-008 re-sent 40-100 ms after the load when the record was dropped here). A record left by a real
+ * network failure ages out: the re-send waits at most the write window, and the next write overwrites it.
+ */
+async function sendMarked(lang: StudioUiLang): Promise<UiLangStoreReply> {
+  markWriteStarted(tabStore, lang, Date.now());
+  let reply: UiLangStoreReply;
+  try {
+    reply = await sendUiLang(lang);
+  } catch {
+    return FAILED;
+  }
+  markWriteEnded(tabStore);
+  return reply;
 }
 
 export default function UiLanguageSwitch({ current, copy }: { current: StudioUiLang; copy: UiLangSwitchCopy }) {
@@ -69,18 +103,31 @@ export default function UiLanguageSwitch({ current, copy }: { current: StudioUiL
   const sync = useRef<UiLangSync | null>(null);
   // The retry button unmounts when pressed: focus goes to the active language button, not to the page.
   const active = useRef<HTMLButtonElement | null>(null);
+  // This document made or took over the press, so it clears the marker when the press ends.
+  const owned = useRef(false);
+  const wasUnended = useRef(false);
+  // The replaced page's last pick, until it is re-sent. A ref, so a strict-mode remount schedules it again.
+  const carried = useRef<{ lang: StudioUiLang; due: number } | null>(null);
   // One per mounted switch, so one write in flight per tab; only the latest pick's answer reaches the note.
-  const writes = () => (sync.current ??= createUiLangSync(sendUiLang, (r) => {
+  const writes = () => (sync.current ??= createUiLangSync(sendMarked, (r) => {
       setSaving(false);
       setNotSaved(!r.ok);
     }));
 
   const refresh = () => startTransition(() => router.refresh());
 
+  const keepPress = (l: StudioUiLang) => {
+    owned.current = true;
+    keepPendingSwitch(tabStore, l, Date.now());
+  };
+
   const choose = (next: StudioUiLang) => {
     if (next === lang) return;
     // Fail-open: the cookie changes the language; the account side only adds a note when it was not stored.
     document.cookie = uiLangCookieLine(next);
+    keepPress(next);
+    // A new pick replaces the one still waiting to be re-sent.
+    carried.current = null;
     setLang(next);
     setPressed(true);
     setNotSaved(false);
@@ -91,10 +138,12 @@ export default function UiLanguageSwitch({ current, copy }: { current: StudioUiL
   // The refresh landed in the old language: write the cookie again (the browser may not have kept it), then refresh.
   const switchAgain = () => {
     document.cookie = uiLangCookieLine(lang);
+    keepPress(lang);
     refresh();
   };
 
   const saveAgain = () => {
+    keepPress(lang);
     setNotSaved(false);
     setSaving(true);
     writes().pick(lang);
@@ -119,6 +168,40 @@ export default function UiLanguageSwitch({ current, copy }: { current: StudioUiL
         : pressed
           ? 'switched'
           : null;
+  // The press has ended: its done text is over (and no "Try again" write runs), or it did not complete. Not when
+  // `pending` turns false: a load inside the done text's time still has to say it.
+  const unended = pressed || saving;
+  useEffect(() => {
+    const ended = (wasUnended.current && !unended) || state === 'didNotComplete';
+    wasUnended.current = unended;
+    if (!ended || !owned.current) return;
+    owned.current = false;
+    clearPendingSwitch(tabStore);
+  }, [unended, state]);
+
+  // A press the previous page of this tab did not end: end it here. Focus stays where the load put it.
+  // The first read removes the marker, and the `carried` ref keeps the re-send across a strict-mode double mount.
+  useEffect(() => {
+    const now = Date.now();
+    const found = takePendingSwitch(tabStore, now);
+    if (found !== null) {
+      carried.current = { lang: found.lang, due: now + resendDelay(found, now) };
+      owned.current = true;
+      setLang(found.lang);
+      setPressed(true);
+    }
+    const resend = carried.current;
+    if (resend === null) return;
+    const timer = window.setTimeout(() => {
+      if (carried.current !== resend) return;
+      carried.current = null;
+      writes().pick(resend.lang);
+    }, Math.max(0, resend.due - now));
+    return () => window.clearTimeout(timer);
+    // Mount only: the marker is read once, and `writes` reaches the same instance on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const retry = state === 'didNotComplete' ? switchAgain : state === 'notSaved' ? saveAgain : null;
   const words = copy[lang];
   // The two end states that need reading wrap (the row grows), so nothing is cut at 390 px; the short ones stay on one line.

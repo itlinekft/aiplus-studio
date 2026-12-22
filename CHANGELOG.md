@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.75
+
+### Nyelvváltás mentés közben
+
+- Ha közvetlenül a „Menü mentése” után váltottál nyelvet, a mentés utáni újratöltés elnyelte a „kész” üzenetet. Most az újratöltött lap is kiírja, hogy a váltás kész, vagy szól, ha nem fejeződött be, és az „Újra” gombbal megismételheted.
+- Ha mentés közben gyorsan kétszer váltottál, a fiókodban az első választás maradhatott meg. Most az utolsó választásod marad meg.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.35.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.74
 
 A v0.14.73 egy csak magyar nyelvű oldalon nem települt, mert egy teszt angol nyelvet feltételezett. Ez a kiadás kijavítja a tesztet, és ugyanazt hozza, mint a v0.14.73.

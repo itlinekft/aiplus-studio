@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { resolveCopy } from '../../src/lib/copy-resolver.ts';
 import { menuTervUrl } from '../../src/lib/studio/studio-tab.ts';
+import { PENDING_SWITCH_KEY } from '../../src/lib/studio/ui-lang-pending.ts';
 import { STUDIO_UI_LANG_COOKIE } from '../../src/lib/studio/ui-lang.ts';
 import { proba } from './helpers/berlo.ts';
 import {
@@ -107,6 +108,11 @@ test.describe('REQ-STUDIO-UI-LANG-003: switching keeps the door, the unsaved sta
 test.describe('REQ-STUDIO-UI-LANG-004: the switch before there is an account', () => {
   for (const ut of ['/studio/belepes/', '/studio/meghivo/']) {
     test(`on ${ut}`, async ({ page }) => {
+      // The reload comes while the done text still shows, so the loaded page sends the pick again: the write is answered
+      // here, because there is no session for the real route.
+      await page.route('**/api/studio/ui-lang/', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stored: true }) }),
+      );
       await page.goto(ut);
       await expect(page.locator('[data-ui-lang-switch]')).toBeVisible();
       await switchTo(page, 'en');
@@ -223,6 +229,14 @@ test.describe('REQ-STUDIO-UI-LANG-007: the Menü tab keeps the language and the 
     hu: resolveCopy('studio.menuPlan.noChange', {}, 'hu'),
     en: resolveCopy('studio.menuPlan.noChange', {}, 'en'),
   } as const;
+
+  // These cases load the address while the done text still shows, so the loaded page sends the pick again. The write is
+  // answered here: the account side is not what they prove, and the route's ten writes per editor are needed below.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/studio/ui-lang/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stored: true }) }),
+    );
+  });
 
   /** A parent with no first-row text of its own in the stored menu: made here when the seed has none (the dev store is disposable). */
   async function followingParent(page: Page) {
@@ -511,6 +525,11 @@ test.describe('REQ-STUDIO-UI-LANG-008: the switch answers the press at once, and
     // to a full document load of the same address, which renders with the new cookie.
     await loaded;
     await expect(frame(page)).toHaveAttribute('lang', 'en');
+    // The loaded page takes the pending press over: the done text, then nothing. Its re-send hits the released write.
+    await expect(status(page)).toHaveText(STATUS.switched.en);
+    await expect(status(page)).toHaveText('', { timeout: 5000 });
+    await expect.poll(() => write.bodies.length).toBeGreaterThanOrEqual(2);
+    expect(write.bodies.at(-1)).toBe('{"lang":"en"}');
     const sameDocument = await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
     test.info().annotations.push({ type: 'measured', description: `aborted refresh: same document ${sameDocument}, lang en, refreshes aborted ${refresh.seen()}` });
     expect(sameDocument).toBe(false);
@@ -613,13 +632,24 @@ test.describe('REQ-STUDIO-UI-LANG-008: the switch answers the press at once, and
     await page.goto('/studio?mod=agent&tab=menu');
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
     const g = gate();
-    const answers: { status: number; body: unknown }[] = [];
+    const answered: string[] = [];
+    let real: { status: number; body: unknown } | undefined;
+    let requests = 0;
     await page.route(WRITE, async (route) => {
+      const sent = route.request().postData() ?? '';
+      const isPress = ++requests === 1;
       await g.shut;
-      // The real route answers; the test reads its answer on the way back.
-      const res = await route.fetch();
-      answers.push({ status: res.status(), body: await res.json() });
-      await route.fulfill({ response: res });
+      if (isPress) {
+        // The real route answers; the test reads its answer on the way back.
+        const res = await route.fetch();
+        real = { status: res.status(), body: await res.json() };
+        // The page that asked is gone by now.
+        await route.fulfill({ response: res }).catch(() => {});
+      } else {
+        // The loaded page sends the pick again: answered here, so it spends none of the route's writes.
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stored: true }) });
+      }
+      answered.push(sent);
     });
     const seen = page.waitForResponse((r) => r.url().includes('/api/studio/ui-lang/'), { timeout: 5000 }).then(
       (r) => r.status(),
@@ -631,16 +661,226 @@ test.describe('REQ-STUDIO-UI-LANG-008: the switch answers the press at once, and
     await link.click();
     await page.waitForURL((u) => u.pathname + u.search === href);
     g.open();
-    await expect.poll(() => answers.length).toBe(1);
-    expect(answers[0]).toEqual({ status: 200, body: { ok: true, stored: true } });
+    // The press and the loaded page's re-send of it: both are answered before the route is lifted.
+    await expect.poll(() => answered.length).toBeGreaterThanOrEqual(2);
+    expect(answered.at(-1)).toBe('{"lang":"en"}');
+    await expect.poll(() => real).toEqual({ status: 200, body: { ok: true, stored: true } });
     const observed = await seen;
     test.info().annotations.push({ type: 'measured', description: `navigated to ${href}; route answer 200 {ok:true}; page.waitForResponse: ${observed}` });
     console.log(`[3.3g] navigated to ${href}; page.waitForResponse: ${observed}`);
     await page.unroute(WRITE);
     // Put the account back to Hungarian, through the real route.
     await expect(frame(page)).toHaveAttribute('lang', 'en');
-    const back = page.waitForResponse((r) => r.url().includes('/api/studio/ui-lang/'));
+    const back = page.waitForResponse(
+      (r) => r.url().includes('/api/studio/ui-lang/') && r.request().postData() === '{"lang":"hu"}',
+    );
     await switchTo(page, 'hu');
     expect(await (await back).json()).toEqual({ ok: true, stored: true });
+  });
+
+  /**
+   * A full load in the same tab replaces the page while the press has not ended. Every write here is answered by the
+   * test: the route's ten writes per editor per five minutes are spent by the cases above.
+   */
+  test.describe('a page load in the same tab ends the press', () => {
+    const NO_CHANGE_EN = resolveCopy('studio.menuPlan.noChange', {}, 'en');
+    const ok = { ok: true, stored: true };
+
+    const marker = (page: Page) => page.evaluate((key) => window.sessionStorage.getItem(key), PENDING_SWITCH_KEY);
+    const focusOnSwitch = (page: Page) =>
+      page.evaluate(() => document.activeElement?.closest('[data-ui-lang-switch], [data-ui-lang-retry]') != null);
+
+    /** Records the language writes the page sends from here on. */
+    function writeRequests(page: Page) {
+      const sent: string[] = [];
+      page.on('request', (r) => {
+        if (r.url().includes('/api/studio/ui-lang/')) sent.push(r.postData() ?? '');
+      });
+      return sent;
+    }
+
+    /** Starts a reload and hands back the promise of its `load`; the caller decides what to release meanwhile. */
+    async function startReload(page: Page) {
+      const loaded = page.waitForEvent('load');
+      await page.evaluate(() => window.location.reload());
+      return { loaded };
+    }
+
+    /** A load with nothing to say: hydrated, an empty status, and nothing sent. */
+    async function expectSilentLoad(page: Page, sent: readonly string[]) {
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(1000);
+      await expect(status(page)).toHaveText('');
+      expect(sent).toEqual([]);
+    }
+
+    test('(a) a reload while switching: the loaded page says it is done, then clears', async ({ context, page, baseURL }) => {
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      const write = await holdWrite(page, ok);
+      write.release();
+      const refresh = await holdRefresh(page);
+      await button(page, 'en').click();
+      await expect(status(page)).toHaveText(STATUS.switching.en, { timeout: 1000 });
+
+      // The refresh stays held until the new page is there: landing on the old one would end the press there.
+      const { loaded } = await startReload(page);
+      await loaded;
+      await refresh.stop();
+      await expect(frame(page)).toHaveAttribute('lang', 'en');
+      await expect(status(page)).toHaveText(STATUS.switched.en);
+      await expect(status(page)).toHaveText('', { timeout: 5000 });
+      expect(await focusOnSwitch(page)).toBe(false);
+    });
+
+    test('(b) a reload with no press: no status line, nothing written', async ({ context, page, baseURL }) => {
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      const sent = writeRequests(page);
+      await page.reload();
+      await expectSilentLoad(page, sent);
+    });
+
+    test('(b1) a marker older than a minute: removed, no status line, nothing written', async ({ context, page, baseURL }) => {
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      await page.evaluate(
+        (key) => window.sessionStorage.setItem(key, JSON.stringify({ lang: 'en', at: Date.now() - 61_000 })),
+        PENDING_SWITCH_KEY,
+      );
+      const sent = writeRequests(page);
+      await page.reload();
+      // The read removes it: the switch has mounted, so the empty status below is its answer.
+      await expect.poll(() => marker(page)).toBeNull();
+      await expectSilentLoad(page, sent);
+    });
+
+    test('(c) a queued pick: the loaded page sends it only after the old write has had time to end', async ({ context, page, baseURL }) => {
+      test.setTimeout(60_000);
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      const starts: { body: string; at: number }[] = [];
+      const answers: { body: string; at: number }[] = [];
+      await page.route(WRITE, async (route) => {
+        const body = route.request().postData() ?? '';
+        starts.push({ body, at: Date.now() });
+        await new Promise((r) => setTimeout(r, body.includes('"en"') ? 3000 : 200));
+        answers.push({ body, at: Date.now() });
+        // The page that asked may be gone by now; the answer still counts as sent.
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok) }).catch(() => {});
+      });
+
+      await button(page, 'en').click();
+      await expect.poll(() => starts.length).toBe(1);
+      await button(page, 'hu').click();
+      await expect(button(page, 'hu')).toHaveAttribute('aria-pressed', 'true');
+      const { loaded } = await startReload(page);
+      await loaded;
+      const loadedAt = Date.now();
+
+      await expect(frame(page)).toHaveAttribute('lang', 'hu');
+      await expect(status(page)).toHaveText(STATUS.switched.hu);
+      await expect.poll(() => answers.filter((a) => a.body.includes('"hu"')).length, { timeout: 15_000 }).toBe(1);
+
+      const en = answers.find((a) => a.body.includes('"en"'))!;
+      const hu = starts.filter((w) => w.body.includes('"hu"'));
+      expect(hu).toHaveLength(1);
+      expect(hu[0]!.at).toBeGreaterThan(en.at);
+      // From the loaded page: the replaced one could not have sent it after its own load event.
+      expect(hu[0]!.at).toBeGreaterThan(loadedAt);
+      expect(answers.at(-1)?.body).toBe('{"lang":"hu"}');
+      test.info().annotations.push({ type: 'measured', description: `hu sent ${hu[0]!.at - starts[0]!.at} ms after the en request started` });
+    });
+
+    test('(d) switch to English, load the address from the bar, then back to Magyar', async ({ context, page, baseURL }) => {
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      const write = await holdWrite(page, ok);
+      write.release();
+      await switchTo(page, 'en');
+      await expect(status(page)).toHaveText(STATUS.switched.en);
+      // The done text is over, so the press has ended and the bar load finds no marker.
+      await expect(status(page)).toHaveText('', { timeout: 5000 });
+      await expect.poll(() => marker(page)).toBeNull();
+      const before = new URL(page.url());
+
+      const sent = writeRequests(page);
+      await page.goto(page.url());
+      await expect(frame(page)).toHaveAttribute('lang', 'en');
+      await expect(page.locator('[data-ui-lang-switch]')).toHaveAttribute('aria-label', STATUS.label.en);
+      await expect(page.locator('[data-menu-plan-state="noChange"]')).toHaveText(NO_CHANGE_EN);
+      const after = new URL(page.url());
+      expect(after.searchParams.get('tab')).toBe('menu');
+      expect(after.searchParams.get('mod')).toBe('agent');
+      expect(after.searchParams.get('menuTerv')).toBe(before.searchParams.get('menuTerv'));
+      await expectSilentLoad(page, sent);
+
+      await switchTo(page, 'hu');
+      await expect(status(page)).toHaveText(STATUS.switched.hu);
+      await expect(status(page)).toHaveText('', { timeout: 5000 });
+    });
+
+    for (const width of [420, 390]) {
+      test(`(f) the loaded page is still Hungarian: did not complete, and „Try again” lands it, at ${width} px`, async ({ context, page, baseURL }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+        await openPlanLink(page);
+        const write = await holdWrite(page, ok);
+        write.release();
+        const refresh = await holdRefresh(page);
+        await button(page, 'en').click();
+        await expect(status(page)).toHaveText(STATUS.switching.en, { timeout: 1000 });
+        await setUiLang(context, baseURL!, 'hu');
+
+        // The refresh stays held until the new page is there: landing on the old one would end the press there.
+        const { loaded } = await startReload(page);
+        await loaded;
+        await refresh.stop();
+        await expect(status(page)).toHaveText(STATUS.didNotComplete);
+        await expect(status(page)).toHaveAttribute('lang', 'en');
+        expect(await wrapperLang(page)).toBe('hu');
+        const retry = page.locator('[data-ui-lang-retry]');
+        await expect(retry).toHaveText(STATUS.tryAgain);
+        await expect(button(page, 'en')).toHaveAttribute('aria-pressed', 'true');
+        expect(await focusOnSwitch(page)).toBe(false);
+
+        if (width === 390) {
+          // The sentence wraps inside its region and the row holds it whole; the targets stay at 40 px.
+          const row = (await page.locator('[data-studio-ui-sor]').boundingBox())!;
+          const said = (await status(page).boundingBox())!;
+          await expect.poll(() => status(page).locator('span').last().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          expect(row.height).toBeGreaterThanOrEqual(40);
+          expect(row.height).toBeGreaterThanOrEqual(said.height);
+          for (const target of [button(page, 'hu'), button(page, 'en'), retry]) {
+            expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+          }
+          await expect(retry).toBeInViewport({ ratio: 1 });
+          test.info().annotations.push({ type: 'measured', description: `at 390: row ${row.height} px, status ${said.height} px` });
+        }
+
+        await retry.click();
+        await expect(button(page, 'en')).toBeFocused();
+        await expect(frame(page)).toHaveAttribute('lang', 'en');
+        await expect(page.locator('[data-ui-lang-switch]')).toHaveAttribute('aria-label', STATUS.label.en);
+        await expect(status(page)).toHaveText(STATUS.switched.en);
+        await expect(retry).toHaveCount(0);
+      });
+    }
+
+    test('(g) a double press: the marker holds the last pick, and goes when the done text does', async ({ context, page, baseURL }) => {
+      await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+      await openPlanLink(page);
+      const write = await holdWrite(page, ok);
+      write.release();
+      const refresh = await holdRefresh(page);
+      await button(page, 'en').click();
+      await button(page, 'hu').click();
+      refresh.release();
+      await expect(status(page)).toHaveText(STATUS.switched.hu);
+      expect(JSON.parse((await marker(page))!)).toMatchObject({ lang: 'hu' });
+      await expect(status(page)).toHaveText('', { timeout: 5000 });
+      await expect.poll(() => marker(page)).toBeNull();
+      await refresh.stop();
+    });
   });
 });
