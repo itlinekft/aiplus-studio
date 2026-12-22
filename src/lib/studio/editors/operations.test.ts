@@ -320,11 +320,11 @@ const SRC = fileURLToPath(new URL('../../../', import.meta.url));
 const code = (path: string): string =>
   readFileSync(join(SRC, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
 
-test('the language switch writes the cookie before it calls the action', () => {
+test('the language switch writes the cookie before it sends the pick', () => {
   const source = code('components/studio/ui-language-switch.tsx');
   const cookie = source.indexOf('document.cookie = uiLangCookieLine(next)');
-  const action = source.indexOf('storeOwnUiLangAction(next)');
-  assert.ok(cookie >= 0 && action > cookie, `cookie at ${cookie}, action at ${action}`);
+  const pick = source.indexOf('pick(next)');
+  assert.ok(cookie >= 0 && pick > cookie, `cookie at ${cookie}, pick at ${pick}`);
 });
 
 test('no source file but editors/operations.ts writes uiLang into an editor record', () => {

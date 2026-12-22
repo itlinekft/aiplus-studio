@@ -455,7 +455,11 @@
       "label": "Studio language",
       "hu": "Magyar",
       "en": "English",
-      "notSaved": "The language changed in this browser, but it could not be saved to your account."
+      "notSaved": "The language changed in this browser, but it could not be saved to your account.",
+      "switchingToThis": "Switching to English…",
+      "switchedToThis": "English on.",
+      "didNotComplete": "The switch did not complete.",
+      "tryAgain": "Try again"
     },
     "tabs": {
       "elonezet": "Preview",

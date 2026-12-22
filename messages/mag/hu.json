@@ -455,7 +455,11 @@
       "label": "A Studio nyelve",
       "hu": "Magyar",
       "en": "English",
-      "notSaved": "A nyelv ezen a böngészőn átállt, de a fiókodhoz most nem sikerült elmenteni."
+      "notSaved": "A nyelv ezen a böngészőn átállt, de a fiókodhoz most nem sikerült elmenteni.",
+      "switchingToThis": "Átváltás magyarra…",
+      "switchedToThis": "Magyar nyelv.",
+      "didNotComplete": "Az átváltás nem fejeződött be.",
+      "tryAgain": "Újra"
     },
     "tabs": {
       "elonezet": "Előnézet",

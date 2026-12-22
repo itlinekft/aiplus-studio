@@ -68,7 +68,7 @@ test('(sac-g5 M1) only the address-keyed JWT bearer brake takes the key cap; the
     './editors/invite-step-up.ts',
     '../../app/api/urlap/route.ts',
     '../../app/api/[transport]/route.ts',
-    '../../app/[locale]/(studio)/studio/ui-lang-actions.ts',
+    '../../app/api/studio/ui-lang/route.ts',
   ]) {
     assert.doesNotMatch(read(p), /maxKeys/, `${p} stays uncapped`);
   }

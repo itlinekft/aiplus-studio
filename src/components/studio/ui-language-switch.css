@@ -1,0 +1,19 @@
+/*
+ * A language switch under way: the content under the switch row dims, so the press is seen to have done something.
+ *
+ * Keyed on the frame's `data-studio-ui-lang`, not on a theme, so the sign-in and invitation pages get it too. The
+ * delay sits on the pending rule only: a fast switch does not flash, and the un-dim is immediate. Opacity only: the
+ * content stays usable.
+ */
+[data-studio-ui-lang] [data-studio-ui-sor] ~ * {
+  transition: opacity 0.15s;
+}
+[data-studio-ui-lang]:has([data-ui-lang-switch][data-pending]) [data-studio-ui-sor] ~ * {
+  opacity: 0.55;
+  transition-delay: 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-studio-ui-lang] [data-studio-ui-sor] ~ * {
+    transition: none;
+  }
+}

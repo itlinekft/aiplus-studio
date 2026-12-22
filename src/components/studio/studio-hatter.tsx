@@ -3,15 +3,25 @@ import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
 
 import { pickNamespaces, GLOBAL_CLIENT_NAMESPACES } from '@/i18n/namespaces';
-import { intlLocale, studioProviderMessages } from '@/lib/copy-resolver';
+import { intlLocale, resolveCopy, studioProviderMessages, type CopyLang } from '@/lib/copy-resolver';
 import type { StudioTema } from '@/lib/studio/tema';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import './agent-tema.css';
 import './heading-colour.css';
 import './studio-scroll.css';
+import './ui-language-switch.css';
 import TemaValto from './tema-valto';
 import { NavigaciosToltes } from './toltes-jelzo';
 import UiLanguageSwitch from './ui-language-switch';
+
+/** The switch's status texts in one language: it shows them in the chosen one before the refresh brings its messages. */
+const uiLangCopy = (l: CopyLang) => ({
+  switching: resolveCopy('studio.uiLanguage.switchingToThis', {}, l),
+  switched: resolveCopy('studio.uiLanguage.switchedToThis', {}, l),
+  notSaved: resolveCopy('studio.uiLanguage.notSaved', {}, l),
+  didNotComplete: resolveCopy('studio.uiLanguage.didNotComplete', {}, l),
+  tryAgain: resolveCopy('studio.uiLanguage.tryAgain', {}, l),
+});
 
 /**
  * A STUDIO FELÜLETÉNEK HÁTTERE ÉS HASÁBJA — `studio-ui` 1.1.
@@ -60,8 +70,8 @@ export default async function StudioHatter({
       >
         <NavigaciosToltes />
         <div className="mx-auto max-w-6xl px-4 pb-6 pt-2">
-          <div className="mb-2 flex h-7 items-center justify-end gap-2" data-studio-ui-sor="" data-tema-sor={tema === null ? undefined : ''}>
-            <UiLanguageSwitch current={lang} />
+          <div className="mb-2 flex min-h-7 items-center justify-end gap-2" data-studio-ui-sor="" data-tema-sor={tema === null ? undefined : ''}>
+            <UiLanguageSwitch current={lang} copy={{ hu: uiLangCopy('hu'), en: uiLangCopy('en') }} />
             {tema === null ? null : <TemaValto kezdo={tema} />}
           </div>
           {children}

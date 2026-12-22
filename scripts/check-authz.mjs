@@ -577,6 +577,13 @@ if (routes.length === 0) {
         'payloaddal (lap- és cikk-azonosítók, legfeljebb 50-50). Tartalmat nem ír; egyetlen hatása, hogy a bérlő ' +
         'saját, már nyilvános URL-jeit bejelenti az IndexNow-nak, a Studio saját szabályaival (élő oldal, nem demó)',
     },
+    {
+      path: 'src/app/api/studio/ui-lang/route.ts',
+      why:
+        'session only, no capability: any signed-in editor, a read-only one too, may set the language on their own ' +
+        'record, and without a session it writes nothing (sign-in and invite pages); protected by the same-origin ' +
+        'check (Sec-Fetch-Site, else Origin), the JSON content type and the per-editor throttle',
+    },
   ];
   const kivetelUtak = new Set(KAPUZATLAN.map((k) => k.path));
 

@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.14.71
+
+### Nyelvváltás a Studióban
+
+- Az „English” vagy „Magyar” gomb megnyomása után azonnal megjelenik egy sor a választott nyelven, például: „Átváltás magyarra…”. Közben a felület halványabb, amíg a feliratok át nem váltanak. Eddig sokszor fél percig semmi nem látszott.
+- Ha a fiókodhoz nem sikerül elmenteni a nyelvet, vagy az átváltás nem fejeződik be, a Studio megmondja, és az „Újra” gombbal újrapróbálhatod.
+- Ha gyorsan kétszer váltasz, az utolsó választás marad meg.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.70
 
 ### Menü fül
