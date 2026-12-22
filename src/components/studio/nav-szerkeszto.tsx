@@ -579,9 +579,9 @@ export default function NavSzerkeszto({
             <pre className="mt-2 whitespace-pre-wrap font-sans">{elokeszitett.figyelmeztetes}</pre>
             <p className="mt-2">{t('studio.navEditor.preparedReview')}</p>
           </div>
-        ) : planState === 'planSaved' ? (
-          <p role="status" data-menu-plan-state="planSaved" className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
-            {t('studio.navEditor.planSaved')}
+        ) : planState === 'noChange' ? (
+          <p role="status" data-menu-plan-state="noChange" className="mb-4 border-l-2 border-amber-500 pl-2 text-xs text-amber-200">
+            {t('studio.menuPlan.noChange')}
           </p>
         ) : null
       ) : (

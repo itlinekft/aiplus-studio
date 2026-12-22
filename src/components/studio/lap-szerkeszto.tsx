@@ -650,7 +650,7 @@ export default function LapSzerkeszto({
         // ⚠ A menü a keret része: az alkalmazott menü-írás után az előnézet újratölt (a fejléc változott).
         menu: async (muveletek, tervAzonosito) => {
           const v = await menuSzerkesztAjtonAction(muveletek, tervAzonosito);
-          if (v.ok && v.fazis === 'alkalmazva') window.dispatchEvent(new Event(ELONEZET_FRISSITES));
+          if (v.ok && v.fazis === 'alkalmazva' && v.verzio !== null) window.dispatchEvent(new Event(ELONEZET_FRISSITES));
           return v;
         },
         lapok: AJTO_LAPOK,

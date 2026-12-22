@@ -135,42 +135,107 @@ test('MENU-REJTETT a nem látható lapra mutató beszúrás terve kimondja: fel�
   }
 });
 
-test('MENU-VALTOZATLAN ha a lista után a menü ugyanaz, nincs commit (verzio: null)', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+const noChange = (lang: 'hu' | 'en' = 'hu') => resolveCopy('studio.menuPlan.noChange', {}, lang);
+
+type MenuKornyezet = ReturnType<typeof kornyezet>;
+
+/** A request that changes nothing: applied with no version, the one sentence as message and plan text, no commit. */
+async function assertNoChange(k: MenuKornyezet, muveletek: MenuMuvelet[], tervAzonosito?: string, lang: 'hu' | 'en' = 'hu') {
+  const head = await k.store.head();
+  let commits = 0;
+  const commit = k.store.commit;
+  k.store.commit = (...args) => {
+    commits += 1;
+    return commit.apply(k.store, args);
+  };
+  try {
+    const v = await menuSzerkeszt(k.f, { muveletek, tervAzonosito }, new Date(), lang);
+    assert.ok(v.ok && v.fazis === 'alkalmazva', JSON.stringify(v));
+    assert.equal(v.verzio, null);
+    assert.equal(v.uzenet, noChange(lang));
+    assert.equal(v.terv.figyelmeztetes, noChange(lang));
+    assert.deepEqual(await k.store.head(), head);
+    assert.equal(commits, 0);
+    return v;
+  } finally {
+    k.store.commit = commit;
+  }
+}
+
+/** The rename of `/megoldasok` to the labels it already has. */
+const sameLabels = (k: MenuKornyezet): MenuMuvelet => {
+  const label = (l: string) => k.nav(l).entries.find((e) => e.href === '/megoldasok')!.label;
+  return { fajta: 'atnevez', cel: '/megoldasok', label: { hu: label('hu'), en: label('en') } };
+};
+
+test('MENU-VALTOZATLAN a list that leaves the menu as it is answers at once, on any call, with no commit', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
   const k = kornyezet();
   try {
-    const m: MenuMuvelet = { fajta: 'atnevez', cel: '/megoldasok', label: { hu: 'Megoldások', en: k.nav('en').entries.find((e) => e.href === '/megoldasok')!.label } };
-    const terv = await menuSzerkeszt(k.f, { muveletek: [m] });
-    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
-    const fej = await k.store.head();
-    const v = await menuSzerkeszt(k.f, { muveletek: [m], tervAzonosito: terv.tervAzonosito });
-    assert.equal(v.ok && v.fazis === 'alkalmazva' && v.verzio, null, JSON.stringify(v));
-    assert.deepEqual(await k.store.head(), fej);
+    const m = sameLabels(k);
+    const first = await assertNoChange(k, [m]);
+    assert.doesNotMatch(first.terv.figyelmeztetes, /A MENÜ változik/);
+    // A stale id is not `elavult-terv`, and the answer's own id writes nothing either.
+    await assertNoChange(k, [m], 'stale-plan-id');
+    await assertNoChange(k, [m], first.tervAzonosito);
+    await assertNoChange(k, [m], undefined, 'en');
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-VALTOZATLAN-HELY moving a top entry to its own place is no change', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const at = topHrefs(k.nav('hu')).indexOf('/megoldasok');
+    assert.ok(at >= 0);
+    await assertNoChange(k, [{ fajta: 'mozgat', cel: '/megoldasok', szulo: null, pozicio: at }]);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-VALTOZATLAN-REJTETT on a menu holding a hidden page the no-change text has no hidden-page line', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kornyezet();
+  try {
+    // The stored menu already points at the hidden page.
+    for (const [l, label] of [['hu', 'Próba'], ['en', 'Trial']] as const) {
+      const doc = k.nav(l);
+      writeFileSync(join(k.gyoker, `nav.${l}.json`), JSON.stringify({ ...doc, entries: [...doc.entries, { href: REJTETT, label, parent: '/megoldasok', order: 99 }] }));
+    }
+    const real = await menuSzerkeszt(k.f, { muveletek: [{ fajta: 'atnevez', cel: REJTETT, label: { hu: 'Más', en: 'Other' } }] });
+    assert.match(real.ok ? real.terv.figyelmeztetes : '', /Nem látható lap/, 'the fixture holds a hidden page');
+    await assertNoChange(k, [{ fajta: 'atnevez', cel: REJTETT, label: { hu: 'Próba', en: 'Trial' } }]);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('MENU-VALTOZAS a changed English label alone, and a real move, still get a plan with its header', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+  const k = kicsiKornyezet(smallDocs(KICSI));
+  try {
+    const hu = k.nav('hu').entries.find((e) => e.href === '/megoldasok')!.label;
+    const changes: MenuMuvelet[] = [
+      { fajta: 'atnevez', cel: '/megoldasok', label: { hu, en: 'Only the English label' } },
+      { fajta: 'mozgat', cel: '/megoldasok', szulo: null, pozicio: 0 },
+    ];
+    for (const m of changes) {
+      const v = await menuSzerkeszt(k.f, { muveletek: [m] });
+      assert.ok(v.ok && v.fazis === 'terv', JSON.stringify(v));
+      assert.match(v.terv.figyelmeztetes, /^A MENÜ változik/);
+    }
   } finally {
     k.takarit();
   }
 });
 
 // Box 55: the move writes nothing beside the move itself, so a trip out and back is no change and nothing is committed.
-test('MENU-KORUT one plan that moves a child out and back is applied as unchanged, with no commit', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
+test('MENU-KORUT one plan that moves a child out and back is answered as unchanged, with no commit', { skip: TEST_STORE_SKIP || KETNYELVU.skip }, async () => {
   const k = kicsiKornyezet(smallDocs(KICSI));
   try {
-    const muveletek: MenuMuvelet[] = [
+    await assertNoChange(k, [
       { fajta: 'mozgat', cel: '/megoldasok/vallalatiranyitas', szulo: '/mibe-kerul' },
       { fajta: 'mozgat', cel: '/megoldasok/vallalatiranyitas', szulo: '/megoldasok', pozicio: 0 },
-    ];
-    const terv = await menuSzerkeszt(k.f, { muveletek });
-    assert.ok(terv.ok && terv.fazis === 'terv', JSON.stringify(terv));
-    let commits = 0;
-    const commit = k.store.commit.bind(k.store);
-    k.store.commit = (...args) => {
-      commits += 1;
-      return commit(...args);
-    };
-    const v = await menuSzerkeszt(k.f, { muveletek, tervAzonosito: terv.tervAzonosito });
-    assert.ok(v.ok && v.fazis === 'alkalmazva', JSON.stringify(v));
-    assert.equal(v.verzio, null);
-    assert.equal(v.uzenet, resolveCopy('studio.menuPlan.unchanged', {}, 'hu'));
-    assert.equal(commits, 0);
+    ]);
   } finally {
     k.takarit();
   }

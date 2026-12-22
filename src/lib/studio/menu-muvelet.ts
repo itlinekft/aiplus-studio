@@ -110,7 +110,7 @@ export type MenuEredmeny =
       fazis: 'alkalmazva';
       terv: MenuTerv;
       tervAzonosito: string;
-      /** `null`: a műveletek után a menü nem változott, commit nem íródott. */
+      /** `null`: nothing was written. A request that changes nothing answers this on any call, the first one too. */
       verzio: string | null;
       uzenet: string;
     }
@@ -128,6 +128,9 @@ export type MenuKeres = { muveletek: readonly MenuMuvelet[]; tervAzonosito?: str
 export const MENU_FAJTAK: ReadonlySet<string> = new Set(['beszur', 'atnevez', 'mozgat', 'torol']);
 
 // ── segédek ──────────────────────────────────────────────────────────────────────────────────
+
+/** Whether two menus are the same to write: the one comparison of the no-op answer and of the apply step. */
+const sameMenu = (a: NavDocs, b: NavDocs): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** One sentence of the menu's catalogue (`studio.menuPlan.*`) in `lang`. */
 const m = (key: string, lang: CopyLang, vars: Record<string, string | number> = {}) =>
@@ -447,7 +450,10 @@ function figyelmeztetes(
   lifts: readonly MenuLift[],
   /** The `atnevez` operations whose parent has no first-row text of its own: its rename line says the row follows. */
   followingRenames: ReadonlySet<number>,
+  /** The menu after the plan is the stored one: the whole text is the one no-change sentence. */
+  changesNothing: boolean,
 ): string {
+  if (changesNothing) return m('noChange', lang);
   const hova = (szulo: string | null | undefined) => szulo ?? m('barRoot', lang);
   // The quote marks around a label follow the reader's language (Hungarian low-high, English straight).
   const q = (x: string | null | undefined) => (lang === 'en' ? `"${x}"` : `„${x}"`);
@@ -541,7 +547,7 @@ export async function menuElokeszites(
     return {
       ok: true,
       ujDocs: t.ujDocs,
-      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames),
+      figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames, false),
     };
   } catch (err) {
     if (docs !== null && marMentve(docs, muveletek as readonly MenuMuvelet[])) return { ok: false, hiba: MENTVE };
@@ -590,10 +596,13 @@ export async function menuSzerkeszt(
   const gyokerErintett = keres.muveletek.some(
     (m) => (m.fajta === 'beszur' || m.fajta === 'mozgat') && m.szulo === null,
   ) || t.sorok.some((s) => s.fajta === 'torol' && s.cel !== null && !s.cel.includes(' > '));
+  // A request that changes nothing has nothing to approve: it is answered at once, whatever plan id came with it.
+  const changesNothing = sameMenu(t.ujDocs, docs);
+  const rejtett = changesNothing ? [] : await rejtettCelok(store, t.ujDocs, tarLapok, most);
   const terv: MenuTerv = {
     nyelvek: [...LOCALES],
     sorok: t.sorok,
-    figyelmeztetes: figyelmeztetes(t.sorok, await rejtettCelok(store, t.ujDocs, tarLapok, most), t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames),
+    figyelmeztetes: figyelmeztetes(t.sorok, rejtett, t.ujDocs, gyokerErintett, lang, docs, t.lifts, t.followingRenames, changesNothing),
   };
 
   const eredmeny = await ketFazisu(
@@ -601,15 +610,19 @@ export async function menuSzerkeszt(
     {
       muvelet: { fajta: 'menuSzerkeszt', muveletek: keres.muveletek },
       erintettUtak: LOCALES.map((l) => navDocumentKey(l)),
-      tervAzonosito: keres.tervAzonosito,
+      // Without an id only the plan phase runs: neither a stale nor a matching id reaches `elavult` or the write.
+      tervAzonosito: changesNothing ? undefined : keres.tervAzonosito,
     },
     async (kesz) => {
-      if (JSON.stringify(t.ujDocs) === JSON.stringify(docs)) return { ok: true as const, uzenet: m('unchanged', lang), verzio: undefined, ures: true };
+      if (sameMenu(t.ujDocs, docs)) return { ok: true as const, uzenet: m('unchanged', lang), verzio: undefined, ures: true };
       return { ...(await mentNavot(f, { docs: t.ujDocs, expectedVersion: kesz.horgony, tervAzonosito: kesz.id })), ures: false };
     },
   );
 
-  if (eredmeny.fazis === 'terv') return { ok: true, fazis: 'terv', terv, tervAzonosito: eredmeny.terv.id };
+  if (eredmeny.fazis === 'terv') {
+    if (changesNothing) return { ok: true, fazis: 'alkalmazva', terv, tervAzonosito: eredmeny.terv.id, verzio: null, uzenet: m('noChange', lang) };
+    return { ok: true, fazis: 'terv', terv, tervAzonosito: eredmeny.terv.id };
+  }
   if (eredmeny.fazis === 'elavult') {
     return elut(
       'elavult-terv',

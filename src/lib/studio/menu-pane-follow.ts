@@ -49,11 +49,12 @@ export function menuFollow(o: {
 }
 
 /**
- * Which banner Claude's plan gets: a plan whose menu is the stored one is not called unsaved. `null`: no banner.
+ * Which banner Claude's plan gets: a plan whose menu is the stored one changes nothing, so it is called neither unsaved
+ * nor saved. `null`: no banner.
  */
-export function planBanner(o: { shown: boolean; plan: NavDocs | null; stored: NavDocs }): 'prepared' | 'planSaved' | null {
+export function planBanner(o: { shown: boolean; plan: NavDocs | null; stored: NavDocs }): 'prepared' | 'noChange' | null {
   if (!o.shown || o.plan === null) return null;
-  return menuUnsaved(o.plan, o.stored) ? 'prepared' : 'planSaved';
+  return menuUnsaved(o.plan, o.stored) ? 'prepared' : 'noChange';
 }
 
 /**

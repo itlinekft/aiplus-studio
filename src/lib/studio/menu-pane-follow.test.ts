@@ -100,12 +100,12 @@ test('MPF-08 the save\'s confirmation survives the reload and shows once', () =>
   assert.match(source, /\{VAN_ANGOL && <span>\{t\('studio\.navEditor\.headerEn'\)\}<\/span>\}/, 'EN header column is hidden on single-locale sites');
 });
 
-test('MPF-09 the plan banner: none when hidden or without a plan, saved for a no-op plan, else prepared', () => {
+test('MPF-09 the plan banner: none when hidden or without a plan, no change for a no-op plan, else prepared', () => {
   assert.equal(planBanner({ shown: false, plan: saved, stored: before }), null);
   assert.equal(planBanner({ shown: true, plan: null, stored: before }), null);
-  assert.equal(planBanner({ shown: true, plan: saved, stored: saved }), 'planSaved');
+  assert.equal(planBanner({ shown: true, plan: saved, stored: saved }), 'noChange');
   const reordered = { hu: { entries: saved.hu!.entries.map((e) => Object.fromEntries(Object.entries(e).reverse())) } } as unknown as NavDocs;
-  assert.equal(planBanner({ shown: true, plan: reordered, stored: saved }), 'planSaved', 'key order is not a change');
+  assert.equal(planBanner({ shown: true, plan: reordered, stored: saved }), 'noChange', 'key order is not a change');
   assert.equal(planBanner({ shown: true, plan: saved, stored: before }), 'prepared');
 });
 
@@ -159,7 +159,11 @@ test('MPF-11 the tab clears the plan banner and link on discard and save', () =>
   assert.match(block('function dropPlanParam', '\n}'), /history\.replaceState\(/);
 
   assert.match(tab, /planBanner\(\{/);
-  assert.match(tab, /data-menu-plan-state="planSaved"/);
+  assert.match(tab, /data-menu-plan-state="noChange"/);
+  const banner = block('data-menu-plan-state="noChange"', '</p>');
+  assert.match(banner, /t\('studio\.menuPlan\.noChange'\)/);
+  assert.doesNotMatch(tab, /t\('studio\.navEditor\.planSaved'\)/, 'the plan banner never says saved; the follow note has its own key');
+  assert.match(tab, /t\(`studio\.navEditor\.\$\{followNote\}`\)/);
   assert.match(block('useEffect(() => {\n    if (planParam === null)', '[planParam]'), /isDiscardedPlan\(/);
 });
 

@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.14.69
+
+### Menü fül
+
+- Ha olyan menüváltoztatást kérsz Claude-tól, amely nem változtatna semmin, Claude ezt rögtön megmondja: a menü már most is így áll, nincs mit menteni. Ilyenkor nem kér tőled igent.
+- Ha a Menü fülön egy ilyen terv látszik, a Studio azt írja ki, hogy a kérés nem változtat a menün. Eddig azt írta, hogy a terv el van mentve.
+
+Coworkben egyiket sem láttuk még.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin továbbra is az `aiplus-studio` 1.0.34.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.68
 
 ### Menü fül

@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import { resolveCopy } from '../../src/lib/copy-resolver.ts';
+import { menuTervUrl } from '../../src/lib/studio/studio-tab.ts';
 import { STUDIO_UI_LANG_COOKIE } from '../../src/lib/studio/ui-lang.ts';
 import { proba } from './helpers/berlo.ts';
 import {
@@ -217,6 +219,10 @@ test.describe('REQ-STUDIO-UI-LANG-007: the Menü tab keeps the language and the 
 
   const HINT = { hu: 'Követi a menüpont nevét.', en: "Follows the entry's label." } as const;
   const HU_ACCENT = /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/;
+  const NO_CHANGE = {
+    hu: resolveCopy('studio.menuPlan.noChange', {}, 'hu'),
+    en: resolveCopy('studio.menuPlan.noChange', {}, 'en'),
+  } as const;
 
   /** A parent with no first-row text of its own in the stored menu: made here when the seed has none (the dev store is disposable). */
   async function followingParent(page: Page) {
@@ -264,5 +270,29 @@ test.describe('REQ-STUDIO-UI-LANG-007: the Menü tab keeps the language and the 
         expect(HU_ACCENT.test(line), line).toBe(lang === 'hu');
       }
     }
+  });
+
+  test('a no-op plan link: the no-change sentence in both languages, the plan stays in the address', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    // The first top entry moved to where it already is, addressed by the label the tab shows.
+    await page.goto('/studio?mod=agent&tab=menu');
+    const first = page.locator('[data-nav-pont]').first();
+    await expect(first).toBeVisible();
+    const label = await first.locator('input').first().inputValue();
+    await page.goto(menuTervUrl('', [{ fajta: 'mozgat', cel: label, szulo: null, pozicio: 0 }]));
+    const banner = page.locator('[data-menu-plan-state="noChange"]');
+    const plan = new URL(page.url()).searchParams.get('menuTerv');
+    expect(plan).not.toBeNull();
+
+    await expect(banner).toHaveText(NO_CHANGE.hu);
+    await expect(page.getByText('el van mentve')).toHaveCount(0);
+
+    await switchTo(page, 'en');
+    await page.goto(page.url());
+    expect(await wrapperLang(page)).toBe('en');
+    await expect(banner).toHaveText(NO_CHANGE.en);
+    expect(new URL(page.url()).searchParams.get('menuTerv')).toBe(plan);
+
+    await switchTo(page, 'hu');
   });
 });

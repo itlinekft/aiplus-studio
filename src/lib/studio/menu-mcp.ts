@@ -79,7 +79,7 @@ const KIUT_KULCS: Record<MenuElutasitasKod, string> = {
 };
 
 /**
- * The next step after a menu answer. A plan names the agent-view link that opens it pre-filled (`agent-view-person-steps`):
+ * The next step after a menu answer. An applied answer with no version wrote nothing and says so. A plan names the agent-view link that opens it pre-filled (`agent-view-person-steps`):
  * since door 1.18.0 the person saves the menu, so there is no second call and no yes to ask (measured on a Windows test machine 2026-11-10:
  * the old „ask an explicit yes, then call again” sentence sent Claude round in a circle).
  */
@@ -95,7 +95,7 @@ export function menuKovetkezoLepes(e: MenuEredmeny, tervLink?: string, lang: AiS
     const link = tervLink ?? '/studio/?tab=menu&mod=agent';
     return resolveCopy('mcp.menuMcp.planPhase', { ...uiLabelVars(l), link }, l);
   }
-  return resolveCopy('mcp.menuMcp.saved', uiLabelVars(l), l);
+  return resolveCopy(`mcp.menuMcp.${e.verzio === null ? 'unchanged' : 'saved'}`, uiLabelVars(l), l);
 }
 
 /**

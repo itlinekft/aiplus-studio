@@ -1017,7 +1017,7 @@ export const SUGO: Record<string, string> = {
     "{fajta:'mozgat', cel, szulo, pozicio?} · {fajta:'torol', cel, liftChildren?}. A `cel`/`szulo` href ('/megoldasok'), " +
     "teljes felirat-út ('Megoldások > Gyártószoftver') vagy {hu, en}; `szulo: null` a fejléc-sáv. A `liftChildren: true` a gyerekes menüpont almenüpontjait feljebb teszi, a helyére, aztán törli. A terv egyetlen igenje a kérdés. A `label` " +
     'string (a bérlő minden nyelvére) vagy {hu, en}, csak a bérlő nyelveivel; az `allLabel` (a lenyíló első sora, csak gyerekes menüpontnál, `null` törli) ugyanígy, és az `atnevez`-ben legalább az egyik kell. Azonosító NÉLKÜL a válasz TERV (`terv.figyelmeztetes` — mutasd ' +
-    'meg VÁLTOZATLANUL), a szerkesztő igene után a `tervAzonosito`-val hívva ALKALMAZZA (ő maga a Menü fülön a „Menü mentése" gombbal is mentheti). ⚠ A menünek ' +
+    'meg VÁLTOZATLANUL), a szerkesztő igene után a `tervAzonosito`-val hívva ALKALMAZZA (ő maga a Menü fülön a „Menü mentése" gombbal is mentheti). Ha a kérés után a menü ugyanaz, mint most, a válasz már azonosító nélkül `alkalmazva`, `verzio: null`: semmi nem íródott, ne kérj igent. ⚠ A menünek ' +
     'NINCS draft-rétege: az alkalmazás után a látogató azonnal látja. A menüpont törlése LAPOT nem töröl. ' +
     'A mai menü és a címezhető szülők: a Studio MCP `get_site_structure` toolja.',
   'lapSzerkezet(ut, nyelv?)':

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { MenuMuveletSchema, menuKovetkezoLepes, studioMcpLeiras } from './menu-mcp.ts';
 import { studioMcpSources, studioToolSource } from './mcp-register/__fixtures__/source.ts';
 import { resolveCopy } from '../copy-resolver.ts';
+import type { MenuEredmeny } from './menu-muvelet.ts';
 
 // SELFTEST — `site-structure-and-menu` 3.1–3.2.
 
@@ -69,17 +70,27 @@ test('MCP-REG a get_site_structure és az edit_menu regisztrálva, a menü-író
 
 test('MM-EN menuKovetkezoLepes: English with lang=en, Hungarian unchanged with default', () => {
   // English branch: no accented Hungarian characters
-  const enSaved = menuKovetkezoLepes({ ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: null, uzenet: '' }, undefined, 'en');
+  const enSaved = menuKovetkezoLepes({ ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: 'abc123', uzenet: '' }, undefined, 'en');
   assert.doesNotMatch(enSaved, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/);
   assert.match(enSaved, /Menu saved/);
   const enStalePlan = menuKovetkezoLepes({ ok: false, kod: 'elavult-terv', hiba: 'x' }, undefined, 'en');
   assert.doesNotMatch(enStalePlan, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/);
   assert.match(enStalePlan, /NEW plan/);
   // Hungarian unchanged (default lang='hu')
-  const huSaved = menuKovetkezoLepes({ ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: null, uzenet: '' });
+  const huSaved = menuKovetkezoLepes({ ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: 'abc123', uzenet: '' });
   assert.equal(huSaved, 'A menü mentve, élesített oldalon a látogató már az új menüt látja. Ellenőrzésre: `get_site_structure` `parts: ["menu.tree"]`.');
   const huStalePlan = menuKovetkezoLepes({ ok: false, kod: 'elavult-terv', hiba: 'x' });
   assert.equal(huStalePlan, 'A menü közben változott: mutasd meg az ÚJ tervet (`terv.figyelmeztetes`), és az ÚJ `tervAzonosito`-val erősíts meg — igen után.');
+});
+
+test('MM-UNCHANGED an applied answer that wrote nothing says so, never „menu saved”', () => {
+  const unchanged: MenuEredmeny = { ok: true, fazis: 'alkalmazva', terv: { nyelvek: [], sorok: [], figyelmeztetes: '' }, tervAzonosito: 't', verzio: null, uzenet: '' };
+  const hu = menuKovetkezoLepes(unchanged);
+  assert.match(hu, /^Semmi nem íródott/);
+  assert.doesNotMatch(hu, /A menü mentve|commit/);
+  const en = menuKovetkezoLepes(unchanged, undefined, 'en');
+  assert.match(en, /^Nothing was written/);
+  assert.doesNotMatch(en, /Menu saved|commit|[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/);
 });
 
 test('MCP-AJTO az ajtó server action-je UGYANAZT a magot hívja, mint az MCP — és a kiutat is ugyanonnan adja', () => {

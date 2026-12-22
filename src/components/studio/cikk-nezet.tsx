@@ -87,7 +87,7 @@ export default function CikkNezet({ cikk, stamp, anchor, elonezetUrl, panel, stu
         // ⚠ A menü a keret része: az alkalmazott menü-írás után az előnézet újratölt (a fejléc változott).
         menu: async (muveletek, tervAzonosito) => {
           const v = await menuSzerkesztAjtonAction(muveletek, tervAzonosito);
-          if (v.ok && v.fazis === 'alkalmazva') window.dispatchEvent(new Event(ELONEZET_FRISSITES));
+          if (v.ok && v.fazis === 'alkalmazva' && v.verzio !== null) window.dispatchEvent(new Event(ELONEZET_FRISSITES));
           return v;
         },
         tr: (key, vars) => (t as unknown as (k: string, v?: Record<string, string | number>) => string)(key, vars),
