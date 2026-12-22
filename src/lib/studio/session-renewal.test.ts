@@ -18,6 +18,11 @@ import {
   sessionLifetimeSeconds,
   type SessionEnv,
 } from './session-renewal.ts';
+import { routing } from '../../i18n/routing.ts';
+
+// The locale prefix the tests use: the tenant's second language if it has one, else its default (a hu-only tenant has
+// no `/en`, and `isSessionRenewalPath` rightly refuses an unknown prefix there).
+const LP = `/${routing.locales.find((l) => l !== routing.defaultLocale) ?? routing.defaultLocale}`;
 
 // SELFTEST — `studio-session-sliding-renewal` 1.6: one test per spec scenario, with an injected `now`.
 //
@@ -117,11 +122,11 @@ test('SR-R1 an active editor is renewed: 5 h left on a 12-hour session signed in
 
 test('SR-R2 the same holds for an RSC request and a server action POST under a locale prefix', async () => {
   const token = await sign(claims());
-  for (const path of ['/en/studio/', '/en/studio/oldalak/x/?mod=agent', '/hu/studio/']) {
+  for (const path of [`${LP}/studio/`, `${LP}/studio/oldalak/x/?mod=agent`, `/${routing.defaultLocale}/studio/`]) {
     const rsc = await run(token, { path, requestHeaders: { rsc: '1' } });
     assert.equal(rsc.session.length, 1, `RSC ${path}`);
   }
-  const request = new Request('https://studio.example.test/en/studio/?tab=menu&mod=agent', {
+  const request = new Request(`https://studio.example.test${LP}/studio/?tab=menu&mod=agent`, {
     method: 'POST',
     headers: { cookie: `${SESSION_COOKIE}=${token}`, 'next-action': 'abc123' },
     body: '[]',
@@ -445,7 +450,7 @@ test('SR-T6 a longer value is refused: the renewal uses 43200 s and the cap does
 // ── the paths ────────────────────────────────────────────────────────────────
 
 test('SR-PATH1 isSessionRenewalPath is true for the Studio\'s pages, with any known locale prefix', () => {
-  for (const path of ['/studio/', '/studio', '/hu/studio/', '/en/studio/x', '/en/studio/', '/studio/oldalak/kapcsolat/', '/studio/belepesek/', '/studio/x/belepes/']) {
+  for (const path of ['/studio/', '/studio', `/${routing.defaultLocale}/studio/`, `${LP}/studio/x`, `${LP}/studio/`, '/studio/oldalak/kapcsolat/', '/studio/belepesek/', '/studio/x/belepes/']) {
     assert.equal(isSessionRenewalPath(path), true, path);
   }
 });
