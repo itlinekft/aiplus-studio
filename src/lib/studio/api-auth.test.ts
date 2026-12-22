@@ -21,6 +21,8 @@ import {
   OAuthError,
   verifyAccessToken,
 } from './oauth.ts';
+import { renewSessionCookie } from './session-renewal.ts';
+import { SESSION_COOKIE, readSessionCookie, signSession, verifySession } from './session.ts';
 import type { Editor, EditorSecret } from './types.ts';
 import type { EditorStore } from './editors/store.ts';
 
@@ -347,4 +349,36 @@ test('every 401 carries one closed code for the log', async () => {
     seen.push(code);
   }
   assert.deepEqual([...seen, 'other'].sort(), [...AUTH_REFUSALS].sort(), 'every code of the closed list has a case, `other` being the default');
+});
+
+// ── a renewed session cookie meets the revocation check (studio-session-sliding-renewal 3.1) ──
+
+test('a renewed session cookie is refused by the revocation check: a stepped tokenVersion, or an editor no longer active', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const sessionSecret = 'test-session-secret-0123456789abcdef';
+  const nowSeconds = Math.floor(NOW.getTime() / 1000);
+  const request = (token: string) => new Request('https://pelda.hu/api/studio/x', { headers: { cookie: `${SESSION_COOKIE}=${token}` } });
+
+  // Signed in 10 h ago with `tokenVersion` 1 and 2 h left, so the renewal re-signs it without reading the store.
+  const old = await signSession(
+    { purpose: 'session', editorId: 'e1', tokenVersion: 1, authAt: nowSeconds - 36_000, expiresAt: nowSeconds + 7200 },
+    sessionSecret,
+  );
+  const headers = new Headers();
+  await renewSessionCookie(request(old), headers, { STUDIO_SESSION_SECRET: sessionSecret }, NOW);
+  const written = headers.getSetCookie();
+  assert.equal(written.length, 1, 'the renewal wrote no cookie');
+  const renewed = written[0]!.slice(`${SESSION_COOKIE}=`.length, written[0]!.indexOf(';'));
+  assert.notEqual(renewed, old);
+  assert.equal((await verifySession(renewed, sessionSecret, NOW))?.expiresAt, nowSeconds + 43_200);
+
+  // The route's own reader on the renewed cookie, as `api-deps.ts` wires it.
+  const attempt = (stored: Editor) =>
+    resolveSubject(request(renewed), deps([stored], { readSession: (r) => readSessionCookie(r, sessionSecret, NOW) }));
+
+  // Control: with the editor unchanged the renewed cookie signs in, so each refusal below comes from the store record.
+  assert.equal(await refusalOf(attempt(editor({ tokenVersion: 1 }))), 'accepted');
+  assert.equal(await refusalOf(attempt(editor({ tokenVersion: 2 }))), 'stale_token_version');
+  assert.equal(await refusalOf(attempt(editor({ status: 'revoked' }))), 'revoked');
+  assert.equal(await refusalOf(attempt(editor({ status: 'invited' }))), 'inactive');
 });

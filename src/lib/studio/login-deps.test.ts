@@ -90,3 +90,42 @@ test('F27-01 the magic link is built on the pinned STUDIO_PUBLIC_ORIGIN, not the
     assert.throws(() => belepoEredet(fejlecbol, { STUDIO_PUBLIC_ORIGIN: rossz }), /STUDIO_PUBLIC_ORIGIN/, rossz);
   }
 });
+
+// ── studio-session-sliding-renewal 1.3: the configured session lifetime reaches the sign-in deps ──
+
+test('SR-D1 the sign-in config reads the session lifetime from the env (shorten-only), and the deps carry it', async () => {
+  const { readStudioLoginConfig } = await import('./login-deps.ts');
+  const base = { STUDIO_SESSION_SECRET: 'selftest-secret' };
+  assert.equal(readStudioLoginConfig(base).sessionLifetimeSeconds, 43200);
+  assert.equal(readStudioLoginConfig({ ...base, STUDIO_SESSION_TTL_SECONDS: '600' }).sessionLifetimeSeconds, 600);
+
+  // A longer value is refused: 43200 applies. The one log line is captured here, and carries a code, not the value.
+  const flag = Symbol.for('studio.sessionTtlIgnored');
+  delete (globalThis as { [key: symbol]: unknown })[flag];
+  const warns: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => void warns.push(args.join(' '));
+  try {
+    assert.equal(readStudioLoginConfig({ ...base, STUDIO_SESSION_TTL_SECONDS: '604800' }).sessionLifetimeSeconds, 43200);
+  } finally {
+    console.warn = original;
+    delete (globalThis as { [key: symbol]: unknown })[flag];
+  }
+  assert.deepEqual(warns, ['[studio.session] ttl ignored — code=out-of-range']);
+
+  const e = editor(await hashPassword(JELSZO));
+  const hashOf = (id: string) => (id === e.id ? (e.passwordHash ?? undefined) : undefined);
+  // Its own throttle configuration, so the counter of the test above is not shared.
+  const own: StudioLoginConfig = { ...config, throttle: { mode: 'memory', limit: 5, windowSeconds: 61 } };
+
+  // A config built by hand has no lifetime: the deps have none either, and the sign-in lives 43200 s.
+  const plain = studioLoginDeps(own, store(e), '');
+  assert.equal('sessionLifetimeSeconds' in plain, false);
+  const byDefault = await loginWithPassword(EMAIL, JELSZO, hashOf, plain);
+  assert.ok(byDefault !== null && byDefault.authAt !== undefined);
+  assert.equal(byDefault.expiresAt - byDefault.authAt, 43200);
+
+  const short = await loginWithPassword(EMAIL, JELSZO, hashOf, studioLoginDeps({ ...own, sessionLifetimeSeconds: 600 }, store(e), ''));
+  assert.ok(short !== null && short.authAt !== undefined);
+  assert.equal(short.expiresAt - short.authAt, 600);
+});

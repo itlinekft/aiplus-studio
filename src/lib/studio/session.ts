@@ -23,6 +23,14 @@
  * vonták-e vissza. A visszavonás így is a KÖVETKEZŐ kéréstől hat, mert a `tokenVersion`
  * egyezését minden kérés útján ellenőrizzük (7.4, 7.6).
  *
+ * ## The proxy also renews, still without reading the store
+ *
+ * `studio-session-sliding-renewal`: on a Studio page request the proxy re-signs a session cookie that has under half
+ * its lifetime left (`session-renewal.ts`), from the cookie and the env alone. It may therefore re-sign the cookie of
+ * an editor revoked a moment ago; that token carries the same stale `tokenVersion` and the route refuses it as before.
+ * This module and `session-renewal.ts` stay free of `node:crypto`, the store and the sign-in modules: both are in the
+ * proxy's bundle.
+ *
  * ## A `verify` a `subtle.verify`-ra bízza az összehasonlítást
  *
  * Nem kézzel hasonlítunk bájtokat: a `subtle.verify` időzítés-biztos, és nem lehet
@@ -31,6 +39,22 @@
 
 /** A cookie neve. ⚠ `__Host-` prefix: csak HTTPS-en, csak `Path=/`, domain nélkül. */
 export const SESSION_COOKIE = '__Host-itstudio_session';
+
+/**
+ * THE DECLARED SESSION TIMES — family contract C1 (`aiplus-console-auth`) rule 7; `studio-session-sliding-renewal` D2.
+ *
+ * - **idle:** the session ends 6 to 12 h (at the default lifetime) after its last Studio request that reaches the
+ *   proxy's renewal step. An open, visible pane on a page, menu or article view is use: its head watch polls
+ *   `tarFejAction` every 4–32 s, so it stays signed in up to the cap. The idle lapse applies to a hidden or closed
+ *   pane, a closed browser, or a view that mounts no head watch.
+ * - **absolute:** 7 days after the sign-in, whatever the use.
+ *
+ * `SESSION_TTL_SECONDS` is the lifetime a sign-in or a renewal writes; `STUDIO_SESSION_TTL_SECONDS` can only shorten
+ * it (`session-renewal.ts`). `SESSION_MAX_AGE_SECONDS` is the cap since the sign-in (`authAt`); no configuration
+ * moves it.
+ */
+export const SESSION_TTL_SECONDS = 12 * 60 * 60;
+export const SESSION_MAX_AGE_SECONDS = 7 * 86400;
 
 /**
  * A TOKEN CÉLJA.
@@ -52,7 +76,16 @@ export type SessionClaims = {
   readonly tokenVersion: number;
   /** Unix-MÁSODPERC. ⚠ Nem ezredmásodperc — a JWT-konvenció itt is érvényes. */
   readonly expiresAt: number;
+  /**
+   * Unix seconds of the original sign-in, for `purpose: 'session'` only. Every sign-in path sets it and every renewal
+   * copies it unchanged; the cap (`SESSION_MAX_AGE_SECONDS`) counts from it. Absent on a token issued before
+   * `studio-session-sliding-renewal` and on a magic-link token.
+   */
+  readonly authAt?: number;
 };
+
+/** How far in the future an `authAt` may be: clock skew between two instances, in seconds. */
+const AUTH_AT_SKEW_SECONDS = 60;
 
 const encoder = new TextEncoder();
 
@@ -165,11 +198,26 @@ export async function verifySession(
   // A lejárat AZ ALÁÍRÁS UTÁN — előbb tudni kell, hogy a payload a miénk.
   if (c.expiresAt * 1000 <= now.getTime()) return null;
 
+  // `authAt` (`studio-session-sliding-renewal` D2), for a session token only; a magic-link token carries none and any
+  // value there is ignored. A missing one is an old token and is accepted. A present one must be an integer, not later
+  // than now + 60 s (clock skew), not later than `expiresAt`, and younger than the cap. The cap check is a second
+  // line: a renewal never writes an `expiresAt` past `authAt + SESSION_MAX_AGE_SECONDS`.
+  let authAt: number | undefined;
+  if (expectedPurpose === 'session' && c.authAt !== undefined) {
+    if (typeof c.authAt !== 'number' || !Number.isInteger(c.authAt)) return null;
+    if (c.authAt * 1000 > now.getTime() + AUTH_AT_SKEW_SECONDS * 1000) return null;
+    if (c.authAt > c.expiresAt) return null;
+    if (now.getTime() >= (c.authAt + SESSION_MAX_AGE_SECONDS) * 1000) return null;
+    authAt = c.authAt;
+  }
+
   return {
     purpose: expectedPurpose,
     editorId: c.editorId,
     tokenVersion: c.tokenVersion,
     expiresAt: c.expiresAt,
+    // Only when the token had one: no `authAt: undefined` key on an old-shape token's claims.
+    ...(authAt !== undefined ? { authAt } : {}),
   };
 }
 

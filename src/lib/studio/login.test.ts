@@ -3,15 +3,17 @@ import { test } from 'node:test';
 
 import {
   MAGIC_LINK_TTL_SECONDS,
+  SESSION_TTL_SECONDS,
   loginWithPassword,
   redeemMagicLink,
+  redeemSignInCode,
   requestMagicLink,
   throttleKey,
   type LoginDeps,
 } from './login.ts';
 import { createThrottle, parseThrottleConfig, describeThrottle, DEFAULT_THROTTLE, PUBLIC_MCP_DEFAULT_THROTTLE } from './login-throttle.ts';
 import { hashPassword, verifyPassword } from './password.ts';
-import { signSession } from './session.ts';
+import { SESSION_TTL_SECONDS as SESSION_TTL_FROM_SESSION, signSession, verifySession } from './session.ts';
 import type { Editor } from './types.ts';
 import type { EditorStore } from './editors/store.ts';
 
@@ -268,4 +270,82 @@ test("UL-L1 an editor with uiLang en gets an English mail; one without uiLang ge
     `<p>Szia!</p><p>Ezzel a linkkel léphetsz be a Studióba:<br><a href="${url.replace(/&/g, '&amp;')}">Belépés a Studióba</a></p>` +
       '<p>A link 10 percig érvényes. Ha nem te kérted, nyugodtan töröld ezt a levelet.</p>',
   );
+});
+
+// ── studio-session-sliding-renewal 1.2–1.3: every sign-in sets `authAt` and uses the configured lifetime ──
+
+const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
+
+/** The three sign-in paths of this module, each returning the session claims it wrote. */
+async function signInThreeWays(over: Partial<LoginDeps>) {
+  const stored = await hashPassword('jelszo123');
+  const hashes = (id: string) => (id === 'e1' ? stored : undefined);
+
+  const link = deps([editor()], over);
+  await requestMagicLink('szerkeszto@pelda.hu', link.d);
+  const byLink = await redeemMagicLink(new URL(link.sent[0]!.url).searchParams.get('token')!, link.d);
+
+  const byPassword = await loginWithPassword('szerkeszto@pelda.hu', 'jelszo123', hashes, deps([editor()], over).d);
+
+  // The code path writes the editor list once; this store accepts the write.
+  const editors: readonly Editor[] = [editor()];
+  let code = '';
+  const codeDeps = deps(editors, {
+    ...over,
+    editors: {
+      async list() {
+        return editors;
+      },
+      async get(id) {
+        return editors.find((e) => e.id === id) ?? null;
+      },
+      async mutate(_message, fn) {
+        fn(editors);
+        return { oid: 'v2' } as Awaited<ReturnType<EditorStore['mutate']>>;
+      },
+    },
+    sendMagicLink: async (_to, _url, _lang, c) => {
+      code = c;
+    },
+  }).d;
+  await requestMagicLink('szerkeszto@pelda.hu', codeDeps);
+  const r = await redeemSignInCode('szerkeszto@pelda.hu', code, codeDeps);
+  const byCode = r.ok ? r.claims : null;
+
+  return { byLink, byPassword, byCode };
+}
+
+test('SR-L1 the lifetime constant is the one in session.ts, re-exported', () => {
+  assert.equal(SESSION_TTL_SECONDS, SESSION_TTL_FROM_SESSION);
+  assert.equal(SESSION_TTL_SECONDS, 43200);
+});
+
+test('SR-L2 a sign-in by link, by password and by code sets authAt = now; without a configured lifetime it lives 43200 s', async () => {
+  const claims = await signInThreeWays({});
+  for (const [path, c] of Object.entries(claims)) {
+    assert.deepEqual(
+      c,
+      { purpose: 'session', editorId: 'e1', tokenVersion: 1, authAt: NOW_SECONDS, expiresAt: NOW_SECONDS + 43200 },
+      path,
+    );
+  }
+});
+
+test('SR-L3 a configured lifetime is the new session\'s on all three paths, and the token verifies with its authAt', async () => {
+  const claims = await signInThreeWays({ sessionLifetimeSeconds: 600 });
+  for (const [path, c] of Object.entries(claims)) {
+    assert.ok(c !== null, path);
+    assert.equal(c.authAt, NOW_SECONDS, path);
+    assert.equal(c.expiresAt, NOW_SECONDS + 600, path);
+    assert.deepEqual(await verifySession(await signSession(c, SECRET), SECRET, NOW), c, path);
+  }
+});
+
+test('SR-L4 the mailed link itself carries no authAt: it is no session', async () => {
+  const { d, sent } = deps([editor()]);
+  await requestMagicLink('szerkeszto@pelda.hu', d);
+  const token = new URL(sent[0]!.url).searchParams.get('token')!;
+  const payload = JSON.parse(Buffer.from(token.split('.')[0]!, 'base64url').toString('utf8')) as Record<string, unknown>;
+  assert.equal(payload.purpose, 'magic-link');
+  assert.equal('authAt' in payload, false);
 });

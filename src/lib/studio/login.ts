@@ -21,7 +21,7 @@
  * a token `purpose: 'magic-link'`, tehát session cookie-ként NEM fogadja el a rendszer
  * (l. `session.ts`).
  */
-import { signSession, verifySession, type SessionClaims } from './session.ts';
+import { SESSION_TTL_SECONDS, signSession, verifySession, type SessionClaims } from './session.ts';
 import { verifyPassword } from './password.ts';
 import type { Throttle } from './login-throttle.ts';
 import type { EditorStore } from './editors/store.ts';
@@ -35,7 +35,9 @@ export const DUMMY_HASH =
   'ZG9lc25vdG1hdHRlcmJlY2F1c2V0aGlzaXNuZXZlcmFyZWFsaGFzaGFuZHdpbGxuZXZlcm1hdGNoYW55dGhpbmc=';
 
 export const MAGIC_LINK_TTL_SECONDS = 600;
-export const SESSION_TTL_SECONDS = 12 * 60 * 60;
+// The constant lives in `session.ts` (`studio-session-sliding-renewal` D2): the proxy's renewal reads it, and this
+// module imports `password.ts` (`node:crypto`), which the proxy's bundle must not pull in. Re-exported for the callers.
+export { SESSION_TTL_SECONDS };
 
 /**
  * A belépési kérés EGYETLEN kifelé látható eredménye.
@@ -59,7 +61,27 @@ export type LoginDeps = {
    */
   readonly sendMagicLink: (to: string, url: string, lang: StudioUiLang, code: string) => Promise<void>;
   readonly now?: () => Date;
+  /**
+   * The lifetime of the session a sign-in writes, in seconds (`studio-session-sliding-renewal` D6): the config's value,
+   * which `STUDIO_SESSION_TTL_SECONDS` can only shorten. Absent means `SESSION_TTL_SECONDS`.
+   */
+  readonly sessionLifetimeSeconds?: number;
 };
+
+/**
+ * The claims of a fresh session: `authAt` is the sign-in, `expiresAt` the configured lifetime after it
+ * (`studio-session-sliding-renewal` D2, D6). The one shape every sign-in path in this module returns.
+ */
+function newSessionClaims(editor: Editor, now: Date, deps: LoginDeps): SessionClaims {
+  const authAt = Math.floor(now.getTime() / 1000);
+  return {
+    purpose: 'session',
+    editorId: editor.id,
+    tokenVersion: editor.tokenVersion,
+    authAt,
+    expiresAt: authAt + (deps.sessionLifetimeSeconds ?? SESSION_TTL_SECONDS),
+  };
+}
 
 /** A fék kulcsa. ⚠ A címet normalizáljuk, különben `A@b.hu` és `a@b.hu` két ablak volna. */
 export function throttleKey(email: string): string {
@@ -123,12 +145,7 @@ export async function redeemMagicLink(token: string, deps: LoginDeps): Promise<S
     if (!ok) return null;
   }
 
-  return {
-    purpose: 'session',
-    editorId: editor.id,
-    tokenVersion: editor.tokenVersion,
-    expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
-  };
+  return newSessionClaims(editor, now, deps);
 }
 
 /** Thrown inside a `mutate` transformer: on the fresh list the sign-in is no longer valid. Never leaves this module. */
@@ -205,15 +222,7 @@ export async function redeemSignInCode(email: string, code: unknown, deps: Login
   const ok = await activateEditor(deps.editors, editor.id, editor.tokenVersion, editor.signInCodeUses ?? 0);
   if (!ok) return { ok: false, log: `${editor.id}: the code was used or the editor changed meanwhile` };
 
-  return {
-    ok: true,
-    claims: {
-      purpose: 'session',
-      editorId: editor.id,
-      tokenVersion: editor.tokenVersion,
-      expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
-    },
-  };
+  return { ok: true, claims: newSessionClaims(editor, now, deps) };
 }
 
 /**
@@ -244,10 +253,5 @@ export async function loginWithPassword(
   if (editor === null || stored === undefined || !ok) return null;
   if (editor.status !== 'active') return null;
 
-  return {
-    purpose: 'session',
-    editorId: editor.id,
-    tokenVersion: editor.tokenVersion,
-    expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
-  };
+  return newSessionClaims(editor, now, deps);
 }

@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v0.14.73
+
+### Belépve maradsz, amíg használod a Studiót
+
+- Eddig a Studio-belépés 12 óra után akkor is lejárt, ha közben folyamatosan dolgoztál benne, és a panel váratlanul a belépő lapra dobott. Most a Studio használat közben magától meghosszabbítja a belépést.
+- Amíg a Studio látszik a Claude melletti panelen, az használatnak számít. Ha a panel rejtve van vagy be van zárva, a belépés 6–12 óra múlva lejár.
+- Hét nap után mindenképp újra be kell lépni. A jelszócsere továbbra is azonnal kiléptet mindenkit.
+- Az üzemeltető a `STUDIO_SESSION_TTL_SECONDS` értékkel rövidebbre állíthatja a belépés idejét, hosszabbra nem.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin mostantól az `aiplus-studio` 1.0.35.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.72
 
 ### Gyorsabb első frissítés a Studióban

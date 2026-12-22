@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import {
   SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  SESSION_TTL_SECONDS,
   clearSessionCookieHeader,
   readSessionCookie,
   sessionCookieHeader,
@@ -122,4 +124,73 @@ test('⚠ a server action süti-opciói és a Set-Cookie fejléc UGYANAZT mondj�
   assert.match(h, new RegExp(`SameSite=${o.sameSite}`, 'i'));
   assert.match(h, new RegExp(`Path=${o.path}(;|$)`));
   assert.match(h, new RegExp(`Max-Age=${o.maxAge}(;|$)`));
+});
+
+// ── studio-session-sliding-renewal 1.1: the signed `authAt` claim and the cap (design D2) ──
+
+test('SR-V0 the declared times: a 12-hour lifetime and a 7-day cap since the sign-in', () => {
+  assert.equal(SESSION_TTL_SECONDS, 43200);
+  assert.equal(SESSION_MAX_AGE_SECONDS, 604800);
+});
+
+test('SR-V1 authAt present: the token verifies and the claims carry it', async () => {
+  const c = claims({ authAt: at(-2 * 86400) });
+  assert.deepEqual(await verifySession(await signSession(c, SECRET), SECRET, NOW), c);
+  // The sign-in second itself, and a clock up to 60 s behind the signer's.
+  for (const authAt of [at(0), at(60)]) {
+    const back = await verifySession(await signSession(claims({ authAt }), SECRET), SECRET, NOW);
+    assert.equal(back?.authAt, authAt, String(authAt));
+  }
+});
+
+test('SR-V2 authAt absent: an old token verifies as before, and its claims have no authAt key', async () => {
+  const back = await verifySession(await signSession(claims(), SECRET), SECRET, NOW);
+  assert.ok(back !== null);
+  assert.equal('authAt' in back, false);
+  assert.deepEqual(Object.keys(back).sort(), ['editorId', 'expiresAt', 'purpose', 'tokenVersion']);
+});
+
+test('SR-V3 authAt in the future (past the 60 s skew) is refused', async () => {
+  const token = await signSession(claims({ authAt: at(61) }), SECRET);
+  assert.equal(await verifySession(token, SECRET, NOW), null);
+});
+
+test('SR-V4 authAt later than expiresAt is refused', async () => {
+  // Within the skew, so only the `authAt ≤ expiresAt` rule can refuse it.
+  const token = await signSession(claims({ authAt: at(30), expiresAt: at(20) }), SECRET);
+  assert.equal(await verifySession(token, SECRET, NOW), null);
+  const equal = await signSession(claims({ authAt: at(30), expiresAt: at(30) }), SECRET);
+  assert.equal((await verifySession(equal, SECRET, NOW))?.authAt, at(30));
+});
+
+test('SR-V5 at the cap the token is refused, whatever its expiresAt says; one second before it still verifies', async () => {
+  const atCap = await signSession(claims({ authAt: at(-SESSION_MAX_AGE_SECONDS), expiresAt: at(3600) }), SECRET);
+  assert.equal(await verifySession(atCap, SECRET, NOW), null);
+  const past = await signSession(claims({ authAt: at(-SESSION_MAX_AGE_SECONDS - 86400), expiresAt: at(3600) }), SECRET);
+  assert.equal(await verifySession(past, SECRET, NOW), null);
+  const before = await signSession(claims({ authAt: at(-SESSION_MAX_AGE_SECONDS + 1), expiresAt: at(3600) }), SECRET);
+  assert.equal((await verifySession(before, SECRET, NOW))?.editorId, 'e1');
+});
+
+test('SR-V6 authAt that is not an integer is refused, null too', async () => {
+  for (const bad of [at(-100) + 0.5, '1790000000', null, true, [at(-100)], { v: 1 }]) {
+    const token = await signSession({ ...claims(), authAt: bad } as unknown as SessionClaims, SECRET);
+    assert.equal(await verifySession(token, SECRET, NOW), null, JSON.stringify(bad));
+  }
+});
+
+test('SR-V7 a magic-link token ignores authAt: any value verifies as before and is not returned', async () => {
+  for (const authAt of [at(-100), at(99999), 'x', null]) {
+    const token = await signSession({ ...claims({ purpose: 'magic-link' }), authAt } as unknown as SessionClaims, SECRET);
+    const back = await verifySession(token, SECRET, NOW, 'magic-link');
+    assert.deepEqual(back, claims({ purpose: 'magic-link' }), JSON.stringify(authAt));
+    // And it is still no session, with or without the claim.
+    assert.equal(await verifySession(token, SECRET, NOW), null);
+  }
+});
+
+test('SR-V8 the cookie reader refuses a session cookie past its cap', async () => {
+  const token = await signSession(claims({ authAt: at(-SESSION_MAX_AGE_SECONDS), expiresAt: at(3600) }), SECRET);
+  const request = new Request('https://pelda.hu/studio', { headers: { cookie: `${SESSION_COOKIE}=${token}` } });
+  assert.equal(await readSessionCookie(request, SECRET, NOW), null);
 });

@@ -38,7 +38,12 @@ export async function meghivoBevaltasAction(_elozo: MeghivoAllapot, form: FormDa
   const config = readStudioLoginConfig();
   const r = await meghivotBevalt(
     { token: form.get('token'), jelszo: form.get('jelszo'), jelszoUjra: form.get('jelszoUjra') },
-    { editors: studioEditorStore(), throttle: sharedThrottle(config.throttle) },
+    {
+      editors: studioEditorStore(),
+      throttle: sharedThrottle(config.throttle),
+      // The configured session lifetime, as the other sign-in paths get it through `studioLoginDeps`.
+      ...(config.sessionLifetimeSeconds !== undefined ? { sessionLifetimeSeconds: config.sessionLifetimeSeconds } : {}),
+    },
   );
   if (!r.ok) console.warn(`[studio.meghivo] beváltás elutasítva — ${r.naplo}`);
 

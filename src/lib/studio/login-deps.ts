@@ -33,6 +33,7 @@ import { createThrottle, describeThrottle, parseThrottleConfig, type Throttle, t
 import { createMailSender, describeMail, parseMailMode, parseResendConfig, type MailMode, type MailSender, type ResendConfig } from './mail.ts';
 import type { StudioEnv } from './api-deps.ts';
 import { NEVEK } from '../tenant-nevek.ts';
+import { sessionLifetimeSeconds } from './session-renewal.ts';
 
 export type StudioLoginConfig = {
   readonly sessionSecret: string;
@@ -40,6 +41,11 @@ export type StudioLoginConfig = {
   readonly mail: MailMode;
   /** The `resend` mode's key and sender; `null` in the other modes. */
   readonly resend: ResendConfig | null;
+  /**
+   * The lifetime of a new session in seconds (`studio-session-sliding-renewal` D6): 43200, or the shorter value of
+   * `STUDIO_SESSION_TTL_SECONDS`. Optional so a config built by hand needs none; absent means 43200.
+   */
+  readonly sessionLifetimeSeconds?: number;
 };
 
 export function readStudioLoginConfig(env: StudioEnv = process.env): StudioLoginConfig {
@@ -58,7 +64,7 @@ export function readStudioLoginConfig(env: StudioEnv = process.env): StudioLogin
     throttle: parseThrottleConfig(env.STUDIO_LOGIN_THROTTLE),
     mail: parseMailMode(env.STUDIO_MAIL),
   };
-  return { ...config, resend: parseResendConfig(config.mail, env) };
+  return { ...config, resend: parseResendConfig(config.mail, env), sessionLifetimeSeconds: sessionLifetimeSeconds(env) };
 }
 
 /**
@@ -144,5 +150,7 @@ export function studioLoginDeps(
     sessionSecret: config.sessionSecret,
     publicOrigin,
     sendMagicLink: hatterben(createMailSender(config.mail, console.warn, config.resend, { ttlPerc: Math.round(MAGIC_LINK_TTL_SECONDS / 60), info: console.info })),
+    // Only when the config carries one: an absent lifetime stays absent, and the sign-in then uses 43200.
+    ...(config.sessionLifetimeSeconds !== undefined ? { sessionLifetimeSeconds: config.sessionLifetimeSeconds } : {}),
   };
 }

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
 import { hosztNev, nyersFoUt, proxyPathStep, ujNonce, type HosztDontes } from './lib/hoszt-csatolas';
 import { MEGHIVO_FEJLECEK, isStudioMeghivoPath, studioGate } from './lib/studio/gate';
+import { isSessionRenewalPath, renewSessionCookie } from './lib/studio/session-renewal';
 import { foHosztNyersElotagok, hosztok } from './tenant/hosztok';
 
 // next-intl's `as-needed` prefixing REQUIRES this proxy (design D11) — it runs
@@ -52,7 +53,7 @@ function mountedHost(request: Request, url: URL, d: Exclude<HosztDontes, { kind:
   return res;
 }
 
-export default function proxy(request: Request): Response | ReturnType<typeof intl> {
+export default async function proxy(request: Request): Promise<Response | ReturnType<typeof intl>> {
   const url = new URL(request.url);
   // Order: host decision, then the slash-less MCP/OAuth rewrite (mcp-url-no-redirect D1), then the slash redirect.
   // The probe lets an MCP client given a pasted Studio address (`/studio/belepes`) reach the MCP route.
@@ -90,6 +91,12 @@ export default function proxy(request: Request): Response | ReturnType<typeof in
   // ⚠ A meghívó-lap (hosted-tenants 6.4b): a token az URL-ben — no-referrer, no-store.
   if (verdict.kind === 'pass' && isStudioMeghivoPath(url.pathname)) {
     for (const [k, v] of Object.entries(MEGHIVO_FEJLECEK)) res.headers.set(k, v);
+  }
+  // Sliding renewal of the Studio session (studio-session-sliding-renewal D3): on a Studio page path other than the
+  // sign-in and invitation pages, a session cookie with under half its lifetime left is re-signed. It appends its
+  // `Set-Cookie` beside any next-intl wrote, reads no store, and never throws; the route still decides who is signed in.
+  if (verdict.kind === 'pass' && isSessionRenewalPath(url.pathname)) {
+    await renewSessionCookie(request, res.headers, process.env, new Date());
   }
   return res;
 }

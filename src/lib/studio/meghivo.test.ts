@@ -189,8 +189,23 @@ test('MH-siker: active + invite törölve + jelszó + léptetett tokenVersion, E
       purpose: 'session',
       editorId: 'admin',
       tokenVersion: 2,
+      // studio-session-sliding-renewal 1.3: an accepted invitation is a sign-in, so `authAt` is now; with no
+      // `sessionLifetimeSeconds` in the deps the lifetime is 43200 s.
+      authAt: Math.floor(MOST.getTime() / 1000),
       expiresAt: Math.floor(MOST.getTime() / 1000) + 12 * 60 * 60,
     });
+  }
+});
+
+test('MH-lifetime: the configured session lifetime is the new session\'s, with authAt = now', async () => {
+  const token = ujToken();
+  const t = memTar([meghivott(token)]);
+  const r = await meghivotBevalt({ token, jelszo: JO_JELSZO, jelszoUjra: JO_JELSZO }, deps(t.store, { sessionLifetimeSeconds: 600 }));
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    const now = Math.floor(MOST.getTime() / 1000);
+    assert.equal(r.claims.authAt, now);
+    assert.equal(r.claims.expiresAt, now + 600);
   }
 });
 

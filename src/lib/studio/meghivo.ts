@@ -135,6 +135,8 @@ export type MeghivoDeps = {
   /** ⚠ A belépéssel KÖZÖS fék-példány (`sharedThrottle`) — új fék nem keletkezik. */
   readonly throttle: Throttle;
   readonly now?: () => Date;
+  /** The new session's lifetime in seconds, as in `LoginDeps` (`studio-session-sliding-renewal` D6). Absent means 43200. */
+  readonly sessionLifetimeSeconds?: number;
 };
 
 export type MeghivoBevaltEredmeny =
@@ -197,6 +199,8 @@ export async function meghivotBevalt(
     throw err;
   }
 
+  // An accepted invitation is a sign-in: `authAt` is now, the lifetime the configured one (as in `login.ts`).
+  const authAt = Math.floor(now.getTime() / 1000);
   return {
     ok: true,
     editorId: editor.id,
@@ -204,7 +208,8 @@ export async function meghivotBevalt(
       purpose: 'session',
       editorId: editor.id,
       tokenVersion,
-      expiresAt: Math.floor(now.getTime() / 1000) + SESSION_TTL_SECONDS,
+      authAt,
+      expiresAt: authAt + (deps.sessionLifetimeSeconds ?? SESSION_TTL_SECONDS),
     },
   };
 }
