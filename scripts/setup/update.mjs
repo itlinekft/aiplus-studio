@@ -34,8 +34,10 @@ import { pathToFileURL } from 'node:url';
 import { EXIT } from '../studio-admin/exit.mjs';
 import { msg } from '../studio-admin/messages.mjs';
 import { tokenShapedArg } from '../studio-admin/store-env.mjs';
-import { SOURCE_MARKER, StepError, resultLine } from './check-step.mjs';
+import { SOURCE_MARKER, StepError, resultLine, storeSettings } from './check-step.mjs';
+import { defaultBranch } from './github.mjs';
 import { LEGACY_OWNERSHIP_FILE, OWNERSHIP_FILE, RELEASE_TAG, compareReleases, coreEdits, ownership } from './core-files.mjs';
+import { DESCRIPTOR_FILE, LOCALE_FILE, LOCALE_GATE, isRepoName, namesSecondLanguage } from './locale-gate.mjs';
 import { childEnv, npmCommand, run, toolCommand } from './spawn.mjs';
 import { STATE_DIR, withLock, writeAtomic } from './state.mjs';
 
@@ -496,10 +498,32 @@ async function after(ctx) {
   // Every gate runs, so a red one does not hide the rest (U3), and each red gate is named with its own lines (U2).
   const pkg = await g(deps, ['show', 'HEAD:package.json']);
   const gates = pkg.code === 0 ? checkGates(pkg.raw) : null;
+  // site-second-language-guided D5: on a site with a second language the locale gate needs the store, and only that
+  // gate may get it. A chain that cannot be split would run as one child, which cannot be given a store without
+  // handing it to every gate: the walk stops before the check and starts no child. One language: as before.
+  const shown = async (file) => {
+    const r = await g(deps, ['show', `HEAD:${file}`]);
+    return r.code === 0 ? r.raw : null;
+  };
+  const secondLanguage = namesSecondLanguage({ descriptorText: await shown(DESCRIPTOR_FILE), localeFileText: await shown(LOCALE_FILE) });
+  if (!gates && secondLanguage) return fail('setup.siteLanguageCheckNotSplit', EXIT.REFUSED);
   const checks = gates ? [...gates.map((n) => [`npm run ${n}`, ['run', '-s', n], 'setup.updateChecksFailed']), CHECKS[1]] : CHECKS;
   const failed = [];
   for (const [command, args] of checks) {
-    const r = await deps.npm(args);
+    // the store settings, the token taken by the walk's own `gh` child (it keeps the gh config and keyring variables,
+    // which an `npm` child does not): for this one gate's child, in its environment only
+    let extra;
+    if (gates && secondLanguage && args[2] === LOCALE_GATE) {
+      try {
+        extra = (await deps.localeStoreSettings?.()) ?? undefined;
+      } catch {
+        // the store settings could not be read: this gate is red (nothing proves the content), the others still run;
+        // the error's text is not shown, it may carry the token's source
+        failed.push({ command, code: 1, lines: ['[check:locale-content] ERROR the store settings could not be read. To fix: sign in with `gh auth login`, then run the update again'] });
+        continue;
+      }
+    }
+    const r = extra ? await deps.npm(args, extra) : await deps.npm(args);
     if (r.code === 0) continue;
     const text = `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\r/g, '').trimEnd();
     failed.push({ command, code: r.code, lines: text ? text.split('\n') : [] });
@@ -548,10 +572,32 @@ export function defaultDeps(root = ROOT) {
       if (!c.file) throw new StepError('setup.gitMissing');
       return run(c.file, c.args, { env: c.env, cwd: root });
     },
-    npm: async (args) => {
+    /** `extra`: what the walk hands this one child (the locale gate's store settings); nothing is inherited. */
+    npm: async (args, extra) => {
       const n = npmCommand();
       if (!n.file) throw new StepError('setup.npmMissing');
-      return run(n.file, [...n.prefixArgs, ...args], { env: childEnv('npm'), cwd: root, timeout: NPM_TIMEOUT_MS });
+      return run(n.file, [...n.prefixArgs, ...args], { env: childEnv('npm', extra ? { extra } : {}), cwd: root, timeout: NPM_TIMEOUT_MS });
+    },
+    /**
+     * The store settings for the locale gate's child, or `null` when no setup state names a content repository (the
+     * gate then judges the tree by its own rules). The token comes from the walk's own `gh auth token` child, into an
+     * object only: never printed, never in argv, never on disk.
+     */
+    localeStoreSettings: async () => {
+      let repo;
+      try {
+        const { readState } = await import('./state.mjs');
+        repo = readState(root)?.ids?.contentRepo;
+      } catch {
+        return null;
+      }
+      if (!isRepoName(repo)) return null;
+      const gh = async (args) => {
+        const c = toolCommand('gh', args);
+        if (!c.file) throw new StepError('setup.ghMissing', EXIT.UNAVAILABLE);
+        return run(c.file, c.args, { env: c.env, cwd: root });
+      };
+      return storeSettings(gh, repo, await defaultBranch(gh, repo));
     },
     ownership: () => ownership(root),
     /** The state as stored, `{}` when there is none, `null` when it cannot be read. */

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ROOT, SCHEMA_UT, ellenoriz, schemaJson, svgHibak } from './leiro.mjs';
+import { ROOT, SCHEMA_UT, checkLocales, ellenoriz, schemaJson, svgHibak } from './leiro.mjs';
 
 const PELDA = JSON.parse(readFileSync(join(ROOT, 'berlo-sablon', 'pelda.berlo.json'), 'utf8'));
 const OWN_TENANT = JSON.parse(readFileSync(join(ROOT, 'berlo.json'), 'utf8'));
@@ -209,5 +209,59 @@ test('SS-03 articleFrame is no descriptor field (the frame is decided in the tem
     l.articleFrame = af;
     const hibak = ellenoriz(l);
     assert.ok(hibak.some((h) => h.includes('articleFrame')), hibak.join('\n'));
+  }
+});
+
+// ── checkLocales: the locale rules alone (site-second-language-guided D10) ──────────────────────────────
+const fields = (findings) => findings.map((f) => f.field);
+
+test('LC-01 checkLocales passes the real descriptors, with one language and with two', () => {
+  assert.deepEqual(checkLocales(PELDA), []);
+  assert.deepEqual(checkLocales(OWN_TENANT), []);
+  assert.deepEqual(checkLocales({ ...masolat(), locales: ['hu'] }), []);
+  assert.deepEqual(checkLocales({ ...masolat(), locales: ['hu', 'en'] }), []);
+});
+
+test('LC-02 checkLocales names `locales` for an unsupported language, a base language that is not first, a repeat, an empty or missing list', () => {
+  for (const locales of [['hu', 'de'], ['en', 'hu'], ['en'], ['hu', 'hu'], [], undefined, 'hu']) {
+    assert.deepEqual([...new Set(fields(checkLocales({ ...masolat(), locales })))], ['locales'], JSON.stringify(locales));
+  }
+});
+
+test('LC-03 checkLocales names `demoCeg` when the banner lacks a language of the list, text or link label', () => {
+  const l = masolat();
+  l.locales = ['hu', 'en'];
+  l.demoCeg = { szoveg: { hu: 'Demó cég.' }, link: null };
+  assert.deepEqual(fields(checkLocales(l)), ['demoCeg']);
+  l.demoCeg = { szoveg: { hu: 'Demó cég.', en: 'Demo company.' }, link: { href: 'https://pelda.test/', cimke: { hu: 'Tovább' } } };
+  assert.deepEqual(fields(checkLocales(l)), ['demoCeg']);
+  l.demoCeg.link.cimke.en = 'More';
+  assert.deepEqual(checkLocales(l), []);
+  // the same banner is enough for the base language alone
+  assert.deepEqual(checkLocales({ ...l, locales: ['hu'], demoCeg: { szoveg: { hu: 'Demó cég.' }, link: null } }), []);
+});
+
+test('LC-04 checkLocales names the font that does not carry Hungarian; a name outside the font list is not its rule', () => {
+  const l = masolat();
+  l.brand.fonts.mono = 'Abel';
+  assert.deepEqual(fields(checkLocales(l)), ['brand.fonts.mono']);
+  l.brand.fonts.mono = 'Sorce Mono';
+  assert.deepEqual(checkLocales(l), []);
+});
+
+test('LC-05 checkLocales judges nothing else and reads no file: a ledger-only key and a logo that is not on disk pass', () => {
+  const l = { ...masolat(), regiHosztok: ['regi.pelda.test'], logo: { svg: 'nincs-ilyen-fajl.svg' }, ismeretlen: 1 };
+  assert.deepEqual(checkLocales(l), []);
+  // the whole-record check refuses the same record, which is why the `locales` command does not use it
+  assert.ok(ellenoriz(l).length > 0);
+});
+
+test('LC-06 the rules stand once: `ellenoriz` reports what checkLocales reports, under the same field', () => {
+  for (const mutate of [(l) => void (l.locales = ['en', 'hu']), (l) => void (l.brand.fonts.sans = 'Abel'), (l) => void ((l.locales = ['hu', 'en']), (l.demoCeg = { szoveg: { hu: 'Demó cég.' }, link: null }))]) {
+    const l = masolat();
+    mutate(l);
+    const own = checkLocales(l);
+    assert.ok(own.length > 0);
+    for (const f of own) assert.ok(ellenoriz(l).includes(`${f.field}: ${f.message}`), `${f.field}: ${f.message}\n${ellenoriz(l).join('\n')}`);
   }
 });

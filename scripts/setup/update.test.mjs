@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 
 import { EXIT } from '../studio-admin/exit.mjs';
 import { checkGates, cleanState, defaultDeps, failureReport, main, parseArgs, signerLine, signerLines, STATE_VERSION, UPDATE_FILE } from './update.mjs';
+import { STORE_ENV } from './spawn.mjs';
 
 const ID = ['-c', 'user.name=Pelda Kiado', '-c', 'user.email=kiado@pelda.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'init.defaultBranch=main'];
 const git = (cwd, ...args) => execFileSync('git', [...ID, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -729,4 +730,170 @@ test('push: production triggers a Vercel production deploy (bypassing SHA dedupl
   const live = await run(okDeps, 'push', '--target', 'production');
   assert.deepEqual([live.exit, live.key], [EXIT.OK, 'setup.updatePushed']);
   assert.equal(triggered, 1, 'production push triggers Vercel deploy');
+});
+
+// ── site-second-language-guided D5: the locale gate, and only it, gets the store ──────────────────────────────────
+// These cases set the update state by hand instead of running `merge`: `after` asks only that the release is merged.
+const TWO_LANGUAGES = {
+  'berlo.json': '{"id":"pelda","locales":["hu","en"]}\n',
+  'src/tenant/nyelvek.ts': "export const locales = ['hu', 'en'] as const;\n",
+};
+const CHAIN = 'npm run check:nav && npm run check:content-mirror && npm run check:locale-content && npm run check:tenant';
+const pkgWith = (check) => `${JSON.stringify({ name: 'pelda', version: '1.0.0', scripts: { check } })}\n`;
+const FAKE_TOKEN = ['ghp', 'FAKEfakeFAKEfakeFAKEfakeFAKEfake0000'].join('_');
+const SETTINGS = { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: 'pelda/tartalom', STUDIO_CONTENT_BRANCH: 'main', STUDIO_CONTENT_GITHUB_TOKEN: FAKE_TOKEN };
+
+function mergedSite(edits) {
+  const f = fixture();
+  personCommit(f.person, edits, 'the site');
+  write(f.person, join('.studio-setup', UPDATE_FILE), `${JSON.stringify({ v: STATE_VERSION, from: 'v1.0.0', to: 'v1.0.0' })}\n`);
+  return f;
+}
+
+/** `depsFor` with the second parameter of the `npm` dep recorded, and the store settings injected. */
+function depsWithStore(person, { npm = {}, settings = SETTINGS } = {}) {
+  const d = defaultDeps(person);
+  const calls = [];
+  d.npm = async (args, extra) => {
+    const key = args.join(' ');
+    calls.push({ key, args, extra });
+    return npm[key] ?? { code: 0, stdout: '', stderr: '' };
+  };
+  d.asked = 0;
+  d.localeStoreSettings = async () => ((d.asked += 1), settings);
+  d.calls = calls;
+  return d;
+}
+
+test('after, two languages: the gate list holds check:locale-content, and that gate alone gets the store settings; the token is in no argv', async (t) => {
+  const f = mergedSite({ ...TWO_LANGUAGES, 'package.json': pkgWith(CHAIN) });
+  t.after(f.cleanup);
+  assert.deepEqual(checkGates(pkgWith(CHAIN)), ['check:nav', 'check:content-mirror', 'check:locale-content', 'check:tenant']);
+  const deps = depsWithStore(f.person);
+  const r = await run(deps, 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateChecksOk'], r.text);
+  const gates = deps.calls.filter((c) => c.key.startsWith('run -s check:')).map((c) => c.key);
+  assert.deepEqual(gates, ['run -s check:nav', 'run -s check:content-mirror', 'run -s check:locale-content', 'run -s check:tenant']);
+  for (const c of deps.calls) {
+    if (c.key === 'run -s check:locale-content') assert.deepEqual(c.extra, SETTINGS);
+    else assert.equal(c.extra, undefined, c.key);
+    assert.ok(!c.args.some((a) => a.includes(FAKE_TOKEN)), c.key);
+  }
+  assert.deepEqual(Object.keys(SETTINGS).filter((k) => !STORE_ENV.includes(k)), [], 'the settings are STORE_ENV names');
+  assert.equal(deps.asked, 1);
+  assert.ok(!r.text.includes(FAKE_TOKEN));
+});
+
+test('after, two languages: a red locale gate is named under its own heading, and the gates after it still run', async (t) => {
+  const f = mergedSite({ ...TWO_LANGUAGES, 'package.json': pkgWith(CHAIN) });
+  t.after(f.cleanup);
+  const deps = depsWithStore(f.person, { npm: { 'run -s check:locale-content': { code: 1, stdout: '', stderr: '[check:locale-content] ERROR en: the landing pages/landing.en.json is missing. To fix: prepare the content\n' } } });
+  const r = await run(deps, 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updateChecksFailed']);
+  assert.match(r.text, /── npm run check:locale-content \(exit 1\)/);
+  assert.match(r.text, /ERROR en: the landing pages\/landing\.en\.json is missing/);
+  assert.ok(deps.calls.some((c) => c.key === 'run -s check:tenant'));
+  assert.ok(!r.text.includes(FAKE_TOKEN));
+});
+
+test('after, two languages: store settings that cannot be read make the locale gate red, and the other gates still run (U3)', async (t) => {
+  const f = mergedSite({ ...TWO_LANGUAGES, 'package.json': pkgWith(CHAIN) });
+  t.after(f.cleanup);
+  const deps = depsWithStore(f.person);
+  deps.localeStoreSettings = async () => {
+    throw new Error(`gh said ${FAKE_TOKEN}`);
+  };
+  const r = await run(deps, 'after');
+  assert.deepEqual([r.exit, r.key], [EXIT.FAILED, 'setup.updateChecksFailed'], r.text);
+  assert.match(r.text, /npm run check:locale-content/);
+  assert.match(r.text, /store settings could not be read/);
+  assert.ok(!r.text.includes(FAKE_TOKEN));
+  const ran = deps.calls.map((c) => c.key);
+  assert.deepEqual(ran.filter((k) => k.startsWith('run -s check:')), ['run -s check:nav', 'run -s check:content-mirror', 'run -s check:tenant']);
+  assert.equal(stateOf(f.person).checkedHead, undefined);
+});
+
+test('after, one language: no store is asked for and no child gets one, split chain or not', async (t) => {
+  for (const check of [CHAIN, 'node tools/own-check.mjs']) {
+    const f = mergedSite({ 'berlo.json': '{"id":"pelda","locales":["hu"]}\n', 'src/tenant/nyelvek.ts': "export const locales = ['hu'] as const;\n", 'package.json': pkgWith(check) });
+    t.after(f.cleanup);
+    const deps = depsWithStore(f.person);
+    const r = await run(deps, 'after');
+    assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateChecksOk'], r.text);
+    assert.equal(deps.asked, 0);
+    assert.ok(deps.calls.every((c) => c.extra === undefined));
+    // a chain that cannot be split keeps the whole-check fallback
+    assert.equal(deps.calls.some((c) => c.key === 'run -s check'), check !== CHAIN);
+  }
+});
+
+test('after, two languages and a check script that cannot be split: the walk stops with the sentence before the check and starts no check child', async (t) => {
+  for (const edits of [TWO_LANGUAGES, { 'berlo.json': '{"id":"pelda","locales":["hu"]}\n', 'src/tenant/nyelvek.ts': TWO_LANGUAGES['src/tenant/nyelvek.ts'] }]) {
+    const f = mergedSite({ ...edits, 'package.json': pkgWith('npm run check:nav && node tools/own-check.mjs') });
+    t.after(f.cleanup);
+    const deps = depsWithStore(f.person);
+    const r = await run(deps, 'after');
+    assert.deepEqual([r.exit, r.key], [EXIT.REFUSED, 'setup.siteLanguageCheckNotSplit'], r.text);
+    assert.match(r.text, /The site has a second language, and the check command in package\.json is not a plain chain of checks/);
+    assert.deepEqual(deps.calls.filter((c) => /check|tsc/.test(c.key) && c.key !== 'run -s lastmod -- --check'), []);
+    assert.equal(deps.asked, 0);
+    assert.equal(stateOf(f.person).checkedHead, undefined);
+  }
+});
+
+test('after, the Linux case: gh answers only with its config folder, the npm children never get it; the gate passes on the walk\'s settings and nobody is told to sign in', async (t) => {
+  const f = mergedSite({ ...TWO_LANGUAGES, 'package.json': pkgWith(CHAIN) });
+  t.after(f.cleanup);
+  const { writeState, emptyState } = await import('./state.mjs');
+  writeState(f.person, { ...emptyState(), ids: { contentRepo: 'pelda/tartalom' } });
+  const bin = join(f.base, 'bin');
+  const log = join(f.base, 'children.log');
+  // every child writes its name, arguments and whole environment; gh refuses without its config folder
+  write(bin, 'gh', `#!/usr/bin/env bash
+{ echo "CHILD gh $*"; env; echo END; } >> "${log}"
+if [ -z "$GH_CONFIG_DIR" ]; then echo "To get started with GitHub CLI, please sign in: gh auth login" >&2; exit 4; fi
+if [ "$1 $2" = "auth token" ]; then echo "${FAKE_TOKEN}"; exit 0; fi
+if [ "$1" = "api" ]; then echo '{"default_branch":"main"}'; exit 0; fi
+exit 1
+`);
+  write(bin, 'npm', `#!/usr/bin/env bash
+{ echo "CHILD npm $*"; env; echo END; } >> "${log}"
+if [ "$*" = "run -s check:locale-content" ]; then
+  if [ "$STUDIO_CONTENT_BACKEND" = "git" ] && [ -n "$STUDIO_CONTENT_GITHUB_TOKEN" ] && [ "$STUDIO_CONTENT_REPO" = "pelda/tartalom" ] && [ "$STUDIO_CONTENT_BRANCH" = "main" ]; then
+    echo "[check:locale-content] INFO read the content store: git-env"; exit 0
+  fi
+  echo "[check:locale-content] ERROR gh is not signed in. Run: gh auth login (sign in)" >&2; exit 1
+fi
+exit 0
+`);
+  execFileSync('chmod', ['755', join(bin, 'gh'), join(bin, 'npm')]);
+  const before = { PATH: process.env.PATH, GH_CONFIG_DIR: process.env.GH_CONFIG_DIR, token: process.env.STUDIO_CONTENT_GITHUB_TOKEN };
+  process.env.PATH = `${bin}:${before.PATH}`;
+  process.env.GH_CONFIG_DIR = join(f.base, 'gh-config');
+  // a token in the walk's own environment is not inherited by any child either
+  process.env.STUDIO_CONTENT_GITHUB_TOKEN = ['ghp', 'PARENTparentPARENTparentPARENTparent1'].join('_');
+  try {
+    const r = await run(defaultDeps(f.person), 'after');
+    assert.deepEqual([r.exit, r.key], [EXIT.OK, 'setup.updateChecksOk'], r.text);
+    assert.doesNotMatch(r.text, /sign in/i);
+    assert.ok(!r.text.includes(FAKE_TOKEN));
+    const children = read(f.base, 'children.log').split('END\n').filter((c) => c.trim() !== '').map((c) => ({ head: c.split('\n')[0], body: c }));
+    const withToken = children.filter((c) => c.body.includes(FAKE_TOKEN)).map((c) => c.head);
+    assert.deepEqual(withToken, ['CHILD npm run -s check:locale-content'], 'the token is in one child\'s environment, and in no argv');
+    for (const c of children) {
+      assert.ok(!c.head.includes(FAKE_TOKEN), c.head);
+      assert.ok(!c.body.includes('ghp_PARENT'), c.head);
+      if (c.head.startsWith('CHILD npm')) assert.doesNotMatch(c.body, /^GH_CONFIG_DIR=/m, c.head);
+      if (c.head.startsWith('CHILD gh')) assert.match(c.body, /^GH_CONFIG_DIR=/m, c.head);
+      if (c.head !== 'CHILD npm run -s check:locale-content') assert.doesNotMatch(c.body, /^STUDIO_CONTENT_/m, c.head);
+    }
+    assert.ok(children.some((c) => c.head === 'CHILD gh auth token'));
+    assert.ok(children.some((c) => c.head === 'CHILD npm run -s check:content-mirror'));
+  } finally {
+    process.env.PATH = before.PATH;
+    for (const [k, v] of [['GH_CONFIG_DIR', before.GH_CONFIG_DIR], ['STUDIO_CONTENT_GITHUB_TOKEN', before.token]]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

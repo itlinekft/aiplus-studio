@@ -43,9 +43,10 @@ Node 24 or newer, npm.
    and a client's private content never go into it. The content repository holds the site's text and images.
 7. **A site language is never switched on by hand.** Never add a language to `src/tenant/nyelvek.ts` or to the
    `locales` of `berlo.json`. The build renders every listed language and fails for one whose landing page and menu are
-   not in the content store, so the Studio stays on its previous build and the person cannot see why. The Studio has no
-   way to add a second language yet. When the person asks for one, say that, edit no code, push nothing, and point them
-   to the Studio's provider. If a build already failed this way, revert the commit that added the language.
+   not in the content store, so the Studio stays on its previous build and the person cannot see why. The content is
+   prepared with `studio_prepare_site_language` in the Studio, then switched on with `npm run site:language` (the
+   `studio-language` skill) in the site's folder. When the person asks for a language, follow that skill and edit no
+   file by hand. If a build already failed this way, revert the commit that added the language.
 
 ## Topics
 

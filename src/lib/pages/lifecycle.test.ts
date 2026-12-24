@@ -481,6 +481,8 @@ import {
   draftDocumentKey,
 } from '../blocks/document-key.ts';
 import { archivedLocales, listArchivedPages, planArchive, planRestore } from './lifecycle.ts';
+import { siteDocKind, validateSiteDocument } from '../studio/site-snapshot.ts';
+import { documentLabel } from '../studio/site-snapshot-view.ts';
 
 const ARCH = 'megoldasok/gyartoszoftver';
 
@@ -539,12 +541,85 @@ test('ARCH a visszaállítás visszahozza, de NEM LÁTHATÓAN (`publishAt: null`
   assert.equal(await isLivePage(store, ARCH, ALAP), false);
 });
 
-test('ARCH a visszaállítás a DRAFTOT nem hozza vissza — a draft-first olvasás ráülne a lapra', { skip: TEST_STORE_SKIP }, async () => {
+test('ARCH archive, restore, archive again: no draft is written over, and the restored draft can be opened', { skip: TEST_STORE_SKIP }, async () => {
   const { store, files } = seeded();
-  files.set(draftDocumentKey(ARCH, 'hu'), JSON.stringify(parse(files.get(documentPath(ARCH, 'hu'))!)));
+  const draft = (title: string) => JSON.stringify({ ...parse(files.get(documentPath(ARCH, 'hu'))!), seo: { title, description: title } });
+  const first = draft('first draft');
+  files.set(draftDocumentKey(ARCH, 'hu'), first);
+  await confirm(store, await planArchive(store, ARCH));
+
+  await confirm(store, await planRestore(store, ARCH));
+  assert.equal(files.get(draftDocumentKey(ARCH, 'hu')), first, 'the restored draft is not where the Studio opens it');
+  assert.equal(parse(files.get(documentPath(ARCH, 'hu'))!).publishAt, null, 'the page came back visible');
+  assert.equal(files.has(archiveDraftKey(ARCH, 'hu')), false);
+
+  const second = draft('second draft');
+  files.set(draftDocumentKey(ARCH, 'hu'), second);
+  await confirm(store, await planArchive(store, ARCH));
+  assert.equal(files.get(archiveDraftKey(ARCH, 'hu')), second);
+});
+
+test('ARCH a draft the earlier code left in the archive is neither restored over the page nor written over', { skip: TEST_STORE_SKIP }, async () => {
+  // the stores written before this change: an old draft sits at the earlier key, the page was archived without one
+  const { store, files } = seeded();
+  const oldKey = `${PAGES_ARCHIVE_PREFIX}megoldasok__gyartoszoftver.hu.draft.json`;
+  const left = JSON.stringify({ ...parse(files.get(documentPath(ARCH, 'hu'))!), seo: { title: 'left behind', description: 'left behind' } });
+  files.set(oldKey, left);
   await confirm(store, await planArchive(store, ARCH));
   await confirm(store, await planRestore(store, ARCH));
-  assert.equal(files.has(draftDocumentKey(ARCH, 'hu')), false, 'a visszaállítás feltámasztotta a draftot');
+
+  assert.equal(files.has(draftDocumentKey(ARCH, 'hu')), false, 'a stale draft came back over the newer page');
+  assert.equal(files.get(oldKey), left);
+});
+
+test('ARCH a draft still at the archive key is moved aside when the path is archived again', { skip: TEST_STORE_SKIP }, async () => {
+  const { store, files } = seeded();
+  const draft = (title: string) => JSON.stringify({ ...parse(files.get(documentPath(ARCH, 'hu'))!), seo: { title, description: title } });
+  const stayed = draft('stayed');
+  files.set(archiveDraftKey(ARCH, 'hu'), stayed);
+  const next = draft('newer');
+  files.set(draftDocumentKey(ARCH, 'hu'), next);
+  await confirm(store, await planArchive(store, ARCH));
+
+  assert.equal(files.get(archiveDraftKey(ARCH, 'hu')), next);
+  const kept = [...files].filter(([path, body]) => path.startsWith(PAGES_ARCHIVE_PREFIX) && body === stayed);
+  assert.equal(kept.length, 1, 'the earlier draft was written over');
+  assert.deepEqual(await listArchivedPages(store), [{ lap: ARCH, nyelvek: NYELVEK }]);
+});
+
+test('ARCH a second archiving of a NEW page on the same path keeps the earlier archived document', { skip: TEST_STORE_SKIP }, async () => {
+  const { store, files } = seeded();
+  const earlier = files.get(documentPath(ARCH, 'hu'))!;
+  await confirm(store, await planArchive(store, ARCH));
+  const newer = JSON.stringify({ ...parse(earlier), seo: { title: 'another page', description: 'another page' } });
+  files.set(documentPath(ARCH, 'hu'), newer);
+  await confirm(store, await planArchive(store, ARCH));
+
+  assert.equal(files.get(archiveDocumentKey(ARCH, 'hu')), newer, 'a restore must bring back the page archived last');
+  const kept = [...files].filter(([path, body]) => path.startsWith(PAGES_ARCHIVE_PREFIX) && body === earlier);
+  assert.equal(kept.length, 1, 'the earlier archived document was written over');
+  assert.deepEqual(await listArchivedPages(store), [{ lap: ARCH, nyelvek: NYELVEK }], 'the kept copy must not list as a page');
+});
+
+test('ARCH every file the archive keeps is one a site snapshot can restore, named by its page', { skip: TEST_STORE_SKIP }, async () => {
+  const { store, files } = seeded();
+  const original = files.get(documentPath(ARCH, 'hu'))!;
+  const version = (title: string) => JSON.stringify({ ...parse(original), seo: { title, description: title } });
+  // the same path archived twice, with a saved draft both times: an earlier document and an earlier draft are kept
+  files.set(draftDocumentKey(ARCH, 'hu'), version('first draft'));
+  await confirm(store, await planArchive(store, ARCH));
+  files.set(documentPath(ARCH, 'hu'), version('second page'));
+  files.set(draftDocumentKey(ARCH, 'hu'), version('second draft'));
+  await confirm(store, await planArchive(store, ARCH));
+
+  const kept = [...files].filter(([path]) => path.startsWith(PAGES_ARCHIVE_PREFIX) && path.includes('.hu.'));
+  assert.equal(kept.length, 4, kept.map(([path]) => path).join(', '));
+  for (const [path, body] of kept) {
+    assert.equal(siteDocKind(path), 'page', `${path} is outside the snapshot's scope`);
+    validateSiteDocument(path, new TextEncoder().encode(body));
+    const label = documentLabel({ key: path, kind: 'page' }, true);
+    assert.deepEqual([label.vars, label.locale], [{ path: ARCH }, 'hu'], `${path} is not named by its page`);
+  }
 });
 
 test('ARCH FOGLALT útra a visszaállítás nevesített hibával áll meg, és SEMMIT nem ír felül', { skip: TEST_STORE_SKIP }, async () => {

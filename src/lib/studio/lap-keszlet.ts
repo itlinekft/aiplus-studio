@@ -187,7 +187,7 @@ async function tervez(f: MentesFuggosegek, b: Bemenet, lang: CopyLang): Promise<
   }
   if (b.muvelet === 'visszaallitas') {
     // `studio-door-1-7` D1: a `planRestore` foglalt útra nevesített hibát dob (PageOpError →
-    // `ervenytelen_ut`), nem ír felül; a draftot szándékosan NEM hozza vissza.
+    // `ervenytelen_ut`), nem ír felül; az archivált piszkozatot is visszahozza, piszkozatként.
     const terv = await planRestore(f.store, utNormal(b.lap), undefined, lang);
     const figyelmeztetesek = [k('restoredHidden', lang)];
     if (terv.menuEntries.length > 0) {

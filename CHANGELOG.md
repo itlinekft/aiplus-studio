@@ -1,5 +1,53 @@
 # CHANGELOG
 
+## v0.14.79
+
+### Vissza a Studióba
+
+- A „← Studio” szöveges link helyett most keretes gomb visz vissza a Studio kezdőlapjára, egy kis nyíl-ikonnal. A gombon a „Studio” szó áll, a felolvasó „Vissza a Studio kezdőlapjára” néven mondja.
+- A teljes nézet alján csak akkor látszik, ha egy lap nyitva van. A kezdőlapon nincs, mert onnan nincs hova visszamenni.
+- Az alsó sor a belső „nézet: teljes” felirat helyett most „Teljes nézet”-et ír.
+
+### Kinézet kártya
+
+- A tervezési munka állapota, a hibaüzenet és a következő lépés most hétköznapi mondatokban áll, eszköznév és belső kód helyett.
+- A talált hibák listája oldalanként mondja meg, milyen gond van. Hibakódot, fájlnevet és nyers mérési sort nem mutat. Claude továbbra is a teljes részletet látja.
+
+### Fejléc és lapválasztó
+
+- A teljes nézet fejléce a szerepedet a nevén írja ki, például „publikáló”, és nem belső kulcsként.
+- A lapválasztó a lapok címét mutatja, a főoldalt „Főoldal” néven. A cím alatt halványabban a lap webcíme is látszik. A kiválasztott lap azon a fülön nyílik meg, ahonnan választottad.
+- A lapszerkesztő címsora és a böngészőfül ugyanígy a lap címét írja.
+
+### Mentetlen munka a panelben
+
+- Ha a Claude melletti panelben szerkesztettél, visszaléptél, majd visszajöttél, a mentetlen munka felajánlása eddig nem látszott. Most az előnézet fölött megjelenik, és a „Visszatöltöm” gombbal visszakapod a szerkesztést.
+
+Coworkben még nem mértük.
+
+### Mentés és archívum
+
+- Ha a cégadatok űrlapját a kolléga mentése előtt nyitottad meg, a Studio a te mentésedet már nem írja rá az övére. Szól, hogy közben más is mentett, és meg kell nyitni újra az űrlapot.
+- A magyar cégleírás törlése nem viszi magával az angolt. A magyar leírás nem kötelező, de legalább egy nyelven kell leírás.
+- Ha egy lapot vagy cikket másodszor archiválsz ugyanazon a címen, a korábbi archivált példány és piszkozat is megmarad a tárban. Az archívum listájából mindig a legutóbbit lehet visszaállítani.
+- A visszaállítás a mentett piszkozatot is visszahozza. A lap vagy cikk rejtve jön vissza, és ha piszkozata is volt, élesítés előtt azt közzé kell tenni vagy el kell vetni.
+- Ha a mentésre nem jön válasz, a céges adatok, a keret, a menü és a közösségi posztok paneljén megmarad, amit beírtál, és a Studio megmondja, hogy nem kapott választ.
+- A keret mentésénél egy elutasított mező már nem állítja meg a többit. Az üzenet megmondja, mi mentődött el, a ki nem írt szöveg pedig ott marad a mezőben.
+
+### Szerkesztői szerep
+
+- A szerkesztő szerep leírása most megmondja, hogy a menü módosítása azonnal megjelenik a látogatóknak.
+
+Coworkben ezeket sem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin az `aiplus-studio` 1.0.36.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.78
 
 Bővült a kapcsolati űrlap. A meglévő űrlapok ugyanúgy működnek, mint eddig.

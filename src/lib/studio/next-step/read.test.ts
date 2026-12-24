@@ -205,3 +205,9 @@ test('an article with no publication time is listed as hidden', async () => {
   const r = await readNextStep(sources({ 'articles/regi.json': '{}' }), texts);
   assert.deepEqual(r.waiting, [{ what: 'hiddenArticle', path: 'regi', locale: null }]);
 });
+
+test('site-language: the pages out in the default language without a variant, on a two-language site only', async () => {
+  const files = { 'pages/landing.hu.json': page(PUBLIC), 'pages/landing.en.json': page(PUBLIC), 'pages/rolunk.hu.json': page(PUBLIC), 'pages/titkos.hu.json': page(null) };
+  assert.deepEqual((await readNextStep(sources(files), texts)).untranslated, [{ locale: 'en', paths: ['rolunk'] }]);
+  assert.deepEqual((await readNextStep(sources(files, { locales: ['hu'] }), texts)).untranslated, []);
+});

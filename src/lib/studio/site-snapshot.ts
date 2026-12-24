@@ -364,7 +364,7 @@ export function validateSiteDocument(key: string, bytes: Uint8Array): void {
   const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
   switch (kind) {
     case 'page': {
-      const m = /^pages(?:-draft|-archive)?\/(.+)\.([a-z]{2})(?:\.draft)?\.json$/.exec(key);
+      const m = /^pages(?:-draft|-archive)?\/(.+)\.([a-z]{2})(?:\.earlier-[0-9a-f]{12})?(?:\.draft|\.saved-draft)?\.json$/.exec(key);
       if (!m) throw new Error(`[site-snapshot] not a page key: ${key}`);
       validateStoredDocument(mapPageValue(raw), m[1]!.replaceAll('__', '/'), m[2]!);
       return;

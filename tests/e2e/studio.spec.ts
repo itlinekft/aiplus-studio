@@ -132,7 +132,7 @@ test.describe('REQ-STUDIO-005: A panel-nézet nem kapcsolja ki a szerkesztőt', 
   test('a belső linkek megtartják a módot', async ({ context, page, baseURL }) => {
     await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
     await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
-    const href = await page.getByRole('link', { name: '← Studio' }).getAttribute('href');
+    const href = await page.getByRole('link', { name: 'Vissza a Studio kezdőlapjára' }).getAttribute('href');
     expect(href).toContain('mod=agent');
   });
 });
@@ -957,6 +957,29 @@ async function ismetelhetoTipus(page: import('@playwright/test').Page): Promise<
   return jelolt.tipus;
 }
 
+/**
+ * A new block is in the door's state after the reload, and its anchor shows once one text field is written (design
+ * D5b, traced 2026-12-22): the door empties a new block's sample (`uritSzovegeket`), and the frame marks a block only on
+ * its field anchors, so an emptied block renders none. No case expects an empty block to render an anchor.
+ */
+async function ujBlokkAKeretbenIrasUtan(page: import('@playwright/test').Page, ujId: string): Promise<void> {
+  const allapot = await ajtoAllapot(page);
+  expect(allapot.blokkok.map((b) => b.id), `az új blokk (${ujId}) nincs az ajtó állapotában`).toContain(ujId);
+  await varjElonezetUjratoltest(page, async () => {
+    const v = await page.evaluate((id) => {
+      const d = window.itStudio!;
+      const ir = d.mezoIr(id, 'title', 'E2E: új blokk');
+      if (!ir.ok) return ir;
+      return d.ment();
+    }, ujId);
+    expect(v.ok, `az új blokk mezőjének mentése bukott: ${JSON.stringify(v)}`).toBe(true);
+  });
+  expect(
+    await keretBlokkSorrend(page),
+    `az új blokk (${ujId}) NEM jelent meg a keretben a mező írása és a mentés után`,
+  ).toContain(ujId);
+}
+
 test.describe('REQ-STUDIO-030: A szerkezeti változás a keretben LÁTSZIK, mentés nélkül', () => {
   test('blokk felvétele → a keretben ott az új blokk', async ({ context, page, baseURL }) => {
     await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
@@ -977,10 +1000,9 @@ test.describe('REQ-STUDIO-030: A szerkezeti változás a keretben LÁTSZIK, ment
     });
 
     // ⚠ EZ A LÉNYEG. A mérésig a felület azt a látszatot keltette, hogy a művelet le sem futott.
-    expect(
-      await keretBlokkSorrend(page),
-      `az új blokk (${ujId}) NEM jelent meg a keretben — a szerkesztő azt látja, hogy a felvétel nem működik`,
-    ).toContain(ujId);
+    // The structural save went to the draft first (the source attribute), then the block shows once it has text.
+    await expect(elonezetSav(page)).toHaveAttribute('data-studio-elonezet-forras', 'draft');
+    await ujBlokkAKeretbenIrasUtan(page, ujId);
 
     /*
      * ⚠ A SÁV a DRAFT-ot mondja, nem „vázlat"-ot — és ez a tulajdonosi döntés (2026-09-26)
@@ -1164,7 +1186,7 @@ test.describe('REQ-STUDIO-030: A szerkezeti auto-mentés FÉKEZETT, és a publik
     });
 
     // A DRAFT látja (a keret a draft-előnézetet tölti) …
-    expect(await keretBlokkSorrend(page), 'a draft nem kapta meg az új blokkot').toContain(ujId);
+    await ujBlokkAKeretbenIrasUtan(page, ujId);
 
     // … a LÁTOGATÓ viszont NEM. ⚠ Ez a `page-draft` szerződése: a mentés draftba megy, a
     // közzététel emberi gomb. Ha ez elcsúszik, egy félkész szerkezet megy ki a nyilvánosra.
@@ -1229,5 +1251,116 @@ test.describe('REQ-STUDIO-032: The agent view shows the page SEO fields in the p
     await page.goto(studioUrl({ lap: LAP, mod: 'agent', tab: 'seo' }));
     await varjAjtora(page);
     await expect(page.locator('[data-lap-seo="agent"] [data-seo-mezo="description"]'), 'Claude’s link lands on the SEO fields').toBeVisible();
+  });
+});
+
+/*
+ * studio-screen-polish group 1, in the browser (task 3.4): the back control, the header role and the page picker.
+ */
+const VISSZA = 'Vissza a Studio kezdőlapjára';
+
+test.describe('REQ-STUDIO-POLISH-001: The way back to the Studio is a button with an icon', () => {
+  test('the page editor bar: a framed link with a hidden icon, named where it leads, no typed arrow', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
+    await varjAjtora(page);
+    const vissza = page.getByRole('link', { name: VISSZA });
+    await expect(vissza).toHaveCount(1);
+    await expect(vissza).toHaveText('Studio');
+    await expect(vissza).not.toContainText('←');
+    await expect(vissza).not.toHaveAttribute('data-variant', 'quiet');
+    await expect(vissza.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(await vissza.getAttribute('href')).toContain('mod=agent');
+  });
+
+  test('only where there is somewhere to go back from: none on the home, one on an article', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto(studioUrl());
+    await expect(page.locator('[data-studio-lapvalaszto]').first()).toBeAttached();
+    await expect(page.getByRole('link', { name: VISSZA }), 'the Studio home has nowhere to go back from').toHaveCount(0);
+
+    await page.goto(studioUrl({ cikk: 'elso-cikk' }));
+    await expect(page.locator('[data-cikk-nezet]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: VISSZA }), 'an open article shows exactly one back control').toHaveCount(1);
+  });
+
+  test('unsaved input on the way back: opening the page again offers the stored draft', async ({ context, page, baseURL }) => {
+    // The full view's Aktuális Tartalom tab: the offer lives in the field tree, which the agent view keeps hidden
+    // (the agent view shows the preview only), so the person sees the offer here.
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto(studioUrl({ lap: LAP, tab: 'lapok' }));
+    await varjAjtora(page);
+    const mezo = elsoMezo(await ajtoAllapot(page));
+    const v = await page.evaluate(({ id, ut }) => window.itStudio!.mezoIr(id, ut, 'E2E: mentetlen bevitel'), { id: mezo.blokkId, ut: mezo.ut });
+    expect(v.ok, `the field write failed: ${JSON.stringify(v)}`).toBe(true);
+    expect((await ajtoAllapot(page)).mentetlen).toBe(true);
+
+    await page.getByRole('link', { name: VISSZA }).click();
+    await expect(page.locator('[data-studio-lapvalaszto]').first()).toBeAttached({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: VISSZA })).toHaveCount(0);
+
+    await page.goto(studioUrl({ lap: LAP, tab: 'lapok' }));
+    await varjAjtora(page);
+    await expect(page.locator('[data-helyi-draft-ajanlat]'), 'the stored draft of the unsaved input is not offered').toBeVisible({ timeout: 15_000 });
+  });
+
+  test('agent view: an edit in the preview, back, return: the offer is visible and restoring brings the edit back', async ({ context, page, baseURL }) => {
+    // studio-screen-polish 1.8: the offer sits outside the field tree the agent view hides.
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
+    await varjAjtora(page);
+    const mezo = elsoMezo(await ajtoAllapot(page));
+    const szoveg = 'E2E: mentetlen bevitel az agent-nézetben';
+    const v = await page.evaluate(({ id, ut, ertek }) => window.itStudio!.mezoIr(id, ut, ertek), { id: mezo.blokkId, ut: mezo.ut, ertek: szoveg });
+    expect(v.ok, `the field write failed: ${JSON.stringify(v)}`).toBe(true);
+    expect((await ajtoAllapot(page)).mentetlen).toBe(true);
+
+    await page.getByRole('link', { name: VISSZA }).click();
+    await expect(page.getByRole('link', { name: VISSZA })).toHaveCount(0, { timeout: 15_000 });
+
+    await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
+    await varjAjtora(page);
+    const ajanlat = page.locator('[data-helyi-draft-ajanlat]');
+    await expect(ajanlat, 'the agent view does not show the stored-draft offer').toBeVisible({ timeout: 15_000 });
+    await expect(ajanlat, 'one offer per screen').toHaveCount(1);
+    await ajanlat.getByRole('button', { name: 'Visszatöltöm' }).click();
+    await expect(ajanlat).toHaveCount(0);
+    await expect.poll(() => mezoErtek(page, mezo.blokkId, mezo.ut), { timeout: 10_000 }).toBe(szoveg);
+    expect((await ajtoAllapot(page)).mentetlen).toBe(true);
+  });
+});
+
+test.describe('REQ-STUDIO-POLISH-002: The Studio header names no capability', () => {
+  test('signed in as a publisher, the header reads the role in words', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: 'dev-publikalo', baseURL: baseURL! });
+    await page.goto(studioUrl());
+    const sor = page.locator('p', { hasText: 'szerepkör:' }).first();
+    await expect(sor).toContainText('szerepkör: publikáló');
+    // the role word itself, not the key (the invented e-mail address on the same line carries the key's letters)
+    await expect(sor.locator('strong').last()).toHaveText('publikáló');
+    await expect(sor).not.toContainText('content.');
+  });
+});
+
+test.describe('REQ-STUDIO-POLISH-003: The page picker names pages by title', () => {
+  test('a page by its title with the address under it, opening on the tab it was picked from', async ({ context, page, baseURL }) => {
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    const ut = 'szolgaltatasok/minta';
+    await page.goto(studioUrl());
+    await page.getByRole('tab', { name: 'SEO' }).click();
+    const link = page.locator(`a[data-studio-lapvalaszto-ut="${ut}"]`).filter({ visible: true }).first();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', /tab=seo/);
+    const cim = (await link.innerText()).trim();
+    expect(cim, 'the picker names the page by its address, not its title').not.toBe(`/${ut}`);
+    expect(cim.length).toBeGreaterThan(0);
+    const sor = link.locator('xpath=ancestor::li[1]');
+    await expect(sor.getByText(`/${ut}`, { exact: true })).toBeVisible();
+
+    await link.click();
+    await varjAjtora(page);
+    expect((await ajtoAllapot(page)).lap).toBe(ut);
+    await expect(page.getByRole('tab', { name: 'SEO' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('h2[data-studio-content]').first(), 'the page heading names the page by the same title').toHaveText(cim);
   });
 });

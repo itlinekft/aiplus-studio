@@ -20,7 +20,7 @@ import { utNormal } from '../pages/ut-or.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
 import { FEJ_SZOVEG_MEZOK, utFeloldas } from './ajto.ts';
 import { mezoketGyujt } from './ajto-allapot.ts';
-import { csereljUt, klonozKartyaElemet, NEM_SZERKESZTHETO_MEZOK, rogzitettUton, tombFajta } from './mezo-fa.ts';
+import { csereljUt, klonozKartyaElemet, LINK_MEZOK, MEGTARTOTT_CIMEK, NEM_SZERKESZTHETO_MEZOK, rogzitettUton, tombFajta } from './mezo-fa.ts';
 import { KEP_MEZO } from '../blocks/kep.ts';
 import { mentLapot, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 import { checkArticleTexts, noteGate, readGateLists, type AuditNotes, type GateAuditCode, type GateWarning } from './article-gate.ts';
@@ -96,6 +96,53 @@ function blockKeys(doc: PageDocument, blockId: string): string[] {
   const block = doc.blocks.find((b) => b.id === blockId);
   return block === undefined ? [] : mezoketGyujt(block.props, block.type).map((m) => `${block.id}/${m.ut}`);
 }
+
+/** Every block key the door's collector lists, the ones a translation leaves alone included. */
+export const collectedKeys = (doc: PageDocument): string[] => doc.blocks.flatMap((block) => blockKeys(doc, block.id));
+
+/** One text a new language has to bring, with its place in the document. */
+export type TranslatableField = {
+  readonly key: string;
+  /** The document's own text; `''` for an SEO field it does not carry. */
+  readonly text: string;
+  readonly at:
+    | { readonly part: 'header' | 'seo'; readonly name: string }
+    | { readonly part: 'block'; readonly index: number; readonly path: string };
+};
+
+/** A collected field that is text: not a link, not under an image, not a kept address, not a closed choice. */
+function isText(field: { readonly ut: string; readonly ertekek?: readonly string[] }): boolean {
+  if (field.ertekek !== undefined) return false;
+  const names = utFeloldas(field.ut).filter((s): s is string => typeof s === 'string');
+  if (names.includes(KEP_MEZO)) return false;
+  // an item of a string list answers to the list's own name
+  const name = names.at(-1);
+  return name === undefined || (!LINK_MEZOK.has(name) && !MEGTARTOTT_CIMEK.has(name));
+}
+
+/**
+ * The translatable fields of a page (`site-second-language-guided` D2): the door's collector plus the header and SEO
+ * keys as above, minus what is not text. There is no second collector, so the read and the write cannot drift.
+ */
+export function translatableFields(doc: PageDocument): TranslatableField[] {
+  const header = (doc.header ?? {}) as Record<string, unknown>;
+  const seo = (doc.seo ?? {}) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return [
+    ...headerKeys(doc).map((key) => {
+      const name = key.slice('header/'.length);
+      return { key, text: text(header[name]), at: { part: 'header' as const, name } };
+    }),
+    ...SEO_TEXT_KEYS.map((name) => ({ key: `seo/${name}`, text: text(seo[name]), at: { part: 'seo' as const, name } })),
+    ...doc.blocks.flatMap((block, index) =>
+      mezoketGyujt(block.props, block.type)
+        .filter(isText)
+        .map((m) => ({ key: `${block.id}/${m.ut}`, text: m.ertek, at: { part: 'block' as const, index, path: m.ut } })),
+    ),
+  ];
+}
+
+export const translatableKeys = (doc: PageDocument): string[] => translatableFields(doc).map((field) => field.key);
 
 /** Orders indexed keys within each `block/arrayPrefix` ascending so `rows/1/*`, `rows/2/*` grow sequentially. */
 function orderForAppend(entries: readonly [string, string][]): [string, string][] {

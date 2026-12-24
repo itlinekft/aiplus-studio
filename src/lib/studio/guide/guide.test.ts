@@ -156,14 +156,14 @@ test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; sin
     const l = guideAnswer('language-version', lang, { ownLine: true, locales: ['hu'] });
     assert.ok(l.ok && 'steps' in l);
     assert.deepEqual(l.tools, []);
-    assert.match(l.steps, /src\/tenant\/nyelvek\.ts/);
+    assert.match(l.steps, /studio_prepare_site_language/);
+    assert.doesNotMatch(l.steps, /nyelvek\.ts|berlo\.json/);
     assert.doesNotMatch(l.steps, /üzemeltető|operator/i);
     // `site-second-language` D1: the steps are the one-language refusal of the line, whole, with the site's own base
-    // language; the own line names both files as not to be edited, and neither line sends anyone to add a language.
+    // language; since site-second-language-guided D8 it names the content step first and no file.
     assert.equal(l.steps, resolveCopy('sajatVonal.singleLocaleOwn', { base: 'hu' }, lang));
-    assert.match(l.steps, /berlo\.json/);
     assert.match(l.steps, lang === 'hu' ? /ne írd át kézzel/ : /Do not edit .* by hand/);
-    assert.match(l.steps, lang === 'hu' ? /a Studio szolgáltatójának/ : /the Studio's provider/);
+    assert.match(l.steps, /Claude Code/);
 
     const o = guideAnswer('language-version', lang, { ownLine: false, locales: ['en'] });
     assert.ok(o.ok && 'steps' in o);
@@ -177,7 +177,9 @@ test('W2-1 & W2-5: own-line design guide gives 3-step studio-design handoff; sin
       assert.doesNotMatch(steps, /^\[|[{}]/, 'the sentence resolved');
       assert.doesNotMatch(steps, /create_language_variant/);
       assert.doesNotMatch(steps, /add hozzá|telepítsd újra|\badd it to\b|redeploy/i, 'no road to the code switch');
-      assert.match(steps, lang === 'hu' ? /egyelőre nem lehet hozzáadni/ : /cannot be added through the Studio yet/);
+      assert.match(steps, /studio_prepare_site_language/, 'the content step, by its tool');
+      const codeStep = steps.search(/Claude Code|üzemeltetőjének|site's operator/);
+      assert.ok(codeStep > steps.indexOf('studio_prepare_site_language'), 'the content step comes before the code step');
     }
   }
 });

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { notFound } from 'next/navigation.js';
+
 import { PROXY_SKIPPED_PREFIXES, redirectSurfaceFaults, redirectsShadowed, type RedirectSurface } from './redirect-surface.ts';
 
 // SELFTEST — `page-redirects` 2.2, design D1/D3: a row that could never fire is refused at the save.
@@ -63,4 +65,14 @@ test('RS-06 the catch-all redirects where it would 404: the page and the metadat
   assert.match(route, /if \(doc === null\) return redirectOrNotFound\(locale, rest\);/, 'the page');
   assert.match(route, /permanentRedirect\(to\)/);
   assert.doesNotMatch(route, /\btry\s*\{/, 'permanentRedirect throws Next\'s signal: no try may catch it');
+});
+
+// `site-second-language-guided` D7: a landing link to a page with no variant in the new language. The route reads the
+// asked language only (no base-language fallback) and, without a redirect row, ends in Next's `notFound()`, a 404.
+test('RS-07 a path without a document in a routed language answers 404, never the base language\'s page', () => {
+  const route = readFileSync(new URL('../../app/[locale]/[...rest]/page.tsx', import.meta.url), 'utf8');
+  assert.match(route, /const doc = await readPublishedDocument\(storePath\(rest\), locale\);/);
+  assert.match(route, /permanentRedirect\(to\);\s*\}\s*notFound\(\);\s*\}/, 'no redirect row: notFound() is what is left');
+  assert.doesNotMatch(route, /defaultLocale/);
+  assert.throws(notFound, (e: unknown) => (e as { digest?: string }).digest === 'NEXT_HTTP_ERROR_FALLBACK;404');
 });

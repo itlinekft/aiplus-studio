@@ -17,6 +17,8 @@
  * `articles-draft/<szlug>.json` és `articles-archive/<szlug>.json` — a nyilvános olvasók az
  * `articles/`-t sorolják, tehát egyik sem kerülhet ki egy elfelejtett szűrő miatt.
  */
+import { createHash } from 'node:crypto';
+
 import type { ContentStore, ContentVersion, ContentWrite } from '../content-store/contract.ts';
 import { DRAFT_WAITS_KEY, PageOpError, type ConfirmablePlan } from '../pages/lifecycle.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
@@ -160,16 +162,34 @@ export async function planArticleHide(store: ContentStore, slug: string): Promis
   return terv('hide', slug, head, [{ op: 'put', path: articleKey(slug), bytes: sorosit(uj) }], uj, `studio: cikk ELREJTVE — ${slug}`);
 }
 
-/** ARCHIVÁLÁS — az élő és a draft az `articles-archive/` alá, EGY commitban. */
+/** A short content fingerprint, for the name of a copy that is kept aside in the archive. */
+const fingerprint = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+
+/**
+ * ARCHIVÁLÁS — az élő és a draft az `articles-archive/` alá, EGY commitban.
+ *
+ * Nothing in the archive is written over: an earlier article or draft of this slug is moved aside under its content's
+ * fingerprint. The plain keys stay the last archived article and draft, which a restore brings back.
+ */
 export async function planArticleArchive(store: ContentStore, slug: string): Promise<ArticlePlan> {
   const { elo, draft, head } = await alap(store, slug);
   if (elo === null) throw nincs(slug);
-  const writes: ContentWrite[] = [
-    { op: 'put', path: articleArchiveKey(slug), bytes: sorosit(elo) },
-    { op: 'delete', path: articleKey(slug) },
-  ];
+  const target = articleArchiveKey(slug);
+  const archived = articleArchiveDraftKey(slug);
+  const [previous, earlierDraft] = await Promise.all([store.read(target), store.read(archived)]);
+  const writes: ContentWrite[] = [];
+  if (previous !== null) {
+    writes.push({ op: 'put', path: target.replace(/\.json$/, `.earlier-${fingerprint(previous.bytes)}.json`), bytes: previous.bytes });
+  }
+  writes.push({ op: 'put', path: target, bytes: sorosit(elo) }, { op: 'delete', path: articleKey(slug) });
+  if (earlierDraft !== null) {
+    const aside = archived.replace(/\.saved-draft\.json$/, `.earlier-${fingerprint(earlierDraft.bytes)}.draft.json`);
+    writes.push({ op: 'put', path: aside, bytes: earlierDraft.bytes });
+    // without a draft now, the older one must leave the key a restore reads
+    if (draft === null) writes.push({ op: 'delete', path: archived });
+  }
   if (draft !== null) {
-    writes.push({ op: 'put', path: articleArchiveDraftKey(slug), bytes: sorosit(draft) });
+    writes.push({ op: 'put', path: archived, bytes: sorosit(draft) });
     writes.push({ op: 'delete', path: articleDraftKey(slug) });
   }
   return terv('archive', slug, head, writes, elo, `studio: cikk ARCHIVÁLVA — ${slug}`);
@@ -177,27 +197,48 @@ export async function planArticleArchive(store: ContentStore, slug: string): Pro
 
 /**
  * VISSZAÁLLÍTÁS — REJTETTEN (`publishAt: null`), a lapéval azonos okból: az archiválás oka épp a
- * rossz tartalom lehetett. ⚠ Foglalt szlugra nevesített hiba; az archivált draft NEM jön vissza.
+ * rossz tartalom lehetett. ⚠ Foglalt szlugra nevesített hiba.
+ *
+ * The saved draft comes back too, as a draft (as for a page): it is the person's saved work, and a visitor never reads
+ * a draft. A draft that cannot be read as an article stays in the archive, and the article still comes back.
  */
 export async function planArticleRestore(store: ContentStore, slug: string): Promise<ArticlePlan> {
   const head = await store.head();
-  const [arch, foglalt] = await Promise.all([olvas(store, articleArchiveKey(slug)), store.read(articleKey(slug))]);
+  const archivedDraft = articleArchiveDraftKey(slug);
+  const [arch, foglalt, savedDraft, waiting] = await Promise.all([
+    olvas(store, articleArchiveKey(slug)),
+    store.read(articleKey(slug)),
+    store.read(archivedDraft),
+    store.read(articleDraftKey(slug)),
+  ]);
   if (arch === null) throw new PageOpError(`[page] nincs archivált cikk ezen a szlugon: ${slug}`);
   if (foglalt !== null) {
     throw new PageOpError(`[page] a(z) ${slug} szlugon már áll cikk — a visszaállítás nem ír felül.`);
   }
   const uj = validateArticle({ ...arch, publishAt: null });
-  return terv(
-    'restore',
-    slug,
-    head,
-    [
-      { op: 'put', path: articleKey(slug), bytes: sorosit(uj) },
-      { op: 'delete', path: articleArchiveKey(slug) },
-    ],
-    uj,
-    `studio: cikk VISSZAÁLLÍTVA — ${slug}, nem láthatóan`,
-  );
+  const writes: ContentWrite[] = [
+    { op: 'put', path: articleKey(slug), bytes: sorosit(uj) },
+    { op: 'delete', path: articleArchiveKey(slug) },
+  ];
+  if (savedDraft !== null) {
+    if (waiting !== null) {
+      throw new PageOpError(
+        `[page] a(z) ${slug} szlugon már áll piszkozat — a visszaállítás nem ír felül. Előbb vesd el vagy közöld azt.`,
+      );
+    }
+    let readable = true;
+    try {
+      validateArticle(JSON.parse(new TextDecoder().decode(savedDraft.bytes)) as ArticleDocument);
+    } catch (err) {
+      console.warn(`[page] WARNING: the archived draft ${archivedDraft} stays in the archive: ${err instanceof Error ? err.message : String(err)}`);
+      readable = false;
+    }
+    if (readable) {
+      writes.push({ op: 'put', path: articleDraftKey(slug), bytes: savedDraft.bytes });
+      writes.push({ op: 'delete', path: archivedDraft });
+    }
+  }
+  return terv('restore', slug, head, writes, uj, `studio: cikk VISSZAÁLLÍTVA — ${slug}, nem láthatóan`);
 }
 
 /** PUBLIKÁLÁS + ÉLESÍTÉS — a draft élővé és láthatóvá, EGY commitban (a lapéval azonos ok). */
@@ -229,11 +270,14 @@ export async function planArticlePublishAndShow(
   );
 }
 
+/** The endings of the other files the archive keeps: exact ones, an imported article's slug may hold a dot. */
+const ARCHIVE_COPY = /(?:\.draft|\.saved-draft|\.earlier-[0-9a-f]{12})$/;
+
 /** Az archivált cikkek szlugjai — az Archívum-lista cikk-sorai. */
 export async function listArchivedArticles(store: ContentStore): Promise<string[]> {
   return (await store.list('articles-archive/'))
     .map((k) => /^articles-archive\/([^/]+)\.json$/.exec(k)?.[1])
-    .filter((s): s is string => s !== undefined && !s.endsWith('.draft'))
+    .filter((s): s is string => s !== undefined && !ARCHIVE_COPY.test(s))
     .sort();
 }
 

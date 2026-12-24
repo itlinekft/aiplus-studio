@@ -8,7 +8,9 @@
  */
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { answered } from '@/components/studio/answered';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { saveFrameFields } from '@/lib/oldal-keret/save-fields';
 
 import { keretElvetAction, keretKozzetetelAction, keretMentesAction } from '@/app/[locale]/(studio)/studio/actions';
 import type { ContentVersion } from '@/lib/content-store/contract';
@@ -104,7 +106,13 @@ function NyelvSzerkeszto({
 
   // Re-sync local inputs when the server refreshes `adat.szerkesztoi` (e.g. after discarding a draft).
   const serverSnapshot = JSON.stringify(adat.szerkesztoi ?? null);
+  // after a partly refused save the refresh must not empty the fields that were not written
+  const keepTyped = useRef(false);
   useEffect(() => {
+    if (keepTyped.current) {
+      keepTyped.current = false;
+      return;
+    }
     const next = adat.szerkesztoi ?? { v: 1 as const };
     setSavbar(next.savbar?.szoveg ?? '');
     setSavbarCimke(next.savbar?.link?.cimke ?? '');
@@ -164,25 +172,38 @@ function NyelvSzerkeszto({
   function ment() {
     setAllapot(null);
     startTransition(async () => {
-      let v = verzio;
-      let irt = 0;
-      for (const [ut, ertek] of ertekek()) {
-        if (JSON.stringify(ertek) === JSON.stringify(kiindulas[ut])) continue;
-        const r = await keretMentesAction({ locale, ut, ertek, expectedVersion: v });
-        if (!r.ok) {
-          if (r.hiba === 'rossz_argumentum' && 'hibak' in r && r.hibak && r.hibak.length > 0) {
-            setAllapot(keretHibakSzoveg(r.hibak, (k, valtozok) => t(k, valtozok)));
-          } else {
-            setAllapot(r.uzenet);
-          }
-          router.refresh();
-          return;
-        }
-        if ('verzio' in r && r.verzio) v = { oid: r.verzio };
-        if ('irva' in r && r.irva) irt++;
+      const changes = ertekek().filter(([ut, ertek]) => JSON.stringify(ertek) !== JSON.stringify(kiindulas[ut]));
+      const result = await saveFrameFields(changes, verzio.oid, (ut, ertek, oid) => answered(keretMentesAction({ locale, ut, ertek, expectedVersion: { oid } })));
+      // also after a refusal: an old version here would read the next save as a colleague's change
+      setVerzio({ oid: result.version });
+      const { written, refused, stopped } = result;
+      const forditas: KeretFordito = (k, valtozok) => t(k, valtozok);
+      const faults = refused.flatMap((r) => ('hibak' in r.answer && r.answer.hibak ? r.answer.hibak : []));
+      const problems = [
+        ...(refused.length > 0 ? [faults.length > 0 ? keretHibakSzoveg(faults, forditas) : (refused[0]!.answer as { uzenet: string }).uzenet] : []),
+        ...(stopped === 'unanswered' ? [t('studio.requestFailed')] : stopped ? [(stopped.answer as { uzenet: string }).uzenet] : []),
+      ];
+      if (problems.length === 0) {
+        setAllapot(written.length > 0 ? t('studio.frame.savedToDraft') : t('studio.frame.noChange'));
+        router.refresh();
+        return;
       }
-      setVerzio(v);
-      setAllapot(irt > 0 ? t('studio.frame.savedToDraft') : t('studio.frame.noChange'));
+      if (written.length === 0) {
+        setAllapot(problems.join(' '));
+        return;
+      }
+      // something was written: say what, and do not claim that nothing was
+      const errors = faults.map((h) => `${keretHibaMezoCimke(h.mezo, forditas)} — ${h.uzenet}`).join('; ');
+      setAllapot(
+        [
+          t('studio.frame.partlySaved', { fields: written.map((ut) => keretHibaMezoCimke(ut, forditas)).join(', ') }),
+          ...(errors ? [t('studio.frame.fixAndSave', { errors })] : []),
+          ...(stopped === 'unanswered' ? [t('studio.frame.unansweredRest')] : stopped ? [(stopped.answer as { uzenet: string }).uzenet] : []),
+        ].join(' '),
+      );
+      // with no answer, a refresh would fall back to a full page load and take the typed text with it
+      if (stopped === 'unanswered') return;
+      keepTyped.current = true;
       router.refresh();
     });
   }
@@ -274,7 +295,8 @@ export default function KeretPanel({
     setActiveAction('publish');
     startTransition(async () => {
       try {
-        const r = await keretKozzetetelAction({ expectedVersion: verzio });
+        const r = await answered(keretKozzetetelAction({ expectedVersion: verzio }));
+        if (r === null) return setAllapot(t('studio.requestFailed'));
         if (r.ok && 'verzio' in r && r.verzio) setVerzio({ oid: r.verzio });
         if (r.ok) setPublishConfirmOpen(false);
         setAllapot(r.uzenet ?? (r.ok ? t('studio.frame.published') : t('studio.frame.publishFailed')));
@@ -290,7 +312,8 @@ export default function KeretPanel({
     setActiveAction('discard');
     startTransition(async () => {
       try {
-        const r = await keretElvetAction({ expectedVersion: verzio });
+        const r = await answered(keretElvetAction({ expectedVersion: verzio }));
+        if (r === null) return setAllapot(t('studio.requestFailed'));
         if (r.ok && 'verzio' in r && r.verzio) setVerzio({ oid: r.verzio });
         if (r.ok) setDiscardConfirmOpen(false);
         setAllapot(r.uzenet ?? (r.ok ? t('studio.frameSave.draftDiscarded', { languages: draftLocales.join(', ') }) : t('studio.frame.discardFailed')));

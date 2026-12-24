@@ -44,6 +44,11 @@ function nameList(names: readonly string[], c: SentenceContext): string {
   return shown.join(', ');
 }
 
+/** Pages by name, the first few of them and the count of the rest; no language suffix, the sentence names it. */
+export function pageList(paths: readonly (string | null)[], c: SentenceContext): string {
+  return nameList(paths.map((path) => pageName({ path, locale: c.defaultLocale }, c)), c);
+}
+
 /** What a button step would publish, or `null` for a step that is no button. */
 function buttonTarget(spec: SaySpec, c: SentenceContext): string | null {
   switch (spec.id) {

@@ -40,6 +40,15 @@ export const FEATURES: readonly FeatureDeclaration[] = [
     dependsOn: [],
   },
   {
+    id: 'site-language',
+    title: 'A second site language: its content prepared first, the overview\'s state line, the new-page form\'s line and the check:locale-content gate',
+    tools: ['studio_prepare_site_language'],
+    screens: ['src/components/studio/agent-attekintes-fej.tsx', 'src/components/studio/new-page-form.tsx'],
+    contentKeys: [],
+    settings: [],
+    dependsOn: ['core', 'menu'],
+  },
+  {
     id: 'menu',
     title: 'Site menu',
     tools: ['edit_menu'],

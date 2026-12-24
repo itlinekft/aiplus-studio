@@ -377,12 +377,21 @@ async function contentBranch(ctx) {
   return ctx.branch;
 }
 
+/**
+ * The store settings of a content repository, the token from `gh auth token`, in an object only: never printed, never
+ * in argv, never on disk. Exported for `check:locale-content` (`scripts/check-locale-content-store.mjs`), which reads
+ * a self-hosted clone's store with the same settings the walk gives `studio:admin --store-env`.
+ */
+export async function storeSettings(gh, contentRepo, branch) {
+  const token = await ghToken(gh);
+  return { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: contentRepo, STUDIO_CONTENT_BRANCH: branch, STUDIO_CONTENT_GITHUB_TOKEN: token };
+}
+
 /** The store settings for `studio:admin --store-env`, the token from `gh auth token`, in an object only. */
 async function storeEnv(ctx) {
   const { contentRepo } = ids(ctx, 'contentRepo');
   const branch = await contentBranch(ctx);
-  const token = await ghToken(ctx.deps.gh);
-  return { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: contentRepo, STUDIO_CONTENT_BRANCH: branch, STUDIO_CONTENT_GITHUB_TOKEN: token };
+  return storeSettings(ctx.deps.gh, contentRepo, branch);
 }
 
 /** The `dev` alias's shape for the project `name` (5.2: `<project>-git-dev-<scope>.vercel.app`). */

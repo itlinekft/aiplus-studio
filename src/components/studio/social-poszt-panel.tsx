@@ -307,6 +307,10 @@ function PosztKartya({
     inditas(async () => {
       try {
         await fn();
+      } catch (err) {
+        // no answer came: the card keeps what was typed
+        console.warn(`[studio] a social post request got no answer: ${err instanceof Error ? err.name : 'unknown'}`);
+        setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       } finally {
         setActiveAction((cur) => (cur === actionKey ? null : cur));
       }

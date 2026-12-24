@@ -91,6 +91,7 @@ import { blokkCimke, type CimkeKereso, mezoCimke, szovegMezoFajta, tipusCimke } 
 import type { FejMezo, PropUt } from '@/lib/studio/ajto';
 import MuveletSav, { AUTO_MENTES_HIBA } from './muvelet-sav';
 import BongeszoLink from './bongeszo-link';
+import { BackIcon } from './muvelet-ikonok';
 import LapSeoSzerkeszto from './lap-seo-szerkeszto';
 import SarokkartyaValaszto from './sarokkartya-valaszto';
 import { LAP_TABOK, TAB_AKTIV_ESEMENY, TAB_VALTAS_ESEMENY, type StudioTab } from '@/lib/studio/studio-tab';
@@ -119,6 +120,10 @@ const MENTES_MEG_NINCS = async (): Promise<MentesValasz> => ({
 
 export type LapSzerkesztoProps = {
   lap: PageDocument;
+  /** The open page's title as the server names it (the landing page by its own name); `null` when it has none. */
+  pageName: string | null;
+  /** The page's address on the site, shown beside the title. */
+  pageAddress: string;
   locale: Locale;
   /** A tár-fej, amiből a szerkesztő dolgozik. Ez a mentés CAS-horgonya. */
   expectedVersion: ContentVersion;
@@ -183,6 +188,8 @@ function cimkeKeresoA(t: ReturnType<typeof useTranslations>): CimkeKereso {
 
 export default function LapSzerkeszto({
   lap,
+  pageName,
+  pageAddress,
   locale,
   expectedVersion,
   mintaPropok,
@@ -711,6 +718,8 @@ export default function LapSzerkeszto({
       {panel ? (
         <AgentFelsoSav
           lap={allapot.lap}
+          pageName={pageName}
+          pageAddress={pageAddress}
           locale={locale}
           mentetlen={allapot.mentetlen}
           gep={allapot.eredet === 'machine'}
@@ -741,7 +750,14 @@ export default function LapSzerkeszto({
       */}
       <div hidden={panel || nezet !== 'lapok'} className="max-w-3xl">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-neutral-800 pb-3">
-        <h2 className="studio-heading font-mono">{allapot.lap}</h2>
+        {pageName === null ? (
+          <h2 className="studio-heading font-mono">{pageAddress}</h2>
+        ) : (
+          <>
+            <h2 className="studio-heading" data-studio-content>{pageName}</h2>
+            <span className="font-mono text-xs text-neutral-500">{pageAddress}</span>
+          </>
+        )}
         <span className="studio-label">
           {t('studio.editor.blockCountDoor', { blokkSzam: allapot.blokkok.length, verzio: allapot.verzio })}
         </span>
@@ -757,52 +773,6 @@ export default function LapSzerkeszto({
           </span>
         ) : null}
       </header>
-
-      {/*
-        ⚠ A HELYI DRAFT FELAJÁNLVA, nem automatikusan betöltve. Az automatikus betöltés
-        azt jelentené, hogy a szerkesztő a szerveren álló laphoz megy vissza, és egy régi,
-        félbehagyott helyi munkát kap — anélkül, hogy tudná, miért más, mint amit várt.
-      */}
-      {/*
-        ⚠ LEBEG, nem sor: a felajánlás a hidratálás UTÁN derül ki (localStorage), és egy beszúrt sor a mező-fát
-        ~76 px-szel lejjebb tolná, a szerkesztő keze alól. A műveletsáv fölött áll, a tartalmat nem mozdítja.
-      */}
-      {draftAjanlat === null ? null : (
-        <div
-          role="status"
-          data-helyi-draft-ajanlat=""
-          className="fixed bottom-24 right-4 z-40 max-w-sm rounded-lg border border-amber-500/60 bg-neutral-950 p-3 text-xs text-amber-100 shadow-lg shadow-black/50"
-        >
-          <p>
-            {t('studio.editor.draftOffer', {
-              mentve: draftAjanlat.mentve === '' ? '' : ` (${uiDateTime(draftAjanlat.mentve, uiLang, {})})`,
-            })}
-          </p>
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              className="studio-button" data-variant="primary"
-              onClick={() => {
-                tar.visszatoltDraftot(draftAjanlat.dokumentum);
-                setDraftAjanlat(null);
-              }}
-            >
-              {t('studio.editor.draftRestoreButton')}
-            </button>
-            <button
-              type="button"
-              className="studio-button" data-variant="quiet"
-              onClick={() => {
-                torolDraftot(window.localStorage, lap.path, locale);
-                setStoredDraft(false);
-                setDraftAjanlat(null);
-              }}
-            >
-              {t('studio.editor.draftDiscardButton')}
-            </button>
-          </div>
-        </div>
-      )}
 
       {zarIndok === undefined ? null : (
         <p className="studio-empty mt-4">{zarIndok}</p>
@@ -949,6 +919,60 @@ export default function LapSzerkeszto({
         )}
       </div>
       </div>
+
+      {/* studio-screen-polish 1.8: the offer sits OUTSIDE the hidden field tree, so the agent view (preview only)
+          shows it too; one offer per screen, above the preview. */}
+      {/*
+        ⚠ A HELYI DRAFT FELAJÁNLVA, nem automatikusan betöltve. Az automatikus betöltés
+        azt jelentené, hogy a szerkesztő a szerveren álló laphoz megy vissza, és egy régi,
+        félbehagyott helyi munkát kap — anélkül, hogy tudná, miért más, mint amit várt.
+      */}
+      {/*
+        ⚠ LEBEG, nem sor: a felajánlás a hidratálás UTÁN derül ki (localStorage), és egy beszúrt sor a mező-fát
+        ~76 px-szel lejjebb tolná, a szerkesztő keze alól. A műveletsáv fölött áll, a tartalmat nem mozdítja.
+        In the agent view (the narrow side pane) it is a row above the preview instead: floating there it covered the
+        action bar's Save button (measured, UI-LANG-006 at 420 px), and the preview has no field under the hand.
+      */}
+      {draftAjanlat === null ? null : (
+        <div
+          role="status"
+          data-helyi-draft-ajanlat=""
+          className={
+            panel
+              ? 'mb-3 rounded-lg border border-amber-500/60 bg-neutral-950 p-3 text-xs text-amber-100'
+              : 'fixed bottom-24 right-4 z-40 max-w-sm rounded-lg border border-amber-500/60 bg-neutral-950 p-3 text-xs text-amber-100 shadow-lg shadow-black/50'
+          }
+        >
+          <p>
+            {t('studio.editor.draftOffer', {
+              mentve: draftAjanlat.mentve === '' ? '' : ` (${uiDateTime(draftAjanlat.mentve, uiLang, {})})`,
+            })}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              className="studio-button" data-variant="primary"
+              onClick={() => {
+                tar.visszatoltDraftot(draftAjanlat.dokumentum);
+                setDraftAjanlat(null);
+              }}
+            >
+              {t('studio.editor.draftRestoreButton')}
+            </button>
+            <button
+              type="button"
+              className="studio-button" data-variant="quiet"
+              onClick={() => {
+                torolDraftot(window.localStorage, lap.path, locale);
+                setStoredDraft(false);
+                setDraftAjanlat(null);
+              }}
+            >
+              {t('studio.editor.draftDiscardButton')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* `studio-ai-guide` 9.1: the agent view has two views of the page, the preview and its SEO fields; the pane
           stays in the agent view (`agent-view-person-steps`), so the SEO fields never need the full Studio there. */}
@@ -1327,6 +1351,8 @@ function ElemGombok({
  */
 function AgentFelsoSav({
   lap,
+  pageName,
+  pageAddress,
   locale,
   mentetlen,
   gep,
@@ -1337,6 +1363,8 @@ function AgentFelsoSav({
   valtNezet,
 }: {
   lap: string;
+  pageName: string | null;
+  pageAddress: string;
   locale: Locale;
   mentetlen: boolean;
   gep: boolean;
@@ -1352,15 +1380,25 @@ function AgentFelsoSav({
   const t = useTranslations();
   const cel = (nyelv: string, mod: string) =>
     `${nyelv === routing.defaultLocale ? '' : `/${nyelv}`}/studio/?lap=${encodeURIComponent(lap)}&mod=${mod}`;
-  // Every control of the bar is a quiet `studio-button`: the same 40 px floor and focus ring as the other buttons (D4b).
+  // Every control of the bar is a `studio-button`: the same 40 px floor and focus ring as the other buttons (D4b).
+  // They are quiet except the back control, which is framed so it reads as a button.
   const link = 'studio-button';
   return (
     <div className="sticky top-0 z-30 -mx-4 mb-2 border-b border-neutral-800 bg-neutral-950/95 px-4 py-1.5 text-xs backdrop-blur">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a className={link} data-variant="quiet" href={`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/?mod=agent`}>
+        <a
+          className={link}
+          href={`${locale === routing.defaultLocale ? '' : `/${locale}`}/studio/?mod=agent`}
+          aria-label={t('studio.chrome.backToStudioLabel')}
+          title={t('studio.chrome.backToStudioLabel')}
+        >
+          <BackIcon />
           {t('studio.chrome.backToStudio')}
         </a>
-        <span className="font-mono text-neutral-100">{lap}</span>
+        {pageName === null ? null : (
+          <span className="font-semibold text-neutral-100" data-studio-content>{pageName}</span>
+        )}
+        <span className="font-mono text-neutral-500">{pageAddress}</span>
         <span className="flex gap-1">
           {routing.locales.map((l) =>
             l === locale ? (

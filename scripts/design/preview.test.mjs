@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { allowFor } from '../../src/lib/blocks/templates.ts';
+import { chooseStore } from '../check-locale-content-store.mjs';
+import { runGate } from '../check-locale-content.mjs';
 import { msg } from '../studio-admin/messages.mjs';
 import { isPublicContentPath, listTree, publishedState, sha256, treeHash } from './content-paths.mjs';
 import { writeDrafts } from './drafts.mjs';
@@ -257,6 +259,38 @@ test('ENV the build and the server get the closed environment plus the file stor
     VERCEL_TOKEN: 'not-a-real-token',
   });
   assert.deepEqual(env, { PATH: '/usr/bin', HOME: '/home/x', STUDIO_CONTENT_BACKEND: 'file', STUDIO_CONTENT_DIR: '/x/content' });
+});
+
+// ── the locale gate in the preview's build (`site-second-language-guided` D5, choice `file-env`) ──
+
+test('ENV on a two-locale site the locale gate reads the preview content directory, and passes or fails by what it holds', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'preview-locale-'));
+  const documents = ['nav.hu.json', 'nav.en.json', 'pages/landing.hu.json', 'pages/landing.en.json'];
+  // the code copy of a set-up site: two languages, its own id, and a complete content/ the gate must not read
+  const code = join(base, 'code');
+  put(code, 'berlo.json', { id: 'proba-oldal', locales: ['hu', 'en'] });
+  put(code, 'src/tenant/nyelvek.ts', 'export const locales = ["hu", "en"] as const;\n');
+  for (const d of documents) put(code, `content/${d}`, text(ROOT, `seed/${d}`));
+  const contentRepo = join(base, 'content-repo');
+  for (const d of documents) put(contentRepo, d, text(ROOT, `seed/${d}`));
+  const contentDir = join(base, 'after-deploy', 'content');
+  copyPublicContent(contentRepo, contentDir);
+
+  const env = previewEnv(contentDir, { PATH: process.env.PATH, HOME: '/home/x', STUDIO_CONTENT_STORE_PATH: contentRepo });
+  const chosen = chooseStore({ env, root: code });
+  assert.deepEqual([chosen.choice, chosen.dir], ['file-env', contentDir]);
+  const passed = await runGate({ root: code, env });
+  assert.equal(passed.exit, 0, JSON.stringify(passed.lines));
+  assert.match(passed.lines[0].text, /read the content store: file-env /);
+
+  rmSync(join(contentDir, 'nav.en.json'));
+  rmSync(join(contentDir, 'pages', 'landing.en.json'));
+  const failed = await runGate({ root: code, env });
+  assert.equal(failed.exit, 1);
+  const errors = failed.lines.filter((l) => l.level === 'ERROR').map((l) => l.text);
+  assert.equal(errors.length, 2, JSON.stringify(failed.lines));
+  assert.match(errors[0], /^en: the landing pages\/landing\.en\.json is missing/);
+  assert.match(errors[1], /^en: the menu nav\.en\.json is missing/);
 });
 
 // ── the pictures ───────────────────────────────────────────────────────────────────────────────
@@ -520,7 +554,7 @@ test('SERVE on an OS-assigned loopback port with the banner; a second serve rest
     assert.equal(await publish.exited, 0);
     assert.ok(!existsSync(join(f.runDir, 'preview')) && existsSync(join(f.runDir, 'drafts')));
   } finally {
-    for (const c of running) c.kill('SIGKILL');
+    for (const c of running) c.kill('SIGTERM');
   }
 });
 
@@ -596,7 +630,7 @@ test('BUILD refuses a dirty tree, builds the committed code with the closed envi
     const record = JSON.parse(text(f.runDir, 'preview/after-publish/server.json'));
     assert.deepEqual([record.commit, record.drafts, record.publishedState], [commit, drafts, prepared.publishedState]);
   } finally {
-    serving.child.kill('SIGKILL');
+    serving.child.kill('SIGTERM');
   }
   put(f.runDir, 'drafts/pages-draft/kapcsolat.hu.json', page('kapcsolat', 'Ezt a mondatot nem építettük be.'));
   await prepare({ root: f.root, runDir: f.runDir, contentRoot: f.contentRoot, siteLocales: HU });
@@ -604,6 +638,6 @@ test('BUILD refuses a dirty tree, builds the committed code with the closed envi
   try {
     assert.deepEqual(await stale.result, { step: 'preview', exit: 2, key: 'build-stale', state: 'after-publish' });
   } finally {
-    stale.child.kill('SIGKILL');
+    stale.child.kill('SIGTERM');
   }
 });

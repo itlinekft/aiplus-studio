@@ -166,14 +166,25 @@ test('UD-06 the Studio page and the draft preview read drafts only through the t
 });
 
 test('UD-07 the page picker (the agent overview list) names the same state, in key order', async () => {
-  await seededStore();
-  const drafted = new Set(['kapcsolat', 'rolunk', 'uj-lap']);
-  const rows = await readPickerRows(['uj-lap', 'rolunk', 'kapcsolat', 'arak'], 'hu', (key) => drafted.has(key));
+  const store = await seededStore();
+  // a page that exists only as a healthy draft, and one whose published file is not JSON
+  await store.commit(
+    [
+      { op: 'put', path: draftDocumentKey('vazlat', 'hu'), bytes: bytes(page('vazlat')) },
+      { op: 'put', path: documentKey('torott', 'hu'), bytes: new TextEncoder().encode('{ not json') },
+    ],
+    { message: 'picker cases' },
+  );
+  const drafted = new Set(['kapcsolat', 'rolunk', 'uj-lap', 'vazlat']);
+  const rows = await readPickerRows(['vazlat', 'uj-lap', 'torott', 'rolunk', 'kapcsolat', 'arak'], 'hu', (key) => drafted.has(key));
   assert.deepEqual(rows, [
-    { key: 'arak', draftUnreadable: false },
-    { key: 'kapcsolat', draftUnreadable: true },
-    { key: 'rolunk', draftUnreadable: false },
-    { key: 'uj-lap', draftUnreadable: true },
+    { key: 'arak', title: null, draftUnreadable: false },
+    { key: 'kapcsolat', title: 'title of kapcsolat', draftUnreadable: true },
+    // the published title, not the waiting draft's
+    { key: 'rolunk', title: 'title of rolunk', draftUnreadable: false },
+    { key: 'torott', title: null, draftUnreadable: false },
+    { key: 'uj-lap', title: null, draftUnreadable: true },
+    { key: 'vazlat', title: 'title of vazlat', draftUnreadable: false },
   ]);
   // the pane draws these rows and the full list's own mark
   const source = readFileSync(join(import.meta.dirname, '..', '..', 'app', '[locale]', '(studio)', 'studio', 'page.tsx'), 'utf8');

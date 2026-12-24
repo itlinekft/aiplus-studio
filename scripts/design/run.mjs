@@ -72,7 +72,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { CHECK_NOT_SPLIT, DESCRIPTOR_FILE, LOCALE_FILE, LOCALE_GATE, STORE_PATH_ENV, isRepoName, namesSecondLanguage } from '../setup/locale-gate.mjs';
 import { npmCommand, childEnv, run as spawnRun, toolCommand } from '../setup/spawn.mjs';
+import { checkGates } from '../setup/update.mjs';
 import { EXIT } from '../studio-admin/exit.mjs';
 import { msg } from '../studio-admin/messages.mjs';
 import { publicContentFiles, sha256 } from './content-paths.mjs';
@@ -114,14 +116,18 @@ export const DECLARATION_FILES = Object.freeze([
 const CODE_PATHS = Object.freeze([/^src\/tenant\//, /^public\/tema\//]);
 export const isRunCodePath = (path) => CODE_PATHS.some((r) => r.test(path)) || DECLARATION_FILES.includes(path);
 
-/** A stop: `key` is the closed result key, `say` the catalogue key of the sentence, `detail` ids and file names. */
+/**
+ * A stop: `key` is the closed result key, `say` the catalogue key of the sentence, `detail` ids and file names.
+ * `namespace`: the catalogue group of `say` when it is not `design` (a sentence the setup walks own).
+ */
 export class RunStop extends Error {
-  constructor(key, { say = null, detail = {}, code = EXIT.REFUSED } = {}) {
+  constructor(key, { say = null, detail = {}, code = EXIT.REFUSED, namespace = 'design' } = {}) {
     super(key);
     this.key = key;
     this.say = say;
     this.detail = detail;
     this.code = code;
+    this.namespace = namespace;
   }
 }
 
@@ -347,12 +353,55 @@ export async function remoteHeads(root) {
 /** The real transports of a clone. Tests pass their own `check`, `liveTypes` and `liveCommit`. */
 export function defaultDeps(root) {
   return {
-    /** `npm run check` with the closed child environment; resolves whether it passed. */
+    /**
+     * `npm run check` with the closed child environment; resolves whether it passed.
+     *
+     * One language: one child, as before. A second language (site-second-language-guided D5): the chain is split
+     * (`checkGates`) and run one child per gate, in the chain's order, stopping at the first red one as `&&` does. A
+     * `gh repo clone` child makes a shallow clone of the content repository the setup state names; the
+     * `check:locale-content` child, and no other, gets its path, so the mirror check runs exactly as it does today
+     * and the token never leaves `gh`. The clone is removed after the gates, pass or fail. A chain that cannot be
+     * split stops before any child (`setup.siteLanguageCheckNotSplit`).
+     */
     async check() {
       const npm = npmCommand();
       if (!npm.file) return false;
-      const r = await spawnRun(npm.file, [...npm.prefixArgs, 'run', 'check'], { env: childEnv('npm'), cwd: root, stdio: ['ignore', 2, 2] });
-      return r.code === 0;
+      const npmRun = async (args, extra) => (await spawnRun(npm.file, [...npm.prefixArgs, ...args], { env: childEnv('npm', extra ? { extra } : {}), cwd: root, stdio: ['ignore', 2, 2] })).code === 0;
+      const text = (rel) => {
+        try {
+          return readFileSync(join(root, rel), 'utf8');
+        } catch {
+          return null;
+        }
+      };
+      if (!namesSecondLanguage({ descriptorText: text(DESCRIPTOR_FILE), localeFileText: text(LOCALE_FILE) })) return npmRun(['run', 'check']);
+      const gates = checkGates(text('package.json') ?? '');
+      if (!gates) throw new RunStop('check-not-split', { say: CHECK_NOT_SPLIT, namespace: 'setup' });
+      let repo = null;
+      try {
+        const { readState } = await import('../setup/state.mjs');
+        repo = readState(root)?.ids?.contentRepo ?? null;
+      } catch {
+        repo = null;
+      }
+      // without a setup state the gate judges the tree by its own rules (a seed tree is its own store)
+      const clone = isRepoName(repo) ? join(root, RUNS_DIR, `.locale-store-${process.pid}-${Date.now()}`) : null;
+      try {
+        if (clone) {
+          const gh = toolCommand('gh', ['repo', 'clone', repo, clone, '--', '--depth', '1', '--quiet']);
+          if (!gh.file) return false;
+          // the clone holds the client's content: owner-only, parents included
+          mkdirSync(clone, { recursive: true, mode: 0o700 });
+          // gh's own lines name a failed clone (not signed in, no network); without the store the gate proves nothing
+          if ((await spawnRun(gh.file, gh.args, { env: gh.env, cwd: root, stdio: ['ignore', 2, 2] })).code !== 0) return false;
+        }
+        for (const gate of gates) {
+          if (!(await npmRun(['run', gate], clone && gate === LOCALE_GATE ? { [STORE_PATH_ENV]: clone } : undefined))) return false;
+        }
+        return true;
+      } finally {
+        if (clone) rmSync(clone, { recursive: true, force: true });
+      }
     },
     /** The site's own type check (`tsc -p tsconfig.json --noEmit`, the compiler of the clone); resolves whether it passed. */
     async typecheck() {
@@ -911,10 +960,10 @@ async function main(argv) {
   const o = { '--accept': [] };
   const values = new Set(['--run', '--root', '--lang', '--route', '--site', '--content', '--content-dir', '--id', '--server-current', '--restore', '--words']);
   let lang = 'hu';
-  const done = (exit, key, { say = null, vars = {}, ...more } = {}) => {
+  const done = (exit, key, { say = null, namespace = 'design', vars = {}, ...more } = {}) => {
     const named = STEP_SAY[vars.step] ? { ...vars, step: msg(STEP_SAY[vars.step], {}, lang, 'design') } : vars;
     if (more.note) console.log(msg(more.note, { files: (more.modules ?? []).join(', ') }, lang, 'design'));
-    if (say) console.log(msg(say, { files: (more.files ?? []).join(', '), ...named }, lang, 'design'));
+    if (say) console.log(msg(say, { files: (more.files ?? []).join(', '), ...named }, lang, namespace));
     console.log(JSON.stringify({ step: 'run', exit, key, ...(say ? { say } : {}), ...more }));
     process.exitCode = exit;
   };
@@ -972,7 +1021,7 @@ async function main(argv) {
     const { key, say, ...more } = await undoRun({ root, runDir, checkout, contentDir, restore: o['--restore'], accept: o['--accept'], words: o['--words'] });
     done(EXIT.OK, key, { say, ...more });
   } catch (e) {
-    if (e instanceof RunStop) return done(e.code, e.key, { say: e.say, ...e.detail });
+    if (e instanceof RunStop) return done(e.code, e.key, { say: e.say, namespace: e.namespace, ...e.detail });
     if (e instanceof DraftStop) return done(e.code, e.key, { say: DRAFT_SAY[e.key] ?? null, ...e.detail });
     console.error(`${TAG} ERROR ${e?.name ?? 'Error'}`);
     done(EXIT.FAILED, 'failed');

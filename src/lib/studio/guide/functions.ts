@@ -51,6 +51,8 @@ export const GUIDE_FUNCTIONS: readonly GuideFunction[] = Object.freeze([
   f('page-blocks', 'content', 'draft', [], ['blokkFelvesz', 'blokkTorol', 'blokkMozgat'], ['lap-szerkesztes', 'studio-ajto']),
   f('new-page', 'content', 'draft', ['create_page', 'create_page_template', 'create_legal_page'], ['lapLetrehoz', 'sablonLetrehoz', 'lapKlonoz'], ['uj-layout']),
   f('language-version', 'content', 'person-step', ['create_language_variant'], ['nyelviValtozat'], ['uj-layout']),
+  // A second language on the site (site-second-language-guided): its content first, then the switch in code.
+  f('site-language', 'content', 'person-step', ['studio_prepare_site_language'], [], []),
   f('publish', 'publish', 'person-step', [], ['kozzetetel', 'draftPublikal', 'lathatova', 'lapLathatova', 'kozzetetelEsElesites', 'draftPublikalEsElesit'], ['kesz-jelentes', 'studio-ajto']),
   f('unpublish-archive', 'publish', 'person-step', [], ['visszavonas', 'lapVisszavon', 'lapArchival', 'lapokArchival', 'lapVisszaallit'], ['studio-ajto']),
   // No tool or door operation of its own: a schedule is `lathatova` with a time, and `publish` owns that operation, so

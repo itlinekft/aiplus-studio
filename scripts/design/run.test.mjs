@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +11,10 @@ import { validatePage } from '../../src/lib/blocks/block-model.ts';
 import { parsePageDocument } from '../../src/lib/blocks/parse-page.ts';
 import { RESTORE_MAX_CHANGES } from '../../src/lib/studio/site-snapshot.ts';
 import { SOURCE_MARKER } from '../setup/check-step.mjs';
+import { CHECK_NOT_SPLIT, tupleLocales } from '../setup/locale-gate.mjs';
+import { emptyState, writeState } from '../setup/state.mjs';
+import { generatedLocales } from '../check-locale-content.mjs';
+import { EXIT } from '../studio-admin/exit.mjs';
 import { AFTER_FILES } from '../setup/update.mjs';
 import { msg } from '../studio-admin/messages.mjs';
 import { allowFor } from '../../src/lib/blocks/templates.ts';
@@ -1353,4 +1357,209 @@ test('a finished run’s undo on the Vercel route is refused before anything is 
   assert.deepEqual([e.key, e.say, e.detail], ['undo-branches-differ', 'undoBranchesDiffer', { branch: 'dev' }]);
   assert.deepEqual(everything(x), before, 'nothing was touched');
   assert.equal(readRun(x.runDir).undo, null);
+});
+
+// ── site-second-language-guided D5: the check of a two-language site gives the locale gate, and only it, a store ────
+const REPO = join(import.meta.dirname, '..', '..');
+const LOCALE_TOKEN = ['ghp', 'FAKEfakeFAKEfakeFAKEfakeFAKEfake0000'].join('_');
+const SPLIT_CHAIN = 'npm run check:content-mirror && npm run check:locale-content && npm run check:tenant';
+
+/**
+ * A self-hosted site clone with its content store, and stand-ins for `gh` and `npm` on PATH that write every child's
+ * arguments and whole environment down. `gh repo clone` copies the store, and answers only with its config folder (the
+ * Linux case). `npm run <gate>` runs the real mirror check and the real locale gate on the tree.
+ */
+function localeSite({ locales = ['hu', 'en'], check = SPLIT_CHAIN, enLanding = true, contentRepo = 'pelda/tartalom' } = {}) {
+  const base = mkdtempSync(join(tmpdir(), 'design-locale-'));
+  const root = join(base, 'site');
+  const store = join(base, 'store');
+  for (const f of ['pages/landing.hu.json', 'pages/landing.en.json', 'nav.hu.json', 'nav.en.json']) {
+    if (f === 'pages/landing.en.json' && !enLanding) continue;
+    mkdirSync(join(store, 'content', f, '..'), { recursive: true });
+    cpSync(join(REPO, 'content', f), join(store, 'content', f));
+  }
+  put(root, 'berlo.json', `${JSON.stringify({ id: 'berlo', locales })}\n`);
+  put(root, 'src/tenant/nyelvek.ts', `export const locales = [${locales.map((l) => `'${l}'`).join(', ')}] as const;\n`);
+  put(root, 'package.json', `${JSON.stringify({ name: 'site', private: true, type: 'module', scripts: { check } })}\n`);
+  put(root, 'locale-gate.mjs', `import { runGate } from ${JSON.stringify(new URL('../check-locale-content.mjs', import.meta.url).href)};
+const result = await runGate({ root: process.cwd(), env: process.env });
+for (const l of result.lines) console.log(\`[locale-gate] \${l.level} \${l.text}\`);
+process.exit(result.exit);
+`);
+  for (const f of ['content-sync.mjs', 'check-content-mirror.mjs']) {
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    cpSync(join(REPO, 'scripts', f), join(root, 'scripts', f));
+  }
+  mkdirSync(join(root, 'src', 'data'), { recursive: true });
+  // the mirror is synced once, then the Studio writes to the store: no self-hosted walk keeps the mirror in step
+  const sync = spawnSync(process.execPath, ['scripts/content-sync.mjs'], { cwd: root, env: { ...process.env, STUDIO_CONTENT_STORE_PATH: store }, encoding: 'utf8' });
+  assert.equal(sync.status, 0, sync.stderr);
+  cpSync(join(REPO, 'content', 'pages/landing.hu.json'), join(store, 'content', 'pages/uj-lap.hu.json'));
+  if (contentRepo) writeState(root, { ...emptyState(), ids: { contentRepo } });
+  const bin = join(base, 'bin');
+  const log = join(base, 'children.log');
+  const out = join(base, 'gates.out');
+  put(bin, 'gh', `#!/usr/bin/env bash
+{ echo "CHILD gh $*"; env; echo END; } >> "${log}"
+if [ -z "$GH_CONFIG_DIR" ]; then echo "To get started with GitHub CLI, please sign in: gh auth login" >&2; exit 4; fi
+if [ "$1 $2" = "auth token" ]; then echo "${LOCALE_TOKEN}"; exit 0; fi
+if [ "$1 $2" = "repo clone" ]; then stat -c %a "$4" > "${base}/clone-mode" 2>/dev/null; cp -R "${store}/." "$4"; exit 0; fi
+exit 1
+`);
+  put(bin, 'npm', `#!/usr/bin/env bash
+{ echo "CHILD npm $*"; env; echo END; } >> "${log}"
+case "$*" in
+  "run check:content-mirror") "${process.execPath}" scripts/check-content-mirror.mjs >> "${out}" 2>&1 ;;
+  "run check:locale-content") "${process.execPath}" --experimental-strip-types locale-gate.mjs >> "${out}" 2>&1 ;;
+  "run check:tenant") [ ! -e tenant-red ] ;;
+  "run check") echo "the whole check" >> "${out}"; [ ! -e whole-red ] ;;
+  *) exit 1 ;;
+esac
+`);
+  chmodSync(join(bin, 'gh'), 0o755);
+  chmodSync(join(bin, 'npm'), 0o755);
+  const children = () => (existsSync(log) ? readFileSync(log, 'utf8') : '').split('END\n').filter((c) => c.trim() !== '').map((c) => ({ head: c.split('\n')[0], body: c }));
+  /** Runs `fn` with the stand-ins first on PATH; `ghConfig: false` is a parent without the gh config folder. */
+  const withTools = async (fn, { ghConfig = true } = {}) => {
+    const before = { PATH: process.env.PATH, GH_CONFIG_DIR: process.env.GH_CONFIG_DIR, STORE: process.env.STUDIO_CONTENT_STORE_PATH };
+    process.env.PATH = `${bin}:${before.PATH}`;
+    if (ghConfig) process.env.GH_CONFIG_DIR = join(base, 'gh-config');
+    else delete process.env.GH_CONFIG_DIR;
+    // the walk's own environment is never the source of a child's store
+    process.env.STUDIO_CONTENT_STORE_PATH = join(base, 'not-this-one');
+    try {
+      return await fn();
+    } finally {
+      process.env.PATH = before.PATH;
+      for (const [k, v] of [['GH_CONFIG_DIR', before.GH_CONFIG_DIR], ['STUDIO_CONTENT_STORE_PATH', before.STORE]]) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+  const cloneFolders = () => (existsSync(join(root, '.set', 'design')) ? readdirSync(join(root, '.set', 'design')) : []);
+  return { base, root, store, children, withTools, cloneFolders, gatesOut: () => (existsSync(out) ? readFileSync(out, 'utf8') : ''), done: () => rmSync(base, { recursive: true, force: true }) };
+}
+
+test('the check of a two-language site: one child per gate in the chain\'s order, a shallow gh clone of the content repository, and the store path for the locale gate alone; a drifted mirror does not stop it', async (t) => {
+  const s = localeSite();
+  t.after(s.done);
+  assert.equal(await s.withTools(() => defaultDeps(s.root).check()), true, s.gatesOut());
+  const children = s.children();
+  const heads = children.map((c) => c.head);
+  assert.equal(heads.length, 4);
+  assert.match(heads[0], /^CHILD gh repo clone pelda\/tartalom \S+\.locale-store-\S+ -- --depth 1 --quiet$/);
+  assert.deepEqual(heads.slice(1), ['CHILD npm run check:content-mirror', 'CHILD npm run check:locale-content', 'CHILD npm run check:tenant']);
+  const clone = heads[0].split(' ')[5];
+  const storePath = (c) => /^STUDIO_CONTENT_STORE_PATH=(.*)$/m.exec(c.body)?.[1] ?? null;
+  assert.deepEqual(children.map(storePath), [null, null, clone, null], 'the mirror check gets no store; the locale gate gets the clone');
+  // the gate read the clone and passed; the mirror check ran as it does today (its second layer unchecked, not red)
+  const out = s.gatesOut();
+  assert.match(out, /\[locale-gate\] INFO read the content store: store-clone \(/);
+  assert.match(out, /\[locale-gate\] INFO en: the landing is published and the menu is in step/);
+  assert.match(out, /A TÜKÖR A TÁRHOZ KÉPEST ELLENŐRIZETLEN/);
+  assert.doesNotMatch(out, /sign in/i);
+  // C6: the token is in no child's arguments or environment, gh was never asked for it, and gh alone keeps its config folder
+  for (const c of children) {
+    assert.ok(!c.body.includes(LOCALE_TOKEN), c.head);
+    assert.doesNotMatch(c.body, /^STUDIO_CONTENT_(GITHUB_TOKEN|BACKEND|REPO)=/m, c.head);
+    assert.equal(/^GH_CONFIG_DIR=/m.test(c.body), c.head.startsWith('CHILD gh'), c.head);
+  }
+  assert.ok(!heads.some((h) => h.includes('auth token')));
+  assert.deepEqual(s.cloneFolders(), [], 'the clone is gone after a passing run');
+  assert.ok(!existsSync(clone));
+  // the clone holds the client's content: its folder was made owner-only before gh wrote into it
+  if (process.platform === 'linux') assert.equal(readFileSync(join(s.base, 'clone-mode'), 'utf8').trim(), '700');
+});
+
+test('the check of a two-language site stops at the first red gate, removes the clone, and without a store it proves nothing', async (t) => {
+  // the store lacks the second language's landing: the locale gate is red, the gate after it does not start
+  const lacking = localeSite({ enLanding: false });
+  t.after(lacking.done);
+  assert.equal(await lacking.withTools(() => defaultDeps(lacking.root).check()), false);
+  assert.deepEqual(lacking.children().map((c) => c.head.split(' ').slice(0, 4).join(' ')), ['CHILD gh repo clone', 'CHILD npm run check:content-mirror', 'CHILD npm run check:locale-content']);
+  assert.match(lacking.gatesOut(), /ERROR en: the landing pages\/landing\.en\.json is missing/);
+  assert.deepEqual(lacking.cloneFolders(), [], 'the clone is gone after a failing run');
+  // a later gate red: the same
+  const red = localeSite();
+  t.after(red.done);
+  put(red.root, 'tenant-red', '');
+  assert.equal(await red.withTools(() => defaultDeps(red.root).check()), false);
+  assert.equal(red.children().length, 4);
+  assert.deepEqual(red.cloneFolders(), []);
+  // gh cannot clone (no config folder in the walk's environment): no gate starts, nothing is left behind
+  const signedOut = localeSite();
+  t.after(signedOut.done);
+  assert.equal(await signedOut.withTools(() => defaultDeps(signedOut.root).check(), { ghConfig: false }), false);
+  assert.deepEqual(signedOut.children().map((c) => c.head.split(' ').slice(0, 4).join(' ')), ['CHILD gh repo clone']);
+  assert.deepEqual(signedOut.cloneFolders(), []);
+  // no setup state: no clone and no store path; the gate judges the tree by its own rules and refuses it
+  const noState = localeSite({ contentRepo: null });
+  t.after(noState.done);
+  assert.equal(await noState.withTools(() => defaultDeps(noState.root).check()), false);
+  assert.ok(noState.children().every((c) => c.head.startsWith('CHILD npm') && !/^STUDIO_CONTENT_STORE_PATH=/m.test(c.body)));
+  assert.match(noState.gatesOut(), /ERROR no readable content store/);
+});
+
+test('one language: the check is one npm run check child, no clone and no store, whatever the chain\'s shape', async (t) => {
+  for (const check of [SPLIT_CHAIN, 'node tools/own-check.mjs']) {
+    const s = localeSite({ locales: ['hu'], check });
+    t.after(s.done);
+    assert.equal(await s.withTools(() => defaultDeps(s.root).check()), true);
+    const children = s.children();
+    assert.deepEqual(children.map((c) => c.head), ['CHILD npm run check']);
+    assert.doesNotMatch(children[0].body, /^(STUDIO_CONTENT_|GH_CONFIG_DIR=)/m);
+    assert.deepEqual(s.cloneFolders(), []);
+    put(s.root, 'whole-red', '');
+    assert.equal(await s.withTools(() => defaultDeps(s.root).check()), false);
+  }
+});
+
+test('two languages and a check script that cannot be split: the walk stops with the setup sentence and starts no child, at the start and at a push', async (t) => {
+  for (const check of ['npm run check:content-mirror && node tools/own-check.mjs', '']) {
+    const s = localeSite({ check });
+    t.after(s.done);
+    const e = await stop(s.withTools(() => defaultDeps(s.root).check()));
+    assert.deepEqual([e.key, e.say, e.namespace, e.code], ['check-not-split', CHECK_NOT_SPLIT, 'setup', EXIT.REFUSED]);
+    assert.deepEqual(s.children(), []);
+    assert.deepEqual(s.cloneFolders(), []);
+  }
+  for (const lang of ['hu', 'en']) {
+    const sentence = msg(CHECK_NOT_SPLIT, {}, lang, 'setup');
+    assert.ok(sentence.length > 40 && !sentence.includes('{'), lang);
+  }
+  // the start of a run and the push of an undo run the same `deps.check`: the stop is theirs too, and nothing leaves
+  const unsplit = localeSite({ check: 'node tools/own-check.mjs' });
+  t.after(unsplit.done);
+  const live = site();
+  const check = () => unsplit.withTools(() => defaultDeps(unsplit.root).check());
+  const refused = await stop(startRun({ root: live.root, route: 'vercel', site: 'https://proba.example', deps: { ...live.deps, check } }));
+  assert.deepEqual([refused.key, refused.namespace], ['check-not-split', 'setup']);
+  const { runDir } = await started(live);
+  const commit = build(live);
+  passed(live, runDir, commit);
+  await pushCode({ root: live.root, runDir, checkout: live.checkout, target: 'dev', words: WORDS, deps: live.deps });
+  await undoRun({ root: live.root, runDir, deps: live.deps });
+  const pushed = await stop(pushCode({ root: live.root, runDir, checkout: live.checkout, target: 'dev', words: WORDS, deps: { ...live.deps, check } }));
+  assert.deepEqual([pushed.key, pushed.say, pushed.namespace], ['check-not-split', CHECK_NOT_SPLIT, 'setup']);
+  assert.equal(live.remote('dev'), commit);
+  assert.deepEqual(unsplit.children(), []);
+  // with a prepared store the same real check lets the undo through
+  const ready = localeSite();
+  t.after(ready.done);
+  await pushCode({ root: live.root, runDir, checkout: live.checkout, target: 'dev', words: WORDS, deps: { ...live.deps, check: () => ready.withTools(() => defaultDeps(ready.root).check()) } });
+  assert.notEqual(live.remote('dev'), commit);
+  assert.match(readFileSync(join(REPO, 'scripts', 'design', 'push.mjs'), 'utf8'), /deps = defaultDeps\(root\)/);
+});
+
+test('the walks read the locale tuple as the gate does', () => {
+  for (const source of [
+    "export const locales = ['hu', 'en'] as const;\n",
+    'export const locales = ["hu"] as const;\n',
+    "// generated\nexport const locales = [\n  'hu',\n  'en',\n] as const;\nexport const defaultLocale = 'hu';\n",
+    'export const locales = [] as const;',
+    "export const locales = ['hu', en] as const;",
+    "export const locales = ['hu', 'en'];",
+    '',
+  ]) assert.deepEqual(tupleLocales(source), generatedLocales(source), source);
 });

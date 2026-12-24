@@ -284,70 +284,87 @@ export default function NavSzerkeszto({
   /** Mentés és (ha a célzott lap bekerült) élesítés — két lépés, a hiba lépésenként kimondva. */
   const mentes = async () => {
     setFut(true);
-    // `golive-waits-for-draft`: a save that also puts the page live asks about a waiting draft before it writes
-    const r = await saveMenuAndGoLive(
-      {
-        draftCheck: () => draftCheck(celLap!.lap),
-        save: async () => {
-          const answer = await ment(docs, stored.verzio, javaslatbol);
-          if (answer.ok) {
-            latest.current = savedMenu(docs, answer.verzio, stored.verzio);
-            setStored(latest.current);
-            setJavaslatbol(false);
-            setFollowNote(null);
-            setPlanShown(false);
-            dropPlanParam();
-          }
-          return answer;
+    let saved = false;
+    try {
+      // `golive-waits-for-draft`: a save that also puts the page live asks about a waiting draft before it writes
+      const r = await saveMenuAndGoLive(
+        {
+          draftCheck: () => draftCheck(celLap!.lap),
+          save: async () => {
+            const answer = await ment(docs, stored.verzio, javaslatbol);
+            if (answer.ok) {
+              saved = true;
+              latest.current = savedMenu(docs, answer.verzio, stored.verzio);
+              setStored(latest.current);
+              setJavaslatbol(false);
+              setFollowNote(null);
+              setPlanShown(false);
+              dropPlanParam();
+            }
+            return answer;
+          },
+          goLive: () => elesit(celLap!.lap),
         },
-        goLive: () => elesit(celLap!.lap),
-      },
-      celMenuben,
-    );
-    setFut(false);
-    if (r.step === 'refused' || r.step === 'saveFailed') {
-      setUzenet({ ok: false, text: r.message });
-      return;
+        celMenuben,
+      );
+      setFut(false);
+      if (r.step === 'refused' || r.step === 'saveFailed') {
+        setUzenet({ ok: false, text: r.message });
+        return;
+      }
+      if (r.step === 'saved') {
+        // TL-3 (win-test 2026-12-21): the server's success sentence is a catalogue line resolved in the language of the save,
+        // so it stayed Hungarian after a switch. Keep its key (the same choice as nav-mentes.ts) and the sentence as fallback.
+        const note = savedStatusNote(LOCALES.length, r.message);
+        setUzenet(note);
+        keepSavedNote(() => window.sessionStorage, note);
+        // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
+        // Claude's applied plan leaves the link, so the reload does not plan it a second time.
+        ujratoltesTervNelkul();
+        return;
+      }
+      if (r.step === 'liveFailed') {
+        // ⚠ A menüpont MEGMARADT, a lap rejtett — a fejléc a rejtett lapot nem linkeli, tehát nincs törött pont.
+        setUzenet({ ok: false, copy: { key: 'studio.navEditor.savedPublishFailed', vars: { error: r.message } } });
+        return;
+      }
+      setUzenet({ ok: true, copy: { key: 'studio.navEditor.savedAndPublished', vars: { detail: r.message } } });
+      visszaALapra(celLap!.lap);
+    } catch (err) {
+      // no answer came: the edits stay on the screen and the buttons come back
+      console.warn(`[studio] a menu request got no answer: ${err instanceof Error ? err.name : 'unknown'}`);
+      setFut(false);
+      // the save may have gone through and only the go-live got no answer
+      setUzenet({ ok: false, copy: saved ? { key: 'studio.navEditor.savedPublishFailed', vars: { error: t('studio.requestFailed') } } : { key: 'studio.requestFailed' } });
     }
-    if (r.step === 'saved') {
-      // TL-3 (win-test 2026-12-21): the server's success sentence is a catalogue line resolved in the language of the save,
-      // so it stayed Hungarian after a switch. Keep its key (the same choice as nav-mentes.ts) and the sentence as fallback.
-      const note = savedStatusNote(LOCALES.length, r.message);
-      setUzenet(note);
-      keepSavedNote(() => window.sessionStorage, note);
-      // ⚠ Siker után a CAS-horgony és a kiindulás a SZERVERÉ — újratöltés, nem helyi hamisítás.
-      // Claude's applied plan leaves the link, so the reload does not plan it a second time.
-      ujratoltesTervNelkul();
-      return;
-    }
-    if (r.step === 'liveFailed') {
-      // ⚠ A menüpont MEGMARADT, a lap rejtett — a fejléc a rejtett lapot nem linkeli, tehát nincs törött pont.
-      setUzenet({ ok: false, copy: { key: 'studio.navEditor.savedPublishFailed', vars: { error: r.message } } });
-      return;
-    }
-    setUzenet({ ok: true, copy: { key: 'studio.navEditor.savedAndPublished', vars: { detail: r.message } } });
-    visszaALapra(celLap!.lap);
   };
 
   /** „Menü nélkül élesítem (kampány-lap)" — a megerősítés után: kivétel, majd élesítés. */
   const kampany = async () => {
     if (celLap === null) return;
     setFut(true);
-    const r = await campaignGoLive({
-      draftCheck: () => draftCheck(celLap.lap),
-      recordException: () => kivetel(celLap.lap),
-      goLive: () => elesit(celLap.lap),
-    });
-    setFut(false);
-    if (r.step === 'refused' || r.step === 'saveFailed') {
-      setUzenet({ ok: false, text: r.message });
-      return;
+    try {
+      const r = await campaignGoLive({
+        draftCheck: () => draftCheck(celLap.lap),
+        recordException: () => kivetel(celLap.lap),
+        goLive: () => elesit(celLap.lap),
+      });
+      setFut(false);
+      if (r.step === 'refused' || r.step === 'saveFailed') {
+        setUzenet({ ok: false, text: r.message });
+        return;
+      }
+      if (r.step === 'liveFailed') {
+        setUzenet({ ok: false, copy: { key: 'studio.navEditor.exceptionPublishFailed', vars: { error: r.message } } });
+        return;
+      }
+      visszaALapra(celLap.lap);
+    } catch (err) {
+      // no answer came: the edits stay on the screen and the buttons come back
+      console.warn(`[studio] a menu request got no answer: ${err instanceof Error ? err.name : 'unknown'}`);
+      setFut(false);
+      setUzenet({ ok: false, copy: { key: 'studio.requestFailed' } });
     }
-    if (r.step === 'liveFailed') {
-      setUzenet({ ok: false, copy: { key: 'studio.navEditor.exceptionPublishFailed', vars: { error: r.message } } });
-      return;
-    }
-    visszaALapra(celLap.lap);
   };
 
   /**

@@ -127,5 +127,6 @@ test('NS-CONFIG next.config.ts keeps productionBrowserSourceMaps false, and buil
   const root = join(HERE, '..');
   assert.match(readFileSync(join(root, 'next.config.ts'), 'utf8'), /^\s*productionBrowserSourceMaps: false,/m);
   const build = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts.build;
-  assert.match(build, /^next build && node scripts\/check-no-sourcemaps\.mjs$/);
+  // the locale gate runs first (site-second-language-guided D5); the source-map check still ends the build
+  assert.match(build, /^npm run -s check:locale-content && next build && node scripts\/check-no-sourcemaps\.mjs$/);
 });

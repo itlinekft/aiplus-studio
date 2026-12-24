@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 
 import {
+  offersSecondLanguageHint,
   afterCreateUrl,
   createBlockedReason,
   keepFormOnRefusal,
@@ -210,4 +211,11 @@ test('the path input keeps its hint in `aria-describedby` and adds the reason se
   assert.match(src, /aria-describedby=\{pathEmpty \? 'new-page-path-hint new-page-path-why' : 'new-page-path-hint'\}/);
   assert.match(src, /id="new-page-path-why" role="status"/);
   assert.match(src, /const canCreate = !busy && createBlockedReason\(form\) === null;/);
+});
+
+test('the second-language line shows on a one-language site and not on a two-language one', () => {
+  assert.equal(offersSecondLanguageHint(variantLocalesOf(['hu'], 'hu')), true);
+  assert.equal(offersSecondLanguageHint(variantLocalesOf(['hu', 'en'], 'hu')), false);
+  const src = readFileSync(new URL('../../components/studio/new-page-form.tsx', import.meta.url), 'utf8');
+  assert.match(src, /\{offersSecondLanguageHint\(variantLocales\) \? \(\s*<p className="studio-label mt-2" data-new-page-language-hint="">\s*\{t\('studio\.siteLanguage\.newPageHint'\)\}/);
 });

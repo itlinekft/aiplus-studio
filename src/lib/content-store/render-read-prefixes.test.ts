@@ -19,6 +19,7 @@ import { menuEloSzuro } from '../nav/elo.ts';
 import { menuJavaslatOlvas } from '../nav/menu-javaslat.ts';
 import { readNavDocument } from '../nav/nav-read.ts';
 import { keretOlvas } from '../oldal-keret/read.ts';
+import { siteLanguageNotices } from '../site-language/readiness.ts';
 import { elesitesBemenet } from '../oldal/elesites-gyujto.ts';
 import { readCeg, readOldal } from '../oldal/read.ts';
 import { listArchivedPages } from '../pages/lifecycle.ts';
@@ -231,6 +232,7 @@ test('SFR-DRIFT every key the Studio page render reads is under RENDER_READ_PREF
   await run('menuEloSzuro', async () => menuEloSzuro('hu', await readNavDocument('hu'), new Set()));
   await run('menuJavaslatOlvas', () => Promise.all(['hu', 'en'].map((l) => menuJavaslatOlvas(store, l))));
   await run('menuElokeszites', () => menuElokeszites(store, [{ fajta: 'atnevez' }], now, 'hu'));
+  await run('siteLanguageNotices', () => siteLanguageNotices(async (key) => (await store.read(key))?.bytes ?? null, ['hu'], 'hu'));
   await run('readCeg', () => readCeg(store));
   await run('readCegJavaslat', () => readCegJavaslat(store));
   await run('menuCelLap', () => menuCelLap(store, 'kapcsolat'));
@@ -348,6 +350,7 @@ const PAGE_READERS: Record<string, string> = {
   frameRedirectsShadowed: 'frameRedirectsShadowed',
   keretOlvas: 'keretOlvas',
   readCeg: 'readCeg',
+  siteLanguageNotices: 'siteLanguageNotices',
   readOldal: 'readOldal',
   readCegJavaslat: 'readCegJavaslat',
   goLiveInput: 'goLiveInput',
@@ -364,13 +367,16 @@ const PAGE_NOT_READERS = new Set([
   'ELHELYEZ_KULCS', 'LAP_TABOK', 'MENU_TERV_KULCS', 'TAB_KULCS', 'JEGYZEK_NEZETEK', 'NEZET_KULCS', 'PUBLIC_CODE_ROUTES',
   'LOCALES',
   // pure helpers over what the readers above returned, or over the request
+  'cegVersion',
   'lapAllapot', 'feloldMod', 'modEmlekbol', 'modotMegorzo', 'feloldTema', 'gyujtMintaPropokat', 'withDeclaredSamples',
   'urlFor', 'siteMap', 'berloSablonIranymutatasai', 'menuParentOptions', 'variantLocalesOf', 'scheduleSuggestion',
   'agentPaneCurrent', 'agentPaneEntries', 'agentPanelTab', 'aktivTab', 'menuTervOlvas', 'jegyzekSorok', 'nezetFeloldas',
   'articleStamp', 'ajtoSzoveg', 'isArticlePublished', 'isArticleScheduled', 'berloBlokkTipusok', 'berloKepMintak',
   'berloTipusCimkek', 'expiryNotice', 'ContentTokenRejectedError', 'missingArticleNotice', 'missingPageNotice',
   'integrationRows', 'tenantDefaults', 'elesitesEllenorzes', 'resolveGoLive', 'resolveCopy', 'cegJavaslatNezet',
-  'parsePageDocument',
+  'parsePageDocument', 'lapCim', 'findingSummary',
+  // env only (sajatVonalon), and pure over a state read above (siteLanguageLine)
+  'sajatVonalon', 'siteLanguageLine',
 ]);
 
 /** The value names the page imports from `src/lib` (the exported name, before any `as`). */

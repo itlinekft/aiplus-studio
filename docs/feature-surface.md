@@ -13,6 +13,16 @@ Studio core: access, site structure, pages, go-live
 - Settings (environment): `STUDIO_ENABLED`, `STUDIO_SESSION_SECRET`, `STUDIO_OAUTH_SIGNING_SECRET`, `STUDIO_PUBLIC_ORIGIN`, `STUDIO_SITE_URL`, `STUDIO_CONTENT_BACKEND`, `STUDIO_EDITORS_ADMIN`, `STUDIO_PLUGIN_GIT_URL`
 - Depends on (declared): none
 
+## site-language
+
+A second site language: its content prepared first, the overview's state line, the new-page form's line and the check:locale-content gate
+
+- MCP tools: `studio_prepare_site_language`
+- Screens: `src/components/studio/agent-attekintes-fej.tsx`, `src/components/studio/new-page-form.tsx`
+- Content documents: none
+- Settings (environment): none
+- Depends on (declared): `core`, `menu`
+
 ## menu
 
 Site menu

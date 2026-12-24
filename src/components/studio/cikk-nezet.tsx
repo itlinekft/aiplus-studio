@@ -40,6 +40,7 @@ import type { LapAllapot } from '@/lib/studio/lap-allapot';
 import type { MentesValasz } from '@/lib/studio/lap-mentes';
 import Elonezet, { ELONEZET_FRISSITES } from './elonezet';
 import MuveletSav from './muvelet-sav';
+import { BackIcon } from './muvelet-ikonok';
 
 export type CikkNezetProps = {
   cikk: AjtoCikk;
@@ -49,7 +50,7 @@ export type CikkNezetProps = {
   elonezetUrl: string;
   /** Agent-nézet (`mod=agent`) — a sáv megjelenése nézetenként külön beállítás. */
   panel: boolean;
-  /** A Studio főlapja (a mód megőrzésével) — a „← Studio" link. */
+  /** A Studio főlapja (a mód megőrzésével) — a vissza-gomb célja. */
   studioHref: string;
   /** Pre-resolved door strings for the AI-surface language (D9). */
   ajtoSzoveg?: AjtoSzoveg;
@@ -148,7 +149,8 @@ export default function CikkNezet({ cikk, stamp, anchor, elonezetUrl, panel, stu
   return (
     <section aria-label={t('studio.article.viewLabel')} className="text-sm" data-cikk-nezet={cikk.szlug}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a className="studio-button" data-variant="quiet" href={studioHref}>
+        <a className="studio-button" href={studioHref} aria-label={t('studio.chrome.backToStudioLabel')} title={t('studio.chrome.backToStudioLabel')}>
+          <BackIcon />
           {t('studio.chrome.backToStudio')}
         </a>
         <span className="studio-jelveny">

@@ -40,6 +40,22 @@ const repo = z
   .regex(/^([A-Za-z0-9][A-Za-z0-9-]{0,38}\/)?[a-z][a-z0-9._-]{1,99}$/, 'repó-név, vagy `tulajdonos/név`');
 const email = z.string().regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'e-mail cím kell');
 
+// The locale rules stand once, here: the schema below and `checkLocales` (the provisioner's `locales` command,
+// site-second-language-guided D10) both read these three definitions.
+const LocaleList = z
+  .array(z.enum(['hu', 'en']))
+  .min(1)
+  .refine((l) => l[0] === 'hu', 'az első (alap) nyelv a `hu`')
+  // A csak-magyar bérlő működik (hosted-tenants 1.6, D12): a v1-korlát (pontosan ["hu", "en"],
+  // studio-packaging 4.1) 2026-10-04-én megszűnt — a mag a `MagNyelv`/`MagSzoveg`/`szukit`
+  // réteggel nyelv-generikus. Az alapnyelv továbbra is a `hu` (előtag nélkül szolgálva).
+  .refine((l) => new Set(l).size === l.length, 'ismétlődő nyelv');
+/** The demo banner's text and its link's label exist in every language of the list (no banner: nothing to cover). */
+const demoCegCoversLocales = (l) => !l.demoCeg || l.locales.every((n) => l.demoCeg.szoveg?.[n] && (!l.demoCeg.link || l.demoCeg.link.cimke?.[n]));
+const DEMO_CEG_LOCALES_MESSAGE = 'a demó-sáv szövege és a link címkéje a bérlő minden nyelvén kell (locales)';
+/** A Hungarian site's font carries `latin-ext` (ő, ű). A name outside the font list is not a locale rule: `ellenoriz` names it. */
+const fontMissesLocale = (locales, name, fontData) => locales.includes('hu') && fontData !== undefined && !fontData.subsets.includes('latin-ext');
+
 export const BerloLeiro = z
   .object({
     $schema: z.string().optional(),
@@ -58,14 +74,7 @@ export const BerloLeiro = z
     // A nyilvános hoszt, ha NEM `www.<domain>` (hosted-tenants D24): a hosztolt bérlő `<id>.<a hoszt-szolgáltató domainje>`-n
     // szolgál — a wildcard egyszintű, a `www.<id>.<domain>`-t semmi nem szolgálja ki.
     siteHost: hoszt.optional(),
-    locales: z
-      .array(z.enum(['hu', 'en']))
-      .min(1)
-      .refine((l) => l[0] === 'hu', 'az első (alap) nyelv a `hu`')
-      // A csak-magyar bérlő működik (hosted-tenants 1.6, D12): a v1-korlát (pontosan ["hu", "en"],
-      // studio-packaging 4.1) 2026-10-04-én megszűnt — a mag a `MagNyelv`/`MagSzoveg`/`szukit`
-      // réteggel nyelv-generikus. Az alapnyelv továbbra is a `hu` (előtag nélkül szolgálva).
-      .refine((l) => new Set(l).size === l.length, 'ismétlődő nyelv'),
+    locales: LocaleList,
     // studio-i18n-en D6: the language of the Studio's AI surface (MCP tool descriptions, server instructions,
     // nextStep sentences, parameter descriptions). `both` = Hungarian first, then English. Absent ⇒ `hu`.
     // `tenant:init` renders it into `src/tenant/nyelvek.ts` only when it is set, so an older descriptor renders as before.
@@ -127,9 +136,9 @@ export const BerloLeiro = z
     belso: z.literal(true).optional(),
   })
   .strict()
-  .refine((l) => !l.demoCeg || l.locales.every((n) => l.demoCeg.szoveg[n] && (!l.demoCeg.link || l.demoCeg.link.cimke[n])), {
+  .refine(demoCegCoversLocales, {
     path: ['demoCeg'],
-    message: 'a demó-sáv szövege és a link címkéje a bérlő minden nyelvén kell (locales)',
+    message: DEMO_CEG_LOCALES_MESSAGE,
   })
   .refine((l) => l.studioHost !== l.domain && l.studioHost !== `www.${l.domain}` && l.studioHost !== l.siteHost, {
     path: ['studioHost'],
@@ -181,6 +190,33 @@ export function svgHibak(svg) {
 }
 
 /**
+ * The locale rules alone, on a descriptor of any shape (site-second-language-guided D10): the supported set with the
+ * base language first, the demo banner in every language of the list, and a font that carries Hungarian. Returns the
+ * failing fields, `[{ field, message }]`, empty when the list is fine. It judges no other field and reads no file: a
+ * stored ledger record carries keys the strict schema refuses (`regiHosztok`) and a logo path that does not resolve.
+ */
+export function checkLocales(leiro) {
+  const list = LocaleList.safeParse(leiro?.locales);
+  if (!list.success) return list.error.issues.map((i) => ({ field: 'locales', message: i.message }));
+  const findings = [];
+  const l = { ...leiro, locales: list.data };
+  let covered = false;
+  try {
+    covered = !!demoCegCoversLocales(l);
+  } catch {
+    covered = false;
+  }
+  if (!covered) findings.push({ field: 'demoCeg', message: DEMO_CEG_LOCALES_MESSAGE });
+  for (const k of ['sans', 'mono']) {
+    const name = leiro?.brand?.fonts?.[k];
+    if (typeof name !== 'string' || !googleBetuk().has(name)) continue;
+    if (fontMissesLocale(l.locales, name, betuAdat(name)))
+      findings.push({ field: `brand.fonts.${k}`, message: `„${name}" nem hordoz latin-ext készletet — az ő és az ű nem ebből a betűből jönne` });
+  }
+  return findings;
+}
+
+/**
  * A leíró összes hibája: ['<út>: <ok>', …]. `alap` a leíró könyvtára (a logó fájlhoz).
  * Tiszta a fájlrendszeren kívül csak a logó olvasásában — a tesztek ide adnak SVG-t.
  */
@@ -200,11 +236,13 @@ export function ellenoriz(leiro, { alap = ROOT, olvasSvg } = {}) {
     if (s < AA) hibak.push(`brand.accentOnDark: ${l.brand.accentOnDark} a ${SOTET_ALAP} alapon ${arany(s)}, az AA ${AA}:1 alatt`);
   }
 
+  // the schema above already holds the list and the demo banner rules; what is left of the locale rules is the font's
+  const localeFindings = checkLocales(l);
   for (const k of ['sans', 'mono']) {
     const nev = l.brand.fonts[k];
+    const locale = localeFindings.find((f) => f.field === `brand.fonts.${k}`);
     if (!googleBetuk().has(nev)) hibak.push(`brand.fonts.${k}: „${nev}" nincs a next/font/google betűi között`);
-    else if (l.locales.includes('hu') && !betuAdat(nev).subsets.includes('latin-ext'))
-      hibak.push(`brand.fonts.${k}: „${nev}" nem hordoz latin-ext készletet — az ő és az ű nem ebből a betűből jönne`);
+    else if (locale) hibak.push(`${locale.field}: ${locale.message}`);
   }
 
   if (l.logo) {

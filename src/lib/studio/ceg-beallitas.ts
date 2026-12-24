@@ -17,6 +17,8 @@
  *
  * ⚠ Imports are RELATIVE (Node tests load the studio modules).
  */
+import { createHash } from 'node:crypto';
+
 import { ContentStoreConflictError, type ContentStore, type ContentVersion } from '../content-store/contract.ts';
 import { CEG_KULCS, CEG_MEZOK, cegHibai, cegJson, cegValtozas, type CegAdat, type CegHiba, type CegMezo } from '../oldal/ceg.ts';
 import { readCeg, readOldal } from '../oldal/read.ts';
@@ -40,6 +42,8 @@ export type CegEredmeny =
       readonly irva: boolean;
       readonly mezok: readonly CegMezo[];
       readonly ceg: CegAdat;
+      /** `cegVersion` of what is stored now; only on the person's save, so their form can save again. */
+      readonly version?: string;
       /** The person's save removed the proposal it showed (`ceg-javaslat` D4). */
       readonly javaslatTorolve?: boolean;
     }
@@ -68,9 +72,17 @@ export type CegBeallitOpciok = {
   readonly szemelyMenti?: boolean;
   /** The proposal the form showed: the save deletes it in the same commit when it is still the stored one (D4). */
   readonly javaslatId?: string;
+  /** `cegVersion` of the document the person's form was opened with: a save over a newer one is refused. */
+  readonly openedVersion?: string;
   /** The clock, for tests. */
   readonly most?: Date;
 };
+
+/**
+ * The version of the company details a form was opened with: the fingerprint of `ceg.json`'s content, not the store
+ * head, so a colleague's unrelated page save does not refuse this form.
+ */
+export const cegVersion = (c: CegAdat | null): string => createHash('sha256').update(c === null ? '' : cegJson(c)).digest('hex');
 
 export async function cegBeallit(f: CegFuggosegek, keres: CegKeres, eredet: string, o: CegBeallitOpciok = {}): Promise<CegEredmeny> {
   requireCapability(f.subject, 'content.write');
@@ -83,6 +95,10 @@ export async function cegBeallit(f: CegFuggosegek, keres: CegKeres, eredet: stri
   }
   const verzio = await f.store.head();
   const regi = await readCeg(f.store);
+  if (szemelyMenti && o.openedVersion !== undefined && o.openedVersion !== cegVersion(regi)) {
+    console.warn(`[ceg] konfliktus: az űrlap régebbi cégadatokkal nyílt meg (mezők: ${mezok.join(', ')})`);
+    return { ok: false, hiba: 'konfliktus', uzenet: resolveCopy('studio.companySettings.conflictForm', {}, f.lang) };
+  }
   const uj = cegValtozas(regi, Object.fromEntries(mezok.map((m) => [m, keres[m]])));
   const hibak = cegHibai(uj);
   if (hibak.length > 0) {
@@ -107,9 +123,10 @@ export async function cegBeallit(f: CegFuggosegek, keres: CegKeres, eredet: stri
   }
 
   const torles = szemelyMenti ? await cegJavaslatTorlesIras(f.store, o.javaslatId) : [];
+  const version = szemelyMenti ? { version: cegVersion(terv) } : {};
   if (valtozatlan && torles.length === 0) {
     console.info(`[ceg] nincs változás (mezők: ${mezok.join(', ')})`);
-    return { ok: true, irva: false, mezok, ceg: terv };
+    return { ok: true, irva: false, mezok, ceg: terv, ...version };
   }
   const irasok = [...(valtozatlan ? [] : [{ op: 'put' as const, path: CEG_KULCS, bytes: new TextEncoder().encode(cegJson(terv)) }]), ...torles];
   assertContentWriteScope(irasok.map((i) => i.path));
@@ -121,13 +138,13 @@ export async function cegBeallit(f: CegFuggosegek, keres: CegKeres, eredet: stri
   } catch (err) {
     if (err instanceof ContentStoreConflictError) {
       console.warn(`[ceg] konfliktus: ${err.contendedPaths.join(', ')}`);
-      return { ok: false, hiba: 'konfliktus', uzenet: resolveCopy('studio.companySettings.conflict', {}, f.lang) };
+      return { ok: false, hiba: 'konfliktus', uzenet: resolveCopy(szemelyMenti ? 'studio.companySettings.conflictForm' : 'studio.companySettings.conflict', {}, f.lang) };
     }
     throw err;
   }
   if (torles.length > 0) console.info(`[ceg-javaslat] javaslat törölve: ${o.javaslatId} (mentés)`);
   console.info(`[ceg] ${valtozatlan ? 'nincs változás' : `mentve: ${mezok.join(', ')}`} (az oldal ${oldal.allapot})`);
-  return { ok: true, irva: !valtozatlan, mezok, ceg: terv, ...(torles.length > 0 ? { javaslatTorolve: true } : {}) };
+  return { ok: true, irva: !valtozatlan, mezok, ceg: terv, ...version, ...(torles.length > 0 ? { javaslatTorolve: true } : {}) };
 }
 
 /** `ceg-javaslat` D1–D3: the live site's machine call stores the change as the one proposal, replacing an older one. */

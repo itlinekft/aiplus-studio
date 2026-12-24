@@ -14,7 +14,12 @@ import { createMemoryAuditBackend } from './audit/index.ts';
 import { EDITORS_KEY } from './content-scope.ts';
 import type { Subject, SubjectOrigin, EditorRole } from './types.ts';
 import { allowFor } from '../blocks/templates.ts';
+import type { IranymutatasTabla } from '../tartalmi-iranymutatas.ts';
+import type { TenantBlockType } from '../tenant-szerzodes.ts';
+import { berlo } from '../../tenant/index.ts';
+import type { LiveProbe } from './elo-tipusok.ts';
 import {
+  PUBLISH_GATES,
   draftKulcs,
   elvetDraftot,
   kotegesAlkalmaz,
@@ -25,10 +30,18 @@ import {
   lapKulcs,
   mentLapot,
   overrideList,
+  publishGateRefusal,
   valaszHibabol,
   visszavonLapot,
   type MentesFuggosegek,
+  type PublishGate,
 } from './lap-mentes.ts';
+
+// One tenant block type for the live-type gate's case, declared before the first read of the declarations (they are
+// cached on the first call). On a template no other test of this file uses, so their allow lists stay as they are.
+const GATE_TENANT_TYPE = 'tenant-publish-gate-proba';
+const tenantSeat = berlo as unknown as { blockTypes?: readonly TenantBlockType[] };
+tenantSeat.blockTypes = [...(tenantSeat.blockTypes ?? []), { type: GATE_TENANT_TYPE, label: 'Próba blokk', templates: ['l5-materials'] }];
 
 // The retired subscription-lock variable (`studio-no-licence`): set on purpose to prove it changes nothing. A computed
 // key, so the env gate does not count it as a read the env contract must list.
@@ -808,4 +821,129 @@ test('RD-1 a planner’s refusal and a conflict keep their own sentences', () =>
     hiba: 'konfliktus',
     uzenet: resolveCopy('studio.save.conflict', { utak: 'pages/a.hu.json' }, 'hu'),
   });
+});
+
+// ── `site-second-language-guided` 5.1: the publish gate set as one function ─────────────────────
+// The two doors call `publishGateRefusal`; here each gate is met directly, on a document that was never published.
+
+const GATE_PAGE = 'megoldasok/proba';
+const explainer = (props: Record<string, unknown>): PageDocument => ({
+  path: 'kapcsolat',
+  template: 'l5-explainer',
+  allow: [...allowFor('l5-explainer')],
+  seo: seo('Kapcsolat'),
+  header: { title: 'Kapcsolat' },
+  blocks: [{ id: 'contact', type: 'contact-section', props: { heading: 'Kapcsolat', ...props } }],
+});
+const faqWith = (a: string) => LAP({ blocks: [{ id: 'faq', type: 'solution-faq', props: { items: [{ q: 'K?', a, key: 'k' }] } }] });
+/** A live build that has none of the asked types; nothing reaches the network. */
+const emptyLiveBuild = (): LiveProbe => ({
+  memo: new Map(),
+  fetchImpl: (async () => Response.json({ schema: 1, present: [] })) as typeof fetch,
+});
+const LIMITS: IranymutatasTabla = { blokkok: { 'solution-faq': { 'items/*/a': { maxKarakter: 10, forras: 'invented' } } } };
+
+type GateCase = {
+  gate: Exclude<PublishGate, 'stored-document'>;
+  doc: PageDocument;
+  findings: unknown;
+  overridable?: true;
+  opts?: Parameters<typeof publishGateRefusal>[5];
+};
+const GATE_CASES: GateCase[] = [
+  {
+    gate: 'live-block-types',
+    doc: {
+      path: 'anyagok',
+      template: 'l5-materials',
+      allow: [...allowFor('l5-materials'), GATE_TENANT_TYPE],
+      seo: seo('Anyagok'),
+      blocks: [{ id: 't0', type: GATE_TENANT_TYPE, props: {} }],
+    },
+    findings: [{ field: GATE_TENANT_TYPE, rule: 'notLiveYet' }],
+    opts: { liveProbe: emptyLiveBuild() },
+  },
+  { gate: 'array-keys', doc: ketElem('a', 'a'), findings: [{ field: 'faq.items[1]', rule: 'duplicate-key' }] },
+  {
+    gate: 'required-header',
+    doc: { path: 'jogi', template: 'l4-content', allow: [...allowFor('l4-content')], seo: seo('Jogi'), header: { title: 'Jogi' }, blocks: [] },
+    findings: [{ field: 'header/backdrop', rule: 'missing' }],
+  },
+  {
+    gate: 'privacy',
+    doc: explainer({ urlap: { mezok: [{ fajta: 'nev', kotelezo: true, key: 'nev' }] } }),
+    findings: [{ field: 'contact', rule: 'form' }],
+    overridable: true,
+  },
+  {
+    gate: 'newsletter',
+    doc: explainer({ newsletter: { heading: 'Hírlevél', privacy: { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' } } }),
+    findings: [],
+  },
+  { gate: 'placeholder', doc: HELYORZOS(), findings: [{ field: 'faq.items[0].a' }], overridable: true },
+  {
+    gate: 'field-limits',
+    doc: faqWith('Tizenkét jel.'),
+    findings: [{ field: 'faq/items/0/a', rule: 'maxKarakter', limit: 10 }],
+    opts: { fieldLimits: LIMITS },
+  },
+  {
+    gate: 'text-rules',
+    doc: faqWith('Az adataidat anonimizált formában tároljuk.'),
+    findings: [{ field: 'faq', rule: 'A1', excerpt: 'Az adataidat anonimizált formában tároljuk.' }],
+  },
+  {
+    gate: 'seo',
+    doc: LAP({ seo: { title: ' ' } as unknown as PageDocument['seo'] }),
+    findings: [{ field: 'seo/title', rule: 'empty' }, { field: 'seo/description', rule: 'missing' }],
+  },
+];
+
+test('PG-00 the nine returning gates each have a case here, in the order the gates run', () => {
+  assert.deepEqual(['stored-document', ...GATE_CASES.map((c) => c.gate)], [...PUBLISH_GATES]);
+});
+
+for (const c of GATE_CASES) {
+  test(`PG-01 publishGateRefusal names the gate ${c.gate}, with the door's sentence and the gate's own findings`, async () => {
+    const k = kornyezet();
+    try {
+      const r = await publishGateRefusal(k.store, c.doc, null, c.doc.path, 'hu', c.opts);
+      assert.equal(r?.gate, c.gate, JSON.stringify(r));
+      assert.deepEqual(r.findings, c.findings);
+      assert.equal(r.overridable, c.overridable === true);
+      assert.ok(r.sentence.length > 0);
+      if (c.overridable) {
+        // the person's override skips exactly this gate
+        assert.equal(await publishGateRefusal(k.store, c.doc, null, c.doc.path, 'hu', { ...c.opts, override: [c.gate as 'privacy' | 'placeholder'] }), null);
+      }
+    } finally {
+      k.takarit();
+    }
+  });
+}
+
+test('PG-02 the stored-document validation is the first step and throws by name; a clean document passes every gate', async () => {
+  const k = kornyezet();
+  try {
+    const unknownType = LAP({ blocks: [{ id: 'x', type: 'no-such-block-type', props: {} }] });
+    await assert.rejects(() => publishGateRefusal(k.store, unknownType, null, GATE_PAGE, 'hu'), /no-such-block-type/);
+    assert.equal(await publishGateRefusal(k.store, LAP(), null, GATE_PAGE, 'hu'), null);
+    // a locale that no site routes is judged like any other: the parameter is a string
+    assert.equal(await publishGateRefusal(k.store, LAP(), null, GATE_PAGE, 'xx'), null);
+  } finally {
+    k.takarit();
+  }
+});
+
+test('PG-03 a finding the published document already has is not the new document\'s: the limit and text gates pass', async () => {
+  const k = kornyezet();
+  try {
+    const doc = faqWith('Az adataidat anonimizált formában tároljuk.');
+    assert.equal(await publishGateRefusal(k.store, doc, doc, GATE_PAGE, 'hu', { fieldLimits: LIMITS }), null);
+    // a hidden document meets neither the newsletter nor the SEO gate
+    const hidden = { ...LAP({ seo: undefined }), publishAt: null } as PageDocument;
+    assert.equal(await publishGateRefusal(k.store, hidden, null, GATE_PAGE, 'hu'), null);
+  } finally {
+    k.takarit();
+  }
 });

@@ -25,17 +25,22 @@ export function placeholderFields(v: unknown, path = ''): string[] {
   return [];
 }
 
+/** The fields of a page document that hold a placeholder: the header's, the SEO's, then each block's under its id. */
+export function pagePlaceholderFields(doc: PageDocument): string[] {
+  const { header, seo, blocks } = doc as unknown as { header?: unknown; seo?: unknown; blocks?: { id?: string; props?: unknown }[] };
+  return [
+    ...placeholderFields(header, 'header'),
+    ...placeholderFields(seo, 'seo'),
+    ...(blocks ?? []).flatMap((b, i) => placeholderFields(b.props, `${b.id ?? `block ${i + 1}`}`)),
+  ];
+}
+
 /** The Hungarian refusal sentence (`studio.publishGate.placeholder`), kept for the callers and tests that compare. */
 export const PLACEHOLDER_SENTENCE = resolveCopy('studio.publishGate.placeholder', {}, 'hu');
 
 /** The fixed refusal when a page document still holds a fill-in placeholder, otherwise `null`. */
 export function placeholderRefusal(doc: PageDocument, page: string, locale: string, lang: CopyLang = 'hu'): string | null {
-  const { header, seo, blocks } = doc as unknown as { header?: unknown; seo?: unknown; blocks?: { id?: string; props?: unknown }[] };
-  const fields = [
-    ...placeholderFields(header, 'header'),
-    ...placeholderFields(seo, 'seo'),
-    ...(blocks ?? []).flatMap((b, i) => placeholderFields(b.props, `${b.id ?? `block ${i + 1}`}`)),
-  ];
+  const fields = pagePlaceholderFields(doc);
   if (fields.length === 0) return null;
   console.warn(`${LABEL} publish refused: ${page} (${locale}) has ${fields.length} placeholder field(s): ${fields.slice(0, 8).join(', ')}`);
   const sentence = resolveCopy('studio.publishGate.placeholder', {}, lang);

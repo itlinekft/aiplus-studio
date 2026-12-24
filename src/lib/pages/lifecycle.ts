@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type {
   ContentStore,
   ContentVersion,
@@ -339,6 +341,9 @@ export const planWithdraw = (store: ContentStore, page: string, locales?: readon
  * mi marad mutató nélkül — de a menü átrendezése külön gesztus. A kettő összevonása
  * után a visszavonhatóság a szigorúbbhoz igazodna.
  */
+/** A short content fingerprint, for the name of a copy that is kept aside in the archive. */
+const fingerprint = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+
 /**
  * ARCHIVÁLÁS — a „törlés" `studio-destructive-ops` D2 óta MOZGATÁS, nem megsemmisítés.
  *
@@ -351,7 +356,7 @@ export const planWithdraw = (store: ContentStore, page: string, locales?: readon
  * ami a Studióból NEM elérhető. Egy ígéret, amit a rendszer nem tud betartani, rosszabb a
  * hiányzó funkciónál.
  *
- * ⚠ A DRAFT IS MEGY, és nem törlésre: `pages-archive/<base>.<locale>.draft.json`. Két oka van.
+ * ⚠ A DRAFT IS MEGY, és nem törlésre: `archiveDraftKey`. Két oka van.
  * (1) Egy bent maradt árva draft a Studióban „élőnek" mutatná a lapot, és egy azonos útra
  * később létrehozott klón ÖRÖKÖLNÉ (ezt a `planCreateFrom` külön elutasítja). (2) A draft a
  * szerkesztő MENTETT munkája — egy „archiválás", ami ezt csendben eldobja, adatvesztés.
@@ -374,15 +379,30 @@ export async function planArchive(
     const doc = await store.read(forras);
     // ⚠ A `null` itt NEM csendes kihagyás: az `existingLocales` épp azt mondta, hogy van.
     if (doc === null) throw new PageOpError(`[page] a(z) ${page} dokumentuma eltűnt a terv alatt: ${locale}.`);
+    // An earlier page archived from this path is moved aside under its content's fingerprint, never written over. The
+    // key stays the last archived page, which a restore brings back.
+    const target = archiveDocumentKey(page, locale);
+    const previous = await store.read(target);
+    if (previous !== null) {
+      writes.push({ op: 'put', path: target.replace(/\.json$/, `.earlier-${fingerprint(previous.bytes)}.json`), bytes: previous.bytes });
+    }
     paths.push(forras);
-    writes.push({ op: 'put', path: archiveDocumentKey(page, locale), bytes: doc.bytes });
+    writes.push({ op: 'put', path: target, bytes: doc.bytes });
     writes.push({ op: 'delete', path: forras });
 
+    // A draft already at this key (one today's design could not read at restore, or an earlier page on this path) is
+    // moved aside under its content's fingerprint, never written over.
+    const archived = archiveDraftKey(page, locale);
+    const earlier = await store.read(archived);
     const draft = draftDocumentKey(page, locale);
     const draftDoc = await store.read(draft);
+    if (earlier !== null) {
+      writes.push({ op: 'put', path: archived.replace(/\.saved-draft\.json$/, `.earlier-${fingerprint(earlier.bytes)}.draft.json`), bytes: earlier.bytes });
+      if (draftDoc === null) writes.push({ op: 'delete', path: archived });
+    }
     if (draftDoc !== null) {
       paths.push(draft);
-      writes.push({ op: 'put', path: archiveDraftKey(page, locale), bytes: draftDoc.bytes });
+      writes.push({ op: 'put', path: archived, bytes: draftDoc.bytes });
       writes.push({ op: 'delete', path: draft });
     }
   }
@@ -453,9 +473,8 @@ export async function listArchivedPages(store: ContentStore): Promise<ArchivaltL
  * egy visszaállítás, ami egyben publikálás is, a hibát azonnal visszateszi a látogató elé, és
  * a szerkesztőnek nem marad pillanata megnézni, mit hozott vissza.
  *
- * ⚠ A DRAFTOT NEM hozza vissza. Egy hetekkel korábbi, félkész draft a draft-first olvasás miatt
- * AZONNAL a visszaállított lap fölé ülne a Studióban — ugyanaz a csapda, amit a `planCreateFrom`
- * az árva draftnál elutasít. Az archivált draft a tárban marad, kézzel elővehető.
+ * The saved draft comes back too, as a draft, so the person can open it: it is their saved work, and a visitor never
+ * reads a draft. A draft that today's design cannot read stays in the archive (the page still comes back).
  */
 export async function planRestore(
   store: ContentStore,
@@ -501,6 +520,28 @@ export async function planRestore(
     paths.push(arch);
     writes.push({ op: 'put', path: cel, bytes: serialise(vissza) });
     writes.push({ op: 'delete', path: arch });
+
+    const archDraft = archiveDraftKey(page, locale);
+    const draft = await store.read(archDraft);
+    if (draft === null) continue;
+    const draftKey = draftDocumentKey(page, locale);
+    if ((await store.read(draftKey)) !== null) {
+      throw new PageOpError(
+        `[page] a(z) ${page} útján már áll piszkozat (${locale}) — a visszaállítás nem ír felül. ` +
+          'Előbb vesd el vagy közöld azt.',
+      );
+    }
+    let bytes: Uint8Array;
+    try {
+      const parsed = parsePageDocument(draft.bytes);
+      const aligned = validatePage(allowIgazitas(parsed, page, locale, allowForBerlo(parsed.template)), osszesBlokkTipus());
+      bytes = JSON.stringify(aligned.allow) === JSON.stringify(parsed.allow) ? draft.bytes : serialise(aligned);
+    } catch (err) {
+      console.warn(`[page] WARNING: the archived draft ${archDraft} stays in the archive: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    }
+    writes.push({ op: 'put', path: draftKey, bytes });
+    writes.push({ op: 'delete', path: archDraft });
   }
 
   return {

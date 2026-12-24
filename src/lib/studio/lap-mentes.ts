@@ -36,13 +36,14 @@ import type { AssetStore, ContentStore, ContentVersion, ContentWrite } from '../
 import { ContentStoreConflictError } from '../content-store/contract.ts';
 import { goLiveMessage, goLiveNote, scheduledMessage } from './golive-message.ts';
 import { resolveCopy, type CopyLang, type CopyVars } from '../copy-resolver.ts';
-import { eloBlokkTipusok, freshLiveProbe, liveTypeRefusal, type LiveProbe } from './elo-tipusok.ts';
-import { adatkezelesHiba } from './urlap-kapu.ts';
+import { eloBlokkTipusok, freshLiveProbe, liveTypeFinding, liveTypeRefusal, type LiveProbe } from './elo-tipusok.ts';
+import { adatkezelesHiba, privacyLinkMissing } from './urlap-kapu.ts';
 import { newsletterReadinessRefusal } from '../newsletter/gate.ts';
-import { requiredHeaderRefusal } from '../blocks/required-header.ts';
-import { placeholderRefusal } from './placeholder-gate.ts';
-import { guidanceRefusal } from './guidance-gate.ts';
+import { missingHeaderFields, requiredHeaderRefusal } from '../blocks/required-header.ts';
+import { pagePlaceholderFields, placeholderRefusal } from './placeholder-gate.ts';
+import { guidanceRefusal, newGuidanceFindings } from './guidance-gate.ts';
 import { berloIranymutatasTabla } from '../tartalmi-iranymutatas-berlo.ts';
+import type { IranymutatasTabla } from '../tartalmi-iranymutatas.ts';
 import {
   isPublished,
   seoHianyLathatohoz,
@@ -79,8 +80,8 @@ import { kepekOre } from './kep-or.ts';
 import { kepSlotok, type KepSlot } from './lap-kep.ts';
 import { berloKepMintak, berloTipusCimkek } from '../blocks/berlo-tipusok.ts';
 import { KNOWN_TYPES } from '../blocks/registry.ts';
-import { ujSzovegHibak } from '../copy-rules/engine.ts';
-import { tombKulcsHibaUzenet } from './tomb-kulcsok.ts';
+import { ujSzovegHibak, type LapTalalat } from '../copy-rules/engine.ts';
+import { tombKulcsHibaUzenet, tombKulcsMeres } from './tomb-kulcsok.ts';
 import { parsePageDocument } from '../blocks/parse-page.ts';
 import { mapLegacyTenantNames } from '../blocks/tenant-names.ts';
 
@@ -234,6 +235,23 @@ function slotInWords(doc: PageDocument, slot: KepSlot, lang?: CopyLang): string 
     : resolveCopy('studio.save.slot.item', { nev, n: Number(index) + 1 }, lang);
 }
 
+/**
+ * The kit's block types (`scripts/design/kit/kit.json`; the test pins the two lists together). Every kit picture goes
+ * through `KitImage`, which draws NOTHING for a slot with no picture and no `alt` text: no placeholder can show there.
+ */
+export const KIT_BLOCK_TYPES: ReadonlySet<string> = new Set(
+  ['hero', 'cards', 'steps', 'stats', 'faq', 'callout', 'quotes', 'gallery', 'text', 'image', 'table']
+    .map((t) => `tenant-${t}`),
+);
+
+/** True for an empty kit slot the renderer leaves out: the object holding `kep` has no `alt`. */
+function drawsNothing(props: unknown, slotPath: string): boolean {
+  let owner: unknown = props;
+  for (const part of slotPath.split('/').slice(0, -1)) owner = (owner as Record<string, unknown> | undefined)?.[part];
+  const alt = (owner as { alt?: unknown } | undefined)?.alt;
+  return typeof alt !== 'string' || alt === '';
+}
+
 /** The same check over the published documents themselves (the page go-live path writes through a plan). */
 export function uresKepFigyelmeztetesDokbol(
   docs: readonly PageDocument[],
@@ -246,6 +264,7 @@ export function uresKepFigyelmeztetesDokbol(
       if (!isPublished(doc)) continue;
       for (const s of kepSlotok(doc, warnedImagePatterns())) {
         if (s.van || slotok.has(s.ut)) continue;
+        if (KIT_BLOCK_TYPES.has(s.blokkTipus) && drawsNothing(doc.blocks.find((b) => b.id === s.blokkId)?.props, s.mezoUt)) continue;
         slotok.set(s.ut, slotInWords(doc, s, lang));
       }
     }
@@ -649,16 +668,152 @@ export type LapIrasok =
  * találat akaszt meg: ami a mostani publikált lapon is megvan, az a hátralék, nem ennek a draftnak a hibája.
  * `null`: mehet; különben a szerkesztőnek szóló mondat a hibákkal.
  */
-function szovegKapu(uj: PageDocument, publikalt: PageDocument | null, page: string, l: Locale, lang?: CopyLang): string | null {
-  const hibak = ujSzovegHibak(uj, publikalt, page);
+function szovegKapu(hibak: readonly LapTalalat[], page: string, l: string, lang?: CopyLang): string | null {
   if (hibak.length === 0) return null;
-  const sorok = hibak.slice(0, 6).map((h) => `• ${h.msg}${h.text ? ` („${h.text.replace(/\s+/g, ' ').slice(0, 80)}”)` : ''}`);
+  const sorok = hibak.slice(0, 6).map((h) => `• ${h.msg}${h.text ? ` („${excerptOf(h.text)}”)` : ''}`);
   const tobb = hibak.length > 6 ? `\n${resolveCopy('studio.save.copyRuleMore', { szam: hibak.length - 6 }, lang)}` : '';
   return (
     resolveCopy('studio.save.copyRuleHeader', { lap: page, nyelv: l }, lang) +
     `${sorok.join('\n')}${tobb}\n` +
     resolveCopy('studio.save.copyRuleFooter', {}, lang)
   );
+}
+
+/** What the text gate quotes of an offending text: one line, at most 80 characters. */
+const excerptOf = (text: string): string => text.replace(/\s+/g, ' ').slice(0, 80);
+
+// ══════════════════════════════════════════════════════════════════════════
+// THE PUBLISH GATE SET — `site-second-language-guided` D2
+// ══════════════════════════════════════════════════════════════════════════
+
+/** The per-document gates of a publish, in the order they run. The first one throws; the other nine return. */
+export const PUBLISH_GATES = [
+  'stored-document',
+  'live-block-types',
+  'array-keys',
+  'required-header',
+  'privacy',
+  'newsletter',
+  'placeholder',
+  'field-limits',
+  'text-rules',
+  'seo',
+] as const;
+export type PublishGate = (typeof PUBLISH_GATES)[number];
+
+/**
+ * One thing a gate found, from the gate's own data. `field`: where it points (a field key or path, a block id, for the
+ * live-type gate the block type's name); `rule`: the gate's rule; `excerpt`: the text gate's quote; `limit`: the limit
+ * the field is over.
+ */
+export type PublishGateFinding = { readonly field?: string; readonly rule?: string; readonly excerpt?: string; readonly limit?: number };
+
+export type PublishGateRefusal = {
+  readonly gate: Exclude<PublishGate, 'stored-document'>;
+  /** The publish door's own wording. It may quote the document: a caller that answers a request must not pass it on. */
+  readonly sentence: string;
+  readonly findings: readonly PublishGateFinding[];
+  /** `true` for the two gates the person may override at the publish door (`OVERRIDABLE_GATES`); the gate's name is the override's. */
+  readonly overridable: boolean;
+};
+
+export type PublishGateOptions = {
+  /** The gates the person overrides; absent, none. */
+  readonly override?: readonly OverridableGate[];
+  readonly lang?: CopyLang;
+  /** `live-block-types` D3: the probe seat; absent, a fresh one asking through the global `fetch`. */
+  readonly liveProbe?: LiveProbe;
+  /** The types of `design/elo.json` (`eloBlokkTipusok`), `null` without the file; absent, read from the store. */
+  readonly liveTypes?: ReadonlySet<string> | null;
+  /** The field-limit table; absent, the tenant's. A test passes its own. */
+  readonly fieldLimits?: IranymutatasTabla;
+};
+
+const seoFindings = (doc: PageDocument): PublishGateFinding[] =>
+  (['title', 'description'] as const).flatMap((name): PublishGateFinding[] => {
+    const value: unknown = (doc.seo as Record<string, unknown> | undefined)?.[name];
+    if (typeof value !== 'string') return [{ field: `seo/${name}`, rule: 'missing' }];
+    return value.trim() === '' ? [{ field: `seo/${name}`, rule: 'empty' }] : [];
+  });
+
+/**
+ * THE GATES A DOCUMENT PASSES BEFORE IT IS WRITTEN AS PUBLISHED: one list, in one order, for the publish door, the
+ * publish with go-live and the second-language operation. `doc` is the document that would be written, `published` the
+ * one it replaces (`null`: every text is new, so the field-limit and text gates judge all of them). The newsletter and
+ * SEO gates run only on a visible document.
+ *
+ * `null`: every gate passed. The first gate (`validateStoredDocument`) throws by name, as it always did; the other
+ * nine return. The locale is any string: a language need not be routed to be judged.
+ */
+export async function publishGateRefusal(
+  store: ContentStore,
+  doc: PageDocument,
+  published: PageDocument | null,
+  page: string,
+  locale: string,
+  opts: PublishGateOptions = {},
+): Promise<PublishGateRefusal | null> {
+  const { override = [], lang } = opts;
+  const refusal = (gate: PublishGateRefusal['gate'], sentence: string, findings: readonly PublishGateFinding[]): PublishGateRefusal => ({
+    gate,
+    sentence,
+    findings,
+    overridable: (OVERRIDABLE_GATES as readonly string[]).includes(gate),
+  });
+
+  validateStoredDocument(doc, page, locale);
+  // `live-block-types` D2: the live build is asked, and a pending design install (`design/elo.json`) must pass too.
+  const liveTypes = opts.liveTypes === undefined ? await eloBlokkTipusok(store) : opts.liveTypes;
+  const live = await liveTypeFinding(doc, liveTypes, page, locale, lang, opts.liveProbe ?? freshLiveProbe());
+  if (live !== null) return refusal('live-block-types', live.sentence, live.missing.map((type) => ({ field: type, rule: live.key })));
+  // `check:lap-szerkezet` H2, the same measurer: a draft that passes here must pass the next rollout's gate.
+  const keyError = tombKulcsHibaUzenet(doc, page, locale, lang);
+  if (keyError !== null) {
+    const found = tombKulcsMeres(doc).hibak;
+    return refusal('array-keys', keyError, found.map((h) => ({ field: h.ut, rule: h.fajta === 'hianyzik' ? 'missing-key' : 'duplicate-key' })));
+  }
+  // `check:lap-szerkezet` H7, the same measurer: a header the renderer needs is a live 500 when missing.
+  const headerError = requiredHeaderRefusal(doc, page, locale);
+  if (headerError !== null) {
+    const missing = missingHeaderFields(doc) ?? [];
+    return refusal('required-header', headerError, missing.map((f) => ({ field: f === 'header' ? 'header' : `header/${f}`, rule: 'missing' })));
+  }
+  const privacyError = override.includes('privacy') ? null : adatkezelesHiba(doc, page, locale, lang);
+  if (privacyError !== null) {
+    const { formBlocks, signupBlocks } = privacyLinkMissing(doc);
+    return refusal('privacy', privacyError, [
+      ...formBlocks.map((id) => ({ field: id, rule: 'form' })),
+      ...signupBlocks.map((id) => ({ field: id, rule: 'signup' })),
+    ]);
+  }
+  // `studio-newsletter` D6: a visible signup needs a ready newsletter; no override
+  if (isPublished(doc)) {
+    const newsletterError = await newsletterReadinessRefusal(store, doc, page, locale, process.env, lang);
+    if (newsletterError !== null) return refusal('newsletter', newsletterError, []);
+  }
+  const placeholderError = override.includes('placeholder') ? null : placeholderRefusal(doc, page, locale, lang);
+  if (placeholderError !== null) return refusal('placeholder', placeholderError, pagePlaceholderFields(doc).map((field) => ({ field })));
+  // `check:iranymutatas`, the same measurer: a field-limit finding the draft adds would stop the next rollout.
+  const table = opts.fieldLimits ?? berloIranymutatasTabla();
+  const guidanceError = guidanceRefusal(table, doc, published, page, locale, lang);
+  if (guidanceError !== null) {
+    const found = newGuidanceFindings(table, doc, published);
+    return refusal('field-limits', guidanceError, found.map((l) => ({ field: `${l.blokkId}/${l.mezo}`, rule: l.szabaly, limit: l.hatar })));
+  }
+  const textFindings = ujSzovegHibak(doc, published, page);
+  const textError = szovegKapu(textFindings, page, locale, lang);
+  if (textError !== null) {
+    return refusal(
+      'text-rules',
+      textError,
+      textFindings.map((h) => ({ ...(h.block ? { field: h.block } : {}), rule: h.id, ...(h.text ? { excerpt: excerptOf(h.text) } : {}) })),
+    );
+  }
+  if (isPublished(doc)) {
+    const missing = seoHianyLathatohoz(doc);
+    if (missing !== null) return refusal('seo', seoHianyUzenet(missing, page, locale), seoFindings(doc));
+  }
+  return null;
 }
 
 /**
@@ -689,33 +844,9 @@ export async function kozzetetelIrasok(
       publikalt === null
         ? draft
         : ({ ...tartalom, ...('publishAt' in publikalt ? { publishAt: publikalt.publishAt } : {}) } as PageDocument);
-    validateStoredDocument(uj, page, l);
-    // `live-block-types` D2: the live build is asked, and a pending design install (`design/elo.json`) must pass too.
-    const eloHiba = await liveTypeRefusal(uj, elo, page, l, lang, liveProbe);
-    if (eloHiba !== null) return lapHiba('nem_tamogatott', eloHiba);
-    // `check:lap-szerkezet` H2, the same measurer: a draft that passes here must pass the next rollout's gate.
-    const kulcsHiba = tombKulcsHibaUzenet(uj, page, l, lang);
-    if (kulcsHiba !== null) return lapHiba('nem_tamogatott', kulcsHiba);
-    // `check:lap-szerkezet` H7, the same measurer: a header the renderer needs is a live 500 when missing.
-    const headerHiba = requiredHeaderRefusal(uj, page, l);
-    if (headerHiba !== null) return lapHiba('nem_tamogatott', headerHiba);
-    const urlapHiba = override.includes('privacy') ? null : adatkezelesHiba(uj, page, l, lang);
-    if (urlapHiba !== null) return overridableRefusal('privacy', urlapHiba);
-    // `studio-newsletter` D6: a visible signup needs a ready newsletter; no override
-    if (isPublished(uj)) {
-      const newsletterError = await newsletterReadinessRefusal(store, uj, page, l, process.env, lang);
-      if (newsletterError !== null) return lapHiba('nem_tamogatott', newsletterError);
-    }
-    const placeholderError = override.includes('placeholder') ? null : placeholderRefusal(uj, page, l, lang);
-    if (placeholderError !== null) return overridableRefusal('placeholder', placeholderError);
-    // `check:iranymutatas`, the same measurer: a field-limit finding the draft adds would stop the next rollout.
-    const guidanceError = guidanceRefusal(berloIranymutatasTabla(), uj, publikalt, page, l, lang);
-    if (guidanceError !== null) return lapHiba('nem_tamogatott', guidanceError);
-    const szovegHiba = szovegKapu(uj, publikalt, page, l, lang);
-    if (szovegHiba !== null) return lapHiba('nem_tamogatott', szovegHiba);
-    if (isPublished(uj)) {
-      const hianyzik = seoHianyLathatohoz(uj);
-      if (hianyzik !== null) return lapHiba('nem_tamogatott', seoHianyUzenet(hianyzik, page, l));
+    const refused = await publishGateRefusal(store, uj, publikalt, page, l, { override, lang, liveProbe, liveTypes: elo });
+    if (refused !== null) {
+      return refused.overridable ? overridableRefusal(refused.gate as OverridableGate, refused.sentence) : lapHiba('nem_tamogatott', refused.sentence);
     }
     irasok.push({ op: 'put', path: lapKulcs(page, l), bytes: bajtok(uj) });
     irasok.push({ op: 'delete', path: draftKulcs(page, l) });
@@ -749,30 +880,9 @@ export async function kozzetetelElesitesIrasok(
     if (alap === null) continue;
     const { publishAt: _elhagyott, ...lathato } = alap;
     const uj = lathato as PageDocument;
-    validateStoredDocument(uj, page, l);
-    // `live-block-types` D2: the live build is asked, and a pending design install (`design/elo.json`) must pass too.
-    const eloHiba = await liveTypeRefusal(uj, elo, page, l, lang, liveProbe);
-    if (eloHiba !== null) return lapHiba('nem_tamogatott', eloHiba);
-    // `check:lap-szerkezet` H2, the same measurer: a draft that passes here must pass the next rollout's gate.
-    const kulcsHiba = tombKulcsHibaUzenet(uj, page, l, lang);
-    if (kulcsHiba !== null) return lapHiba('nem_tamogatott', kulcsHiba);
-    // `check:lap-szerkezet` H7, the same measurer: a header the renderer needs is a live 500 when missing.
-    const headerHiba = requiredHeaderRefusal(uj, page, l);
-    if (headerHiba !== null) return lapHiba('nem_tamogatott', headerHiba);
-    const urlapHiba = adatkezelesHiba(uj, page, l, lang);
-    if (urlapHiba !== null) return lapHiba('nem_tamogatott', urlapHiba);
-    // `studio-newsletter` D6: the page goes live, so its signup needs a ready newsletter; no override
-    const newsletterError = await newsletterReadinessRefusal(store, uj, page, l, process.env, lang);
-    if (newsletterError !== null) return lapHiba('nem_tamogatott', newsletterError);
-    const placeholderError = placeholderRefusal(uj, page, l, lang);
-    if (placeholderError !== null) return lapHiba('nem_tamogatott', placeholderError);
-    // `check:iranymutatas`, the same measurer: a field-limit finding the draft adds would stop the next rollout.
-    const guidanceError = guidanceRefusal(berloIranymutatasTabla(), uj, publikalt, page, l, lang);
-    if (guidanceError !== null) return lapHiba('nem_tamogatott', guidanceError);
-    const szovegHiba = szovegKapu(uj, publikalt, page, l, lang);
-    if (szovegHiba !== null) return lapHiba('nem_tamogatott', szovegHiba);
-    const hianyzik = seoHianyLathatohoz(uj);
-    if (hianyzik !== null) return lapHiba('nem_tamogatott', seoHianyUzenet(hianyzik, page, l));
+    // no override on this path, and the document carries no `publishAt`, so the newsletter and SEO gates always run
+    const refused = await publishGateRefusal(store, uj, publikalt, page, l, { lang, liveProbe, liveTypes: elo });
+    if (refused !== null) return lapHiba('nem_tamogatott', refused.sentence);
     irasok.push({ op: 'put', path: lapKulcs(page, l), bytes: bajtok(uj) });
     if (draft !== null) irasok.push({ op: 'delete', path: draftKulcs(page, l) });
   }

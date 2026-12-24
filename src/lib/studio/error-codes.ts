@@ -148,6 +148,23 @@ export const API_HIBA_KODOK = [
   'nincs-jog',
   'nincs-lap',
   'utkozes',
+  // Preparing a second site language (`site-language.ts`, `studio_prepare_site_language`; site-second-language-guided
+  // D9). The sixteenth code, `conflict`, is listed with the design upload below.
+  'already-prepared',
+  'untranslated-fields',
+  'unknown-fields',
+  'missing-labels',
+  'unknown-labels',
+  'unsupported-language',
+  'base-language',
+  'no-permission',
+  'stale-plan',
+  'publish-gate',
+  'privacy-page-not-expected',
+  'privacy-page-own-wording',
+  'privacy-page-over-limit',
+  'privacy-page-fallback',
+  'language-already-on',
   // A skill supplement (`skill-supplements.ts`); `nincs-jog`, `elavult-terv` and `utkozes` are above.
   'ervenytelen-skill',
   'nincs-valtozas',

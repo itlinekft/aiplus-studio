@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { resetContentStoreForTests } from './content-store/server.ts';
 import { createFileStore } from './content-store/store-file.ts';
@@ -148,4 +150,58 @@ test('MEMBERSHIP-HUONLY-HREFLANG a concrete page of a dynamic huOnly node is Hun
 test('MEMBERSHIP-HREFLANG-ONE-SOURCE the locale middleware sends no hreflang Link header', async () => {
   const { routing } = await import('../i18n/routing.ts');
   assert.equal(routing.alternateLinks, false);
+});
+
+// ── `site-second-language-guided` 6.5: nothing public while a language is only prepared ──────────────────────────────
+
+/**
+ * The sitemap's lines (`sitemap.xml/route.ts`: the members, one URL per locale) and the home page's language
+ * alternates (`seo.ts` takes them from `pathLocales`), in a process whose routed locales are the given list.
+ */
+function publicFace(routed: readonly string[], dir: string): { urls: string[]; alternates: string[] } {
+  const here = (path: string) => JSON.stringify(new URL(path, import.meta.url).href);
+  const script = `
+import { mock } from 'node:test';
+mock.module(${here('../tenant/nyelvek.ts')}, { namedExports: { locales: ${JSON.stringify(routed)}, defaultLocale: 'hu', aiSurfaceLanguage: 'hu' } });
+const { nyilvanosLapok } = await import(${here('./page-membership.ts')});
+const { pathLocales, urlFor } = await import(${here('./site-map.ts')});
+const { routing } = await import(${here('../i18n/routing.ts')});
+const urls = (await nyilvanosLapok('hu')).flatMap((p) => p.locales.map((l) => urlFor(p.path, l)));
+process.stdout.write('\\n' + JSON.stringify({ urls, alternates: pathLocales('/', routing.locales) }));
+`;
+  const r = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--experimental-test-module-mocks', '--no-warnings', '--input-type=module', '-e', script],
+    { encoding: 'utf8', cwd: fileURLToPath(new URL('../../', import.meta.url)), env: { ...process.env, STUDIO_CONTENT_BACKEND: 'file', STUDIO_CONTENT_DIR: dir } },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout.slice(r.stdout.lastIndexOf('\n') + 1)) as { urls: string[]; alternates: string[] };
+}
+
+async function languageStore(locales: readonly string[]): Promise<string> {
+  const dir = mkdtempSync(join(tmpdir(), 'tagsag-nyelv-'));
+  const landing = JSON.parse(readFileSync('tests/fixtures/tar/pages/landing.hu.json', 'utf8'));
+  await createFileStore(dir).commit(
+    locales.flatMap((l) => [
+      { op: 'put' as const, path: `pages/landing.${l}.json`, bytes: enc(JSON.stringify(landing)) },
+      { op: 'put' as const, path: `nav.${l}.json`, bytes: enc(JSON.stringify({ entries: [] })) },
+    ]),
+    { message: 'seed' },
+  );
+  return dir;
+}
+
+test('MEMBERSHIP-PREPARED a prepared language changes no public output until it is routed', { skip: TEST_STORE_SKIP }, async () => {
+  const prepared = await languageStore(['hu', 'en']);
+  const without = await languageStore(['hu']);
+
+  const before = publicFace(['hu'], prepared);
+  assert.deepEqual(before, publicFace(['hu'], without), 'the prepared documents changed the one-language sitemap');
+  assert.ok(before.urls.includes('/'), before.urls.join(' '));
+  assert.equal(before.urls.some((u) => u.startsWith('/en/')), false, before.urls.join(' '));
+  assert.deepEqual(before.alternates, ['hu'], 'one locale: the page declares no alternates');
+
+  const after = publicFace(['hu', 'en'], prepared);
+  assert.deepEqual(after.alternates, ['hu', 'en']);
+  assert.ok(after.urls.includes('/') && after.urls.includes('/en/'), after.urls.join(' '));
 });

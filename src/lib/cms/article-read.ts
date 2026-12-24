@@ -47,8 +47,12 @@ export const articleKey = (slug: string): string => `${ARTICLES_PREFIX}${slug}.j
 export const articleDraftKey = (slug: string): string => `${ARTICLES_DRAFT_PREFIX}${slug}.json`;
 /** Az archivált cikk kulcsa: `articles-archive/<szlug>.json`. */
 export const articleArchiveKey = (slug: string): string => `${ARTICLES_ARCHIVE_PREFIX}${slug}.json`;
-/** Az archivált DRAFT kulcsa: `.draft.json` — ⚠ eltérő alak, hogy a legár ne vegye cikknek. */
-export const articleArchiveDraftKey = (slug: string): string => `${ARTICLES_ARCHIVE_PREFIX}${slug}.draft.json`;
+/**
+ * The key of an archived draft, the one a restore brings back: `articles-archive/<slug>.saved-draft.json`.
+ * ⚠ Earlier code kept it as `<slug>.draft.json` and a restore left it there, so such a file can be far older than the
+ * article: nothing writes over it and no restore reads it. The list of archived articles skips both endings.
+ */
+export const articleArchiveDraftKey = (slug: string): string => `${ARTICLES_ARCHIVE_PREFIX}${slug}.saved-draft.json`;
 
 /**
  * Egy cikk a tárból. `null` = NINCS ILYEN; minden más hiba DOB.

@@ -30,6 +30,7 @@ import {
   newPageRequest,
   noPageToStartFrom,
   normalisePath,
+  offersSecondLanguageHint,
   pagesMissingLocale,
   createBlockedReason,
   pathFromTitle,
@@ -360,6 +361,12 @@ export default function NewPageFormPanel({ pages, pageLocales, variantLocales, b
             </div>
           )}
         </div>
+      ) : null}
+
+      {offersSecondLanguageHint(variantLocales) ? (
+        <p className="studio-label mt-2" data-new-page-language-hint="">
+          {t('studio.siteLanguage.newPageHint')}
+        </p>
       ) : null}
     </div>
   );

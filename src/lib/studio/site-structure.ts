@@ -47,6 +47,9 @@ export type NavCsomopont = {
   planned: boolean;
   childCount: number;
   children?: NavCsomopont[];
+  /** Planned entries only: with `order`, what addresses an entry that has no `href` (`studio_prepare_site_language`). */
+  parent?: string | null;
+  order?: number;
 };
 
 export type SiteStructure = {
@@ -316,6 +319,7 @@ export async function getSiteStructure(store: ContentStore, most: Date = new Dat
           labelEn: enFelirat.get(kulcs) ?? null,
           href: e.href ?? null,
           planned: e.planned === true,
+          ...(e.planned ? { parent: e.parent ?? null, order: e.order } : {}),
           childCount: gyerekek.length,
           ...(gyerekek.length > 0 ? { children: gyerekek } : {}),
         };

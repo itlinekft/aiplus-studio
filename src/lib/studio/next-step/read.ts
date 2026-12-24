@@ -21,6 +21,7 @@ import { keretKulcs, type KeretReteg, type OldalKeret } from '../../oldal-keret/
 import { CEG_KULCS, MINTA_RE } from '../../oldal/ceg.ts';
 import type { ElesitesKodok } from '../../oldal/elesites.ts';
 import type { OldalOlvasas } from '../../oldal/read.ts';
+import { SUPPORTED_SITE_LOCALES, siteLanguageNotices, type SiteLocale } from '../../site-language/readiness.ts';
 import { readCegJavaslatStrict } from '../ceg-javaslat.ts';
 import { FILL_IN_RE } from '../placeholder-gate.ts';
 import { computeSteps, safePath, type ArticleState, type FrameState, type PageState, type SiteState, type Step, type StepTexts } from './steps.ts';
@@ -52,6 +53,10 @@ export type NextStepRead = {
   readonly moreWaiting: number;
   /** The slugs of the hidden articles, for the asked answer's notes. */
   readonly hiddenArticles: readonly (string | null)[];
+  /** A language that is off and whose content is prepared (`site-second-language-guided` D8). */
+  readonly prepared?: readonly { readonly locale: SiteLocale; readonly ownLine: boolean }[];
+  /** Per further language of the site: the pages out in the default language that have no variant in it (D7, G3). */
+  readonly untranslated?: readonly { readonly locale: string; readonly paths: readonly (string | null)[] }[];
   /** A building site whose published pages still hold sample text. */
   readonly sampleText: boolean;
   readonly partial: boolean;
@@ -157,6 +162,18 @@ function waitingItems(pages: readonly PageState[], articles: readonly Article[],
   ];
 }
 
+/** Hidden base pages are left out: they are not on the site in any language. */
+function withoutVariant(pages: readonly PageState[], s: NextStepSources): NonNullable<NextStepRead['untranslated']> {
+  return s.locales
+    .filter((locale) => locale !== s.defaultLocale)
+    .map((locale) => {
+      const there = new Set(pages.filter((p) => p.locale === locale).map((p) => p.path));
+      const missing = pages.filter((p) => p.locale === s.defaultLocale && p.visibility !== 'hidden' && !there.has(p.path));
+      return { locale, paths: missing.map((p) => safePath(p.path)) };
+    })
+    .filter((x) => x.paths.length > 0);
+}
+
 function withLimit<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -189,6 +206,14 @@ export async function readNextStep(s: NextStepSources, texts: StepTexts): Promis
   // `null` is also this source's failure, so the proposal is kept as a yes or no beside it.
   const proposal = await source('company proposal', async () => ({ waits: (await readCegJavaslatStrict(s.store)) !== null }));
   const all = pages && articles && frames && proposal ? waitingItems(pages, articles, frames, proposal.waits) : null;
+
+  // Read only where it can say „prepared”: a language that is off and already has a landing page here. Every write's
+  // answer computes the next step, so a site without one pays no read for this.
+  const started = pages?.some((p) => p.path === LANDING_PATH && !s.locales.includes(p.locale) && (SUPPORTED_SITE_LOCALES as readonly string[]).includes(p.locale)) ?? false;
+  const languages = started
+    ? await siteLanguageNotices(async (key) => (await s.store.read(key))?.bytes ?? null, s.locales, s.defaultLocale)
+    : [];
+  if (languages.some((l) => l.notice === 'unreadable')) partial = true;
 
   const goLive =
     known && site === 'building'
@@ -237,6 +262,8 @@ export async function readNextStep(s: NextStepSources, texts: StepTexts): Promis
     waiting: all === null ? null : all.slice(0, WAITING_MAX),
     moreWaiting: all === null ? 0 : Math.max(0, all.length - WAITING_MAX),
     hiddenArticles: (articles ?? []).filter((a) => a.hidden).map((a) => safePath(a.slug)),
+    prepared: languages.filter((l) => l.notice === 'prepared').map((l) => ({ locale: l.locale, ownLine: s.ownLine })),
+    untranslated: pages === null ? [] : withoutVariant(pages, s),
     sampleText: goLive?.blokkolo.some((b) => b.kod === 'minta_lapon') ?? false,
     partial,
   };

@@ -1098,8 +1098,8 @@ export const SUGO: Record<string, string> = {
   'lapVisszaallit(ut, tervAzonosito)':
     'Egy ARCHIVÁLT lap VISSZAÁLLÍTÁSA (a Studióban: Archívum → Visszaállítás…) — kétfázisú, ugyanaz a menet. ' +
     '⚠ Az ÚTTAL hívd (az `archivum()` sorolja), nem a megnyitott lapra hat: archivált lapot nem lehet ' +
-    'megnyitni. A lap REJTETTEN jön vissza (az útja 404, amíg nem élesítik), az archivált draft NEM jön ' +
-    'vissza. Ha az úton időközben új lap áll, nevesített hiba — semmi nem íródik felül. Archivált CIKKET ' +
+    'megnyitni. A lap REJTETTEN jön vissza (az útja 404, amíg nem élesítik), az archivált draft is ' +
+    'visszajön, draftként (ha visszaállítható). Ha az úton időközben új lap áll, nevesített hiba — semmi nem íródik felül. Archivált CIKKET ' +
     'az `articles/<szlug>` úttal állítasz vissza (az `archivum()` így sorolja) — ugyanígy rejtetten jön vissza.',
   'archivum()':
     'Az archivált lapok és cikkek (`articles/<szlug>`) útja és nyelvei — ezek állíthatók vissza ' +

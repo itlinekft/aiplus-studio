@@ -122,6 +122,14 @@ export const SzerkesztesIkon = () => (
   </Ikon>
 );
 
+/** Back — a left arrow: the control leads to the Studio home. */
+export const BackIcon = () => (
+  <Ikon>
+    <path d="M19 12H5" />
+    <path d="m12 19-7-7 7-7" />
+  </Ikon>
+);
+
 /** Megnyitás új lapon — a box with an arrow leaving it: the page opens outside the Studio, in a new tab. */
 export const MegnyitasIkon = () => (
   <Ikon>

@@ -60,9 +60,10 @@ const PER_LOCALE = /^(.*)\.([a-z]{2})$/;
  * one language (`multiLocale`) a per-language document also carries its language („a menü (angol)”).
  */
 export function documentLabel(change: Pick<SiteChange, 'key' | 'kind'>, multiLocale: boolean): DocumentLabel {
-  // The file's own name, without its folder and `.json`. The archive keeps a page's draft as `….hu.draft.json`.
+  // The file's own name, without its folder and `.json`. The archive's own endings (a kept draft, an earlier copy)
+  // are not part of it.
   const base = change.key.slice(change.key.lastIndexOf('/') + 1).replace(/\.json$/, '');
-  const file = change.kind === 'page' || change.kind === 'article' ? base.replace(/\.draft$/, '') : base;
+  const file = change.kind === 'page' || change.kind === 'article' ? base.replace(/(?:\.earlier-[0-9a-f]{12})?(?:\.draft|\.saved-draft)?$/, '') : base;
   const perLocale = PER_LOCALE.exec(file);
   const name = perLocale?.[1] ?? file;
   const locale = multiLocale ? (perLocale?.[2] ?? null) : null;

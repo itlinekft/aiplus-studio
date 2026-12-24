@@ -5,6 +5,9 @@
  * what the redesign carried from the current site and what it could not, the error's sentence, and the person's
  * go-live request.
  *
+ * The state, the error and the findings are said in the person's words, from the catalogue. The job's own sentences and
+ * the measured findings are for the person's Claude (`get_design_job`).
+ *
  * „Élesítem az új kinézetet" is TWO-PHASE, like the social post approval: the first click fetches the fresh plan from
  * the server; „Megerősítem" sends that plan's id back, and the server re-checks it against the stored job. The click
  * only marks the job: the provisioner's worker runs the go-live a few minutes later. Shown only on a preview, enabled
@@ -15,12 +18,13 @@
  */
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { answered } from '@/components/studio/answered';
 import { useEffect, useState, useTransition } from 'react';
 
 import { kinezetElesitesAction, kinezetElvetesAction, kinezetElvetesTervAction, kinezetTervAction } from '@/app/[locale]/(studio)/studio/actions';
-import { ALLAPOT_SZOVEG, discardBlocked, jobErrorText, keptPagesShown, requestPending, type DesignMunka } from '@/lib/design-munka/munka';
+import { discardBlocked, keptPagesShown, requestPending, type DesignMunka } from '@/lib/design-munka/munka';
 import type { ElesitesTerv, ElvetesTerv } from '@/lib/design-munka/tar';
-import type { JobFindings } from '@/lib/design-munka/findings';
+import type { FindingLine } from '@/lib/design-munka/findings-person';
 
 const GOMB = 'studio-button';
 const FO_GOMB = 'studio-button studio-elsodleges';
@@ -87,14 +91,17 @@ function KeptPages({ m }: { m: DesignMunka }) {
 export default function KinezetPanel({
   munka,
   designForras = null,
-  findings = null,
+  findings = [],
+  unlistedFindings = 0,
   publikalhat,
 }: {
   munka: DesignMunka | null;
   /** `design-utod` D7: what the job's design version came as (Project archive or artifact), named on the server. */
   designForras?: string | null;
-  /** What the gates found, for a job that ended red on them (`findings.ts`); `null` for any other job. */
-  findings?: JobFindings | null;
+  /** What the gates found, as the person's rows (`findings-person.ts`); empty for any other job. */
+  findings?: readonly FindingLine[];
+  /** How many findings the gates reported beyond the stored ones. */
+  unlistedFindings?: number;
   publikalhat: boolean;
 }) {
   const t = useTranslations();
@@ -123,12 +130,21 @@ export default function KinezetPanel({
     );
   }
   const m = munka;
+  // keys built at run time, so they are outside the typed key union
+  const say = t as unknown as (key: string, vars?: Record<string, string>) => string;
+  const errorKey = m.hiba ? `studio.appearance.jobError.${discardBlocked(m) ? 'discardBlocked' : m.hiba.kod}` : '';
+  const findingRow = (f: FindingLine) =>
+    say('studio.appearance.findingLine', {
+      where: f.where === 'route' ? (f.path ?? '') : say(`studio.appearance.findingWhere.${f.where}`),
+      kind: say(`studio.appearance.${f.kind === 'overflow' || f.kind === 'colour' ? 'findingKind' : 'findingCause'}.${f.kind}`),
+    });
 
   function tervKer() {
     setUzenet(null);
     setDiscardPlan(null);
     inditas(async () => {
-      const v = await kinezetTervAction(m.id);
+      const v = await answered(kinezetTervAction(m.id));
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok && v.fazis === 'terv') setTerv(v.terv);
       else if (!v.ok) setUzenet({ szoveg: v.uzenet, hiba: true });
     });
@@ -137,7 +153,8 @@ export default function KinezetPanel({
   function megerosit() {
     if (!terv) return;
     inditas(async () => {
-      const v = await kinezetElesitesAction(m.id, terv.tervAzonosito);
+      const v = await answered(kinezetElesitesAction(m.id, terv.tervAzonosito));
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok) {
         setTerv(null);
         setUzenet({ szoveg: t('studio.appearance.sent'), hiba: false });
@@ -153,7 +170,8 @@ export default function KinezetPanel({
     setUzenet(null);
     setTerv(null);
     inditas(async () => {
-      const v = await kinezetElvetesTervAction(m.id);
+      const v = await answered(kinezetElvetesTervAction(m.id));
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok && v.fazis === 'terv') setDiscardPlan(v.terv);
       else if (!v.ok) setUzenet({ szoveg: v.uzenet, hiba: true });
     });
@@ -162,7 +180,8 @@ export default function KinezetPanel({
   function confirmDiscard() {
     if (!discardPlan) return;
     inditas(async () => {
-      const v = await kinezetElvetesAction(m.id, discardPlan.tervAzonosito);
+      const v = await answered(kinezetElvetesAction(m.id, discardPlan.tervAzonosito));
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok) {
         setDiscardPlan(null);
         setUzenet({ szoveg: t('studio.appearance.discardSent'), hiba: false });
@@ -178,7 +197,7 @@ export default function KinezetPanel({
     <div className="studio-box mt-4" data-kinezet data-allapot={m.allapot}>
       <p className="studio-heading">{t('studio.appearance.title')}</p>
       <p className="mt-1 text-xs text-neutral-300" data-kinezet-allapot>
-        {ALLAPOT_SZOVEG[m.allapot]} <span className="text-neutral-500">{t('studio.appearance.startedAt', { started: ido(m.kerve, lang), changed: ido(m.frissitve, lang) })}</span>
+        {say(`studio.appearance.state.${m.allapot}`)} <span className="text-neutral-500">{t('studio.appearance.startedAt', { started: ido(m.kerve, lang), changed: ido(m.frissitve, lang) })}</span>
       </p>
       {designForras ? (
         <p className="mt-1 text-xs text-neutral-500" data-kinezet-forras>
@@ -195,21 +214,19 @@ export default function KinezetPanel({
       ) : null}
       {m.hiba ? (
         <p className="mt-2 text-xs text-amber-200" data-kinezet-hiba={m.hiba.kod}>
-          {jobErrorText({ hiba: m.hiba }).message} {jobErrorText({ hiba: m.hiba }).nextStep}
+          {say(`${errorKey}.message`)} {say(`${errorKey}.nextStep`)}
         </p>
       ) : null}
-      {m.hiba?.kod === 'kapu_piros' && findings && findings.findings.length > 0 ? (
+      {m.hiba?.kod === 'kapu_piros' && findings.length > 0 ? (
         <div className="mt-2 text-xs" data-kinezet-leletek>
           <p className="text-amber-200">{t('studio.appearance.findingsTitle')}</p>
           <ul className="mt-1 space-y-1 border-l-2 border-amber-500 pl-2 text-amber-100">
-            {findings.findings.map((f, i) => (
-              <li key={`${f.gate}-${i}`}>
-                <span className="font-mono text-xs text-neutral-400">{f.gate}</span> {f.message}
-              </li>
+            {findings.map((f) => (
+              <li key={`${f.where}-${f.path ?? ''}-${f.kind}`}>{findingRow(f)}</li>
             ))}
           </ul>
-          {findings.total > findings.findings.length ? (
-            <p className="mt-1 text-neutral-400">{t('studio.appearance.findingsMore', { count: findings.total - findings.findings.length })}</p>
+          {unlistedFindings > 0 ? (
+            <p className="mt-1 text-neutral-400">{t('studio.appearance.findingsMore', { count: unlistedFindings })}</p>
           ) : null}
           <p className="mt-1 text-neutral-300">{t('studio.appearance.findingsHint')}</p>
         </div>

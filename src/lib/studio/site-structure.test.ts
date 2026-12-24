@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
 import { MENU_DEPTH_LIMIT, type NavDocument } from '../nav/nav-document.ts';
+import { LOCALES } from '../nav/menu-ops.ts';
 import { siteMap } from '../site-map.ts';
 import type { ContentStore } from '../content-store/contract.ts';
 import { LAST_CHANGE_MAX_PAGES, getSiteStructure, lastChangeKind, type PageLastChangeKind } from './site-structure.ts';
@@ -428,6 +429,19 @@ test('SZERK-MENU-CELOK insertTargets offers only entries with room below them: a
   try {
     const targets = (await getSiteStructure(t.store, MOST)).menu.insertTargets;
     assert.deepEqual(targets.map((c) => c.href), ['/megoldasok']);
+  } finally {
+    t.takarit();
+  }
+});
+
+test('site-second-language-guided 6.4: a two-language site lists which page has no variant in the second language', { skip: TEST_STORE_SKIP || (LOCALES.length < 2 ? 'a one-language tenant' : false) }, async () => {
+  const t = tar();
+  try {
+    t.lap('a/mindket', { template: 'csalad-1', blocks: [blokk('x')] });
+    t.lap('a/csak-hu', { template: 'csalad-1', blocks: [blokk('x')] }, ['hu']);
+    const s = await getSiteStructure(t.store, MOST);
+    const without = s.pages.filter((p) => p.forras === 'tar' && !p.nyelvek.includes('en')).map((p) => p.path);
+    assert.deepEqual(without, ['/a/csak-hu']);
   } finally {
     t.takarit();
   }

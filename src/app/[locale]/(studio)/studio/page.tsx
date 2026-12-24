@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import StudioHatter from '@/components/studio/studio-hatter';
 import { cookies } from 'next/headers';
@@ -6,7 +7,9 @@ import { currentSubject } from '@/lib/studio/server';
 import { aiSurfaceLanguage } from '@/lib/studio/ai-surface-language';
 import { capabilitiesOf } from '@/lib/studio/authz';
 import { contentStore } from '@/lib/content-store/server';
-import { contentTokenCardKey } from '@/lib/studio/sajat-vonal';
+import { contentTokenCardKey, sajatVonalon } from '@/lib/studio/sajat-vonal';
+import { siteLanguageNotices } from '@/lib/site-language/readiness';
+import { siteLanguageLine } from '@/lib/studio/site-language-line';
 import { kartyaLista } from '@/lib/studio/sarokkartya-beallitas';
 import { documentKey, readArchivedPagePaths, readDocument, resolveEditorPage } from '@/lib/blocks/read';
 import { LANDING_PATH, publicPathOf } from '@/lib/blocks/document-key';
@@ -42,6 +45,7 @@ import {
   JEGYZEK_NEZETEK,
   NEZET_KULCS,
   jegyzekSorok,
+  lapCim,
   nezetFeloldas,
   type CikkForras,
   type JegyzekNezet,
@@ -75,6 +79,9 @@ import IndulasPanel from '@/components/studio/indulas-panel';
 import KinezetPanel from '@/components/studio/kinezet-panel';
 import { designMunkak } from '@/lib/design-munka/tar';
 import { jobFindings } from '@/lib/design-munka/findings-answer';
+import { findingSummary } from '@/lib/design-munka/findings-person';
+import PickerLink from '@/components/studio/picker-link';
+import { BackIcon } from '@/components/studio/muvelet-ikonok';
 import MarkaPanel from '@/components/studio/marka-panel';
 import MeresPanel from '@/components/studio/meres-panel';
 import SiteSnapshotsPanel from '@/components/studio/site-snapshots-panel';
@@ -90,7 +97,7 @@ import { designForrasNev } from '@/lib/studio/design-feltoltes';
 import CegPanel from '@/components/studio/ceg-panel';
 import KereshetosegPanel from '@/components/studio/kereshetoseg-panel';
 import KeresoKonzolPanel from '@/components/studio/kereso-konzol-panel';
-import { Suspense } from 'react';
+import { Suspense, cache } from 'react';
 import KeretPanel, { type KeretNyelv } from '@/components/studio/keret-panel';
 import { frameRedirectsShadowed, keretOlvas } from '@/lib/studio/keret-mentes';
 import { can } from '@/lib/studio/authz';
@@ -99,6 +106,7 @@ import { resolveGoLive } from '@/lib/oldal/golive-copy';
 import { resolveCopy } from '@/lib/copy-resolver';
 import { studioUiLang } from '@/lib/studio/ui-lang-server';
 import { readCeg, readOldal } from '@/lib/oldal/read';
+import { cegVersion } from '@/lib/studio/ceg-beallitas';
 import { cegJavaslatNezet, readCegJavaslat } from '@/lib/studio/ceg-javaslat';
 import { goLiveInput } from '@/lib/studio/elesites-mcp';
 import SocialPosztPanel from '@/components/studio/social-poszt-panel';
@@ -119,6 +127,12 @@ import { parsePageDocument } from '../../../../lib/blocks/parse-page.ts';
  * ⚠ A NÉZET-MÓD az URL-ből oldódik fel, és az ISMERETLEN érték átmegy a felületre,
  * hogy a keret kimondhassa. Némán NEM esünk vissza — l. `mod.ts`.
  */
+
+/** `site-second-language-guided` D8: the state of each language that is off, read once per load. */
+const readSiteLanguages = cache(() => {
+  const { store } = contentStore();
+  return siteLanguageNotices(async (key) => (await store.read(key))?.bytes ?? null, routing.locales, routing.defaultLocale);
+});
 
 const PAGES_PREFIX = 'pages/';
 
@@ -155,6 +169,38 @@ async function olvasMintaPropokat(locale: Locale): Promise<{ samples: MintaPropo
   // block-type-sample D3: a declared lean-kit type with no instance on the site gets the core's kit sample.
   // live-block-types D6: a type's own declared sample for this language beats both, and is inserted unemptied.
   return withDeclaredSamples(gyujtMintaPropokat(olvasott.filter((d): d is PageDocument => d !== null)), berloBlokkTipusok(), locale);
+}
+
+/**
+ * The document title names the open page or article, so a tab and a screen reader say where the person is; on every
+ * other screen the layout's title stands. A request with no signed-in editor reads nothing.
+ */
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: Locale }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  if ((await currentSubject()) === null) return {};
+  const { locale } = await params;
+  const sp = await searchParams;
+  const one = (k: string): string | null => {
+    const v = sp[k];
+    return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+  };
+  const lapUt = one('lap');
+  const slug = lapUt === null ? one('cikk') : null;
+  let name: string | null = null;
+  if (lapUt !== null) {
+    const doc = (await resolveEditorPage(lapUt, locale)).page?.doc ?? null;
+    if (doc !== null) {
+      name = lapUt === LANDING_PATH ? resolveCopy('studio.home.homePageName', {}, await studioUiLang()) : (lapCim(doc) ?? publicPathOf(lapUt));
+    }
+  } else if (slug !== null) {
+    name = (await readArticleForEdit(slug))?.title ?? null;
+  }
+  return name === null ? {} : { title: `${name} — Studio — ${azonossag.displayName}` };
 }
 
 export default async function StudioHome({
@@ -304,7 +350,7 @@ export default async function StudioHome({
       <p className="mt-4 text-sm text-neutral-400">
         {resolveCopy('studio.home.signedInAs', {}, uiLang)}<strong className="text-neutral-100">{subject.editor.displayName}</strong>{' '}
         <span className="text-neutral-500">({subject.editor.email})</span> {resolveCopy('studio.home.role', {}, uiLang)}
-        <strong className="text-neutral-100">{subject.editor.role}</strong>
+        <strong className="text-neutral-100">{resolveCopy(`studio.editors.role.${subject.editor.role}`, {}, uiLang)}</strong>
         {/* `studio-agent-view-light` D6: no capability identifiers here — the role says it in the person's words. */}
       </p>
     </div>
@@ -343,22 +389,29 @@ export default async function StudioHome({
         <p className="studio-empty mt-2">{resolveCopy('studio.home.noPages', {}, uiLang)}</p>
       ) : (
         <ul className="mt-3 flex flex-col">
-          {pickerRows.map(({ key: ut, draftUnreadable: unreadable }) => (
-            <li key={ut} className="studio-row">
-              <a
-                className="font-mono text-sm text-neutral-300 underline underline-offset-2 hover:text-neutral-100"
-                href={modotMegorzo(`${elotagUrl}/studio/?lap=${ut}`, mod)}
-                data-studio-lapvalaszto-ut={ut}
-              >
-                {ut}
-              </a>
-              {unreadable ? (
-                <span className="studio-jelveny ml-2" data-jelveny="figyelem" data-studio-lapvalaszto-unreadable={ut}>
-                  {resolveCopy('studio.contents.draftUnreadable', {}, uiLang)}
+          {pickerRows.map(({ key: ut, title, draftUnreadable: unreadable }) => {
+            const name = ut === LANDING_PATH ? resolveCopy('studio.home.homePageName', {}, uiLang) : title;
+            const address = publicPathOf(ut);
+            return (
+              <li key={ut} className="studio-row">
+                <span className="inline-flex min-w-0 flex-col items-start align-middle">
+                  <PickerLink
+                    className={`${name === null ? 'font-mono ' : ''}text-sm text-neutral-300 underline underline-offset-2 hover:text-neutral-100`}
+                    href={modotMegorzo(`${elotagUrl}/studio/?lap=${ut}`, mod)}
+                    path={ut}
+                  >
+                    <span data-studio-content>{name ?? address}</span>
+                  </PickerLink>
+                  {name === null ? null : <span className="break-all font-mono text-xs text-neutral-500">{address}</span>}
                 </span>
-              ) : null}
-            </li>
-          ))}
+                {unreadable ? (
+                  <span className="studio-jelveny ml-2" data-jelveny="figyelem" data-studio-lapvalaszto-unreadable={ut}>
+                    {resolveCopy('studio.contents.draftUnreadable', {}, uiLang)}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
       {archivumLista}
@@ -459,10 +512,10 @@ export default async function StudioHome({
         <div className="mt-3">
           <a
             className="studio-button"
-            data-variant="quiet"
             href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
             data-studio-kiut="fooldal"
           >
+            <BackIcon />
             {resolveCopy('studio.home.backToStudioHome', {}, uiLang)}
           </a>
         </div>
@@ -511,10 +564,10 @@ export default async function StudioHome({
         <div className="mt-3">
           <a
             className="studio-button"
-            data-variant="quiet"
             href={modotMegorzo(`${elotagUrl}/studio/`, mod)}
             data-studio-kiut="fooldal"
           >
+            <BackIcon />
             {resolveCopy('studio.home.backToStudioHome', {}, uiLang)}
           </a>
         </div>
@@ -525,6 +578,8 @@ export default async function StudioHome({
       {keszletPanel(lap.path)}
       <LapSzerkeszto
         lap={lap}
+        pageName={lap.path === LANDING_PATH ? resolveCopy('studio.home.homePageName', {}, uiLang) : lapCim(lap)}
+        pageAddress={publicPathOf(lap.path)}
         forras={feloldott?.source ?? 'published'}
         locale={locale}
         expectedVersion={tarFej}
@@ -577,8 +632,11 @@ export default async function StudioHome({
     const kinezetMunka = (await designMunkak(store))[0]?.munka ?? null;
     const kinezetForras = kinezetMunka === null ? null : await designForrasNev(store, kinezetMunka.verzio);
     // a job that ended red on the gates shows what the gates found (the same list `get_design_job` returns)
-    const kinezetLeletek = kinezetMunka === null ? null : await jobFindings(store, kinezetMunka);
-    return { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek };
+    // the card gets the person's rows only: no gate code, measured line or file reaches the browser
+    const leletek = kinezetMunka === null ? null : await jobFindings(store, kinezetMunka);
+    const kinezetLeletek = findingSummary(leletek?.findings ?? []);
+    const unlistedFindings = leletek === null ? 0 : leletek.total - leletek.findings.length;
+    return { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek, unlistedFindings };
   }
 
   // `agent-view-person-steps`: in the agent view a person-step tab (menu, social, company) renders its panel; the full
@@ -645,13 +703,13 @@ export default async function StudioHome({
                 </section>
               );
             }
-            const { indulas, kinezetMunka, kinezetForras, kinezetLeletek } = adat;
+            const { indulas, kinezetMunka, kinezetForras, kinezetLeletek, unlistedFindings } = adat;
             return (
               <div data-studio-attekintes="1">
                 {/* `studio-agent-view-light` D4: the site card first, then each section as a card */}
-                <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} />
+                <AgentAttekintesFej nev={azonossag.displayName} allapot={indulas.allapot} languages={(await readSiteLanguages()).map((state) => siteLanguageLine(state, sajatVonalon(), uiLang))} szoveg={{ jelveny: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLive' : 'studio.home.siteBuilding', {}, uiLang), magyarazat: resolveCopy(indulas.allapot === 'elo' ? 'studio.home.siteLiveExplain' : 'studio.home.siteBuildingExplain', {}, uiLang), aria: resolveCopy('studio.home.siteCardAria', {}, uiLang) }} />
                 <div className="studio-kartya mt-3"><IndulasPanel adat={indulas} /></div>
-                <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} /></div>
+                <div className="studio-kartya"><KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} unlistedFindings={unlistedFindings} publikalhat={indulas.publikalhat} /></div>
                 <div className="studio-kartya"><MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} /></div>
                 {/* `studio-ui-gaps` D5: the site's snapshots — taking one and going back to one are the person's steps */}
                 {showSnapshots ? <div className="studio-kartya">{snapshotsPanel(true)}</div> : null}
@@ -774,7 +832,7 @@ export default async function StudioHome({
   const cegMost = await readCeg(store);
   const cegJavaslat = cegJavaslatNezet(await readCegJavaslat(store), cegMost);
 
-  const { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek } = await indulasAdat();
+  const { oldal, indulas, kinezetMunka, kinezetForras, kinezetLeletek, unlistedFindings } = await indulasAdat();
 
   // `publish-menu-placement` D5: az Élesítés `menu_hely_kell` válasza ide visz, a lapra célozva.
   const elhelyezParam = egyErtek(ELHELYEZ_KULCS);
@@ -787,7 +845,7 @@ export default async function StudioHome({
                   <>
                     <IndulasPanel adat={indulas} />
                     {/* `design-onallo` D9: the newest design job — its state, preview, carry-over and the person's go-live */}
-                    <KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} publikalhat={indulas.publikalhat} />
+                    <KinezetPanel munka={kinezetMunka} designForras={kinezetForras} findings={kinezetLeletek} unlistedFindings={unlistedFindings} publikalhat={indulas.publikalhat} />
                     {/* `marka-keszlet` D8: the brand kit — logo, colours, fonts, voice, draft vs live, and the person's go-live */}
                     <MarkaPanel adat={await markaPanelAdat(store)} publikalhat={indulas.publikalhat} />
                     {/* `kereshetoseg-mag` D6: the AI-readiness score, streamed so the full store read holds nothing up */}
@@ -809,7 +867,7 @@ export default async function StudioHome({
               {
                 // `ceg-javaslat` D6: Claude's proposal, if one waits, pre-fills the form (fresh) or is offered with a warning (stale).
                 id: 'ceg',
-                tartalom: <CegPanel kezdeti={cegMost} elo={oldal.allapot === 'elo'} javaslat={cegJavaslat} publikalhat={can(subject, 'content.publish')} />,
+                tartalom: <CegPanel kezdeti={cegMost} version={cegVersion(cegMost)} elo={oldal.allapot === 'elo'} javaslat={cegJavaslat} publikalhat={can(subject, 'content.publish')} />,
               },
               {
                 // `social-drafts` D7: the social post drafts; the approval is the person's click here, never the agent's.
@@ -928,6 +986,8 @@ export default async function StudioHome({
         mod={mod}
         ismeretlen={ismeretlen}
         fejlec={fejlec}
+        // an open page only: the home has nowhere to go back from, an article and the error states carry their own exit
+        pageOpen={lap !== null}
         mezoFa={
           <StudioTabok
             // Any requested article opens on the page tabs: a missing or archived one shows its notice there.

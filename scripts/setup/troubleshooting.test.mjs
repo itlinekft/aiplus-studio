@@ -32,6 +32,9 @@ const NOT_REFUSALS = new Set([
   'appCreateRead', 'appCreateWrite', 'appInstall', 'appInstallTooWide', 'appToDelete', 'appOrphaned', 'appReplaced', 'appReplacedUnknown', 'appTokenNotRevoked', 'appOk',
   'appOkTokens', 'appRevokeTokens', 'renewNotNeeded', 'formMailPage', 'envRowsRemoved', 'appPageStart', 'appPageContinue', 'appPageCreated',
   'appPageDone', 'appPageNotFound', 'appPageUsed', 'appPageFailed', 'appPageRefused',
+  // site-second-language-guided: the language names, the status lines and the passes of `site:language`
+  'siteLanguageNameEn', 'siteLanguageNameHu', 'siteLanguageStatusOn', 'siteLanguageStatusPrepared', 'siteLanguageStatusNotPrepared',
+  'siteLanguageEnabled', 'siteLanguageSynced', 'siteLanguageLiveReady',
 ]);
 
 /** The `studio:admin` keys that report a pass or prompt for input: no fault, so no entry. */

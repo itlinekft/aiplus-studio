@@ -116,7 +116,7 @@ function bejar(dir, hibak) {
 /** `content/pages-archive/a__b.hu.draft.json` → `{ path: 'a/b', locale: 'hu' }` (for the core's messages). */
 function lapAzonosito(f) {
   const nev = f.slice(f.lastIndexOf('/') + 1);
-  const m = /^(.+?)\.([a-z]{2})(?:\.draft)?\.json$/.exec(nev);
+  const m = /^(.+?)\.([a-z]{2})(?:\.earlier-[0-9a-f]{12})?(?:\.draft|\.saved-draft)?\.json$/.exec(nev);
   return m ? { path: m[1].replaceAll('__', '/'), locale: m[2] } : { path: nev, locale: '?' };
 }
 

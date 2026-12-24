@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { EXIT as ADMIN_EXIT } from '../studio-admin/exit.mjs';
 import { EXIT as COMPARE_EXIT } from './compare.mjs';
 import { STEP_SAY } from './run.mjs';
+import { CHECK_NOT_SPLIT } from '../setup/locale-gate.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const SHIPPED = join(ROOT, '.claude', 'skills', 'studio-design', 'SKILL.md');
@@ -20,7 +21,7 @@ const listed = JSON.parse(readFileSync(join(ROOT, 'ownership.json'), 'utf8')).co
 const file = existsSync(SHIPPED) ? SHIPPED : !listed && existsSync(WAITING) ? WAITING : null;
 const SKILL = file ? readFileSync(file, 'utf8') : '';
 const skip = file === null && !listed ? 'the design skill is not part of this tree' : false;
-const catalogue = (lang) => JSON.parse(readFileSync(join(ROOT, 'messages', 'mag', `${lang}.json`), 'utf8')).design;
+const catalogue = (lang, group = 'design') => JSON.parse(readFileSync(join(ROOT, 'messages', 'mag', `${lang}.json`), 'utf8'))[group];
 const sources = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs'));
 const sourceText = sources.map((f) => readFileSync(join(import.meta.dirname, f), 'utf8')).join('\n');
 
@@ -89,7 +90,8 @@ test('every refusal of a design script has a catalogue sentence in hu and en, or
     // a stop exits 4 unless it names another code; `compare.mjs` has its own codes and no 4
     for (const m of text.matchAll(/new (\w+Stop)\('([a-z0-9-]+)'([^\n]*)/g)) {
       if (m[1] === 'CompareStop' || /EXIT\.(?:USAGE|FAILED|NOT_PASSED)|EXIT_NO_BROWSER/.test(m[3])) continue;
-      const say = /say: (?:[^'\n,]*\? )?'([A-Za-z]+)'/.exec(m[3])?.[1] ?? tables[f]?.[m[2]] ?? (f !== 'drafts.mjs' && /DraftStop/.test(m[1]) ? DRAFT_SAY[m[2]] : undefined);
+      // a stop that names a sentence of the setup walks' group (`namespace: 'setup'`) says it through a constant of the setup gate
+      const say = /say: CHECK_NOT_SPLIT/.test(m[3]) ? `setup:${CHECK_NOT_SPLIT}` : /say: (?:[^'\n,]*\? )?'([A-Za-z]+)'/.exec(m[3])?.[1] ?? tables[f]?.[m[2]] ?? (f !== 'drafts.mjs' && /DraftStop/.test(m[1]) ? DRAFT_SAY[m[2]] : undefined);
       found.set(m[2], found.get(m[2]) ?? say);
     }
     for (const m of text.matchAll(/done\(EXIT\.REFUSED, '([a-z0-9-]+)'/g)) found.set(m[1], found.get(m[1]) ?? tables[f]?.[m[1]]);
@@ -99,7 +101,13 @@ test('every refusal of a design script has a catalogue sentence in hu and en, or
   for (const [f, found] of Object.entries(refusals)) {
     for (const [key, say] of found) {
       if (say === undefined) assert.ok(AGENT_CLEARS[f]?.includes(key), `${f} ${key}: no sentence, and not listed as the agent's own to clear`);
-      else for (const [lang, c] of [['hu', hu], ['en', en]]) assert.ok(typeof c[say] === 'string' && c[say].length > 20, `${lang} design.${say} (${f} ${key})`);
+      else {
+        const [group, name] = say.includes(':') ? say.split(':') : ['design', say];
+        for (const lang of ['hu', 'en']) {
+          const sentence = catalogue(lang, group)[name];
+          assert.ok(typeof sentence === 'string' && sentence.length > 20, `${lang} ${group}.${name} (${f} ${key})`);
+        }
+      }
     }
   }
   for (const [f, keys] of Object.entries(AGENT_CLEARS)) for (const k of keys) assert.ok(refusals[f]?.has(k) && refusals[f].get(k) === undefined, `${f} ${k} is listed here and is no longer such a refusal`);

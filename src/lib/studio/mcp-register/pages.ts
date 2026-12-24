@@ -17,6 +17,8 @@ import { SITE_STRUCTURE_PARTS, szukitsdSiteStructure } from '@/lib/studio/site-s
 import { lapLista, lapSzerkezetOlvas } from '@/lib/studio/lap-olvasas';
 import { letrehozLapot } from '@/lib/studio/lap-letrehozas';
 import { nyelviValtozat } from '@/lib/studio/nyelvi-valtozat';
+import { PrepareSiteLanguageSchema, runSiteLanguage, withLegalContextWhenNamed } from '@/lib/studio/site-language-mcp';
+import { SUPPORTED_SITE_LOCALES } from '@/lib/site-language/readiness';
 import { generaljSablont } from '@/lib/studio/sablon-muvelet';
 import { ListCornerCardsSchema, SetPageCornerCardSchema, setPageCornerCardValasz } from '@/lib/studio/sarokkartya-mcp';
 import { kartyaLista, sarokkartyaBeallit } from '@/lib/studio/sarokkartya-beallitas';
@@ -46,6 +48,14 @@ import { AI_NYELV, cikkFuggosegek, cim, iroValasz, leirat, studioEredet, type Mc
 /** Whether `create_language_variant` should be registered on this site (`W2-5`: hidden on single-locale sites). */
 export function shouldRegisterLanguageVariant(locales: readonly string[] = routing.locales): boolean {
   return locales.length > 1;
+}
+
+/** Whether `studio_prepare_site_language` should be registered: only while a supported language is off. */
+export function shouldRegisterSiteLanguage(
+  locales: readonly string[] = routing.locales,
+  supported: readonly string[] = SUPPORTED_SITE_LOCALES,
+): boolean {
+  return supported.some((l) => !locales.includes(l));
 }
 
 export function registerPagesTools(server: McpToolServer): void {
@@ -150,6 +160,27 @@ export function registerPagesTools(server: McpToolServer): void {
           const keret = e.ok ? await berloGuidelineResz(f.store, valtozatMertLapjai(e.fazis, e.terv.sorok), { figyelmeztet: true }) : {};
           return iroValasz({ lap: { ...createLanguageVariantValasz(e), ...keret } });
         }),
+    );
+  }
+
+  // ── `site-second-language-guided` D1, D2 — a language's content into the store before it is switched on in code. ──
+  if (shouldRegisterSiteLanguage(routing.locales)) {
+    server.registerTool(
+      'studio_prepare_site_language',
+      {
+        title: cim('studio_prepare_site_language'),
+        description: leirat('studio_prepare_site_language').description,
+        inputSchema: PrepareSiteLanguageSchema,
+        annotations: leirat('studio_prepare_site_language').annotations,
+      },
+      async (input) => {
+        // The log's resource is a language code, never free text of the request.
+        const resource = (SUPPORTED_SITE_LOCALES as readonly string[]).includes(input.locale) ? input.locale : 'site';
+        return toolFutas('studio_prepare_site_language', kontextus().subject, { resource }, kontextus().audit, async () => {
+          const f = await withLegalContextWhenNamed({ ...cikkFuggosegek(), lang: resultLang(AI_NYELV) }, input, legalContext);
+          return iroValasz({ lap: { ...(await runSiteLanguage(f, input)) } });
+        });
+      },
     );
   }
 

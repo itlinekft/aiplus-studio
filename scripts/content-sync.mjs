@@ -30,6 +30,12 @@ export const STORE_PATH = () =>
   process.env.STUDIO_CONTENT_STORE_PATH ?? join(ROOT, '..', 'site-content');
 
 /**
+ * The content root of a store clone: `<clone>/content`. The one join the sync, `check:content-mirror`'s second layer
+ * and `check:locale-content` read a clone through, so the three cannot drift (site-second-language-guided D5).
+ */
+export const storeContentRoot = (storePath) => join(storePath, 'content');
+
+/**
  * A tükrözött fa: a tár `content/`-je.
  *
  * ⚠⚠ A CIKKEK 2026-09-25 ÓTA IDE TARTOZNAK — és ez nem bővítés, hanem egy INDOKLÁS
@@ -105,6 +111,22 @@ export function mirroredFiles(contentRoot) {
 }
 
 /**
+ * The served set of one content root, copied byte for byte into another (site-second-language-guided D5): the files
+ * `mirroredFiles` lists, so `MIRRORED` by the `tukrozendo` predicate and never `NEVER_MIRRORED`. Nothing else of a
+ * store clone travels with it: no `editors.json`, no `audit/`, no draft or archive folder. The hosted rollout hands
+ * this reduced copy to a gate run that may leave the machine. Returns the copied paths, relative and sorted.
+ */
+export function copyServedSet(fromContentRoot, toContentRoot) {
+  const files = mirroredFiles(fromContentRoot);
+  for (const rel of files) {
+    const to = join(toContentRoot, rel);
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(join(fromContentRoot, rel), to);
+  }
+  return files;
+}
+
+/**
  * A tükör ELAVULT fájljai: a repóban megvannak, a tárban már nincsenek (archivált, átnevezett lap).
  *
  * ⚠ Éjszakai E2E, 2026-09-27: a Studio archivált egy lapot a tárban, a `check:content-mirror`
@@ -119,7 +141,7 @@ export function elavultTukor(tarFajlok, repoFajlok) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const store = STORE_PATH();
-  const storeContent = join(store, 'content');
+  const storeContent = storeContentRoot(store);
   if (!existsSync(storeContent)) {
     console.error(`${TAG} ERROR nincs tár-klón itt: ${storeContent}`);
     console.error(`${TAG}       klónozd, vagy add meg: STUDIO_CONTENT_STORE_PATH=<út>`);

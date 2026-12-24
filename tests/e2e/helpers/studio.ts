@@ -1,5 +1,7 @@
 import { expect, type Page, type BrowserContext } from '@playwright/test';
 
+import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { SESSION_COOKIE, signSession } from '../../../src/lib/studio/session.ts';
 import { ALAP_MOD, MOD_KULCS, type StudioMod } from '../../../src/lib/studio/mod.ts';
 import type { AjtoAllapot, AjtoValasz } from '../../../src/lib/studio/ajto.ts';
@@ -112,8 +114,10 @@ export async function beleptet(
  * próbalapon a puszta `getByRole('status')` EZT is megtalálja — mérve 2026-10-04, a seed
  * lapján: a `.first()` a láthatatlan üres sorra várt 60 mp-ig, a nem szűkített lokátor
  * strict-módban kettőt talált. A művelet-sáv és a panelek jelzése ettől függetlenül egyértelmű.
+ * The stored-draft offer (`[data-helyi-draft-ajanlat]`) is left out too: since studio-screen-polish 1.8 it shows in
+ * the agent view, and an action-bar assertion must not read it.
  */
-export const statuszJelzes = (page: Page) => page.getByRole('status').and(page.locator(':not([data-kep-allapot])'));
+export const statuszJelzes = (page: Page) => page.getByRole('status').and(page.locator(':not([data-kep-allapot]):not([data-ui-lang-status]):not([data-helyi-draft-ajanlat])'));
 
 /** Studio-URL a mód és a lap paraméterrel. Egy helyen, hogy a specek ne szórják szét. */
 export function studioUrl(
@@ -503,9 +507,10 @@ export const CHROME_CONTENT_ALLOW: readonly string[] = [
 /**
  * Content lines that may stay Hungarian by their text: the seed's sample pages carry the marker `MINTA:` in their
  * titles (site content, shown by the overview and the menu editor), the dev seed's editor is named
- * `Fejlesztői admin` (the editor's own display name is data) and its brand `Példa` (the tenant's display name).
+ * `Fejlesztői admin` (the editor's own display name is data; the second seeded editor, `Fejlesztői publikáló`, shows in
+ * the full view's editor list) and its brand `Példa` (the tenant's display name).
  */
-export const CHROME_CONTENT_ALLOW_TEXT: readonly RegExp[] = [/MINTA:/, /^Fejlesztői admin$/, /^Példa$/];
+export const CHROME_CONTENT_ALLOW_TEXT: readonly RegExp[] = [/MINTA:/, /^Fejlesztői (admin|publikáló)$/, /^Példa$/];
 
 /**
  * The visible text of the Studio's chrome (and its accessible names: aria-label, title, placeholder, alt) with the
@@ -542,4 +547,18 @@ export async function hungarianInChrome(
   allowText: readonly RegExp[] = CHROME_CONTENT_ALLOW_TEXT,
 ): Promise<string[]> {
   return (await chromeTexts(page, allow)).filter((s) => HUNGARIAN_LETTER.test(s) && !allowText.some((r) => r.test(s)));
+}
+
+/** The store's files under these keys as they are now; the returned function puts them back (or removes a new one). */
+export function keepFiles(dir: string, keys: readonly string[]): () => void {
+  const before = keys.map((key) => {
+    const file = join(dir, key);
+    return [file, existsSync(file) ? readFileSync(file) : null] as const;
+  });
+  return () => {
+    for (const [file, bytes] of before) {
+      if (bytes === null) rmSync(file, { force: true });
+      else writeFileSync(file, bytes);
+    }
+  };
 }

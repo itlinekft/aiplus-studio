@@ -29,6 +29,7 @@ import {
   modotMegorzo,
   type StudioMod,
 } from '@/lib/studio/mod';
+import { BackIcon } from './muvelet-ikonok';
 
 export type StudioKeretProps = {
   mod: StudioMod;
@@ -40,9 +41,11 @@ export type StudioKeretProps = {
   mezoFa: ReactNode;
   /** The agent view's tab row (`studio-agent-pane-layout` D2); the page passes it only in the agent branches. */
   agentTabs?: ReactNode;
+  /** A page is open in the editor: only then has the full view's footer somewhere to go back from. */
+  pageOpen?: boolean;
 };
 
-export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa, agentTabs }: StudioKeretProps) {
+export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa, agentTabs, pageOpen = false }: StudioKeretProps) {
   /*
    * 3.4 — a mód a MUNKAMENETBEN emlékszik. ⚠ A `sessionStorage` privát ablakban dobhat;
    * az `irjModot` ezt elnyeli, és a felület e nélkül is működik.
@@ -90,14 +93,23 @@ export default function StudioKeret({ mod, ismeretlen, fejlec, mezoFa, agentTabs
       <div>{mezoFa}</div>
 
       {/* 3.4 — a belső linkek megtartják a módot. */}
-      {/* Agent-nézetben a felső sáv viszi a „← Studio"-t — itt a panel alján csak zaj volna. */}
+      {/* Agent-nézetben a felső sáv viszi a vissza-gombot — itt a panel alján csak zaj volna. */}
+      {/* A főlapon nincs hova visszamenni, a cikk-nézetnek pedig saját vissza-gombja van. */}
       <nav hidden={panel} className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-neutral-800 pt-3 text-xs">
-        <a className="studio-button" data-variant="quiet" href={modotMegorzo('/studio/', mod)}>
-          {t('studio.chrome.backToStudio')}
-        </a>
+        {pageOpen ? (
+          <a
+            className="studio-button"
+            href={modotMegorzo('/studio/', mod)}
+            aria-label={t('studio.chrome.backToStudioLabel')}
+            title={t('studio.chrome.backToStudioLabel')}
+          >
+            <BackIcon />
+            {t('studio.chrome.backToStudio')}
+          </a>
+        ) : null}
         <span className="text-neutral-600">
-          {t('studio.chrome.viewLabel', { mod })}
-          {mod === ALAP_MOD ? '' : t('studio.chrome.panelSuffix')}
+          {/* studio-screen-polish 1.9: the view's catalogue name, never the raw mode value. */}
+          {t(mod === ALAP_MOD ? 'studio.chrome.viewFull' : 'studio.chrome.viewAgent')}
         </span>
       </nav>
     </div>

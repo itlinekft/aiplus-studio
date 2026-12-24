@@ -15,7 +15,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { cegJavaslatElvetAction, cegMentesAction } from '@/app/[locale]/(studio)/studio/actions';
+import { answered } from '@/components/studio/answered';
 import { routing } from '@/i18n/routing';
+import { descriptionFromForm } from '@/lib/oldal/ceg-description';
 import { NAPOK, type CegAdat, type CegMezo, type Nap, type Nyitvatartas } from '@/lib/oldal/ceg';
 import { servicesFromText, servicesKeepingEnglish, servicesToText } from '@/lib/oldal/ceg-services';
 import type { CegJavaslatNezet } from '@/lib/studio/ceg-javaslat';
@@ -125,9 +127,12 @@ export default function CegPanel({
   kezdeti,
   elo,
   javaslat,
+  version,
   publikalhat = true,
 }: {
   kezdeti: CegAdat | null;
+  /** `cegVersion` of `kezdeti`. */
+  version: string;
   elo: boolean;
   javaslat: CegJavaslatNezet | null;
   publikalhat?: boolean;
@@ -141,6 +146,8 @@ export default function CegPanel({
   // whether the form holds the proposal: a fresh one at once, a stale one only after „Javaslat betöltése"
   const [betoltve, setBetoltve] = useState(friss(javaslat));
   const [u, setU] = useState<Urlap>(() => urlapBol(friss(javaslat) ? javaslat!.ertekek : kezdeti));
+  // the version the form's values were taken from, not the latest one: a refresh that keeps the values keeps it too
+  const [openedVersion, setOpenedVersion] = useState(version);
   const [nyitvaValtozott, setNyitvaValtozott] = useState(false);
   const [servicesEdited, setServicesEdited] = useState(false);
 
@@ -151,6 +158,7 @@ export default function CegPanel({
     setBetoltve(friss(javaslat));
     if (friss(javaslat)) {
       setU(urlapBol(javaslat!.ertekek));
+      setOpenedVersion(version);
       setNyitvaValtozott(false);
       setServicesEdited(false);
     }
@@ -172,6 +180,7 @@ export default function CegPanel({
   function betolt() {
     if (javaslat === null) return;
     setU(urlapBol(javaslat.ertekek));
+    setOpenedVersion(version);
     setNyitvaValtozott(false);
     setServicesEdited(false);
     setBetoltve(true);
@@ -182,10 +191,12 @@ export default function CegPanel({
     if (javaslat === null) return;
     setAllapot(null);
     startTransition(async () => {
-      const v = await cegJavaslatElvetAction(javaslat.id);
+      const v = await answered(cegJavaslatElvetAction(javaslat.id));
+      if (v === null) return setAllapot(t('studio.requestFailed'));
       if (v.ok) {
         setBetoltve(false);
         setU(urlapBol(kezdeti));
+        setOpenedVersion(version);
         setNyitvaValtozott(false);
         setServicesEdited(false);
         setAllapot(t('studio.company.suggestionDismissed'));
@@ -213,7 +224,7 @@ export default function CegPanel({
     const szolgaltatasok =
       servicesEdited || (aktiv !== null && aktiv.mezok.includes('szolgaltatasok')) ? { szolgaltatasok: HAS_ENGLISH ? servicesFromText(u.szolgHu, u.szolgEn) : servicesKeepingEnglish(u.szolgHu, u.forras.szolgaltatasok) } : {};
     startTransition(async () => {
-      const v = await cegMentesAction(
+      const v = await answered(cegMentesAction(
         {
           // a stored "" is the explicit „no public phone” and stays: null would bring a build-time sample back
           telefon: u.forras.telefon === '' && u.telefon.trim() === '' ? '' : ertek(u.telefon),
@@ -223,16 +234,21 @@ export default function CegPanel({
           registrationNumber: ertek(u.registrationNumber),
           szekhely: szekhelyUres ? null : { iranyitoszam: u.irsz, telepules: u.telepules, utca: u.utca },
           terulet: u.terulet.trim() === '' ? null : u.terulet.split(',').map((x) => x.trim()).filter(Boolean),
-          leiras: u.leirasHu.trim() === '' ? null : { ...(leirasEn ? { en: leirasEn } : {}), hu: u.leirasHu },
+          leiras: descriptionFromForm(u.leirasHu, leirasEn),
           profilok: u.profilok.trim() === '' ? null : u.profilok.split('\n').map((x) => x.trim()).filter(Boolean),
           // sent only when the grid was edited or the proposal carries it, so a stored lunch-break day is never
           // flattened by an unrelated save
           ...nyitvatartas,
           ...szolgaltatasok,
         },
+        openedVersion,
         aktiv?.id,
-      );
+      ));
+      if (v === null) return setAllapot(t('studio.requestFailed'));
       if (v.ok) {
+        // only the base moves: the boxes keep what the person has typed, also during the save
+        setU((r) => ({ ...r, forras: v.ceg }));
+        if (v.version !== undefined) setOpenedVersion(v.version);
         setAllapot(v.irva ? t('studio.company.saved') : v.javaslatTorolve ? t('studio.company.noChangeSuggestionRemoved') : t('studio.company.noChange'));
         setBetoltve(false);
         router.refresh();

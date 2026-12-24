@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createFileStore } from '../content-store/store-file.ts';
-import { cegBeallit, studioCegUrl } from './ceg-beallitas.ts';
+import { cegBeallit, cegVersion, studioCegUrl } from './ceg-beallitas.ts';
+import { readCeg } from '../oldal/read.ts';
+import { descriptionFromForm } from '../oldal/ceg-description.ts';
 import type { Subject } from './types.ts';
 
 // SELFTEST — `first-run-in-desktop` 3.2: the shared core of `set_company_details`.
@@ -192,4 +194,43 @@ test('CB-EN company-settings messages speak EN when lang is "en" (studio-i18n-en
   } finally {
     k.done();
   }
+});
+
+test('two editors: a save from a form opened before the colleague saved is refused, their value stays', async () => {
+  const k = kornyezet('epul', 'szerkeszto', 'human');
+  try {
+    await csendben(() => cegBeallit(k.f, { telefon: '+36 1 111 1111', email: 'regi@kavezo.example' }, EREDET, { szemelyMenti: true }));
+    // both open the form on the same document
+    const opened = cegVersion(await readCeg(k.f.store));
+    const a = await csendben(() => cegBeallit(k.f, { telefon: '+36 1 222 2222', email: 'regi@kavezo.example' }, EREDET, { szemelyMenti: true, openedVersion: opened }));
+    assert.equal(a.ok, true);
+    const b = await csendben(() => cegBeallit(k.f, { telefon: '+36 1 111 1111', email: 'uj@kavezo.example' }, EREDET, { szemelyMenti: true, openedVersion: opened }));
+    assert.equal(b.ok, false);
+    assert.equal(!b.ok && b.hiba, 'konfliktus');
+    assert.equal(k.ceg().telefon, '+36 1 222 2222');
+    assert.equal(k.ceg().email, 'regi@kavezo.example');
+    // the successful save hands back the version of what it stored, so the same form can save again
+    const again = await csendben(() => cegBeallit(k.f, { email: 'harmadik@kavezo.example' }, EREDET, { szemelyMenti: true, openedVersion: a.ok ? a.version : '' }));
+    assert.equal(again.ok, true);
+  } finally {
+    k.done();
+  }
+});
+
+test('emptying the Hungarian description in the form keeps the English one', async () => {
+  const k = kornyezet('epul', 'szerkeszto', 'human');
+  try {
+    await csendben(() => cegBeallit(k.f, { leiras: { hu: 'Kávépörkölő.', en: 'A coffee roaster.' } }, EREDET, { szemelyMenti: true }));
+    const e = await csendben(() => cegBeallit(k.f, { leiras: descriptionFromForm('  ', 'A coffee roaster.') }, EREDET, { szemelyMenti: true }));
+    assert.equal(e.ok, true);
+    assert.deepEqual(k.ceg().leiras, { en: 'A coffee roaster.' });
+  } finally {
+    k.done();
+  }
+});
+
+test('the form description: both boxes empty removes it, one empty box sends only the other', () => {
+  assert.equal(descriptionFromForm('', ' '), null);
+  assert.deepEqual(descriptionFromForm('Leírás.', ''), { hu: 'Leírás.' });
+  assert.deepEqual(descriptionFromForm('Leírás.', 'Text.'), { hu: 'Leírás.', en: 'Text.' });
 });

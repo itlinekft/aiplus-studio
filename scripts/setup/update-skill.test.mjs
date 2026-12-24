@@ -27,7 +27,9 @@ test('the frontmatter names the skill and says when to use it', () => {
 
 test('the exit-code table holds exactly the codes of EXIT', () => {
   const codes = [...section('Exit codes').matchAll(/^\| (\d+) \|/gm)].map((m) => Number(m[1]));
-  assert.deepEqual([...codes].sort((a, b) => a - b), [...Object.values(EXIT)].sort((a, b) => a - b));
+  // 3 and 6 are `site:language`'s alone (C11 `cli`): the script this skill drives never returns them
+  const walk = Object.values(EXIT).filter((c) => c !== EXIT.UNAVAILABLE && c !== EXIT.SIGN_IN_REQUIRED);
+  assert.deepEqual([...codes].sort((a, b) => a - b), walk.sort((a, b) => a - b));
 });
 
 test('every setup key the skill names has its text in hu and en', () => {

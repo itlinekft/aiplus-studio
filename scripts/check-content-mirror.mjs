@@ -25,7 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { MIRRORED, NEVER_MIRRORED, STORE_PATH, elavultTukor, mirroredFiles, sha, tukrozendo, walkJson } from './content-sync.mjs';
+import { MIRRORED, NEVER_MIRRORED, STORE_PATH, elavultTukor, mirroredFiles, sha, storeContentRoot, tukrozendo, walkJson } from './content-sync.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TAG = '[check:content-mirror]';
@@ -142,7 +142,7 @@ if (archivTukorben.length > 0) {
 }
 
 /* ── 2. RÉTEG — a másolat a TÁRHOZ képest ─────────────────────────────────── */
-const storeContent = join(STORE_PATH(), 'content');
+const storeContent = storeContentRoot(STORE_PATH());
 if (!existsSync(storeContent)) {
   warn('A TÜKÖR A TÁRHOZ KÉPEST ELLENŐRIZETLEN — nincs elérhető tár-klón.');
   warn(`  vártam itt: ${storeContent}`);

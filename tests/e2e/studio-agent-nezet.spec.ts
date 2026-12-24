@@ -67,7 +67,12 @@ test.describe('REQ-STUDIO-AGENT-LIGHT-003: the overview opens with the site card
     await expect(kartya.locator('[data-studio-agent-belepo]')).toHaveCount(0);
     await expect(sor.locator('[data-studio-agent-belepo]')).toHaveCount(6);
     await expect(sor.locator('[aria-current="page"]')).toHaveAttribute('data-studio-agent-belepo', 'attekintes');
-    await expect(page.locator('[data-studio-attekintes] .studio-kartya')).toHaveCount(7);
+    // Seven fixed cards, plus the two that depend on the instance: the snapshots (a store with history) and the
+    // editors panel (an admin; `invite-colleague` D6). Measured 2026-12-22: dev-admin on the file store shows 8.
+    const valtozo =
+      (await page.locator('[data-studio-attekintes] [data-site-snapshots]').count()) +
+      (await page.locator('[data-studio-attekintes] [data-editors-panel]').count());
+    await expect(page.locator('[data-studio-attekintes] .studio-kartya')).toHaveCount(7 + valtozo);
     // The Search Console section is in the pane's overview (its state, or the unreadable notice).
     await expect(page.locator('[data-studio-attekintes] [data-kereso-konzol]')).toHaveCount(1);
   });

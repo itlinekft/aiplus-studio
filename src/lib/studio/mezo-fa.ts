@@ -109,7 +109,7 @@ export const LINK_MEZOK: ReadonlySet<string> = new Set(['href']);
 const MEGTARTOTT_LISTAK: ReadonlySet<string> = new Set(['opciok']);
 
 /** `map-embed` D5: a map's embed address is kept on a clone, like a link (it is an address, not a text to rewrite). */
-const MEGTARTOTT_CIMEK: ReadonlySet<string> = new Set(['embed']);
+export const MEGTARTOTT_CIMEK: ReadonlySet<string> = new Set(['embed']);
 
 /** A clone or an emptied block keeps these values (the non-editable keys, the links, `link-target-edit` D4, and the option lists). */
 const MEGTARTOTT = (kulcs: string | null): boolean =>

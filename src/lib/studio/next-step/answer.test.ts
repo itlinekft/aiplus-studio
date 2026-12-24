@@ -18,6 +18,7 @@ import { GUIDE_SWITCH_LINE } from '../skill-supplements.ts';
 import { attachedStep, nextStepAnswer, type NextStepAnswer } from './answer.ts';
 import { readNextStep, type NextStepSources } from './read.ts';
 import { stepTexts } from './texts.ts';
+import { siteLanguageSentence } from '../site-language-line.ts';
 
 const roots: string[] = [];
 after(() => {
@@ -265,4 +266,34 @@ test('ANS-NR-04 without the publish right no finding tells this editor to publis
 test('ANS-NR-05 the hand-off without the right says „not out yet” only of a change that waits for publishing', () => {
   assert.match(mcpNext('step.handoffNoPublish', null, 'hu'), /Ha a változtatás publikálásra vár/);
   assert.match(mcpNext('step.handoffNoPublish', null, 'en'), /If the change waits for publishing/);
+});
+
+// ── `site-second-language-guided` 6.4 ───────────────────────────────────────────────────────────────────────────────
+
+const landingDoc = JSON.stringify({ path: 'landing', template: 'l1-landing', allow: [], blocks: [{ id: 'hero', type: 'landing-hero', props: {} }] });
+const menuDoc = (label: string) => JSON.stringify({ entries: [{ href: '/rolunk', label, order: 1 }] });
+const PREPARED = { 'pages/landing.hu.json': landingDoc, 'pages/landing.en.json': landingDoc, 'nav.hu.json': menuDoc('Rólunk'), 'nav.en.json': menuDoc('About') };
+
+test('ANS-SL a prepared language is a note with the overview line\'s sentence and the step of the hosting line', async () => {
+  for (const ownLine of [true, false]) {
+    const a = await ask(PREPARED, { asked: true, sources: { ownLine } });
+    const sentence = siteLanguageSentence({ locale: 'en', notice: 'prepared' }, ownLine, 'hu');
+    assert.equal(a.notes.filter((n) => n === sentence).length, 1, JSON.stringify(a.notes));
+    assert.match(sentence, ownLine ? /Kapcsold be az előkészített nyelvet/ : /üzemeltetőjének/);
+  }
+});
+
+test('ANS-SL nothing about it while the language is half there, absent or switched on', async () => {
+  const says = async (files: Record<string, string>, locales = ['hu']) =>
+    (await ask(files, { asked: true, sources: { locales } })).notes.filter((n) => /elő van készítve|még nem teljes/.test(n));
+  assert.deepEqual(await says({ ...PREPARED, 'nav.en.json': JSON.stringify({ entries: [] }) }), []);
+  assert.deepEqual(await says({ 'pages/landing.hu.json': landingDoc, 'nav.hu.json': menuDoc('Rólunk') }), []);
+  assert.deepEqual(await says(PREPARED, ['hu', 'en']), []);
+});
+
+test('ANS-SL after the switch the pages without a variant in the second language are listed', async () => {
+  const files = { ...PREPARED, 'pages/rolunk.hu.json': page(PUBLIC), 'pages/titkos.hu.json': page(null) };
+  const a = await ask(files, { asked: true, sources: { locales: ['hu', 'en'], siteState: live } });
+  const line = a.notes.filter((n) => n.includes('nincs angol nyelvű változata'));
+  assert.deepEqual(line, ['Ezeknek a lapoknak még nincs angol nyelvű változata: a /rolunk lap.']);
 });

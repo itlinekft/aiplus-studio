@@ -1,3 +1,6 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { resolveCopy } from '../../src/lib/copy-resolver.ts';
@@ -195,6 +198,12 @@ test.describe('REQ-STUDIO-UI-LANG-006: the English walk shows no Hungarian in th
 
     await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
     await varjAjtora(page);
+    // The unsaved edit left the page, so the agent view offers it back (studio-screen-polish 1.8): restore it in English.
+    const offer = page.locator('[data-helyi-draft-ajanlat]');
+    await expect(offer).toBeVisible({ timeout: 15_000 });
+    await expectNoHungarian(page, `page ${LAP}, agent view, the stored-draft offer`);
+    await offer.getByRole('button', { name: 'Restore it', exact: true }).click();
+    await expect(offer).toHaveCount(0);
     // Save the draft (the publish step is closed until a saved draft exists), then open the publish step.
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     const publish = page.getByRole('button', { name: 'Publish…', exact: true });
@@ -882,5 +891,68 @@ test.describe('REQ-STUDIO-UI-LANG-008: the switch answers the press at once, and
       await expect.poll(() => marker(page)).toBeNull();
       await refresh.stop();
     });
+  });
+});
+
+/**
+ * studio-screen-polish task 3.5: the back control, the header role, the Kinézet card's state and error and the page
+ * picker in English, each read after an address-bar reload, then back to Magyar. The card needs a design job in the
+ * store: with the file backend (the local Studio) the case writes one stopped job and removes it after; on another
+ * backend the card rows are not checked, and the case says so in its annotation.
+ */
+test.describe('REQ-STUDIO-UI-LANG-009: the back control, the role, the card and the picker follow the switch', () => {
+  test('English, reload from the address bar, then back to Magyar', async ({ context, page, baseURL }) => {
+    const dir = process.env.STUDIO_CONTENT_DIR;
+    const jobId = 'dm-20261222-e2e009';
+    const jobFile = dir === undefined ? null : join(dir, 'design', 'munkak', `${jobId}.json`);
+    if (jobFile === null) test.info().annotations.push({ type: 'not measured', description: 'no STUDIO_CONTENT_DIR: the card rows are not checked' });
+    else {
+      const at = '2026-12-22T10:00:00.000Z';
+      mkdirSync(join(dir!, 'design', 'munkak'), { recursive: true });
+      writeFileSync(
+        jobFile,
+        `${JSON.stringify({ v: 1, id: jobId, verzio: 1, allapot: 'hiba', kerte: 'dev-admin', kerve: at, frissitve: at, lepesek: [{ allapot: 'varakozik', ido: at }, { allapot: 'hiba', ido: at }], elonezet: null, futas: null, hiba: { kod: 'kapu_piros' }, atvetel: null, elesites: null, elesitve: null }, null, 2)}\n`,
+      );
+    }
+    try {
+      await beleptet(context, { editorId: 'dev-publikalo', baseURL: baseURL! });
+      const check = async (lang: 'hu' | 'en') => {
+        const say = (key: string) => resolveCopy(key, {}, lang);
+        // the full view's home: the role in words, and the picker by title. `studioUrl` leaves the default mode out
+        // of the address, and the agent mode visited below is remembered, so the full view is named explicitly.
+        await page.goto(`${studioUrl()}?mod=teljes`);
+        await expect(page.locator('[data-studio-ui-lang]').first()).toHaveAttribute('lang', lang);
+        await expect(page.locator('p', { hasText: say('studio.home.role').trim() }).first()).toContainText(
+          `${say('studio.home.role').trim()} ${say('studio.editors.role.publikalo')}`,
+        );
+        await expect(page.getByRole('link', { name: say('studio.chrome.backToStudioLabel') })).toHaveCount(0);
+        // the full view's home shows the picker on a page tab (SEO here, as REQ-STUDIO-POLISH-003), not on the overview
+        await page.getByRole('tab', { name: 'SEO' }).click();
+        const home = page.locator('a[data-studio-lapvalaszto-ut="landing"]').filter({ visible: true }).first();
+        await expect(home).toHaveText(say('studio.home.homePageName'));
+        const minta = page.locator('a[data-studio-lapvalaszto-ut="szolgaltatasok/minta"]').filter({ visible: true }).first();
+        await expect(minta).not.toHaveText('/szolgaltatasok/minta');
+        // the Kinézet card on the agent overview
+        if (jobFile !== null) {
+          await page.goto(studioUrl({ mod: 'agent' }));
+          await expect(page.locator('[data-kinezet-allapot]').first()).toContainText(say('studio.appearance.state.hiba'));
+          await expect(page.locator('[data-kinezet-hiba="kapu_piros"]').first()).toContainText(say('studio.appearance.jobError.kapu_piros.message'));
+        }
+        // the page editor's back control
+        await page.goto(studioUrl({ lap: LAP, mod: 'agent' }));
+        await varjAjtora(page);
+        await expect(page.getByRole('link', { name: say('studio.chrome.backToStudioLabel') })).toHaveCount(1);
+      };
+
+      await page.goto(studioUrl({ mod: 'teljes' }));
+      await switchTo(page, 'en');
+      await page.goto(page.url());
+      await check('en');
+      await switchTo(page, 'hu');
+      await page.goto(page.url());
+      await check('hu');
+    } finally {
+      if (jobFile !== null) rmSync(jobFile, { force: true });
+    }
   });
 });

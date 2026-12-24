@@ -251,3 +251,19 @@ test('the proxy variables in both spellings and a CA bundle reach every child', 
     for (const k of Object.keys(parent)) assert.equal(e[k], parent[k], `${tool}: ${k}`);
   }
 });
+
+// site-second-language-guided D5 (C6 child-env): the store reaches an npm child only when the walk hands it over
+test('childEnv npm: the store settings and the store path come from the walk\'s extra only, never from the parent\'s environment', async () => {
+  const { NPM_GATE_ENV, STORE_ENV } = await import('./spawn.mjs');
+  assert.deepEqual([...NPM_GATE_ENV], [...STORE_ENV, 'STUDIO_CONTENT_STORE_PATH']);
+  const parent = { PATH: '/usr/bin', HOME: '/home/x', GH_CONFIG_DIR: '/home/x/gh', DBUS_SESSION_BUS_ADDRESS: 'unix:x', STUDIO_SESSION_SECRET: 'never' };
+  for (const k of NPM_GATE_ENV) parent[k] = `parent-${k}`;
+  // an ordinary npm child (every other gate, every generator): nothing of the store, nothing of gh
+  assert.deepEqual(childEnv('npm', { parent, platform: 'linux' }), { PATH: '/usr/bin', HOME: '/home/x' });
+  // the locale gate's child: exactly what the walk passed
+  const settings = { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: 'pelda/tartalom', STUDIO_CONTENT_BRANCH: 'main', STUDIO_CONTENT_GITHUB_TOKEN: 't' };
+  assert.deepEqual(childEnv('npm', { parent, extra: settings, platform: 'linux' }), { PATH: '/usr/bin', HOME: '/home/x', ...settings });
+  assert.deepEqual(childEnv('npm', { parent, extra: { STUDIO_CONTENT_STORE_PATH: '/clone' }, platform: 'linux' }), { PATH: '/usr/bin', HOME: '/home/x', STUDIO_CONTENT_STORE_PATH: '/clone' });
+  // a name outside the list is not taken from extra either
+  assert.deepEqual(childEnv('npm', { parent, extra: { STUDIO_SESSION_SECRET: 'x', GH_TOKEN: 'y' }, platform: 'linux' }), { PATH: '/usr/bin', HOME: '/home/x' });
+});

@@ -43,12 +43,18 @@ const BASE_ENV = [
 const KEYRING_ENV = ['DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR'];
 /** The content store's settings `studio:admin --store-env` reads (design D3). */
 export const STORE_ENV = Object.freeze(['STUDIO_CONTENT_BACKEND', 'STUDIO_CONTENT_REPO', 'STUDIO_CONTENT_BRANCH', 'STUDIO_CONTENT_DIR', 'STUDIO_CONTENT_GITHUB_TOKEN']);
+/**
+ * What a walk may hand one `npm` child, the `check:locale-content` gate (site-second-language-guided D5): the store
+ * settings, or the path of a store clone. Never inherited from the parent's environment: only the walk's own `extra`
+ * puts them there, so no other gate or dev tool of the chain sees a store or a credential.
+ */
+export const NPM_GATE_ENV = Object.freeze([...STORE_ENV, 'STUDIO_CONTENT_STORE_PATH']);
 
 const TOOL_ENV = {
   gh: { allow: [...BASE_ENV, 'XDG_CONFIG_HOME', 'GH_CONFIG_DIR', ...KEYRING_ENV], fixed: { GH_NO_UPDATE_NOTIFIER: '1' } },
   git: { allow: [...BASE_ENV, 'XDG_CONFIG_HOME', 'GH_CONFIG_DIR', ...KEYRING_ENV], fixed: { GH_NO_UPDATE_NOTIFIER: '1' } },
   opener: { allow: [...BASE_ENV, 'DISPLAY', 'WAYLAND_DISPLAY', ...KEYRING_ENV], fixed: {} },
-  npm: { allow: [...BASE_ENV], fixed: {} },
+  npm: { allow: [...BASE_ENV, ...NPM_GATE_ENV], fixed: {}, fromExtraOnly: NPM_GATE_ENV },
   vercel: { allow: [...BASE_ENV, ...KEYRING_ENV], fixed: { VERCEL_TELEMETRY_DISABLED: '1' } },
   core: { allow: [...BASE_ENV], fixed: {} },
   // `studio:admin first-admin --invite` starts the opener itself, so it keeps the opener's display variables

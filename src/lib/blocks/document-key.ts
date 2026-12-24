@@ -47,14 +47,15 @@ export const archiveDocumentKey = (path: string, locale: string): string =>
   `${PAGES_ARCHIVE_PREFIX}${fileBase(path)}.${locale}.json`;
 
 /**
- * Az archivált DRAFT kulcsa: `pages-archive/<base>.<locale>.draft.json`.
+ * The key of an archived draft, the one a restore brings back: `pages-archive/<base>.<locale>.saved-draft.json`.
  *
- * ⚠ A `.draft.json` végződés SZÁNDÉKOSAN eltér a publikált archív kulcs `.<locale>.json`
- * alakjától: az `archivedLocales()` a publikáltakat sorolja, és egy azonos alakú draft-kulcs
- * ott NYELVNEK látszana — a visszaállítás egy nem létező nyelvet próbálna visszahozni.
+ * ⚠ Its own ending: the archive used to keep the draft as `pages-archive/<base>.<locale>.draft.json` and a restore
+ * left it there, so such a file can be far older than the page. Nothing writes over it and no restore reads it.
+ * ⚠ No ending but `.<locale>.json` is a page to `archivedLocales()`. Every name stays flat: a site snapshot covers
+ * one level of `pages-archive/`.
  */
 export const archiveDraftKey = (path: string, locale: string): string =>
-  `${PAGES_ARCHIVE_PREFIX}${fileBase(path)}.${locale}.draft.json`;
+  `${PAGES_ARCHIVE_PREFIX}${fileBase(path)}.${locale}.saved-draft.json`;
 
 /** Egy `pages-draft/` kulcsból az út (`megoldasok/gyartoszoftver`); nem draft-kulcsra `null`. */
 export function draftKeyPath(key: string): { path: string; locale: string } | null {

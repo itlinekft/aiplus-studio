@@ -86,6 +86,14 @@ export function variantLocalesOf<L extends string>(locales: readonly L[], defaul
 }
 
 /**
+ * Whether the form says how a second language comes (`site-second-language-guided` D8): only on a one-language site,
+ * where „Nyelvi változat…” has no language to offer. A two-language site with every variant made shows neither.
+ */
+export function offersSecondLanguageHint(variantLocales: readonly string[]): boolean {
+  return variantLocales.length === 0;
+}
+
+/**
  * The form as it is sent: the path normalised (a LOCAL value, never a state write read back in the same tick), or why
  * nothing is sent. `noSource` stays a silent return in the component; `pathEmpty` shows `studio.newPage.pathEmpty`.
  */

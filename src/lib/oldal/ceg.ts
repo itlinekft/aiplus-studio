@@ -2,7 +2,7 @@
  * COMPANY DETAILS in the content store — `first-run-in-desktop` 3.1, design D4.
  *
  * One root file, `ceg.json`: `{ v: 1, telefon?, email?, adoszam?, szekhely? {iranyitoszam, telepules, utca},
- * terulet?: string[], leiras? {hu, en?}, szolgaltatasok?: {hu, en?}[], profilok?: string[],
+ * terulet?: string[], leiras? {hu?, en?} (at least one), szolgaltatasok?: {hu, en?}[], profilok?: string[],
  * nyitvatartas?: {napok, nyit, zar}[], registrationNumber? }`, closed fields (`profilok`, `nyitvatartas`: `kereshetoseg-mag`
  * D2; `registrationNumber`: `legal-pages-and-registration-number` D1). The person's
  * Claude writes it (`set_company_details`)
@@ -31,7 +31,7 @@ export type CegAdat = {
   readonly adoszam?: string;
   readonly szekhely?: Szekhely;
   readonly terulet?: readonly string[];
-  readonly leiras?: { readonly hu: string; readonly en?: string };
+  readonly leiras?: { readonly hu?: string; readonly en?: string };
   /** One sentence per service, for the machine surfaces (`llms.txt`, the public MCP); design D4a. */
   readonly szolgaltatasok?: readonly { readonly hu: string; readonly en?: string }[];
   /** The company's own profiles elsewhere (Google Business Profile, Facebook, LinkedIn, …): https URLs, the JSON-LD `sameAs`. */
@@ -131,8 +131,8 @@ export function cegHibai(raw: unknown): CegHiba[] {
   }
   if ('leiras' in d) {
     const l = d.leiras as Record<string, unknown> | null;
-    if (l === null || typeof l !== 'object' || Array.isArray(l) || !szoveg(l.hu, 600) || Object.keys(l).some((k) => k !== 'hu' && k !== 'en') || ('en' in l && !szoveg(l.en, 600))) {
-      hiba('leiras', '{hu, en?} kell, nyelvenként legfeljebb 600 karakter');
+    if (l === null || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).length === 0 || Object.keys(l).some((k) => k !== 'hu' && k !== 'en') || ('hu' in l && !szoveg(l.hu, 600)) || ('en' in l && !szoveg(l.en, 600))) {
+      hiba('leiras', '{hu?, en?} kell, legalább az egyik, nyelvenként legfeljebb 600 karakter');
     } else {
       minta('leiras.hu', l.hu);
       minta('leiras.en', l.en);

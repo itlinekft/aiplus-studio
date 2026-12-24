@@ -12,6 +12,7 @@
  */
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { answered } from '@/components/studio/answered';
 import { useState, useTransition } from 'react';
 
 import { markaElesitesAction, markaTervAction } from '@/app/[locale]/(studio)/studio/actions';
@@ -135,7 +136,8 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
   function tervKer() {
     setUzenet(null);
     inditas(async () => {
-      const v = await markaTervAction();
+      const v = await answered(markaTervAction());
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok && v.fazis === 'terv') setTerv(v.terv);
       else if (!v.ok) setUzenet({ szoveg: v.uzenet, hiba: true });
     });
@@ -144,7 +146,8 @@ export default function MarkaPanel({ adat, publikalhat }: { adat: MarkaPanelAdat
   function megerosit() {
     if (!terv) return;
     inditas(async () => {
-      const v = await markaElesitesAction(terv.tervAzonosito);
+      const v = await answered(markaElesitesAction(terv.tervAzonosito));
+      if (v === null) return setUzenet({ szoveg: t('studio.requestFailed'), hiba: true });
       if (v.ok) {
         setTerv(null);
         setUzenet({ szoveg: t('studio.brand.sent'), hiba: false });

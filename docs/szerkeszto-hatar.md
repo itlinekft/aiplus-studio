@@ -92,6 +92,7 @@ A regisztrációkkal való egyezést a `npm run check:mcp-leltar` méri, név sz
 | `studio_add_rule_entry` | **ír** | Egy bejegyzés a szabálylistára (megnevezhető ügyfél, jóváhagyott hivatkozás, tiltott fordulat) — KÉT FÁZISBAN: terv, a szerkesztő igene, aztán alkalmazás. |
 | `create_page` | **ír** | Új lap egy forrás-lap szerkezetéből — rejtetten, minden nyelven, alapból üres szöveggel. |
 | `create_language_variant` | **ír** | Nyelvi változat meglévő lapokhoz — KÉT FÁZISBAN, rejtetten, az alapnyelv szövegével. |
+| `studio_prepare_site_language` | **ír** | Új nyelv tartalma a tárba — KÉT FÁZISBAN, élőbe semmi; az adatkezelési lap rejtve, a publikáló módig. |
 | `create_page_template` | **ír** | Kompozíció-változat egy LÉTEZŐ sablonon: blokkok elhagyása, sorrend, felvétel mintából — rejtetten. |
 | `create_legal_page` | **ír** | Impresszum vagy adatkezelési tájékoztató a cégadatokból — rejtetten. |
 | `create_image_upload` | **ír** | Rövid életű feltöltő-jegy egy képhez — a bájt HTTP-n megy, nem a kontextuson át. |

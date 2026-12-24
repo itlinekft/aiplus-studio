@@ -279,19 +279,23 @@ const liveSiteUrl = (): string => (siteUrlMemo ??= siteUrlFeloldas(process.env, 
 /** The Studio label of a tenant type; a type this build does not declare is named by its own word. */
 const typeLabel = (type: string): string => berloTipusCimkek()[type] ?? type.slice(TENANT_PREFIX.length);
 
+/** What the live-type gate found: the door's fixed sentence, and the types the live build cannot be shown to have. */
+export type LiveTypeFinding = { readonly sentence: string; readonly key: LiveGateKey; readonly missing: readonly string[] };
+
 /**
- * THE GATE the publish builders call: the fixed refusal when `doc` uses a tenant block type the live build cannot be
- * shown to have, otherwise `null`. Asks the live build at most once per distinct type set of `liveProbe` (a document
- * with core types only makes no request), then decides with `liveGate`. Never skipped by environment.
+ * THE GATE the publish builders call, with its data: the fixed refusal and the missing types when `doc` uses a tenant
+ * block type the live build cannot be shown to have, otherwise `null`. Asks the live build at most once per distinct
+ * type set of `liveProbe` (a document with core types only makes no request), then decides with `liveGate`. Never
+ * skipped by environment.
  */
-export async function liveTypeRefusal(
+export async function liveTypeFinding(
   doc: PageDocument,
   elo: ReadonlySet<string> | null,
   page: string,
   locale: string,
   lang: CopyLang = 'hu',
   liveProbe: LiveProbe = freshLiveProbe(),
-): Promise<string | null> {
+): Promise<LiveTypeFinding | null> {
   const tenant = [...new Set(doc.blocks.map((b) => b.type).filter(isTenantName))].sort();
   if (tenant.length === 0) return null;
   const memoKey = tenant.join(',');
@@ -305,5 +309,21 @@ export async function liveTypeRefusal(
   console.warn(
     `${LABEL} publish refused: ${page} (${locale}) live build ${probe.outcome}, ${refusal.key}, ${refusal.missing.length} type(s): ${refusal.missing.join(', ')}`,
   );
-  return liveGateSentence(refusal.key, typeLabel(refusal.missing[0]), sajatVonalon(), lang);
+  return {
+    sentence: liveGateSentence(refusal.key, typeLabel(refusal.missing[0]), sajatVonalon(), lang),
+    key: refusal.key,
+    missing: refusal.missing,
+  };
+}
+
+/** The gate's sentence alone (`liveTypeFinding`), for the callers that only refuse. */
+export async function liveTypeRefusal(
+  doc: PageDocument,
+  elo: ReadonlySet<string> | null,
+  page: string,
+  locale: string,
+  lang: CopyLang = 'hu',
+  liveProbe: LiveProbe = freshLiveProbe(),
+): Promise<string | null> {
+  return (await liveTypeFinding(doc, elo, page, locale, lang, liveProbe))?.sentence ?? null;
 }

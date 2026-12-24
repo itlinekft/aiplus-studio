@@ -935,6 +935,7 @@ export async function elesitAction(
 
 export async function cegMentesAction(
   keres: CegKeres,
+  openedVersion: string,
   javaslatId?: string,
 ): Promise<CegEredmeny | AjtoHiba | { ok: false; hiba: 'nincs_jogosultsag' | 'mentes_sikertelen'; uzenet: string }> {
   try {
@@ -943,6 +944,8 @@ export async function cegMentesAction(
     // the Studio link is not needed on this path (the person is already in the Studio)
     const v = await cegBeallit({ store: f.store, subject: f.subject, lang: f.lang }, keres, '', {
       szemelyMenti: true,
+      // a caller that sends none (a tab opened before this release) reads as stale
+      openedVersion: String(openedVersion),
       ...(typeof javaslatId === 'string' ? { javaslatId } : {}),
     });
     if (v.ok && v.irva) revalidatePath('/', 'layout');

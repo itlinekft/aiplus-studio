@@ -647,6 +647,12 @@ const STUDIO_TOOL_SOROK: readonly StudioToolSor[] = [
     iro({ destructive: false, idempotent: false, openWorld: false }),
   ),
   spec(
+    'studio_prepare_site_language',
+    'Új nyelv tartalma a tárba — KÉT FÁZISBAN, élőbe semmi; az adatkezelési lap rejtve, a publikáló módig.',
+    "A new language's content into the store — in TWO PHASES, nothing live; the privacy notice hidden until its publish mode.",
+    iro({ destructive: false, idempotent: false, openWorld: false }),
+  ),
+  spec(
     'create_page_template',
     'Kompozíció-változat egy LÉTEZŐ sablonon: blokkok elhagyása, sorrend, felvétel mintából — rejtetten.',
     'A composition variant on an EXISTING template: drop, reorder, add blocks from a sample — hidden.',

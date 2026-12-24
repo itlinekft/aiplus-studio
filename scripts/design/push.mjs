@@ -203,8 +203,8 @@ async function main(argv) {
   const o = {};
   const values = new Set(['--run', '--root', '--lang', '--target', '--content', '--content-dir', '--words']);
   let lang = 'hu';
-  const done = (exit, key, { say = null, ...more } = {}) => {
-    if (say) console.log(msg(say, { files: (more.files ?? []).join(', ') }, lang, 'design'));
+  const done = (exit, key, { say = null, namespace = 'design', ...more } = {}) => {
+    if (say) console.log(msg(say, { files: (more.files ?? []).join(', ') }, lang, namespace));
     console.log(JSON.stringify({ step: 'push', exit, key, ...(say ? { say } : {}), ...more }));
     process.exitCode = exit;
   };
@@ -234,7 +234,7 @@ async function main(argv) {
     const r = await pushCode({ root, runDir, checkout, contentDir, target: o['--target'], words: o['--words'] });
     done(EXIT.OK, 'pushed', r);
   } catch (e) {
-    if (e instanceof RunStop) return done(e.code, e.key, { say: e.say, ...e.detail });
+    if (e instanceof RunStop) return done(e.code, e.key, { say: e.say, namespace: e.namespace, ...e.detail });
     console.error(`${TAG} ERROR ${e?.name ?? 'Error'}`);
     done(EXIT.FAILED, 'failed');
   }

@@ -48,7 +48,7 @@ const variantLine = (kind: 'multi' | 'single', lang: 'hu' | 'en') => resolveCopy
  * The tools registered after the move (2026-11-20): the snapshot is the pre-move text, so they are not in it, and each
  * is named here instead. A new tool is added to this list, never to the snapshot.
  */
-const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image', 'studio_set_page_fields', 'create_legal_page', 'studio_set_article_fields', 'studio_get_next_step'];
+const ADDED_SINCE_SNAPSHOT = ['studio_get_page_history', 'studio_restore_page_version', 'studio_list_images', 'studio_set_image_alt', 'studio_list_forms', 'studio_set_form_fields', 'studio_set_article_tags', 'studio_list_editors', 'studio_get_visitor_numbers', 'studio_list_site_snapshots', 'studio_create_site_snapshot', 'studio_restore_site_snapshot', 'studio_set_skill_supplement', 'studio_add_rule_entry', 'studio_get_guide', 'studio_get_auto_connect', 'studio_set_auto_connect', 'studio_get_newsletter_status', 'studio_set_newsletter_signup', 'studio_remove_newsletter_subscriber', 'add_article_image', 'studio_set_page_fields', 'create_legal_page', 'studio_set_article_fields', 'studio_get_next_step', 'studio_prepare_site_language'];
 
 test('MCP-ROUNDTRIP resolveCopy with hu equals the pre-move description byte for byte, all 48', () => {
   const nevek = Object.keys(SNAPSHOT.descriptions);
@@ -398,19 +398,21 @@ test('MCP-LENGTH the instructions with a long site name and address fit what Cla
 
 test('MCP-ONE-LANGUAGE on a one-language site the instructions name no variant tool and carry the rule once per language (site-second-language D2)', () => {
   const count = (text: string, part: string) => text.split(part).length - 1;
-  const RULE = { hu: /új nyelvet kódban ne kapcsolj be/, en: /never switch a language on in code/ } as const;
+  const RULE = { hu: /új nyelv: studio_prepare_site_language/, en: /a new language starts with studio_prepare_site_language/ } as const;
   for (const lang of ['hu', 'en'] as const) {
     const single = variantLine('single', lang);
     const multi = variantLine('multi', lang);
-    assert.match(single, RULE[lang], `${lang}: the rule not to switch a language on in code`);
+    assert.match(single, RULE[lang], `${lang}: a new language starts with the prepare tool (site-second-language-guided D8)`);
     assert.doesNotMatch(single, /create_language_variant|[{}]/, `${lang}: no tool name and no placeholder of its own`);
     // A note inside the page tools' parenthesis, the same shape as the fragment it replaces, so the write-tool list
     // reads on: never `…), <rule>, menü (edit_menu)` (merge review of site-second-language).
     assert.ok(single.startsWith('; ') && single.endsWith(')'), `${lang}: the rule sits inside the page tools' parenthesis`);
-    assert.ok(single.length <= multi.length, `${lang}: ${single.length} characters, the fragment it replaces has ${multi.length}`);
     const text = studioMcpLeiras('Az Alfa', lang, 'Alfa', undefined, ONE_LOCALE);
     assert.equal(text.includes('create_language_variant'), false, `${lang}: the tool is not registered, so it is not named`);
     assert.equal(count(text, single), 1, `${lang}: the rule once`);
+    // The prepare tool is named once on a one-language site and never on a two-language one; MCP-LENGTH bounds the text.
+    assert.equal(count(text, 'studio_prepare_site_language'), 1, `${lang}: the prepare tool once`);
+    assert.equal(studioMcpLeiras('Az Alfa', lang, 'Alfa', undefined, TWO_LOCALES).includes('studio_prepare_site_language'), false, lang);
     assert.doesNotMatch(text, /\[mcp\.|\{variantLine\}/, `${lang}: the text resolved`);
     // The same text as with two languages, except for the fragment.
     assert.equal(text.replace(single, multi), studioMcpLeiras('Az Alfa', lang, 'Alfa', undefined, TWO_LOCALES), lang);
@@ -450,4 +452,56 @@ test('MCP-TWO-LANGUAGES with two or more languages the instructions are the cata
   const en = studioMcpLeiras('Az Alfa', 'en', 'Alfa', undefined, TWO_LOCALES);
   assert.equal(hu, SNAPSHOT.instructions.replace('{siteName}', 'Az Alfa'), 'hu: the pinned pre-change text');
   assert.equal(studioMcpLeiras('Az Alfa', 'both', 'Alfa', undefined, TWO_LOCALES), `${hu}\n\n${en}`);
+});
+
+/**
+ * The `pages` feature's tools as registered on a site with these languages: the real `registerPagesTools` in a process
+ * of its own, with the locale file swapped and the store-bound modules standing in.
+ */
+function registeredPagesTools(locales: readonly string[]): string[] {
+  const src = fileURLToPath(new URL('../../', import.meta.url));
+  const script = `
+import { registerHooks } from 'node:module';
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mock } from 'node:test';
+const SRC = ${JSON.stringify(src)};
+const STUBS = {
+  '@/lib/studio/mcp-register/shared': "export const AI_NYELV='hu'; export const cim=(n)=>n; export const leirat=()=>({description:'',annotations:{}}); export const cikkFuggosegek=()=>({}); export const iroValasz=()=>({}); export const studioEredet=()=>'';",
+  '@/lib/content-store/server': 'export const contentStore=()=>({});',
+  '@/lib/legal-pages/context': 'export const legalContext=async()=>({});',
+};
+registerHooks({ resolve(s, c, next) {
+  if (s in STUBS) return { url: 'data:text/javascript,' + encodeURIComponent(STUBS[s]), shortCircuit: true };
+  let base = null;
+  if (s.startsWith('@/')) base = join(SRC, s.slice(2));
+  else if (s.startsWith('.') && c.parentURL?.startsWith('file:') && !c.parentURL.includes('node_modules')) base = fileURLToPath(new URL(s, c.parentURL));
+  if (base !== null) {
+    for (const p of [base, base + '.ts', join(base, 'index.ts')]) if (existsSync(p) && statSync(p).isFile()) return next(pathToFileURL(p).href, c);
+  }
+  return next(s, c);
+} });
+mock.module(pathToFileURL(join(SRC, 'tenant/nyelvek.ts')).href, { namedExports: { locales: ${JSON.stringify(locales)}, defaultLocale: 'hu', aiSurfaceLanguage: 'hu' } });
+const m = await import(pathToFileURL(join(SRC, 'lib/studio/mcp-register/pages.ts')).href);
+const names = [];
+m.registerPagesTools({ registerTool: (n) => names.push(n) });
+process.stdout.write(JSON.stringify(names));
+`;
+  const r = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--experimental-test-module-mocks', '--no-warnings', '--input-type=module', '-e', script],
+    { encoding: 'utf8' },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout) as string[];
+}
+
+test('MCP-SITE-LANGUAGE the prepare tool is listed only while a language is off, the variant tool only with two', () => {
+  const one = registeredPagesTools(ONE_LOCALE);
+  assert.ok(one.includes('studio_prepare_site_language'), one.join(' '));
+  assert.equal(one.includes('create_language_variant'), false, one.join(' '));
+  const two = registeredPagesTools(TWO_LOCALES);
+  assert.equal(two.includes('studio_prepare_site_language'), false, two.join(' '));
+  assert.ok(two.includes('create_language_variant'), two.join(' '));
 });

@@ -24,10 +24,10 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Oldal, tartalom, admin, Claude, élesítés**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Frissítés egy újabb kiadásra (`update.mjs`, a `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **A `studio:admin` parancs: tartalom-tár, első admin, jelszó**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
-- **Egy kézzel hozzáadott nyelv**: N-1
+- **Második nyelv az oldalon**: N-1, N-2, N-3, N-4, N-5, N-6, N-7, N-8, N-9, N-10, N-11, N-12, N-13
 - **Ami hibának látszik**: B-1, B-2, B-3, B-4
 - **A Studio szerkesztő-ajtaja (hibakódok)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
+- **A Claude Studio-eszközei és a Studio API-ja (hibakódok)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44, M-45, M-46, M-47, M-48
 - **A Studio paneljének műveletei (hibakódok)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Belépés és meghívó (hibakódok)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **A mag frissítése és a v0.14-es átnevezés**: F-1, F-2
@@ -1569,7 +1569,7 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** aki a parancsot futtatja (a saját oldal gazdája vagy az üzemeltető)
 - **Mióta / javítva.** v0.11.6 óta
 
-## Egy kézzel hozzáadott nyelv
+## Második nyelv az oldalon
 
 ### N-1 · Nincs hibaüzenet · a Studio nem épül újra, miután a kódban nyelvet adtak hozzá
 
@@ -1578,11 +1578,205 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
   Az oldal a korábbi állapotán marad, a módosítások nem jelennek meg. Az új build hibával áll le, a Studióból pedig nem látszik, miért.
 
 - **Hol.** A Vercel (vagy a saját szerver) build-naplója, az oldal kódtárának utolsó commitja.
-- **Ok.** Valaki, többnyire Claude Code, egy másik nyelvet kapcsolt be kézzel, a `src/tenant/nyelvek.ts` vagy a `berlo.json` nyelvlistájában. A build minden felsorolt nyelvet legenerál, és a kezdőlapja vagy a menüje hiányzó nyelvnél hibát dob, mert annak a nyelvnek nincs tartalma a tárban. Másik nyelv a Studióból egyelőre nem adható hozzá.
+- **Ok.** Valaki, többnyire Claude Code, egy másik nyelvet kapcsolt be kézzel, a `src/tenant/nyelvek.ts` vagy a `berlo.json` nyelvlistájában. A build minden felsorolt nyelvet legenerál, és a kezdőlapja vagy a menüje hiányzó nyelvnél hibát dob, mert annak a nyelvnek nincs tartalma a tárban.
 - **Ellenőrzés (csak olvas, titkot nem ír ki).** `git log -3 --stat -- src/tenant/nyelvek.ts berlo.json`: egy friss commit, amely ezek egyikét módosítja, és a build-napló a kezdőlapra vagy a menüre hivatkozik.
-- **Javítás.** Vond vissza azt a commitot a `git revert <commit>` paranccsal, és told fel, akkor a következő build lefut. Ne próbáld a hiányzó tartalmat kézzel pótolni. Második nyelvre a Studio szolgáltatójától kérj segítséget.
+- **Javítás.** Vond vissza azt a commitot a `git revert <commit>` paranccsal, és told fel, akkor a következő build lefut. A hiányzó tartalmat ne kézzel pótold. A második nyelv két lépésben készül: előbb Claude a Studio beszélgetésében előkészíti a nyelv tartalmát (`studio_prepare_site_language`), utána a nyelvet az oldal mappájában az `npm run site:language -- enable` kapcsolja be, a Claude Code vezetésével.
 - **Ki.** a Studio szerkesztője, Claude segítségével
-- **Mióta / javítva.** még nem kiadott (a v0.14.48 utáni kiadás hozza az AGENTS.md szabályát)
+- **Mióta / javítva.** javítva a v0.14.76 utáni kiadásban: a nyelv tartalma előkészíthető, és a build előtt ellenőrzés áll meg a tartalom nélküli nyelven
+
+### N-2 · Nincs hibaüzenet · az ellenőrzés megáll: egy nyelvnek nincs meg a tartalma a tárban
+
+- **Tünet.**
+
+  Az `npm run check` vagy az `npm run build` első lépése (`check:locale-content`) ERROR sorral áll meg, amely megnevezi a nyelvet, a hiányzó dokumentumot (a kezdőlapot vagy a menüt) és az állapotát.
+
+- **Hol.** Az oldal kódmappája: az `npm run check`, az `npm run build` első lépése, a frissítés és a dizájn-beépítés ellenőrzései, és a Vercel build-naplója.
+- **Ok.** A kód olyan nyelvet sorol fel, amelynek a tartalomtárban nincs publikált kezdőlapja vagy érvényes menüje, vagy a menüje már nem egyezik az alapnyelvivel. Az ellenőrzés a tárat olvassa, amelyből az oldal épül, nem a kód `content/` mappáját.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run site:language -- status`: nyelvenként megmutatja, mi van előkészítve.
+- **Javítás.** Kérd meg Claude-ot a Studio beszélgetésében, hogy készítse elő a nyelvet (`studio_prepare_site_language`), aztán futtasd újra az ellenőrzést. Ha a nyelvet kézzel írták a kódba, előbb vond vissza azt a commitot (N-1).
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-3 · Nincs hibaüzenet · az ellenőrzés megáll: a leíró és a nyelvek fájlja mást mond
+
+- **Tünet.**
+
+  A `check:locale-content` ERROR sora azt írja, hogy a `berlo.json` és a `src/tenant/nyelvek.ts` más nyelveket sorol fel, és megnevezi a `sync` parancsot.
+
+- **Hol.** Az oldal kódmappája: az `npm run check`, az `npm run build` első lépése, a frissítés és a dizájn-beépítés ellenőrzései, és a Vercel build-naplója.
+- **Ok.** A két fájl közül az egyiket kézzel írták át. A nyelvek fájlja a leíróból készül, kézzel nem szerkeszthető.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git diff -- berlo.json src/tenant/nyelvek.ts` és `git log -3 --stat -- berlo.json src/tenant/nyelvek.ts`.
+- **Javítás.** `npm run site:language -- sync`: a leíróból újraírja a nyelvek fájlját. Ha a leíróba került kézzel olyan nyelv, amelynek nincs tartalma, előbb azt vond vissza.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-4 · Nincs hibaüzenet · az ellenőrzés megáll: nincs olvasható tartalomtár
+
+- **Tünet.**
+
+  A `check:locale-content` ERROR sora azt írja, hogy a második nyelvet nem tudja igazolni, mert nem ér el tárat, és megnevezi a tár beállításait és a `gh auth login` parancsot.
+
+- **Hol.** Az oldal kódmappája: az `npm run check`, az `npm run build` első lépése, a frissítés és a dizájn-beépítés ellenőrzései, és a Vercel build-naplója.
+- **Ok.** Az oldalnak második nyelve van, és a klónban nincs se tár-beállítás a környezetben, se beállítási állapot a tartalom-repóval. Az ellenőrzés ilyenkor szándékosan megáll, és nem a kód `content/` mappájából olvas.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh auth status` (tokent nem ír ki), és a `.studio-setup/state.json` megléte.
+- **Javítás.** Saját telepítésen jelentkezz be: `gh auth login`, aztán futtasd újra. Üzemeltetői gépen a tár beállításai a környezetből jönnek, a parancssorba soha ne írd őket.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-5 · Nincs hibaüzenet · az ellenőrzés megáll: a tár olvasása nem sikerült
+
+- **Tünet.**
+
+  A `check:locale-content` ERROR sora hálózati vagy jogosultsági hibát nevez meg a tartalomtár olvasásakor.
+
+- **Hol.** Az oldal kódmappája: az `npm run check`, az `npm run build` első lépése, a frissítés és a dizájn-beépítés ellenőrzései, és a Vercel build-naplója.
+- **Ok.** Nincs internet, a GitHub nem válaszolt, vagy a belépő lejárt, illetve nem látja a tartalom-repót. Az ellenőrzés ilyenkor nem vált másik forrásra.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh auth status`, és hogy a tartalom-repó megnyílik-e a GitHubon a saját fiókoddal.
+- **Javítás.** Állítsd helyre a kapcsolatot vagy a bejelentkezést (`gh auth login`), aztán futtasd újra.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-6 · Exit 2 · a site:language parancs hiányos, vagy a nyelv nem választható
+
+- **Tünet.**
+
+  > Adj meg egy parancsot: npm run site:language -- status, enable és a nyelv kódja (például enable en), vagy sync. A status megmutatja, mi van előkészítve, az enable bekapcsolja az előkészített nyelvet, a sync pedig a leíróból újraírja a nyelvek fájlját. Egyik parancs sem commitol, és nem tölt fel semmit.
+  >
+  > Ezt a nyelvet a Studio nem tudja bekapcsolni. A választható nyelvek: {allowed}.
+
+- **Üzenetkulcs.** `setup.siteLanguageUsage`, `setup.siteLanguageUnsupported`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A parancs nem kapott parancsszót, vagy olyan nyelvkódot kapott, amit a Studio nem ismer oldalnyelvként. Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Az üzenet felsorolja a parancsokat és a választható nyelveket.
+- **Javítás.** Futtasd újra a helyes parancsszóval és nyelvkóddal, például `npm run site:language -- status`.
+- **Ki.** Claude (a skill)
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-7 · Exit 4 · a nyelv nem kapcsolható be, mert a tartalma nincs kész
+
+- **Tünet.**
+
+  > Az oldal {language} nyelvű tartalma még nincs előkészítve a tárban, ezért a nyelv nem kapcsolható be, és egyetlen fájl sem változott. Kérd meg Claude-ot a Studio beszélgetésében: „Készítsd elő az oldal {language} változatát”. Ha elkészült, futtasd újra.
+  >
+  > Az oldal {language} nyelvű tartalma nem teljes: a kezdőlap vagy a menü hiányzik, vagy a menü már nem egyezik az alapnyelvivel. Kérd meg Claude-ot a Studio beszélgetésében, hogy készítse elő újra a nyelvet.
+  >
+  > Az alapnyelvi kezdőlap megváltozott, mióta az oldal {language} nyelvű tartalma elkészült, ezért a két kezdőlap blokkjai már nem egyeznek. Kérd meg Claude-ot a Studio beszélgetésében, hogy készítse elő újra a nyelvet, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.siteLanguageNotPrepared`, `setup.siteLanguageStatusIncomplete`, `setup.siteLanguageLandingDiffers`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A tárban nincs meg az új nyelv publikált kezdőlapja vagy menüje, a menü már nem egyezik az alapnyelvivel, vagy az alapnyelvi kezdőlap az előkészítés óta új blokkot kapott. Az `enable` ilyenkor egyetlen fájlt sem ír.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run site:language -- status`.
+- **Javítás.** Kérd meg Claude-ot a Studio beszélgetésében, hogy készítse elő (újra) a nyelvet, mondj igent a tervére, aztán futtasd újra az `enable` parancsot.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-8 · Exit 4 · a bekapcsolás a kód állapota miatt áll meg
+
+- **Tünet.**
+
+  > Az oldal {language} nyelve már be van kapcsolva, ezért nincs mit tenni.
+  >
+  > Ebben a fájlban mentetlen (commitolatlan) változás van: {file}. Commitold vagy vond vissza, aztán futtasd újra.
+  >
+  > Az oldal leírója nem fogadja el az új nyelvet, mert ez a mezője hiányzik vagy hibás ehhez a nyelvhez: {field}. Pótold a leíróban, aztán futtasd újra. Egyetlen fájl sem változott.
+  >
+  > Az oldal leírója és a nyelvek fájlja más nyelveket sorol fel. Az npm run site:language -- sync parancs a leíróból újraírja a nyelvek fájlját.
+
+- **Üzenetkulcs.** `setup.siteLanguageAlreadyOn`, `setup.siteLanguageDirty`, `setup.siteLanguageDescriptorRefused`, `setup.siteLanguageListsDiffer`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A nyelv már be van kapcsolva; a leíróban vagy a nyelvek fájljában mentetlen változás van; a leíró egy nyelvenkénti mezője hiányzik az új nyelvhez; vagy a leíró és a nyelvek fájlja mást sorol fel. A parancs egyik esetben sem írt fájlt.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git status --short -- berlo.json src/tenant/nyelvek.ts`, és az üzenetben megnevezett mező a `berlo.json` fájlban.
+- **Javítás.** Commitold vagy vond vissza a mentetlen változást; pótold a megnevezett mezőt az új nyelvre; eltérő listáknál futtasd a `sync` parancsot. Utána jöhet újra az `enable`.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-9 · Exit 1 · a site:language nem éri el a tárat, vagy a bekapcsolás utáni ellenőrzés hibát talált
+
+- **Tünet.**
+
+  > Nem érem el az oldal tartalomtárát, ezért nem látom, mi van előkészítve. Jelentkezz be a GitHubra (gh auth login), vagy add meg a tár beállításait a környezetben, aztán futtasd újra.
+  >
+  > A tartalomtár olvasása nem sikerült. Nézd meg, van-e internet, és érvényes-e a GitHub-bejelentkezésed (gh auth status), aztán futtasd újra.
+  >
+  > A bekapcsolás utáni ellenőrzés hibát talált, ezért mindkét fájl visszakerült az eredeti állapotába. A hiba a fenti sorokban olvasható.
+
+- **Üzenetkulcs.** `setup.siteLanguageNoStore`, `setup.siteLanguageStoreFailed`, `setup.siteLanguageGateFailed`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A parancs a tárból olvassa, mi van előkészítve, és a bekapcsolás után újra ellenőriz. Ha a tár nem érhető el, vagy az ellenőrzés hibát talál, megáll, és a két fájlt visszateszi az eredeti állapotába.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh auth status`, és a parancs kimenetének ERROR sorai (N-2-től N-5-ig).
+- **Javítás.** Állítsd helyre a bejelentkezést vagy a kapcsolatot, illetve javítsd, amit az ERROR sor megnevez, aztán futtasd újra.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-10 · Exit 3 · a site:language parancsnak a gh eszköz vagy a bejelentkezés hiányzik
+
+- **Tünet.**
+
+  > A tartalomtár olvasásához a GitHub parancssori eszköze (gh) kell, és ezen a gépen nincs telepítve. Telepítsd (https://cli.github.com), jelentkezz be vele (gh auth login), aztán futtasd újra.
+  >
+  > A tartalomtár olvasásához be kell jelentkezned a GitHubra. Futtasd a gh auth login parancsot, aztán indítsd újra ezt.
+
+- **Üzenetkulcs.** `setup.siteLanguageGhMissing`, `setup.siteLanguageSignIn`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** Saját telepítésen a parancs a GitHub parancssori eszközével éri el a tartalom-repót. Ha a `gh` nincs telepítve, a kilépési kód 3; ha telepítve van, de nincs bejelentkezve, a kód 6. Semmi nem változott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `gh --version` és `gh auth status`.
+- **Javítás.** Telepítsd a `gh` eszközt (E-1), jelentkezz be a `gh auth login` paranccsal, aztán futtasd újra.
+- **Ki.** a gépnél ülő személy
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-11 · Figyelmeztetés · az új nyelven még befejezetlen részek látszanak
+
+- **Tünet.**
+
+  > Ezek a menüpontok link nélkül látszanak majd az új nyelven, mert a lapjuknak még nincs változata: {labels}.
+  >
+  > A kezdőlap ezen linkjei az új nyelven nem találnak lapot, mert a céljuknak még nincs változata: {links}.
+  >
+  > A keret (fejléc és lábléc) {language} nyelven még nincs lefordítva, addig az alapnyelven látszik. A bekapcsolás után a Studióban fordítható le.
+
+- **Üzenetkulcs.** `setup.siteLanguageUnlinked`, `setup.siteLanguageLinks`, `setup.siteLanguageFrameInherited`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A `status` felsorolja, mi látszik majd befejezetlenül: a változat nélküli lapok menüpontja link nélkül jelenik meg, a kezdőlap rájuk mutató linkje nem talál lapot, a keret pedig az alapnyelven marad, amíg le nem fordítják. Ez nem hiba, a build lefut.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run site:language -- status`, és a Studio-ágon az új nyelv címe.
+- **Javítás.** A bekapcsolás után a Studióban készítsd el a hiányzó lapok nyelvi változatát („Nyelvi változat…”), és fordítsd le a keretet, még az élő oldal előtt.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-12 · Exit 4 · az új nyelv nem mehet élőbe az adatkezelési tájékoztató miatt
+
+- **Tünet.**
+
+  > Az oldal {language} nyelve még nem mehet élőbe, mert a kezdőlap űrlapjának vagy hírlevél-feliratkozásának adatkezelési tájékoztatója az új nyelven nincs publikálva.
+  >
+  > A kezdőlap adatkezelési linkje olyan lapra mutat, aminek nincs publikált változata az új nyelven. Két kiút van. Ha az oldalnak van külön Studio-ága vagy előnézete, a lap változata a bekapcsolás után a Studióban készül el, és ott publikálod. A Studio saját sablon-tájékoztatóját Claude még a bekapcsolás előtt is elő tudja készíteni rejtve, és miután a teljes szövegét elolvastad, az igened után publikálja.
+  >
+  > Az adatkezelési tájékoztató új nyelvű változata rejtve már megvan a tárban. Kérd meg Claude-ot a Studio beszélgetésében, hogy mutassa meg a teljes szövegét, és az igened után publikálja, mert a nyelv csak utána mehet élőbe.
+  >
+  > Az adatkezelési tájékoztató új nyelvű változata rejtve megvan. Olvasd át a Studióban, és publikáld, mert a nyelv csak utána mehet élőbe.
+  >
+  > Az adatkezelési tájékoztató a cég saját megfogalmazása, ezért az új nyelvű szövegét a Studio nem írja meg. Előbb a cég saját szövege kell az új nyelven, a lap nyelvi változataként publikálva a Studióban. Ez a bekapcsolás után készíthető el, olyan szakaszon, amit a látogatók nem érnek el (Studio-ág vagy előnézet). Ha az oldalnak egyetlen szakasza van, ilyen szakasza nincs, és a nyelv így nem kapcsolható be.
+
+- **Üzenetkulcs.** `setup.siteLanguageNotLiveReady`, `setup.siteLanguagePrivacyLink`, `setup.siteLanguagePrivacyHiddenOff`, `setup.siteLanguagePrivacyHiddenOn`, `setup.siteLanguageOwnNotice`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** A kezdőlapon űrlap vagy hírlevél-feliratkozás van, és az adatkezelési tájékoztatójának nincs publikált változata az új nyelven. Űrlap a tájékoztatója nélkül nem kerülhet látogató elé, ezért ilyenkor nincs feltöltés olyan szakaszra, amit látogatók elérnek. A rejtve előkészített változat sem számít, amíg nincs publikálva.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `npm run site:language -- status`: megnevezi, melyik kiút érvényes erre az oldalra és erre a tájékoztatóra.
+- **Javítás.** A Studio sablon-tájékoztatóját Claude előkészíti rejtve, megmutatja a teljes szövegét, és az igened után publikálja. Ha a nyelv már be van kapcsolva a Studio-ágon vagy az előnézeten, a rejtett lapot a Studióban olvasd át és publikáld. Saját megfogalmazású tájékoztatónál a cég saját szövege kell az új nyelven, a lap nyelvi változataként; egyszakaszos oldalon erre nincs hely, ott kérj segítséget.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### N-13 · Exit 4 · a frissítés vagy a dizájn-beépítés megáll a check parancs alakja miatt
+
+- **Tünet.**
+
+  > Az oldalnak második nyelve van, és a package.json check parancsa nem ellenőrzések egyszerű láncolata, ezért a nyelvi ellenőrzés nem kaphat tárat, és az ellenőrzés el sem indult. A check parancs a mag része: állítsd vissza a kiadás szerinti változatát, aztán futtasd újra.
+
+- **Üzenetkulcs.** `setup.siteLanguageCheckNotSplit`
+- **Hol.** Az `npm run site:language` parancs az oldal kódmappájában, és a `studio-language` skill, amely a Claude Code-ban végigvezet rajta.
+- **Ok.** Kétnyelvű oldalon a walk az ellenőrzéseket egyenként futtatja, hogy csak a nyelvi ellenőrzés kapja meg a tárat. Ha a `package.json` `check` parancsa nem `npm run` lépések egyszerű láncolata, ezt nem tudja megtenni, és el sem indítja az ellenőrzést.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** `git diff <a kiadás tagje> -- package.json`: megmutatja, miben tér el a `check` parancs a kiadásétól.
+- **Javítás.** Állítsd vissza a `check` parancsot a kiadás szerinti alakjára, a saját ellenőrzésedet pedig tedd külön parancsba, aztán futtasd újra.
+- **Ki.** a gépnél ülő személy, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
 
 ## Ami hibának látszik
 
@@ -2415,6 +2609,104 @@ Keresd meg az üzenet szövegét vagy a kulcsát (Ctrl-F). Minden lépés egy JS
 - **Ki.** a Studio szerkesztője, Claude segítségével
 - **Mióta / javítva.** a jogi lapok óta
 
+### M-42 · Nincs hibaüzenet · az új nyelv előkészítéséből szöveg vagy menücímke hiányzik, vagy fölösleges van benne
+
+- **Tünet.**
+
+  Claude azt írja, hogy az új nyelv kezdőlapjához vagy menüjéhez nem stimmel a fordítás: szöveg vagy címke hiányzik, vagy olyat küldött, amit az eszköz nem ír.
+
+- **Hibakód.** `untranslated-fields`, `unknown-fields`, `missing-labels`, `unknown-labels`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** Az előkészítés csak teljes fordítást fogad el, mert a kezdőlap egy lépésben, publikáltként kerül a tárba. Minden lefordítható szöveg és minden menüpont címkéje kell. Linkcímet, képmezőt, beágyazási címet és zárt választékú mezőt az eszköz nem ír, ezek az alapnyelvé maradnak. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz `rejected`, `missingLabels` vagy `unknownLabels` mezője felsorolja, mi hiányzik vagy mi fölösleges.
+- **Javítás.** Claude olvassa be újra a kezdőlapot (get_page_layout) és a menüt (get_site_structure), pótolja vagy vegye ki a felsorolt elemeket, és kérjen új tervet.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-43 · Nincs hibaüzenet · ezt a nyelvet nem lehet vagy már nem kell előkészíteni
+
+- **Tünet.**
+
+  Claude azt írja, hogy a kért nyelvet a Studio nem tudja előkészíteni, hogy az alapnyelv nem kérhető, vagy hogy a nyelv tartalma már elkészült.
+
+- **Hibakód.** `unsupported-language`, `base-language`, `already-prepared`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** A Studio ma a magyart és az angolt ismeri oldalnyelvként, az alapnyelv a fordítás forrása, és egy már előkészített nyelvnél nincs mit írni. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio Áttekintés lapja mutatja, ha egy nyelv elő van készítve, és még nincs bekapcsolva.
+- **Javítás.** Előkészített nyelvnél a következő lépés a bekapcsolás az oldal kódjában (N-6-tól). Más nyelvhez szólj a Studio szolgáltatójának vagy az oldal üzemeltetőjének.
+- **Ki.** Claude, a szerkesztő válaszával
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-44 · Nincs hibaüzenet · az új nyelv előkészítéséhez hiányzik a publikálói jog
+
+- **Tünet.**
+
+  Claude azt írja, hogy az új nyelv előkészítéséhez publikálói jog kell.
+
+- **Hibakód.** `no-permission`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** Az előkészített kezdőlap a nyelv bekapcsolásakor nyilvános lesz, ezért ugyanaz a jog kell hozzá, mint a publikáláshoz. A connector mögötti szerkesztő szerepköre ezt nem engedi. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A szerepköröket a Studio Szerkesztők listája mutatja.
+- **Javítás.** Kérd meg az oldal gazdáját, hogy ő kérje Claude-tól az előkészítést, vagy adjon publikálói jogot.
+- **Ki.** az oldal gazdája
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-45 · Nincs hibaüzenet · az új nyelv terve elavult, vagy a tár közben változott
+
+- **Tünet.**
+
+  Claude azt írja, hogy a terv elavult, vagy hogy a tár a terv és az írás között megváltozott, és új tervet mutat.
+
+- **Hibakód.** `stale-plan`, `conflict`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** A terv óta valaki szerkesztette az alapnyelvi kezdőlapot vagy a menüt, megváltozott a fordítás, vagy más írt a tárba. Elavult a terv akkor is, ha a tájékoztató publikálásához nem a teljes szöveget mutató terv azonosítója érkezett. Semmi nem íródott, és semmi nem lett publikálva.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** Nézd meg Claude válaszában az új tervet.
+- **Javítás.** Olvasd el az új tervet, és ha rendben van, arra mondj igent.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-46 · Nincs hibaüzenet · az új nyelv lapja nem megy át a publikálás ellenőrzésein
+
+- **Tünet.**
+
+  Claude azt írja, hogy az új nyelv kezdőlapja vagy adatkezelési tájékoztatója nem írható ki, és megnevezi az ellenőrzést: túl hosszú szöveg, helykitöltő, szövegszabály, hiányzó SEO-mező, hiányzó adatkezelési link, a hírlevél állapota vagy a lap szerkezete.
+
+- **Hibakód.** `publish-gate`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** Az új nyelv lapja publikáltként kerül a tárba, ezért ugyanazokon az ellenőrzéseken megy át, mint bármelyik lap publikálása, és itt nincs felülbírálás. Ha az alapnyelvi lapot korábban felülbírálással publikálták (űrlap adatkezelési link nélkül, helykitöltő szöveg), az új nyelven ez megállítja. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz `gate` mezője megnevezi az ellenőrzést, a `gateFindings` a mezőt és a szabályt.
+- **Javítás.** Claude javítsa a megnevezett fordítást, és kérjen új tervet. Hiányzó adatkezelési linket vagy helykitöltőt az alapnyelvi lapon kell rendbe tenni és publikálni, utána jöhet az új terv.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-47 · Nincs hibaüzenet · az adatkezelési tájékoztató nem készül el az új nyelven
+
+- **Tünet.**
+
+  Claude azt írja, hogy a megnevezett adatkezelési tájékoztatót az új nyelven nem tudja megírni vagy publikálni, és megmondja, miért.
+
+- **Hibakód.** `privacy-page-not-expected`, `privacy-page-own-wording`, `privacy-page-over-limit`, `privacy-page-fallback`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** `privacy-page-not-expected`: a lap nem a kezdőlap űrlapjának vagy feliratkozásának adatkezelési lapja, már van változata, vagy publikáláskor nincs rejtett változata. `privacy-page-own-wording`: a tájékoztató a cég saját megfogalmazása, vagy a cégadatok a készítése óta változtak; ilyet az eszköz nem ír meg más nyelven, mert jogi szöveget csak a Studio sablonjából ad. `privacy-page-over-limit`: a sablon szövege az új nyelven nem fér el a mezőkorlátokban. `privacy-page-fallback`: az új nyelven más blokkszerkezetet kapna, mint az alapnyelvi lap. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A válasz `pages` mezője megnevezi a lapokat.
+- **Javítás.** Saját megfogalmazású tájékoztatónál a cég saját szövege kerüljön fel az új nyelven a lap nyelvi változataként a Studióban, a nyelv bekapcsolása után, és ott publikáld. Túl hosszú szövegnél rövidítsd az érintett cégadatot (set_company_details), és kérj új tervet. A többi esetben a lap változata a bekapcsolás után a Studióban készül el.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
+### M-48 · Nincs hibaüzenet · a rejtett tájékoztatót már a Studio publikálása teszi közzé
+
+- **Tünet.**
+
+  Claude azt írja, hogy a nyelv már be van kapcsolva, ezért az előkészítő eszköz a rejtett adatkezelési tájékoztatót már nem publikálja.
+
+- **Hibakód.** `language-already-on`
+- **Hol.** Claude új nyelvet előkészítő eszköze (`studio_prepare_site_language`): a válasz `error` mezőjében áll a kód, mellette a `message` és a `nextStep`.
+- **Ok.** Az eszköz publikáló módja addig él, amíg a nyelv nincs bekapcsolva. Bekapcsolás után a tájékoztató az új nyelv rendes, rejtett lapja, és úgy kerül ki, mint bármelyik lap. Semmi nem íródott.
+- **Ellenőrzés (csak olvas, titkot nem ír ki).** A Studio laplistája az új nyelven rejtettként mutatja a tájékoztatót.
+- **Javítás.** Nyisd meg a lapot az új nyelven a Studióban, olvasd végig, és publikáld.
+- **Ki.** a Studio szerkesztője, Claude segítségével
+- **Mióta / javítva.** a második nyelv előkészítése óta (a v0.14.76 utáni kiadás)
+
 ## A Studio paneljének műveletei (hibakódok)
 
 ### U-1 · Nincs hibaüzenet · az élesítést egy ellenőrzés blokkolja
@@ -3017,10 +3309,10 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Site, content, admin, Claude, go-live**: O-1, O-2, O-3, O-4, O-5, O-6, O-7
 - **Updating to a newer release (`update.mjs`, the `studio-update` skill)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9
 - **The `studio:admin` command: content store, first admin, password**: A-1, A-2, A-3, A-4, A-5, A-6, A-7, A-8, A-9, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19
-- **A language added by hand**: N-1
+- **A second language on the site**: N-1, N-2, N-3, N-4, N-5, N-6, N-7, N-8, N-9, N-10, N-11, N-12, N-13
 - **What looks like a fault**: B-1, B-2, B-3, B-4
 - **The Studio editor door (error codes)**: D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-9, D-10, D-11, D-12, D-13, D-14
-- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
+- **Claude's Studio tools and the Studio API (error codes)**: M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, M-11, M-12, M-13, M-14, M-15, M-16, M-17, M-18, M-19, M-20, M-21, M-22, M-23, M-24, M-25, M-26, M-27, M-28, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44, M-45, M-46, M-47, M-48
 - **The Studio pane's actions (error codes)**: U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12
 - **Sign-in and invitation (error codes)**: J-1, J-2, J-3, J-4, J-5, J-6, J-7, J-8
 - **Updating the core and the v0.14 rename**: F-1, F-2
@@ -4562,7 +4854,7 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Who.** whoever runs the command (the site's owner or the operator)
 - **Since / fixed in.** since v0.11.6
 
-## A language added by hand
+## A second language on the site
 
 ### N-1 · No error message · the Studio build fails after a language was added in the code
 
@@ -4571,11 +4863,205 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
   The site stays on its previous build and changes do not show. The new build stops with an error, and the Studio does not say why.
 
 - **Where.** The build log of Vercel (or of your own server), and the last commit of the site's code repository.
-- **Cause.** Someone, usually Claude Code, switched another language on by hand in the language list of `src/tenant/nyelvek.ts` or `berlo.json`. The build renders every listed language and throws for one whose landing page or menu is missing, because that language has no content in the store. Another language cannot be added through the Studio yet.
+- **Cause.** Someone, usually Claude Code, switched another language on by hand in the language list of `src/tenant/nyelvek.ts` or `berlo.json`. The build renders every listed language and throws for one whose landing page or menu is missing, because that language has no content in the store.
 - **Check (read-only, never prints a secret).** `git log -3 --stat -- src/tenant/nyelvek.ts berlo.json`: a recent commit that changes one of them, with the build log naming the landing page or the menu.
-- **Fix.** Revert that commit (`git revert <commit>`) and push; the next build runs. Do not try to fill in the missing content by hand. For a second language, ask the Studio's provider.
+- **Fix.** Revert that commit (`git revert <commit>`) and push; the next build runs. Do not fill in the missing content by hand. A second language takes two steps: first Claude prepares the language's content in the Studio chat (`studio_prepare_site_language`), then `npm run site:language -- enable` switches it on in the site's folder, with Claude Code leading.
 - **Who.** the Studio's editor, with Claude
-- **Since / fixed in.** not released yet (the release after v0.14.48 brings the AGENTS.md rule)
+- **Since / fixed in.** fixed in the release after v0.14.76: a language's content can be prepared, and a check stops a language without content before the build
+
+### N-2 · No error message · the check stops: a language has no content in the store
+
+- **Symptom.**
+
+  `npm run check`, or the first step of `npm run build` (`check:locale-content`), stops with an ERROR line that names the language, the missing document (the landing page or the menu) and its state.
+
+- **Where.** The site's code folder: `npm run check`, the first step of `npm run build`, the checks of the update and the design walk, and Vercel's build log.
+- **Cause.** The code names a language that has no published landing page or valid menu in the content store, or whose menu no longer matches the base-language one. The check reads the store the site is built from, not the code's `content/` folder.
+- **Check (read-only, never prints a secret).** `npm run site:language -- status`: it shows per language what is prepared.
+- **Fix.** Ask Claude in the Studio chat to prepare the language (`studio_prepare_site_language`), then run the check again. If the language was written into the code by hand, revert that commit first (N-1).
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-3 · No error message · the check stops: the descriptor and the language file disagree
+
+- **Symptom.**
+
+  The ERROR line of `check:locale-content` says that `berlo.json` and `src/tenant/nyelvek.ts` name different languages, and names the `sync` command.
+
+- **Where.** The site's code folder: `npm run check`, the first step of `npm run build`, the checks of the update and the design walk, and Vercel's build log.
+- **Cause.** One of the two files was edited by hand. The language file is rendered from the descriptor and is not edited by hand.
+- **Check (read-only, never prints a secret).** `git diff -- berlo.json src/tenant/nyelvek.ts` and `git log -3 --stat -- berlo.json src/tenant/nyelvek.ts`.
+- **Fix.** `npm run site:language -- sync`: it re-renders the language file from the descriptor. If a language without content was written into the descriptor by hand, revert that first.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-4 · No error message · the check stops: no readable content store
+
+- **Symptom.**
+
+  The ERROR line of `check:locale-content` says it cannot prove the second language because it reaches no store, and names the store settings and `gh auth login`.
+
+- **Where.** The site's code folder: `npm run check`, the first step of `npm run build`, the checks of the update and the design walk, and Vercel's build log.
+- **Cause.** The site has a second language, and the clone has neither store settings in the environment nor a setup state with the content repository. The check stops on purpose then, and does not read the code's `content/` folder instead.
+- **Check (read-only, never prints a secret).** `gh auth status` (it prints no token), and whether `.studio-setup/state.json` exists.
+- **Fix.** On a self-installed site sign in: `gh auth login`, then run it again. On an operator's machine the store settings come from the environment; never type them on a command line.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-5 · No error message · the check stops: reading the store failed
+
+- **Symptom.**
+
+  The ERROR line of `check:locale-content` names a network or permission failure while reading the content store.
+
+- **Where.** The site's code folder: `npm run check`, the first step of `npm run build`, the checks of the update and the design walk, and Vercel's build log.
+- **Cause.** There is no internet, GitHub did not answer, or the sign-in expired or cannot see the content repository. The check does not switch to another source then.
+- **Check (read-only, never prints a secret).** `gh auth status`, and whether the content repository opens on GitHub with your own account.
+- **Fix.** Restore the connection or the sign-in (`gh auth login`), then run it again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-6 · Exit 2 · the site:language command is incomplete, or the language cannot be chosen
+
+- **Symptom.**
+
+  > Give a command: npm run site:language -- status, enable and the language's code (for example enable en), or sync. status shows what is prepared, enable switches a prepared language on, and sync re-renders the language file from the descriptor. No command commits or uploads anything.
+  >
+  > The Studio cannot switch this language on. The languages to choose from: {allowed}.
+
+- **Message key.** `setup.siteLanguageUsage`, `setup.siteLanguageUnsupported`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** The command got no command word, or a language code the Studio does not know as a site language. Nothing changed.
+- **Check (read-only, never prints a secret).** The message lists the commands and the languages to choose from.
+- **Fix.** Run it again with the right command word and language code, for example `npm run site:language -- status`.
+- **Who.** Claude (the skill)
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-7 · Exit 4 · the language cannot be switched on: its content is not ready
+
+- **Symptom.**
+
+  > The site's {language} content is not prepared in the store yet, so the language cannot be switched on, and no file changed. Ask Claude in the Studio chat to prepare the site's {language} version. When it is done, run this again.
+  >
+  > The site's {language} content is not complete: the landing page or the menu is missing, or the menu no longer matches the base-language one. Ask Claude in the Studio chat to prepare the language again.
+  >
+  > The base-language landing page changed since the site's {language} content was prepared, so the two landing pages' blocks no longer match. Ask Claude in the Studio chat to prepare the language again, then run this again.
+
+- **Message key.** `setup.siteLanguageNotPrepared`, `setup.siteLanguageStatusIncomplete`, `setup.siteLanguageLandingDiffers`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** The store lacks the new language's published landing page or menu, the menu no longer matches the base-language one, or the base-language landing page got a new block since the preparing. `enable` writes no file then.
+- **Check (read-only, never prints a secret).** `npm run site:language -- status`.
+- **Fix.** Ask Claude in the Studio chat to prepare the language (again), say yes to its plan, then run `enable` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-8 · Exit 4 · the switch stops because of the code's state
+
+- **Symptom.**
+
+  > The site's {language} language is already switched on, so there is nothing to do.
+  >
+  > This file has unsaved (uncommitted) changes: {file}. Commit or undo them, then run this again.
+  >
+  > The site's descriptor does not accept the new language, because this field is missing or wrong for it: {field}. Add it to the descriptor, then run this again. No file changed.
+  >
+  > The site's descriptor and the language file name different languages. npm run site:language -- sync re-renders the language file from the descriptor.
+
+- **Message key.** `setup.siteLanguageAlreadyOn`, `setup.siteLanguageDirty`, `setup.siteLanguageDescriptorRefused`, `setup.siteLanguageListsDiffer`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** The language is already on; the descriptor or the language file has uncommitted changes; a per-language field of the descriptor is missing for the new language; or the descriptor and the language file name different languages. The command wrote no file in any of these cases.
+- **Check (read-only, never prints a secret).** `git status --short -- berlo.json src/tenant/nyelvek.ts`, and the field the message names in `berlo.json`.
+- **Fix.** Commit or undo the uncommitted change; add the named field for the new language; for differing lists run `sync`. Then run `enable` again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-9 · Exit 1 · site:language cannot reach the store, or the check after the switch found a fault
+
+- **Symptom.**
+
+  > I cannot reach the site's content store, so I cannot see what is prepared. Sign in to GitHub (gh auth login), or give the store settings in the environment, then run this again.
+  >
+  > Reading the content store failed. Check that there is internet and that your GitHub sign-in is valid (gh auth status), then run this again.
+  >
+  > The check after the switch found a fault, so both files were put back as they were. The fault is in the lines above.
+
+- **Message key.** `setup.siteLanguageNoStore`, `setup.siteLanguageStoreFailed`, `setup.siteLanguageGateFailed`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** The command reads from the store what is prepared, and checks again after the switch. If the store cannot be reached or the check finds a fault, it stops and puts the two files back as they were.
+- **Check (read-only, never prints a secret).** `gh auth status`, and the ERROR lines of the command's output (N-2 to N-5).
+- **Fix.** Restore the sign-in or the connection, or fix what the ERROR line names, then run it again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-10 · Exit 3 · site:language lacks the gh tool or the sign-in
+
+- **Symptom.**
+
+  > Reading the content store needs GitHub's command-line tool (gh), and it is not installed on this machine. Install it (https://cli.github.com), sign in with it (gh auth login), then run this again.
+  >
+  > Reading the content store needs you to be signed in to GitHub. Run gh auth login, then start this again.
+
+- **Message key.** `setup.siteLanguageGhMissing`, `setup.siteLanguageSignIn`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** On a self-installed site the command reaches the content repository with GitHub's command-line tool. If `gh` is not installed the exit code is 3; if it is installed and not signed in, the code is 6. Nothing changed.
+- **Check (read-only, never prints a secret).** `gh --version` and `gh auth status`.
+- **Fix.** Install `gh` (E-1), sign in with `gh auth login`, then run it again.
+- **Who.** the person at the machine
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-11 · Warning · the new language still shows unfinished parts
+
+- **Symptom.**
+
+  > These menu entries will show without a link in the new language, because their page has no variant yet: {labels}.
+  >
+  > These links of the landing page find no page in the new language, because their target has no variant yet: {links}.
+  >
+  > The frame (header and footer) is not translated into {language} yet; until then it shows in the base language. It can be translated in the Studio after the switch.
+
+- **Message key.** `setup.siteLanguageUnlinked`, `setup.siteLanguageLinks`, `setup.siteLanguageFrameInherited`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** `status` lists what will show unfinished: the menu entry of a page without a variant shows without a link, a landing-page link to such a page finds no page, and the frame stays in the base language until it is translated. This is no fault; the build runs.
+- **Check (read-only, never prints a secret).** `npm run site:language -- status`, and the new language's address on the Studio branch.
+- **Fix.** After the switch make the missing pages' language variants in the Studio („Nyelvi változat…”) and translate the frame, before the live site.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-12 · Exit 4 · the new language cannot go live because of the privacy notice
+
+- **Symptom.**
+
+  > The site's {language} language cannot go live yet, because the privacy notice of a form or a newsletter signup on the landing page is not published in the new language.
+  >
+  > The landing page's privacy link leads to a page with no published variant in the new language. There are two ways out. If the site has a separate Studio branch or a preview, the page's variant is made in the Studio after the switch, and you publish it there. The Studio's own template notice can also be prepared hidden by Claude before the switch, and after you have read its whole text, Claude publishes it on your yes.
+  >
+  > The privacy notice's variant in the new language is already in the store, hidden. Ask Claude in the Studio chat to show you its whole text and to publish it after your yes: the language can go live only after that.
+  >
+  > The privacy notice's variant in the new language exists, hidden. Read it in the Studio and publish it: the language can go live only after that.
+  >
+  > The privacy notice is in the firm's own wording, so the Studio does not write its text in the new language. The firm's own text in the new language has to exist first, published in the Studio as the page's language variant. That can be made after the switch, on a stage visitors do not reach (a Studio branch or a preview). If the site has a single stage, it has no such stage, and the language cannot be switched on this way.
+
+- **Message key.** `setup.siteLanguageNotLiveReady`, `setup.siteLanguagePrivacyLink`, `setup.siteLanguagePrivacyHiddenOff`, `setup.siteLanguagePrivacyHiddenOn`, `setup.siteLanguageOwnNotice`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** The landing page has a form or a newsletter signup, and its privacy notice has no published variant in the new language. A form may not reach a visitor without its notice, so nothing is pushed to a stage visitors reach then. A variant prepared hidden does not count either until it is published.
+- **Check (read-only, never prints a secret).** `npm run site:language -- status`: it names which way out applies to this site and this notice.
+- **Fix.** Claude prepares the Studio's template notice hidden, shows you its whole text, and publishes it after your yes. If the language is already on, on the Studio branch or the preview, read and publish the hidden page in the Studio. For a notice in the firm's own wording the firm's own text is needed in the new language, as the page's language variant; a site with a single stage has no place for that, so ask for help there.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### N-13 · Exit 4 · the update or the design walk stops because of the check command's shape
+
+- **Symptom.**
+
+  > The site has a second language, and the check command in package.json is not a plain chain of checks, so the language check cannot be given a store, and the check did not start. The check command is part of the core: restore the release version of it, then run this again.
+
+- **Message key.** `setup.siteLanguageCheckNotSplit`
+- **Where.** The `npm run site:language` command in the site's code folder, and the `studio-language` skill that walks Claude Code through it.
+- **Cause.** On a two-language site the walk runs the checks one by one, so that only the language check gets the store. If the `check` command in `package.json` is not a plain chain of `npm run` steps, it cannot do that, and does not start the check.
+- **Check (read-only, never prints a secret).** `git diff <the release tag> -- package.json`: it shows how the `check` command differs from the release's.
+- **Fix.** Restore the `check` command to the release's form and put your own check into a separate command, then run it again.
+- **Who.** the person at the machine, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
 
 ## What looks like a fault
 
@@ -5407,6 +5893,104 @@ Search for the message's text or its key (Ctrl-F). Every step ends with one JSON
 - **Fix.** For an existing page, review that page in the Studio. For missing company details, add the registered seat and an email address (set_company_details), and ask again. Without any page, create the site's first page in the Studio first, and ask again. For a text that is too long, or a refusal of the store, tell the Studio team.
 - **Who.** the Studio's editor, with Claude
 - **Since / fixed in.** since the legal pages
+
+### M-42 · No error message · preparing a new language lacks a text or a menu label, or holds one too many
+
+- **Symptom.**
+
+  Claude says the translation for the new language's landing page or menu does not add up: a text or a label is missing, or it sent one the tool does not write.
+
+- **Error code.** `untranslated-fields`, `unknown-fields`, `missing-labels`, `unknown-labels`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** Preparing accepts only a complete translation, because the landing page goes into the store published, in one step. Every translatable text and every menu entry's label is needed. The tool writes no link address, image field, embed address or closed-choice field: those stay the base language's. Nothing was written.
+- **Check (read-only, never prints a secret).** The reply's `rejected`, `missingLabels` or `unknownLabels` field lists what is missing or what is too many.
+- **Fix.** Claude reads the landing page (get_page_layout) and the menu (get_site_structure) again, adds or removes the listed items, and asks for a new plan.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-43 · No error message · this language cannot be prepared, or no longer needs to be
+
+- **Symptom.**
+
+  Claude says the Studio cannot prepare the language asked for, that the base language cannot be asked for, or that the language's content is already prepared.
+
+- **Error code.** `unsupported-language`, `base-language`, `already-prepared`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** The Studio knows Hungarian and English as site languages today, the base language is the source of the translation, and an already prepared language has nothing to write. Nothing was written.
+- **Check (read-only, never prints a secret).** The Studio's overview shows when a language is prepared and not switched on yet.
+- **Fix.** For a prepared language the next step is the switch in the site's code (from N-6). For another language, ask the Studio's provider or the site's operator.
+- **Who.** Claude, with the editor's answer
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-44 · No error message · preparing a new language lacks the publishing right
+
+- **Symptom.**
+
+  Claude says that preparing a new language needs publishing rights.
+
+- **Error code.** `no-permission`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** The prepared landing page becomes public when the language is switched on, so it needs the same right as publishing. The role of the editor behind the connector does not allow it. Nothing was written.
+- **Check (read-only, never prints a secret).** The Studio's Editors list shows the roles.
+- **Fix.** Ask the site's owner to ask Claude for it, or to give the publishing right.
+- **Who.** the site's owner
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-45 · No error message · the new language's plan is stale, or the store changed meanwhile
+
+- **Symptom.**
+
+  Claude says the plan is stale, or that the store changed between the plan and the write, and shows a new plan.
+
+- **Error code.** `stale-plan`, `conflict`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** Since the plan someone edited the base-language landing page or the menu, the translation changed, or something else wrote to the store. The plan is also stale when the notice's publish got the identifier of a plan that did not show the whole text. Nothing was written and nothing was published.
+- **Check (read-only, never prints a secret).** Look at the new plan in Claude's reply.
+- **Fix.** Read the new plan, and if it is right, say yes to that one.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-46 · No error message · the new language's page does not pass the publish checks
+
+- **Symptom.**
+
+  Claude says the new language's landing page or privacy notice cannot be written, and names the check: a text too long, a placeholder, a text rule, a missing SEO field, a missing privacy link, the newsletter's state or the page's structure.
+
+- **Error code.** `publish-gate`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** The new language's page goes into the store published, so it passes the same checks as publishing any page, and there is no override here. If the base-language page was published with an override earlier (a form without a privacy link, a placeholder text), that stops the new language. Nothing was written.
+- **Check (read-only, never prints a secret).** The reply's `gate` field names the check, `gateFindings` the field and the rule.
+- **Fix.** Claude fixes the named translation and asks for a new plan. A missing privacy link or a placeholder is fixed and published on the base-language page first, then comes the new plan.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-47 · No error message · the privacy notice is not written in the new language
+
+- **Symptom.**
+
+  Claude says it cannot write or publish the named privacy notice in the new language, and says why.
+
+- **Error code.** `privacy-page-not-expected`, `privacy-page-own-wording`, `privacy-page-over-limit`, `privacy-page-fallback`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** `privacy-page-not-expected`: the page is not the privacy page of a form or a signup on the landing page, it already has a variant, or at publishing it has no hidden variant. `privacy-page-own-wording`: the notice is in the firm's own wording, or the company details changed since it was made; the tool does not write that in another language, because it gives legal text only from the Studio's template. `privacy-page-over-limit`: the template's text does not fit the field limits in the new language. `privacy-page-fallback`: it would get a different block structure in the new language than the base-language page has. Nothing was written.
+- **Check (read-only, never prints a secret).** The reply's `pages` field names the pages.
+- **Fix.** For a notice in the firm's own wording, add the firm's own text in the new language as the page's language variant in the Studio after the language is switched on, and publish it there. For a text too long, shorten the company detail concerned (set_company_details) and ask for a new plan. Otherwise the page's variant is made in the Studio after the switch.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
+
+### M-48 · No error message · the hidden notice is now published by the Studio's publish
+
+- **Symptom.**
+
+  Claude says the language is already switched on, so the prepare tool no longer publishes the hidden privacy notice.
+
+- **Error code.** `language-already-on`
+- **Where.** Claude's tool for preparing a new language (`studio_prepare_site_language`): the code is in the reply's `error` field, next to `message` and `nextStep`.
+- **Cause.** The tool's publish mode works while the language is off. After the switch the notice is an ordinary hidden page of the new language and goes out like any page. Nothing was written.
+- **Check (read-only, never prints a secret).** The Studio's page list shows the notice as hidden in the new language.
+- **Fix.** Open the page in the new language in the Studio, read it through, and publish it.
+- **Who.** the Studio's editor, with Claude
+- **Since / fixed in.** since preparing a second language (the release after v0.14.76)
 
 ## The Studio pane's actions (error codes)
 

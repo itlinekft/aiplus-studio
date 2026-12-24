@@ -8,7 +8,7 @@ import {
   menuKivetelAjton,
   seotIrEsPublikal,
   studioUrl,
-  varjAjtora, e2eSeoCim, statuszJelzes, tovabbiakHaKell } from './helpers/studio.ts';
+  varjAjtora, e2eSeoCim, keretBelyeg, keretBelyegMegvan, statuszJelzes, tovabbiakHaKell } from './helpers/studio.ts';
 import { kodbeliUt, proba, ujLapUt } from './helpers/berlo.ts';
 
 /**
@@ -215,7 +215,8 @@ test.describe('REQ-STUDIO-ARCHIVE-001: A Studio Archiválás gombja kétfázisú
       // ⚠ A HANGJA is számít: az archiválás a művelet EREDMÉNYE, nem hiba.
       await expect(nincsLap).toContainText('ARCHIVÁLVA van');
       await expect(nincsLap).toContainText('sikerült');
-      await expect(nincsLap).toContainText('visszaállíthatók');
+      // one page was archived: the sentence is singular since `studio-pane-leftovers` (d59833fa)
+      await expect(nincsLap).toContainText('visszaállítható');
       // ⚠ A KIÚT: kifejezett gomb ÉS a lapválasztó lista. Egy „menj vissza" mondat link nélkül
       // pontosan annyit érne, mint a régi üzenet.
       const kiut = page.locator('[data-studio-kiut="fooldal"]');
@@ -328,7 +329,13 @@ test.describe('REQ-STUDIO-ARCHIVE-003: Az ajtón ALKALMAZOTT művelet után az e
       const forras = page
         .frameLocator('iframe[title="A lap előnézete"]')
         .locator('[data-studio-elonezet-forras]');
-      await expect(forras).toHaveAttribute('data-studio-elonezet-forras', 'draft', { timeout: 30_000 });
+      // A clone is hidden until someone shows it, so its saved draft reads „not live yet” (`studio-ui-gaps-minors` D7,
+      // `preview-source.ts`), not the plain draft sentence: the frame shows the draft of a page the visitor cannot see.
+      await expect(forras).toHaveAttribute('data-studio-elonezet-forras', 'unpublished', { timeout: 30_000 });
+      // The frame's document and the Studio page are stamped: after the door's publish the frame must load a new
+      // document by itself, while the Studio page stays the same (no reload).
+      const belyeg = await keretBelyeg(page);
+      await page.evaluate(() => { (window as unknown as { __e2eNoReload?: boolean }).__e2eNoReload = true; });
 
       const terv = await page.evaluate(() => window.itStudio!.kozzetetel());
       expect(terv).toMatchObject({ ok: true, fazis: 'terv' });
@@ -338,8 +345,11 @@ test.describe('REQ-STUDIO-ARCHIVE-003: Az ajtón ALKALMAZOTT művelet után az e
         fazis: 'alkalmazva',
       });
 
-      // Újratöltés NINCS: a keretnek magától kell a publikáltat mutatnia.
-      await expect(forras).toHaveAttribute('data-studio-elonezet-forras', 'published', { timeout: 30_000 });
+      // Újratöltés NINCS: a keretnek magától kell a publikáltat mutatnia. The published clone stays hidden, so the
+      // bar keeps „not live yet”; what proves the refresh is the new frame document under the same Studio page.
+      await expect.poll(() => keretBelyegMegvan(page, belyeg), { timeout: 30_000 }).toBe(false);
+      expect(await page.evaluate(() => (window as unknown as { __e2eNoReload?: boolean }).__e2eNoReload)).toBe(true);
+      await expect(forras).not.toHaveAttribute('data-studio-elonezet-forras', 'draft');
     } finally {
       // Takarítás az AJTÓN (kétfázisú archiválás) — a lap nyitva van, az ajtó rá hat.
       if (letrejott) await archivalAjton(page);

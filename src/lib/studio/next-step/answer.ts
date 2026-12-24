@@ -13,10 +13,11 @@ import type { CopyLang } from '../../copy-resolver.ts';
 import type { ContentStore } from '../../content-store/contract.ts';
 import type { ComputedStep } from '../mcp-register/step-hint.ts';
 import { mcpNext } from '../mcp-copy.ts';
+import { siteLanguageSentence } from '../site-language-line.ts';
 import { nextStepOffersOn } from '../skill-supplements.ts';
 import type { NextStepRead, WaitingItem } from './read.ts';
 import type { Step } from './steps.ts';
-import { articleName, pageName, waitingSentence } from './texts.ts';
+import { articleName, pageList, pageName, waitingSentence } from './texts.ts';
 
 export type NextStepAnswer = {
   readonly site: 'building' | 'live';
@@ -42,6 +43,11 @@ function askedNotes(read: NextStepRead, offersOn: boolean, c: Context): string[]
   const note = (key: string, vars?: Record<string, string>): string => mcpNext(`computed.notes.${key}`, vars ?? null, c.lang);
   const notes: string[] = [];
   if (!offersOn) notes.push(note('offersOff'));
+  // `site-second-language-guided` D8: the prepared language's step, in the overview line's own words.
+  for (const p of read.prepared ?? []) notes.push(siteLanguageSentence({ locale: p.locale, notice: 'prepared' }, p.ownLine, c.lang));
+  for (const u of read.untranslated ?? []) {
+    notes.push(mcpNext('computed.notes.untranslatedPages', { language: u.locale, list: pageList(u.paths, c) }, c.lang));
+  }
   if (read.site === 'live' && read.steps[0]?.id !== 'own_domain') notes.push(note('ownDomain'));
   for (const slug of read.hiddenArticles.slice(0, HIDDEN_ARTICLE_NOTES)) notes.push(note(c.canPublish === false ? 'hiddenArticleNoRight' : 'hiddenArticle', { ref: articleName(slug, c) }));
   const drafts = (read.waiting ?? []).filter((i) => i.what === 'page');

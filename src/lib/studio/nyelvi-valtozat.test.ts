@@ -10,7 +10,7 @@ import type { PageDocument } from '../blocks/block-model.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { EditorRole, Subject, SubjectOrigin } from './types.ts';
 import type { MentesFuggosegek } from './lap-mentes.ts';
-import { nyelviValtozat, nyelviValtozatKiut, nyelviValtozatKovetkezoLepes } from './nyelvi-valtozat.ts';
+import { nyelviValtozat, nyelviValtozatKiut, nyelviValtozatKovetkezoLepes, singleLocaleRefusal } from './nyelvi-valtozat.ts';
 import { locales } from '../../tenant/nyelvek.ts';
 import { TEST_STORE_SKIP } from '../../../tests/fixtures/teszt-tar.ts';
 
@@ -144,5 +144,21 @@ test('NV-EN the language-version texts resolve in both AI-surface languages; Hun
   for (const k of ['planWarning', 'planNext', 'createdNext', 'exists', 'noPermissionNext']) {
     const t = mcpNext(`languageVersion.${k}`, { count: 1, base: 'hu', versions: '/a (en)' }, 'en');
     assert.doesNotMatch(t, /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]|languageVersion/, t);
+  }
+});
+
+test('NYV-EGYNYELVŰ on each line the one-language refusal names the content tool before the code step, and no file', () => {
+  const lines = [
+    { env: { STUDIO_CONTENT_BACKEND: 'git', STUDIO_CONTENT_REPO: 'minta-ceg/minta-tartalom', STUDIO_CONTENT_BRANCH: 'main', STUDIO_CONTENT_GITHUB_TOKEN: 'ghp_teszt' }, step: /Claude Code/ },
+    { env: {}, step: { hu: /üzemeltetőjének/, en: /site's operator/ } },
+  ];
+  for (const lang of ['hu', 'en'] as const) {
+    for (const { env, step } of lines) {
+      const sentence = singleLocaleRefusal('hu', env, lang);
+      const tool = sentence.indexOf('studio_prepare_site_language');
+      const code = sentence.search(step instanceof RegExp ? step : step[lang]);
+      assert.ok(tool >= 0 && code > tool, `${lang}: ${sentence}`);
+      assert.doesNotMatch(sentence, /nyelvek\.ts|berlo\.json/, lang);
+    }
   }
 });

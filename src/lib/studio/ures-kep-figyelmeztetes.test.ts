@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { PageDocument } from '../blocks/block-model.ts';
 import type { TartalomKep } from '../blocks/kep.ts';
 import { resolveCopy } from '../copy-resolver.ts';
-import { URES_KEP_MONDAT_KULCS, uresKepFigyelmeztetes, uresKepFigyelmeztetesDokbol } from './lap-mentes.ts';
+import { KIT_BLOCK_TYPES, URES_KEP_MONDAT_KULCS, uresKepFigyelmeztetes, uresKepFigyelmeztetesDokbol } from './lap-mentes.ts';
 
 // `studio-i18n-en` D3: the sentence is `studio.save.emptyImageWarning`; the Hungarian copy is pinned byte for byte here.
 const URES_KEP_MONDAT = resolveCopy(URES_KEP_MONDAT_KULCS, {}, 'hu');
@@ -71,4 +72,19 @@ test('the write-list form reads only published page keys, and a broken write nev
   ]);
   assert.deepEqual([...(r?.slotok ?? [])].sort(), ['esetek.items/1/kep', 'proza.kep']);
   assert.equal(uresKepFigyelmeztetes([{ op: 'put', path: 'pages/x.hu.json', bytes: new TextEncoder().encode('{nem json') }]), null);
+});
+
+test('an empty kit slot without alt draws nothing and never warns; with alt the placeholder shows', () => {
+  const kit = JSON.parse(readFileSync(new URL('../../../scripts/design/kit/kit.json', import.meta.url), 'utf8')) as { types: object };
+  assert.deepEqual([...KIT_BLOCK_TYPES].sort(), Object.keys(kit.types).sort());
+
+  const lap = (alt?: string) =>
+    ({
+      path: 'szolgaltatasok/proba',
+      template: 'l1-landing',
+      allow: ['tenant-cards'],
+      blocks: [{ id: 'kartyak', type: 'tenant-cards', props: { items: [{ title: 'A', kep: null, ...(alt ? { alt } : {}) }] } }],
+    }) as unknown as PageDocument;
+  assert.equal(uresKepFigyelmeztetesDokbol([lap()]), null);
+  assert.deepEqual(uresKepFigyelmeztetesDokbol([lap('Kert')])?.slotok, ['kartyak.items/0/kep']);
 });

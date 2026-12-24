@@ -7,6 +7,8 @@ import { after, test } from 'node:test';
 import { CIKK_NYELV } from './cikk-nyelv.ts';
 import { createFileStore } from '../content-store/store-file.ts';
 import { confirm } from '../pages/lifecycle.ts';
+import { siteDocKind, validateSiteDocument } from '../studio/site-snapshot.ts';
+import { documentLabel } from '../studio/site-snapshot-view.ts';
 import {
   lathatosagHiany,
   listArchivedArticles,
@@ -120,11 +122,11 @@ test('ARCHIVÁLÁS: élő és draft az archívumba, EGY commitban; az `articles/
   assert.equal(await store.read('articles/a.json'), null);
   assert.equal(await store.read('articles-draft/a.json'), null);
   assert.equal((await olvas(store, 'articles-archive/a.json')).slug, 'a');
-  assert.equal((await olvas(store, 'articles-archive/a.draft.json')).title, 'Draft');
+  assert.equal((await olvas(store, 'articles-archive/a.saved-draft.json')).title, 'Draft');
   assert.deepEqual(await listArchivedArticles(store), ['a']);
 });
 
-test('VISSZAÁLLÍTÁS: rejtetten jön vissza, a draft nem; foglalt szlug és nem archivált szlug nevesített hiba', async () => {
+test('VISSZAÁLLÍTÁS: rejtetten jön vissza, a régi kulcson álló draft nem; foglalt szlug és nem archivált szlug nevesített hiba', async () => {
   const store = await tar({
     'articles-archive/a.json': cikk('a', '2026-01-01T00:00:00Z'),
     'articles-archive/a.draft.json': cikk('a', null),
@@ -134,7 +136,7 @@ test('VISSZAÁLLÍTÁS: rejtetten jön vissza, a draft nem; foglalt szlug és ne
   await confirm(store, await planArticleRestore(store, 'a'));
   assert.equal((await olvas(store, 'articles/a.json')).publishAt, null);
   assert.equal(await store.read('articles-archive/a.json'), null);
-  assert.equal(await store.read('articles-draft/a.json'), null, 'az archivált draft NEM jön vissza');
+  assert.equal(await store.read('articles-draft/a.json'), null, 'a draft at the old key is not restored');
   await assert.rejects(planArticleRestore(store, 'f'), /már áll cikk/);
   await assert.rejects(planArticleRestore(store, 'nincs'), /nincs archivált cikk/);
 });
@@ -183,4 +185,92 @@ test('the Archive list names each article’s own language, else the tenant arti
     { lap: 'articles/hu', nyelvek: ['hu'] },
     { lap: 'articles/none', nyelvek: [CIKK_NYELV] },
   ]);
+});
+
+// ── the archive never writes over an earlier archive (the page archive's defect, stb-content-screens-s3s4 3) ──
+
+const archiveBodies = async (store: Awaited<ReturnType<typeof tar>>) =>
+  Promise.all((await store.list('articles-archive/')).map(async (key) => ({ key, doc: await olvas(store, key) })));
+
+test('ARCH archive, restore, archive again with two drafts: both drafts are kept and the restore brings the draft back', async () => {
+  const store = await tar({
+    'articles/a.json': cikk('a', '2020-01-01T00:00:00Z'),
+    'articles-draft/a.json': cikk('a', null, { title: 'first draft' }),
+  });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await confirm(store, await planArticleRestore(store, 'a'));
+  assert.equal((await olvas(store, 'articles-draft/a.json'))?.title, 'first draft', 'the restore did not bring the draft back');
+
+  await store.commit([{ op: 'put', path: 'articles-draft/a.json', bytes: enc(cikk('a', null, { title: 'second draft' })) }], { message: 'edit' });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await confirm(store, await planArticleRestore(store, 'a'));
+  assert.equal((await olvas(store, 'articles-draft/a.json'))?.title, 'second draft');
+});
+
+test('ARCH a draft an earlier code left at the old key is never written over and never restored', async () => {
+  const store = await tar({
+    'articles/a.json': cikk('a', null),
+    'articles-draft/a.json': cikk('a', null, { title: 'newer draft' }),
+    'articles-archive/a.draft.json': cikk('a', null, { title: 'old draft' }),
+  });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await confirm(store, await planArticleRestore(store, 'a'));
+  assert.equal((await olvas(store, 'articles-draft/a.json'))?.title, 'newer draft');
+  assert.equal((await olvas(store, 'articles-archive/a.draft.json'))?.title, 'old draft');
+});
+
+test('ARCH a second archiving of a NEW article on a once-archived slug keeps the earlier article and draft', async () => {
+  const store = await tar({
+    'articles/a.json': cikk('a', null, { title: 'first article' }),
+    'articles-draft/a.json': cikk('a', null, { title: 'first draft' }),
+  });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await store.commit(
+    [
+      { op: 'put', path: 'articles/a.json', bytes: enc(cikk('a', null, { title: 'second article' })) },
+      { op: 'put', path: 'articles-draft/a.json', bytes: enc(cikk('a', null, { title: 'second draft' })) },
+    ],
+    { message: 'new article on the same slug' },
+  );
+  await confirm(store, await planArticleArchive(store, 'a'));
+
+  const kept = await archiveBodies(store);
+  assert.deepEqual(kept.map((k) => k.doc.title).sort(), ['first article', 'first draft', 'second article', 'second draft']);
+  assert.equal((await olvas(store, 'articles-archive/a.json')).title, 'second article', 'a restore brings back the last one');
+  assert.deepEqual(await listArchivedArticles(store), ['a'], 'a kept copy must not list as an article');
+  for (const { key, doc } of kept) {
+    assert.equal(siteDocKind(key), 'article', `${key} is outside the snapshot's scope`);
+    validateSiteDocument(key, enc(JSON.stringify(doc)));
+    assert.deepEqual(documentLabel({ key, kind: 'article' }, true).vars, { slug: 'a' }, `${key} is not named by its article`);
+  }
+});
+
+test('ARCH a new article with no draft on a once-archived slug: the older draft is not restored over it', async () => {
+  const store = await tar({
+    'articles/a.json': cikk('a', null, { title: 'first article' }),
+    'articles-draft/a.json': cikk('a', null, { title: 'first draft' }),
+  });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await store.commit([{ op: 'put', path: 'articles/a.json', bytes: enc(cikk('a', null, { title: 'second article' })) }], { message: 'new' });
+  await confirm(store, await planArticleArchive(store, 'a'));
+  await confirm(store, await planArticleRestore(store, 'a'));
+  assert.equal(await store.read('articles-draft/a.json'), null);
+  assert.ok((await archiveBodies(store)).some((k) => k.doc.title === 'first draft'), 'the older draft must stay kept');
+});
+
+test('ARCH an unreadable saved draft stays in the archive, the article still comes back', async () => {
+  const store = await tar({ 'articles-archive/a.json': cikk('a', null), 'articles-archive/a.saved-draft.json': '{"slug":"a"}' });
+  await confirm(store, await planArticleRestore(store, 'a'));
+  assert.equal((await olvas(store, 'articles/a.json')).slug, 'a');
+  assert.equal(await store.read('articles-draft/a.json'), null);
+  assert.notEqual(await store.read('articles-archive/a.saved-draft.json'), null);
+});
+
+test('ARCH a restore never writes over a draft already waiting on the slug', async () => {
+  const store = await tar({
+    'articles-archive/a.json': cikk('a', null),
+    'articles-archive/a.saved-draft.json': cikk('a', null, { title: 'archived draft' }),
+    'articles-draft/a.json': cikk('a', null, { title: 'waiting draft' }),
+  });
+  await assert.rejects(planArticleRestore(store, 'a'), /már áll piszkozat/);
 });

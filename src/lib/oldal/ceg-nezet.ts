@@ -71,7 +71,7 @@ const ORSZAGOS_TERULET: ReadonlySet<string> = new Set(['az ország egész terül
 export const orszagosTerulet = (t: string): boolean => ORSZAGOS_TERULET.has(t.trim().toLocaleLowerCase('hu'));
 
 /** A `{hu, en?}` from the file over a build-time `Localized`: a language the file lacks keeps the build-time text. */
-function nyelvenkent(alap: Localized, f: { readonly hu: string; readonly en?: string }): Localized {
+function nyelvenkent(alap: Localized, f: { readonly hu?: string; readonly en?: string }): Localized {
   return Object.fromEntries(Object.keys(alap).map((l) => [l, (f as Record<string, string | undefined>)[l] ?? (alap as Record<string, string>)[l]])) as Localized;
 }
 

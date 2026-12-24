@@ -42,7 +42,7 @@ export const ALAP_MOD: StudioMod = 'teljes';
  * A MÓD-EMLÉK SÜTIJE (`studio-cowork-view` D4, a referencia `e846d0ea` portja).
  *
  * ⚠ Miért süti, amikor a `sessionStorage` már emlékszik: azt a SZERVER nem látja. Mérve
- * 2026-09-25: a panelről `?mod=agent`-tel nyitott Studio egy mód NÉLKÜLI linken (← Studio a
+ * 2026-09-25: a panelről `?mod=agent`-tel nyitott Studio egy mód NÉLKÜLI linken (a Studio vissza-linkje a
  * teljes nézetből, belépés utáni gyökér, az agent saját URL-je) a teljes nézetre esett vissza.
  * ⚠ Nem titok és nem jog: a mód ELRENDEZÉS. Ezért nem `httpOnly` és nem `__Host-`.
  */
