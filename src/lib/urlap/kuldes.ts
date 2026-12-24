@@ -47,6 +47,7 @@ const FAJTA_CIMKE: Readonly<Record<MezoFajta, string>> = {
   radio: 'Választás',
   jelolo: 'Jelölés',
   datum: 'Dátum',
+  multiselect: 'Választás',
 };
 
 export type Erdeklodes = {
@@ -57,6 +58,10 @@ export type Erdeklodes = {
   readonly oldal: string;
   readonly blokk: string;
   readonly mezok: readonly ElfogadottMezo[];
+  /** The page address's `f` parameter (`form-steps-and-conditions` D5), already checked. */
+  readonly source?: string;
+  /** The block's `urlap.subject`. */
+  readonly subjectSuffix?: string;
 };
 
 /** The enquiry mail's subject: fixed text plus the site's display name (an owner's mail filters key on it). */
@@ -88,9 +93,12 @@ export function erdeklodesLevel(e: Erdeklodes): { targy: string; szoveg: string;
   const szoveg =
     `Új érdeklődés érkezett a weboldal kapcsolati űrlapján: ${e.host}${e.oldal}\n\n` +
     `${sorok.join('\n\n')}\n\n` +
+    (e.source ? `Forrás: ${e.source}\n\n` : '') +
     (email ? 'Erre a levélre válaszolva az érdeklődőnek írsz.\n' : 'Az érdeklődő nem adott meg e-mail-címet.\n') +
     '\nA weboldal erről a levélről nem őriz másolatot.\n';
-  return { targy: erdeklodesTargy(e.oldalNev), szoveg, ...(email ? { replyTo: email } : {}) };
+  // the suffix follows the fixed subject, so the mailbox search (`erdeklodesKereses`) still finds the mail
+  const suffix = e.subjectSuffix?.trim();
+  return { targy: erdeklodesTargy(e.oldalNev) + (suffix ? ` – ${suffix}` : ''), szoveg, ...(email ? { replyTo: email } : {}) };
 }
 
 /** A double click sends one mail: the key is a hash of page, block and the normalised values. */
@@ -98,6 +106,7 @@ export function erdeklodesAzonossag(e: Erdeklodes): string {
   const h = createHash('sha256');
   h.update(`${e.host}\n${e.oldal}\n${e.blokk}\n`);
   for (const m of e.mezok) h.update(`${m.kulcs}=${m.ertek}\n`);
+  if (e.source) h.update(`source=${e.source}\n`);
   return `urlap-${h.digest('hex').slice(0, 40)}`;
 }
 

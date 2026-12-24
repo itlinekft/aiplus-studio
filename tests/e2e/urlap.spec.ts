@@ -117,3 +117,25 @@ test.describe('REQ-CIMSOR-001: A generated theme keeps headings whole', () => {
     expect(sorok).toEqual({ sorok: 1, hyphens: 'manual', wrap: 'normal' });
   });
 });
+
+test.describe('REQ-URLAP-003: A ticked offer opens what depends on it', () => {
+  test('the question after an auto-ticked answer is shown without a click', async ({ page }) => {
+    vissza = landingotAtir('hu', {
+      kapcsolat: {
+        urlap: {
+          mezok: [
+            { key: 'a', fajta: 'multiselect', cimke: 'Mit?', opciok: ['ERP', 'CRM'] },
+            { key: 'b', fajta: 'radio', cimke: 'Webinár', opciok: ['ERP webinár', 'CRM webinár'], optionsWhen: [{ key: 'r', showWhen: { field: 'a', anyOf: ['CRM'] }, opciok: ['CRM webinár'] }] },
+            { key: 'c', fajta: 'szoveg', cimke: 'CRM kérdés', showWhen: { field: 'b', anyOf: ['CRM webinár'] } },
+          ],
+          adatkezeles: { href: '/', cimke: 'Adatkezelési tájékoztató' },
+        },
+      },
+    });
+    await page.goto('/');
+    await expect(urlap(page).getByLabel('CRM kérdés')).toBeHidden();
+    await urlap(page).getByLabel('CRM', { exact: true }).check();
+    await expect(urlap(page).getByLabel('CRM webinár')).toBeChecked();
+    await expect(urlap(page).getByLabel('CRM kérdés')).toBeVisible();
+  });
+});

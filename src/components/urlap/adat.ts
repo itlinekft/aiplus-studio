@@ -6,7 +6,7 @@
 import { getTranslations } from 'next-intl/server';
 
 import type { Locale } from '@/i18n/routing';
-import { mezoKulcsok, urlapMezoi, type Urlap } from '@/lib/urlap/mezok';
+import { fieldSteps, mezoKulcsok, submissionCondition, urlapMezoi, type Urlap } from '@/lib/urlap/mezok';
 import type { UrlapAdat } from './bekuldes';
 
 export type UrlapAdatBe = {
@@ -26,6 +26,9 @@ export async function urlapAdat(be: UrlapAdatBe): Promise<UrlapAdat | null> {
   const t = await getTranslations({ locale: be.locale, namespace: 'urlap' });
   const mezok = urlapMezoi(be.urlap);
   const kulcsok = mezoKulcsok(mezok);
+  const steps = fieldSteps(mezok);
+  const stepped = new Set(steps).size > 1;
+  const flow = stepped || mezok.some((m) => m.showWhen || m.optionsWhen);
   return {
     oldal: be.oldal,
     nyelv: be.locale,
@@ -37,7 +40,18 @@ export async function urlapAdat(be: UrlapAdatBe): Promise<UrlapAdat | null> {
       kotelezo: m.kotelezo === true,
       ...(m.opciok ? { opciok: [...m.opciok] } : {}),
       ...(m.placeholder?.trim() ? { placeholder: m.placeholder.trim() } : {}),
+      ...(m.showWhen ? { showWhen: submissionCondition(mezok, m.showWhen) } : {}),
+      ...(m.optionsWhen
+        ? {
+            optionsWhen: m.optionsWhen.flatMap((r) => {
+              const showWhen = submissionCondition(mezok, r.showWhen);
+              return showWhen ? [{ showWhen, opciok: [...r.opciok] }] : [];
+            }),
+          }
+        : {}),
+      ...(stepped ? { step: steps[i] } : {}),
     })),
+    ...(be.urlap.notice?.trim() ? { notice: be.urlap.notice.trim() } : {}),
     adatkezeles: be.urlap.adatkezeles ?? null,
     szovegek: {
       siker: t('siker'),
@@ -53,6 +67,7 @@ export async function urlapAdat(be: UrlapAdatBe): Promise<UrlapAdat | null> {
       kuldes: be.urlap.gomb?.trim() || t('kuldes'),
       kuldesFolyamatban: t('kuldesFolyamatban'),
       kotelezo: t('kotelezo'),
+      ...(flow ? { next: t('next'), back: t('back'), progress: t.raw('progress') as string } : {}),
     },
   };
 }

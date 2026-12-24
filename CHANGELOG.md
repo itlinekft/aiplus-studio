@@ -1,5 +1,81 @@
 # CHANGELOG
 
+## v0.14.78
+
+Bővült a kapcsolati űrlap. A meglévő űrlapok ugyanúgy működnek, mint eddig.
+
+### Több válasz és feltételes kérdések
+
+- Egy kérdésre most több választ is be lehet jelölni.
+- Beállítható, hogy egy kérdés csak akkor jelenjen meg, ha egy korábbira egy adott válasz jött. A kínált lehetőségeket is szűkítheti egy korábbi válasz.
+- A hosszabb űrlapot lépésekre lehet osztani, a látogató folyamatjelzőt lát.
+- A köszönő szöveg a válaszoktól függhet. A küldés gomb fölé írható egy mondat, a levél tárgya pedig saját utótagot kaphat.
+- Ha a lap webcímében forrásjelölés van, az a levélben is ott lesz.
+- Az űrlap JavaScript nélkül is elküldhető.
+
+### Nem indexelhető lap
+
+- Ha egy lapon be van állítva, hogy a keresők ne vegyék fel, ezt most a lap is kiírja, és a lap kimarad az oldaltérképből.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin az `aiplus-studio` 1.0.36.
+
+### Bérlő-teendő
+
+Nincs.
+
+## v0.14.77
+
+Bővült a kapcsolati űrlap. A meglévő űrlapok ugyanúgy működnek, mint eddig.
+
+### Több válasz és feltételes kérdések
+
+- Egy kérdésre most több választ is be lehet jelölni.
+- Beállítható, hogy egy kérdés csak akkor jelenjen meg, ha egy korábbira egy adott válasz jött. A kínált lehetőségeket is szűkítheti egy korábbi válasz.
+- A hosszabb űrlapot lépésekre lehet osztani, a látogató folyamatjelzőt lát.
+- A köszönő szöveg a válaszoktól függhet. A küldés gomb fölé írható egy mondat, a levél tárgya pedig saját utótagot kaphat.
+- Ha a lap webcímében forrásjelölés van, az a levélben is ott lesz.
+- Az űrlap JavaScript nélkül is elküldhető.
+
+### Nem indexelhető lap
+
+- Ha egy lapon be van állítva, hogy a keresők ne vegyék fel, ezt most a lap is kiírja, és a lap kimarad az oldaltérképből.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin az `aiplus-studio` 1.0.36.
+
+### Bérlő-teendő
+
+Nincs.
+
+## v0.14.76
+
+Javítások a v0.14.75 után.
+
+### Lap korábbi változata
+
+- Ha egy képet is tartalmazó lap korábbi változatát állítottad vissza, a Studio elutasíthatta. Most a képes lap is visszaállítható.
+
+Coworkben még nem mértük.
+
+### Hosszú cégnév
+
+- A magyar és angol nyelven is kiírt eszközleírások hosszabb cégnévnél átléphették a megengedett terjedelmet. Az angol szövegeket rövidítettük, az eszközök ugyanazt tudják.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin az `aiplus-studio` 1.0.36.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.75
 
 ### Nyelvváltás mentés közben

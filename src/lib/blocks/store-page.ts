@@ -42,6 +42,7 @@ export async function storePageMetadata(path: string, locale: Locale): Promise<M
     title,
     description,
     availableIn: elerheto,
-    noindex: csomopont === undefined ? false : !csomopont.index,
+    // the document's own `seo.noindex` counts too: a page outside the site map has no node to say it
+    noindex: doc.seo?.noindex === true || (csomopont === undefined ? false : !csomopont.index),
   });
 }

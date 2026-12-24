@@ -8,7 +8,7 @@ import type { PageDocument } from '../blocks/block-model.ts';
 import { allowFor } from '../blocks/templates.ts';
 import { createMemoryAuditBackend } from './audit/index.ts';
 import type { Subject } from './types.ts';
-import { lapKulcs, kozzetetelIrasok, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
+import { lapKulcs, kozzetetelIrasok, mentLapot, olvasSzerkesztoi, type MentesFuggosegek } from './lap-mentes.ts';
 import { setFormFields } from './form-fields.ts';
 import { setFormFieldsAnswer } from './form-fields-mcp.ts';
 import { locales } from '../../tenant/nyelvek.ts';
@@ -219,6 +219,49 @@ test('BH-25: explicit privacy link is saved and passes publish; published /adatk
     if (!autoLinked.ok) return;
     assert.equal(autoLinked.privacyLink, true);
     assert.deepEqual(autoLinked.privacy, { href: '/adatkezeles', label: 'Adatkezelési tájékoztató' });
+  } finally {
+    k.takarit();
+  }
+});
+
+test('a reorder of options leaves a condition on the answer it named', async () => {
+  const k = await kornyezet();
+  try {
+    const radio = (options: string[]) => ({ kind: 'radio' as const, label: 'Hogyan?', options });
+    const phone = { kind: 'telefon' as const, label: 'Telefon', required: true };
+    const first = await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [radio(['E-mail', 'Hívás']), phone] });
+    assert.ok(first.ok, JSON.stringify(first));
+    const [r, p] = first.fields.map((x) => x.key!);
+    await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [{ ...radio(['E-mail', 'Hívás']), key: r }, { ...phone, key: p, showWhen: { field: r!, anyOf: ['Hívás'] } }] });
+    const after = await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [{ ...radio(['Hívás', 'E-mail']), key: r }, { ...phone, key: p }] });
+    assert.ok(after.ok, JSON.stringify(after));
+    assert.deepEqual(after.fields[1]!.showWhen, { field: r, anyOf: ['Hívás'] });
+  } finally {
+    k.takarit();
+  }
+});
+
+test('a save through the tool keeps the narrowing rules the tool has no input for', async () => {
+  const k = await kornyezet();
+  try {
+    const products = { kind: 'multiselect' as const, label: 'Mit?', options: ['ERP', 'CRM'] };
+    const webinar = { kind: 'radio' as const, label: 'Webinár', options: ['ERP webinár', 'CRM webinár'] };
+    const first = await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [products, webinar] });
+    assert.ok(first.ok, JSON.stringify(first));
+    const [a, b] = first.fields.map((x) => x.key!);
+    const lap = (await olvasSzerkesztoi(k.f.store, 'kapcsolat', 'hu'))!;
+    const rules = [{ key: 'r1', showWhen: { field: a!, anyOf: ['CRM'] }, opciok: ['CRM webinár'] }];
+    const blocks = lap.blocks.map((x) => {
+      if (x.id !== 'contact') return x;
+      const urlap = (x.props as { urlap: { mezok: object[] } }).urlap;
+      return { ...x, props: { ...x.props, urlap: { ...urlap, mezok: [urlap.mezok[0], { ...urlap.mezok[1], optionsWhen: rules }] } } };
+    });
+    const saved = await mentLapot(k.f, { lap: { ...lap, blocks }, locale: 'hu', expectedVersion: await k.f.store.head() });
+    assert.ok(saved.ok, JSON.stringify(saved));
+    const after = await setFormFields(k.f, { path: 'kapcsolat', blockId: 'contact', fields: [{ ...products, key: a, label: 'Mit vezetnétek be?' }, { ...webinar, key: b }] });
+    assert.ok(after.ok, JSON.stringify(after));
+    const stored = (await olvasSzerkesztoi(k.f.store, 'kapcsolat', 'hu'))!.blocks.find((x) => x.id === 'contact')!;
+    assert.deepEqual((stored.props as { urlap: { mezok: { optionsWhen?: unknown }[] } }).urlap.mezok[1]!.optionsWhen, rules);
   } finally {
     k.takarit();
   }

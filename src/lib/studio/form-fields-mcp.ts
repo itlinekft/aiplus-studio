@@ -25,10 +25,12 @@ export const SetFormFieldsSchema = {
         required: z.boolean().optional().describe(p('fieldRequired')),
         options: z.array(z.string()).max(20).optional().describe(p('fieldOptions')),
         placeholder: z.string().max(80).optional().describe(p('fieldPlaceholder')),
+        showWhen: z.object({ field: z.string().min(1), anyOf: z.array(z.string()).min(1).max(20) }).nullable().optional().describe(p('fieldShowWhen')),
+        step: z.number().int().min(1).max(8).nullable().optional().describe(p('fieldStep')),
       }),
     )
     .min(1)
-    .max(10)
+    .max(20)
     .describe(p('fields')),
   button: z.string().max(40).optional().describe(p('button')),
   privacy: z

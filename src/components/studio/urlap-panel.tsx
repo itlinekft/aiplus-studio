@@ -31,6 +31,7 @@ const FAJTA_KULCS = {
   radio: 'studio.form.kind.radio',
   jelolo: 'studio.form.kind.checkbox',
   datum: 'studio.form.kind.date',
+  multiselect: 'studio.form.kind.multiselect',
 } as const satisfies Readonly<Record<MezoFajta, string>>;
 
 const mezoCls = 'studio-field w-full';

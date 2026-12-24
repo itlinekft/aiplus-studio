@@ -107,6 +107,14 @@ test('MCP-TITLES-BOTH Hungarian then English in parentheses, within the D6 budge
   }
 });
 
+test('MCP-BOTH-HEADROOM the `both` text leaves room for a long company name', () => {
+  // A tenant tree resolves the same text with its own name, several times over: without spare room the budget passes
+  // here and fails in a tenant's pre-check (v0.14.75, two client sites).
+  const NAME_HEADROOM = 300;
+  const total = studioTools('both').reduce((n, t) => n + t.description.length + studioToolTitle(t.name, 'both').length, 0);
+  assert.ok(total <= BOTH_TOTAL_MAX - NAME_HEADROOM, `${total} characters, ${BOTH_TOTAL_MAX - total} spare`);
+});
+
 test('MCP-TITLES-ROUTE the Studio route writes no title literal: every registration takes cim(<its name>)', () => {
   const route = studioMcpSources();
   const regs = [...route.matchAll(/registerTool\(\s*'([a-z_]+)',\s*\{\s*title:\s*([^,\n]+),/g)];

@@ -49,8 +49,13 @@
       "szoveg": "Szöveg",
       "radio": "Választás",
       "jelolo": "Jelölés",
-      "datum": "Dátum"
-    }
+      "datum": "Dátum",
+      "multiselect": "Választás"
+    },
+    "next": "Tovább",
+    "back": "Vissza",
+    "progress": "{step}. lépés, összesen {total}",
+    "homeLink": "Vissza az oldalra"
   },
   "epul": {
     "mondat": "Az oldalunk épül, hamarosan itt leszünk.",
@@ -1509,7 +1514,8 @@
         "text": "Rövid szöveg",
         "radio": "Választógombok",
         "checkbox": "Jelölőnégyzet",
-        "date": "Dátum"
+        "date": "Dátum",
+        "multiselect": "Több választás"
       },
       "defaultOption1": "Első",
       "defaultOption2": "Második",
@@ -1763,6 +1769,14 @@
       "unknownFirst": "⚠ Most nem sikerült megnézni, élesítve van-e már az oldal, ezért a lenti láthatóság csak a Studióra biztos: hogy a látogató mit lát, az az oldal saját élesítésétől függ. "
     },
     "fieldLabel": {
+      "notice": "Küldés fölötti mondat",
+      "subject": "Levél tárgyának vége",
+      "thanks": "Köszönőszövegek",
+      "showWhen": "Megjelenés feltétele",
+      "step": "Lépés",
+      "anyOf": "Bármelyik válasz",
+      "optionsWhen": "Szűkített opciók",
+      "field": "Mező",
       "title": "Cím",
       "heading": "Címsor",
       "label": "Felirat",
@@ -3992,6 +4006,8 @@
         "fieldRequired": "Kötelező-e. Jelölőnégyzetnél: be kell-e jelölni.",
         "fieldOptions": "A `valasztas` és a `radio` opciói, 1–20.",
         "fieldPlaceholder": "Helyőrző szöveg a szöveges fajtákon (legfeljebb 80 karakter).",
+        "fieldShowWhen": "Csak akkor jelenik meg, ha egy korábbi mező (field: a kulcsa) válasza az anyOf egyike; null törli.",
+        "fieldStep": "Melyik lépésben kérdezzük (1–8); null törli.",
         "button": "A küldés gomb szövege; üres szöveg törli (akkor „Küldés”), elhagyva marad a mostani.",
         "privacy": "Az adatkezelési tájékoztató linkje az űrlap mellett (`href` és `label`). Elhagyva marad a meglévő, vagy ha van publikált adatkezelési oldal, automatikusan bekötődik.",
         "privacyHref": "Az adatkezelési tájékoztató útvonala (pl. `/adatkezeles`) vagy `https://…` címe.",

@@ -838,8 +838,9 @@ export async function restorePageVersionAction(path: string, locale: string, oid
     const f = await fuggosegek();
     if (alanyHiba(f)) return historyRefusal(f);
     if (!isVersionKind(kind) || typeof oid !== 'string') return { ok: false, error: 'bad_request', message: resolveCopy('mcp.pageHistory.badOid', {}, f.lang) };
-    // the draft only, through the draft save: its own capability check, audit and validation (`restorePageVersion`)
-    const r = await restorePageVersion({ store: f.store, subject: f.subject, audit: f.audit, lang: f.lang }, { path, locale, oid, kind });
+    // the draft only, through the draft save: its own capability check, audit and validation (`restorePageVersion`).
+    // The whole of `f`: without `assets` the save's image guard refuses every page that carries an image.
+    const r = await restorePageVersion(f, { path, locale, oid, kind });
     if (r.ok) frissitStudiot();
     return r.ok ? { ok: true, message: r.message } : r;
   } catch (err) {

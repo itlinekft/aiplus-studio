@@ -84,13 +84,21 @@ export function check(root, paths = builderPaths(root)) {
       }
     }
     for (const { kind, value } of paths) {
-      if (text.includes(value)) {
+      if (holdsPath(text, value)) {
         findings.push({ code: 'NS4', file: rel, detail: `contains the ${kind}` });
         break;
       }
     }
   }
   return { findings, counts };
+}
+
+/** `value` as a path: not one that goes on with a name character (a `/w` root is not found in `http://www.w3.org`). */
+function holdsPath(text, value) {
+  for (let i = text.indexOf(value); i !== -1; i = text.indexOf(value, i + 1)) {
+    if (value.endsWith('/') || !/[\w.-]/.test(text[i + value.length] ?? '')) return true;
+  }
+  return false;
 }
 
 /** The repo root (real and as given) and the home directory; `/` alone is never searched. */

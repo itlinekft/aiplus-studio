@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   ALAP_MEZOK,
   CIMKE_MAX,
-  MEZO_FAJTAK,
+  MEZO_FAJTAK, OPCIOS_FAJTAK,
   adatkezelesHianyzik,
   dokumentumUt,
   kapcsolatBlokkHibak,
@@ -18,7 +18,7 @@ const ADATKEZELES = { href: '/adatkezeles', cimke: 'Adatkezelési tájékoztató
 
 test('UM-01 every kind on the closed list is accepted, with a label and the required flag', () => {
   for (const fajta of MEZO_FAJTAK) {
-    const mezo = fajta === 'valasztas' || fajta === 'radio' ? { fajta, cimke: 'Hol?', kotelezo: true, opciok: ['Budapest', 'Szeged'] } : { fajta, cimke: 'X', kotelezo: false };
+    const mezo = OPCIOS_FAJTAK.includes(fajta) ? { fajta, cimke: 'Hol?', kotelezo: true, opciok: ['Budapest', 'Szeged'] } : { fajta, cimke: 'X', kotelezo: false };
     assert.deepEqual(urlapHibak({ mezok: [mezo], adatkezeles: ADATKEZELES }), [], fajta);
   }
 });

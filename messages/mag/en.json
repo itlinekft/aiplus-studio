@@ -49,8 +49,13 @@
       "szoveg": "Text",
       "radio": "Choice",
       "jelolo": "Tick",
-      "datum": "Date"
-    }
+      "datum": "Date",
+      "multiselect": "Choice"
+    },
+    "next": "Next",
+    "back": "Back",
+    "progress": "Step {step} of {total}",
+    "homeLink": "Back to the page"
   },
   "epul": {
     "mondat": "Our website is being built. We'll be here soon.",
@@ -1509,7 +1514,8 @@
         "text": "Short text",
         "radio": "Radio buttons",
         "checkbox": "Checkbox",
-        "date": "Date"
+        "date": "Date",
+        "multiselect": "Several choices"
       },
       "defaultOption1": "First",
       "defaultOption2": "Second",
@@ -1763,6 +1769,14 @@
       "unknownFirst": "⚠ It could not be checked now whether the site itself is live, so the visibility below holds for certain in the Studio only: what visitors see depends on the site’s own go-live. "
     },
     "fieldLabel": {
+      "notice": "Sentence above the send button",
+      "subject": "Mail subject suffix",
+      "thanks": "Thank-you texts",
+      "showWhen": "Shown when",
+      "step": "Step",
+      "anyOf": "Any of the answers",
+      "optionsWhen": "Narrowed options",
+      "field": "Field",
       "title": "Title",
       "heading": "Heading",
       "label": "Label",
@@ -2657,7 +2671,7 @@
         "title": "Article audit",
         "returns": "The article''s structural measurement: findings (code, severity, message, location), a 0–100 score and basic data (word count, sections, headings). It measures the site''s rule lists the way the save gate does: `banned_phrase` (a warning), `named_client` (an error), with the field name and a count, never quoting the text.",
         "when": "Choose it WHEN you have written or fixed an article and want to know what is still wrong. The loop: write → audit → fix → audit. It is deterministic, so the effect of a fix is measurable.",
-        "cannot": "⚠ It does NOT judge the QUALITY of the text: it measures structure, and “answer-first opening” and “topic drift” are signals only. It calls no language model, so it checks neither style nor facts. It writes nothing, and the score does not block saving.",
+        "cannot": "⚠ It measures structure, NOT text quality (“answer-first opening” and “topic drift” are signals only); it calls no language model, so no style or fact check. It writes nothing; the score does not block saving.",
         "next": "Fix by addressing the block ID in the `where` field, then audit again. After writing, read the IDs again, as they can move."
       },
       "cikk_letrehoz": {
@@ -2671,7 +2685,7 @@
         "title": "Rewrite an article block",
         "returns": "Replaces the text of ONE block and returns the fresh full block list and the store version; every other block stays byte-identical.",
         "when": "Choose it WHEN you are fixing ONE part of an existing article — typically following a finding of `cikk_audit`, addressed by its `where.blockId` field.",
-        "cannot": "⚠ It does NOT write the LIVE article: every write goes into the article''s DRAFT (`articles-draft/`), and the editor takes it live with {publishButton} on the Studio article view. It CANNOT publish. It deletes no block (empty text is rejected), does not rewrite an image block, does not turn a paragraph into an image (`image_text`), and writes ONE block per call: text with an empty line is rejected.",
+        "cannot": "⚠ It CANNOT publish: it writes only the article''s DRAFT (`articles-draft/`), and the editor takes it live with {publishButton} on the Studio article view. It deletes no block (empty text is rejected), rewrites no image block, turns no paragraph into an image (`image_text`), and writes ONE block per call: text with an empty line is rejected.",
         "next": "⚠ After writing, the block IDs can MOVE (a heading''s comes from its own text, the others can shift): address the NEXT write from the fresh list in the response."
       },
       "plugin_verzio": {
@@ -2692,13 +2706,13 @@
         "title": "Write the menu (plan first, then apply)",
         "returns": "WITHOUT `tervAzonosito`, the PLAN (rows per language and the `figyelmeztetes`) and an ID — NOTHING is written. Called with the SAME list and the ID, it APPLIES it: the menu is live immediately.",
         "when": "Choose it WHEN the editor wants to add, rename, move or delete a menu item. The target and the parent are an href (`/megoldasok`), a label path (`Megoldások > Gyártószoftver`) or a `'{' hu, en '}'` map; `szulo: null` is the header bar. A label is a string (for every language) or `'{' hu, en '}'`. A site search is this step too: the `/kereses` page exists and only needs a menu item.",
-        "cannot": "⚠ The menu has NO draft layer: after applying, the visitor sees the new menu IMMEDIATELY. It does not create or delete PAGES — deleting a menu item leaves the page untouched. It does not delete an item with children on its own: `liftChildren: true` first moves its sub-items up into its place. It does not publish. Addressing by `'{' id '}'` belongs to the reference Studio; there is no id here.",
+        "cannot": "⚠ NO draft layer: the visitor sees an applied menu IMMEDIATELY. It creates or deletes no PAGES (a deleted item leaves its page) and does not publish. An item with children is deleted only with `liftChildren: true`, which first moves them up into its place. There is no `'{' id '}'` addressing here.",
         "next": "Show the `terv.figyelmeztetes` to the editor UNCHANGED, and ask for a yes with ONE question that names the item (“Felvegyem a Téli faültetés menüpontot a fejlécbe? Írd: igen” — “Shall I add the Téli faültetés menu item to the header? Type: igen”). Only after an explicit yes call again with the same list and the `tervAzonosito`. If the editor wants to save it themselves, the link in `kovetkezoLepes` opens it for them in the Studio, filled in."
       },
       "get_page_layout": {
         "title": "The layout of a page (read only, does not navigate)",
-        "returns": "WITHOUT `path`, the list of the store''s pages (`path`, `url`, `blocks`, `source`). With `path`, the page''s blocks, the header''s text fields (`fej`), the SEO title and description (`seoFields`) and the editable fields (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; `source` says whether you see the draft or the published version. `guideline` gives the blocks'' field frames (`maxKarakter`, `sortores`, `maxSor`, `stilus`). On a page opening's texts (`editableFields`, `fej`), `shownAs` says what the visitor sees them as: `headline` is the page's title (usually the large line), `eyebrow` the small line above it, `lead` the intro under it. When the editor asks for the page's title to be rewritten, write the `headline` fields (several together make the title), not the one a key's name suggests; the SEO title (`seo/title`) is for search engines.",
-        "when": "Choose it WHEN you need to see the structure of ANOTHER page (a sample page for a new page, the exact path of a field) and you cannot move the editor''s view away. `field` is exactly what the door''s `mezoIr` accepts; `path` is the key of `fields` in `create_page`, and the key `studio_set_page_fields` takes.",
+        "returns": "WITHOUT `path`, the list of the store''s pages (`path`, `url`, `blocks`, `source`). With `path`, the page''s blocks, the header''s text fields (`fej`), the SEO title and description (`seoFields`) and the editable fields (`editableFields`: `blockId`, `field`, `baseValue`), draft-first; `source` says whether you see the draft or the published version. `guideline` gives the blocks'' field frames (`maxKarakter`, `sortores`, `maxSor`, `stilus`). On a page opening's texts (`editableFields`, `fej`), `shownAs` says what the visitor sees them as: `headline` is the page's title (usually the large line), `eyebrow` the small line above it, `lead` the intro under it. To rewrite the page title, write the `headline` fields (together they make it), whatever the key names suggest; `seo/title` is for search engines.",
+        "when": "Choose it WHEN you need ANOTHER page''s structure (a sample for a new page, a field''s exact path) without moving the editor''s view. `field` is exactly what the door''s `mezoIr` accepts; `path` is the key of `fields` in `create_page`, and the key `studio_set_page_fields` takes.",
         "cannot": "It does not write or navigate. By default it gives the blocks'' top-level fields; array elements (`items/0/q`) come with `include: \"elements\"`, and `omittedElementFields` counts the omitted ones. It lists no image slots.",
         "next": "A new page comes from `create_page` (prefill `fields` from these `path`s); an existing page''s fields are written into the draft by `studio_set_page_fields`, and on the opened page by the door too."
       },
@@ -2830,7 +2844,7 @@
       },
       "get_design_job": {
         "title": "The status of a design job (read only)",
-        "returns": "The `allapot` (`varakozik`, `fut`, `javit`, `elonezeten`, `elesites-kerve`, `elesitve`, `hiba`, `lecserelve`) as a Hungarian sentence, the minutes spent waiting, the remaining time, the preview address (`elonezet`), the takeover (`atvetel`: how many texts and SEO fields came over, and the `nemAtvitt` list), the pages whose draft was kept (`keptPages`: path and language; they do not show the new appearance), and on error the code and the way out. When the look stopped on the checks (`kapu_piros`), the findings too: each item of `hiba.findings` gives the check''s code (`gate`), the measured line (`message`), the page, section and file it concerns (`page`, `section`, `file`), the failing lines of the log (`detail`) and what to do (`whatToDo`). On preview it also gives the go-live plan (`elesitesTerv`) and its Studio link.",
+        "returns": "The `allapot` (`varakozik`, `fut`, `javit`, `elonezeten`, `elesites-kerve`, `elesitve`, `hiba`, `lecserelve`) as a Hungarian sentence, the minutes spent waiting, the remaining time, the preview address (`elonezet`), the takeover (`atvetel`: how many texts and SEO fields came over, and the `nemAtvitt` list), the pages whose draft was kept (`keptPages`: path and language; they do not show the new appearance), and on error the code and the way out. On a look stopped by the checks (`kapu_piros`), each `hiba.findings` item gives the check''s code (`gate`), the measured line (`message`), the page, section and file it concerns (`page`, `section`, `file`), the failing lines of the log (`detail`) and what to do (`whatToDo`). On preview it also gives the go-live plan (`elesitesTerv`) and its Studio link.",
         "when": "Choose it WHEN you need to know where a started design job stands. Without an ID it returns the newest one.",
         "cannot": "It does not write and does not go live: the editor asks for going live on the Studio {launchTab} tab, with the “{appearanceGoLiveButton}” button. It does not return the source of the look.",
         "next": "On preview, show the editor the link and the `nemAtvitt` list, and give the `studioUrl` where they make it live. If there are `keptPages`, name those pages too, with the reason and what to do. If the job stopped on the checks, say what stopped from `hiba.findings`, and ask the editor whether to start a new job: it is a full new run, so start it only after their yes. The fix (the design or the files of the steps) happens in that run. If the response has `next`, that is the step waiting for you, with its files: do it, no other call is needed. `nextStep` says how to go on."
@@ -3146,8 +3160,8 @@
       "studio_set_page_fields": {
         "title": "Write a page's text fields (to the draft)",
         "returns": "On success: `written` (the keys written), `unchanged` (the ones that needed no change), `savedTo: \"draft\"`, `pendingPublish: true`, `live: false`, and the written fields'' frames (`guideline`, `guidelineWarnings`). When no key changed, `savedTo: \"nothing\"` and nothing is saved. On error, `nem_szerkesztheto_mezo` with the `rejected` list (key and reason) and the block''s writable keys (`editableFields`). Then no field is written. Other codes: `no_such_page`, `draft_conflict`, `link_ervenytelen`, `named_client`, `hidden_character`.",
-        "when": "Choose it WHEN the text of an EXISTING page has to change: block fields, the header text, the SEO title or the SEO description, even every sample text of a seed page in one call. The keys come from get_page_layout first: `editableFields[].path`, `fej[].path`, `seoFields[].path`. A list item's field needs `include: \"elements\"` there. On the default language you may also append new table rows, cards or list items in the same call using the next sequential index (`rows/1/name`, `cards/2/title`, `items/3/q`, up to 20 per call); saving aligns the other languages' structure.",
-        "cannot": "It does not publish. It does not add or delete blocks, does not delete list items, and creates no unknown fields. Images go in with set_block_image. One call writes one language; the other language needs its own call (new list items can only be appended on the default language), and at most 60 fields at a time.",
+        "when": "Choose it WHEN the text of an EXISTING page has to change: block fields, the header text, the SEO title or the SEO description, even every sample text of a seed page in one call. The keys come from get_page_layout first: `editableFields[].path`, `fej[].path`, `seoFields[].path`. List item fields need `include: \"elements\"` there. On the default language the same call may append rows, cards or list items at the next index (`rows/1/name`, `cards/2/title`, `items/3/q`, up to 20 per call); saving aligns the other languages.",
+        "cannot": "It does not publish, add or delete blocks or list items, or create unknown fields. Images: set_block_image. One call writes one language, at most 60 fields (new list items only on the default language).",
         "next": "Tell the editor what you rewrote. The text is in the draft and they see it in the Studio preview. They put it live, in the Studio or with the two-phase publish."
       },
       "studio_get_next_step": {
@@ -3992,6 +4006,8 @@
         "fieldRequired": "Whether it is required. For a checkbox: whether it must be ticked.",
         "fieldOptions": "The options of `valasztas` and `radio`, 1–20.",
         "fieldPlaceholder": "A placeholder on the text-like kinds (at most 80 characters).",
+        "fieldShowWhen": "Shown only while an earlier field (field: its key) holds one of anyOf; null removes it.",
+        "fieldStep": "The step it is asked in (1–8); null removes it.",
         "button": "The submit button's text; an empty text removes it (then „Küldés”), left out the current one stays.",
         "privacy": "The privacy notice link beside the form (`href` and `label`). Left out: keeps the existing link, or auto-links a published privacy notice page when one exists.",
         "privacyHref": "The privacy notice path (e.g. `/adatkezeles`) or `https://…` URL.",

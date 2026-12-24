@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -565,4 +565,10 @@ test('3.2 a successful diff makes no history listing (the time is read after a f
   } finally {
     e.done();
   }
+});
+
+test('the Restore button hands the save everything, the image store included', () => {
+  // A hand-picked subset dropped `assets`, and the image guard then refused the restore of any page with an image.
+  const actions = readFileSync('src/app/[locale]/(studio)/studio/actions.ts', 'utf8');
+  assert.match(actions, /await restorePageVersion\(f, \{ path, locale, oid, kind \}\)/);
 });

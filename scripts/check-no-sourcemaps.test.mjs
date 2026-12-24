@@ -90,6 +90,14 @@ test('NS4 the repo root or the home directory in a served file; the path is neve
   assert.deepEqual(codes(fixture({ 'public/x.json': `{"p":"${homeDir}app"}`, '.next/static/a.js': MINIFIED }), home), ['NS4']);
 });
 
+test('NS4 a short root is not found inside an address', () => {
+  const short = [{ kind: 'repo root', value: '/w' }];
+  const files = (text) => fixture({ 'public/a.svg': text, '.next/static/a.js': MINIFIED });
+  assert.deepEqual(codes(files('xmlns="http://www.w3.org/2000/svg"'), short), []);
+  assert.deepEqual(codes(files('"/w/src/x.ts"'), short), ['NS4']);
+  assert.deepEqual(codes(files('"/w"'), short), ['NS4']);
+});
+
 test('NS-PATHS the root slash alone is never searched', () => {
   assert.ok(builderPaths('/').every((p) => p.value !== '/'));
 });

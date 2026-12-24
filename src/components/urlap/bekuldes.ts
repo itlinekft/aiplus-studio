@@ -8,6 +8,7 @@
  */
 
 // relative with the extension: Node tests load it
+import type { Condition } from '../../lib/urlap/conditions.ts';
 import { sendLeadEvent, type LeadEvent } from '../../lib/suti-hozzajarulas.ts';
 
 /** Everything the client form needs, serialisable: built on the server (`adat.ts`), used in the browser. */
@@ -17,13 +18,21 @@ export type UrlapAdat = {
   readonly blokk: string;
   readonly mezok: readonly {
     readonly kulcs: string;
-    readonly fajta: 'nev' | 'ceg' | 'telefon' | 'email' | 'valasztas' | 'uzenet' | 'szoveg' | 'radio' | 'jelolo' | 'datum';
+    readonly fajta: 'nev' | 'ceg' | 'telefon' | 'email' | 'valasztas' | 'uzenet' | 'szoveg' | 'radio' | 'jelolo' | 'datum' | 'multiselect';
     readonly cimke: string;
     readonly kotelezo: boolean;
     readonly opciok?: readonly string[];
     /** `form-field-types` D1: the hint inside an empty text-like input; never sent. */
     readonly placeholder?: string;
+    /** Shown only while the named field (its submission key) holds one of the options. */
+    readonly showWhen?: Condition;
+    /** The first rule whose condition holds narrows the offered options. */
+    readonly optionsWhen?: readonly { readonly showWhen: Condition; readonly opciok: readonly string[] }[];
+    /** The step it is asked in, from 1. */
+    readonly step?: number;
   }[];
+  /** The sentence above the send button. */
+  readonly notice?: string;
   readonly adatkezeles: { readonly href: string; readonly cimke: string } | null;
   readonly szovegek: UrlapSzovegek;
 };
@@ -40,6 +49,10 @@ export type UrlapSzovegek = {
   readonly kuldes: string;
   readonly kuldesFolyamatban: string;
   readonly kotelezo: string;
+  readonly next?: string;
+  readonly back?: string;
+  /** Keeps its `{step}` and `{total}` slots. */
+  readonly progress?: string;
 };
 
 export const URLAP_VEGPONT = '/api/urlap/';
@@ -63,21 +76,23 @@ export function sentPagePath(formPath: string, pathname: string | undefined, loc
 
 export async function bekuld(
   adat: UrlapAdat,
-  ertekek: Readonly<Record<string, string>>,
+  ertekek: Readonly<Record<string, string | readonly string[]>>,
   csapda: string,
   fetchFn: typeof fetch = fetch,
   pathname: string | undefined = typeof window === 'undefined' ? undefined : window.location.pathname,
   countLead: (e: LeadEvent) => void = sendLeadEvent,
+  search: string = typeof window === 'undefined' ? '' : window.location.search,
 ): Promise<Eredmeny> {
+  const source = new URLSearchParams(search).get('f') ?? '';
   const sz = adat.szovegek;
   const pagePath = sentPagePath(adat.oldal, pathname, adat.nyelv);
   let status: number;
-  let torzs: { ok?: unknown; kod?: unknown; mezo?: unknown } = {};
+  let torzs: { ok?: unknown; kod?: unknown; mezo?: unknown; thanks?: unknown } = {};
   try {
     const v = await fetchFn(URLAP_VEGPONT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ oldal: pagePath, nyelv: adat.nyelv, blokk: adat.blokk, mezok: ertekek, _csapda: csapda }),
+      body: JSON.stringify({ oldal: pagePath, nyelv: adat.nyelv, blokk: adat.blokk, mezok: ertekek, _csapda: csapda, ...(source ? { source } : {}) }),
     });
     status = v.status;
     torzs = (await v.json().catch(() => ({}))) as typeof torzs;
@@ -90,7 +105,7 @@ export async function bekuld(
     } catch {
       // measurement only: the visitor is told the truth about the send
     }
-    return { fajta: 'siker', szoveg: sz.siker };
+    return { fajta: 'siker', szoveg: typeof torzs.thanks === 'string' && torzs.thanks ? torzs.thanks : sz.siker };
   }
   const cimke = adat.mezok.find((m) => m.kulcs === torzs.mezo)?.cimke;
   switch (torzs.kod) {

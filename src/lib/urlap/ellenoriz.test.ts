@@ -93,7 +93,7 @@ test('the shape check: options only on choice kinds, a placeholder only on text-
   const { urlapHibak } = await import('./mezok.ts');
   assert.match(urlapHibak({ mezok: [{ fajta: 'radio', cimke: 'X' }] }).join(' '), /1–20 opciót/);
   assert.match(urlapHibak({ mezok: [{ fajta: 'datum', placeholder: 'éééé-hh-nn' }] }).join(' '), /szöveges fajták/);
-  assert.match(urlapHibak({ mezok: [{ fajta: 'jelolo', opciok: ['a'] }] }).join(' '), /„valasztas" és a „radio"/);
+  assert.match(urlapHibak({ mezok: [{ fajta: 'jelolo', opciok: ['a'] }] }).join(' '), /„valasztas", a „radio" és a „multiselect"/);
   assert.deepEqual(urlapHibak({ mezok: [{ fajta: 'email', placeholder: 'pelda@ceg.hu' }] }), []);
   assert.match(urlapHibak({ mezok: [{ fajta: 'email', placeholder: 'a\nb' }] }).join(' '), /egysoros/);
 });

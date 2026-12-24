@@ -5,6 +5,8 @@ import { readPublishedArticles } from '@/lib/cms/article-read';
 import { articleLastModified } from '@/lib/cms/article-document';
 import { urlFor } from '@/lib/site-map';
 import { nyilvanosLapok } from '@/lib/page-membership';
+import { readPublishedDocument } from '@/lib/blocks/read';
+import { dokumentumUt } from '@/lib/urlap/mezok';
 import { lastModifiedFor } from '@/lib/lastModified';
 import { SITE_URL } from '@/lib/seo';
 import { sitemap as berloSitemap } from '@/tenant/sitemap';
@@ -52,7 +54,12 @@ async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.info('[sitemap] újragenerálva: az oldal épül — üres sitemap');
     return [];
   }
-  const tagok = await nyilvanosLapok('hu');
+  // a page whose own document says noindex is not advertised (a campaign preview), whatever the site map says
+  const tagok = [];
+  for (const lap of await nyilvanosLapok('hu')) {
+    if (lap.tarbeli && (await readPublishedDocument(dokumentumUt(lap.path), lap.locales[0]!))?.seo?.noindex === true) continue;
+    tagok.push(lap);
+  }
   const lapok: MetadataRoute.Sitemap = tagok.flatMap((lap) => {
     const lastModified = lastModifiedFor(lap.path);
     return lap.locales.map((locale) => ({

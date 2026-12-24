@@ -261,6 +261,14 @@ const CIMKEK: ReadonlySet<string> = new Set([
   'newsletter',
   'nameField',
   'privacy',
+  'notice',
+  'subject',
+  'thanks',
+  'showWhen',
+  'step',
+  'anyOf',
+  'optionsWhen',
+  'field',
 ]);
 
 // Every type of `KNOWN_TYPES` has a label in the catalogue (`studio.blockType.<type>`); the test pins it.

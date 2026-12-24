@@ -21,7 +21,8 @@ import type { Throttle } from '../studio/login-throttle.ts';
 import type { ResendEredmeny } from '../studio/mail.ts';
 import { ellenorizBekuldest } from './ellenoriz.ts';
 import type { Erdeklodes, UrlapBeallitas } from './kuldes.ts';
-import { KAPCSOLAT_TIPUSOK, dokumentumUt, urlapMezoi, type Urlap } from './mezok.ts';
+import { holds } from './conditions.ts';
+import { KAPCSOLAT_TIPUSOK, dokumentumUt, submissionCondition, urlapMezoi, type Urlap } from './mezok.ts';
 
 export const URLAP_FEK = { mode: 'memory', limit: 5, windowSeconds: 600 } as const;
 export const URLAP_TORZS_MAX = 32_000;
@@ -29,7 +30,10 @@ export const URLAP_TORZS_MAX = 32_000;
 export const URLAP_KODOK = ['elkuldve', 'csapda', 'tul_sok', 'ismeretlen_urlap', 'hibas_mezo', 'tul_hosszu', 'nem_kuldheto'] as const;
 export type UrlapKod = (typeof URLAP_KODOK)[number];
 
-export type UrlapValasz = { readonly status: number; readonly body: { ok: true } | { kod: UrlapKod; mezo?: string } };
+export type UrlapValasz = { readonly status: number; readonly body: { ok: true; thanks?: string } | { kod: UrlapKod; mezo?: string } };
+
+/** D5: a source tag is a short word; anything else is dropped. */
+export const SOURCE_TAG = /^[A-Za-z0-9_-]{1,40}$/;
 
 export type FogadDeps = {
   readonly dokumentum: (ut: string, nyelv: string) => Promise<PageDocument | null>;
@@ -80,7 +84,20 @@ export async function urlapFogad(nyers: unknown, ip: string, d: FogadDeps): Prom
 
   const beallitas = d.beallitas();
   if (!beallitas.ok) return valasz(503, 'nem_kuldheto', ` hianyzik=${beallitas.hianyzik.join(',')}`);
-  const k = await d.kuld(beallitas.b, { oldalNev: d.oldalNev, host: d.host, oldal: b.oldal, blokk: blokk.id, mezok: e.mezok });
+  const k = await d.kuld(beallitas.b, { oldalNev: d.oldalNev, host: d.host, oldal: b.oldal, blokk: blokk.id, mezok: e.mezok,
+    ...(typeof b.source === 'string' && SOURCE_TAG.test(b.source) ? { source: b.source } : {}),
+    ...(urlap.subject ? { subjectSuffix: urlap.subject } : {}),
+  });
   if (!k.ok) return valasz(503, 'nem_kuldheto', k.hiba === 'http' ? ` szolgaltato=http-${k.status}` : ' szolgaltato=elerhetetlen');
-  return valasz(200, 'elkuldve');
+  const ok = valasz(200, 'elkuldve');
+  // D4: the block's own paragraphs for these answers; none holds: the page's catalogue sentence
+  const mezok = urlapMezoi(urlap);
+  const thanks = (urlap.thanks ?? [])
+    .filter((r) => {
+      const c = submissionCondition(mezok, r.showWhen);
+      return c !== undefined && holds(c, e.answers);
+    })
+    .map((r) => r.text.trim())
+    .join('\n\n');
+  return thanks ? { status: ok.status, body: { ok: true, thanks } } : ok;
 }

@@ -96,3 +96,29 @@ test.describe('REQ-URLAP-PANEL-001: Az űrlap a Studióban, a kapcsolat-blokk me
     }
   });
 });
+
+test.describe('REQ-URLAP-PANEL-002: the field kind names follow the Studio language', () => {
+  test('the multiselect kind is named in both languages, there and back', async ({ context, page, baseURL }) => {
+    test.setTimeout(90_000);
+    await beleptet(context, { editorId: SZERKESZTO, baseURL: baseURL! });
+    const vissza = landingDraftMent('hu');
+    const panel = urlapPanel(page);
+    const option = panel.locator('[data-urlap-uj-fajta] option[value="multiselect"]');
+    const switchTo = (lang: 'hu' | 'en') => page.locator(`[data-ui-lang-switch] [data-ui-lang="${lang}"]`).click();
+    try {
+      await page.goto(studioUrl({ lap: 'landing', tab: 'lapok' }));
+      await varjAjtora(page);
+      await panel.locator('[data-urlap-hozzaad]').click();
+      await expect(option).toHaveText('Több választás');
+      for (const [lang, name] of [['en', 'Several choices'], ['hu', 'Több választás']] as const) {
+        await switchTo(lang);
+        await expect(page.locator('[data-ui-lang-switch]')).toHaveAttribute('data-ui-lang-switch', lang);
+        // an unsaved form may be gone after the switch: add it again
+        if ((await panel.locator('[data-urlap-hozzaad]').count()) > 0) await panel.locator('[data-urlap-hozzaad]').click();
+        await expect(option).toHaveText(name);
+      }
+    } finally {
+      vissza();
+    }
+  });
+});

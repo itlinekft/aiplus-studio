@@ -14,6 +14,7 @@
  */
 import { routing, type Locale } from '../../i18n/routing.ts';
 import { canonicalJson } from '../canonical-json.ts';
+import type { Condition } from '../urlap/conditions.ts';
 import type { PageDocument } from '../blocks/block-model.ts';
 import { freeKey } from '../blocks/item-key.ts';
 import { resolveCopy, type CopyLang } from '../copy-resolver.ts';
@@ -31,6 +32,9 @@ export type FormFieldInput = {
   readonly required?: boolean;
   readonly options?: readonly string[];
   readonly placeholder?: string;
+  /** `form-steps-and-conditions`: absent keeps the stored one, `null` removes it. `field` is another field's key. */
+  readonly showWhen?: Condition | null;
+  readonly step?: number | null;
 };
 
 export type FormPrivacyInput = {
@@ -100,7 +104,31 @@ export function mezoBol(m: UrlapMezo): FormFieldInput {
     required: m.kotelezo === true,
     ...(m.opciok ? { options: [...m.opciok] } : {}),
     ...(m.placeholder ? { placeholder: m.placeholder } : {}),
+    ...(m.showWhen ? { showWhen: m.showWhen } : {}),
+    ...(m.step ? { step: m.step } : {}),
   };
+}
+
+/**
+ * A kept condition follows its field's option texts. A text still listed stays (a reorder moves nothing); a text that is
+ * gone was renamed (another language), and takes the one at its place.
+ */
+function renamed(c: Condition, before: readonly UrlapMezo[], after: readonly UrlapMezo[]): Condition {
+  const from = before.find((m) => m.key === c.field)?.opciok;
+  const to = after.find((m) => m.key === c.field)?.opciok;
+  if (!from || !to || from.length !== to.length) return c;
+  return { field: c.field, anyOf: c.anyOf.map((v) => (to.includes(v) ? v : (to[from.indexOf(v)] ?? v))) };
+}
+
+/** The stored rules in the saved option texts; an option that is gone leaves its rule, an emptied rule goes. */
+function keptRules(stored: UrlapMezo, now: UrlapMezo, before: readonly UrlapMezo[], after: readonly UrlapMezo[]): NonNullable<UrlapMezo['optionsWhen']> {
+  const from = stored.opciok ?? [];
+  const to = now.opciok ?? [];
+  const text = (v: string) => (to.includes(v) ? v : from.length === to.length ? to[from.indexOf(v)] : undefined);
+  return (stored.optionsWhen ?? []).flatMap((r) => {
+    const opciok = r.opciok.map(text).filter((v): v is string => v !== undefined);
+    return opciok.length ? [{ ...r, showWhen: renamed(r.showWhen, before, after), opciok }] : [];
+  });
 }
 
 /** Auto-picks a published privacy notice page for the form when the caller left `privacy` unset and the block had none. */
@@ -147,7 +175,7 @@ export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres, opt
   // A field without a key takes the first unclaimed old field of the same kind, so a key-less rewrite does not re-key
   // the list and lose the other locales' texts (plan re-check, critical); only a genuinely new field gets a new key.
   const szabad = regi.filter((m) => m.key !== undefined && !foglalt.has(m.key));
-  const mezok: UrlapMezo[] = k.fields.map((m) => {
+  const keyed: UrlapMezo[] = k.fields.map((m) => {
     const parja = m.key === undefined ? szabad.find((r) => r.fajta === m.kind && !foglalt.has(r.key!)) : undefined;
     const key = m.key ?? parja?.key ?? freeKey(m.kind, new Set([...foglalt, ...regiKulcsok]));
     foglalt.add(key);
@@ -160,6 +188,15 @@ export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres, opt
       ...(m.placeholder?.trim() ? { placeholder: m.placeholder.trim() } : {}),
     };
   });
+  const mezok: UrlapMezo[] = keyed.map((m, n) => {
+    const stored = regi.find((r) => r.key === m.key);
+    const asked = k.fields[n]!;
+    const showWhen = asked.showWhen === undefined ? stored?.showWhen && renamed(stored.showWhen, regi, keyed) : asked.showWhen;
+    const step = asked.step === undefined ? stored?.step : asked.step;
+    // the tool has no input for the narrowing rules: a save keeps the stored ones, following renamed option texts
+    const optionsWhen = m.opciok && stored?.optionsWhen ? keptRules(stored, m, regi, keyed) : [];
+    return { ...m, ...(showWhen ? { showWhen: { field: showWhen.field, anyOf: showWhen.anyOf.map((v) => v.trim()) } } : {}), ...(optionsWhen.length ? { optionsWhen } : {}), ...(step ? { step } : {}) };
+  });
 
   // Another locale: texts only. The base locale's block is the measure (its kinds, keys, order, required, option count).
   if (locale !== routing.defaultLocale) {
@@ -167,7 +204,7 @@ export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres, opt
     const alapBlokk = alap?.blocks.find((b) => b.id === k.blockId);
     const alapMezok = alapBlokk && (alapBlokk.props as { urlap?: Urlap }).urlap ? urlapMezoi((alapBlokk.props as { urlap: Urlap }).urlap) : null;
     if (alapMezok !== null) {
-      const alak = (l: readonly UrlapMezo[]) => JSON.stringify(l.map((m) => [m.key ?? null, m.fajta, m.kotelezo === true, m.opciok?.length ?? 0]));
+      const alak = (l: readonly UrlapMezo[]) => JSON.stringify(l.map((m) => [m.key ?? null, m.fajta, m.kotelezo === true, m.opciok?.length ?? 0, m.step ?? null, m.showWhen?.field ?? null]));
       if (alak(alapMezok) !== alak(mezok)) return hiba('szerkezet_zarolva', t('structureFromBase', { base: routing.defaultLocale, locale }));
     }
   }
@@ -182,6 +219,7 @@ export async function setFormFields(f: MentesFuggosegek, k: FormFieldsKeres, opt
       : regiAdatkezeles ?? (await defaultPrivacyLink(f, locale));
   const urlap: Urlap = {
     ...alapUrlap,
+    ...(alapUrlap.thanks ? { thanks: alapUrlap.thanks.map((r) => ({ ...r, showWhen: renamed(r.showWhen, regi, keyed) })) } : {}),
     ...(ujGomb ? { gomb: ujGomb } : {}),
     ...(ujAdatkezeles ? { adatkezeles: ujAdatkezeles } : {}),
   };

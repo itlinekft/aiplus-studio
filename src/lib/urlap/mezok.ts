@@ -8,11 +8,12 @@
  * ⚠ PURE MODULE: the client form component and `block-model.ts` import it, so no server dependency goes here.
  */
 import { LANDING_PATH } from '../blocks/document-key.ts';
+import type { Condition } from './conditions.ts';
 import { KEY_FIELD, isValidKey } from '../blocks/item-key.ts';
 import type { NewsletterSignup } from '../newsletter/block.ts';
 
 /** The closed list of field kinds. The order is the order of the error sentence. */
-export const MEZO_FAJTAK = ['nev', 'ceg', 'telefon', 'email', 'valasztas', 'uzenet', 'szoveg', 'radio', 'jelolo', 'datum'] as const;
+export const MEZO_FAJTAK = ['nev', 'ceg', 'telefon', 'email', 'valasztas', 'uzenet', 'szoveg', 'radio', 'jelolo', 'datum', 'multiselect'] as const;
 export type MezoFajta = (typeof MEZO_FAJTAK)[number];
 
 /** The longest accepted value per kind, in characters (after trimming). */
@@ -28,10 +29,12 @@ export const ERTEK_HATAR: Readonly<Record<MezoFajta, number>> = {
   radio: 120,
   jelolo: 4,
   datum: 10,
+  // `form-steps-and-conditions` D1: per chosen option.
+  multiselect: 120,
 };
 
 /** `form-field-types` D1: the kinds that list options, and the text-like kinds that may carry a placeholder. */
-export const OPCIOS_FAJTAK: readonly MezoFajta[] = ['valasztas', 'radio'];
+export const OPCIOS_FAJTAK: readonly MezoFajta[] = ['valasztas', 'radio', 'multiselect'];
 export const SZOVEGES_FAJTAK: readonly MezoFajta[] = ['nev', 'ceg', 'telefon', 'email', 'szoveg', 'uzenet'];
 export const PLACEHOLDER_MAX = 80;
 /** The value a ticked checkbox sends. */
@@ -40,9 +43,15 @@ export const JELOLO_ERTEK = 'igen';
 export const CIMKE_MAX = 80;
 /** The submit button's own text (`urlap.gomb`), e.g. „Visszahívást kérek"; without it the catalogue's „Küldés". */
 export const GOMB_MAX = 40;
-export const MEZO_MAX = 10;
+export const MEZO_MAX = 20;
 export const OPCIO_MAX = 20;
 export const KAPCSOLATTARTO_MAX = 6;
+/** `form-steps-and-conditions`: the closed limits of the step, the thank-you rules, the notice and the subject suffix. */
+export const STEP_MAX = 8;
+export const THANKS_MAX = 8;
+export const THANKS_TEXT_MAX = 600;
+export const NOTICE_MAX = 300;
+export const SUBJECT_MAX = 60;
 
 export type UrlapMezo = {
   /** The stable item key (`item-key.ts`); the Studio writes it. */
@@ -51,11 +60,22 @@ export type UrlapMezo = {
   /** The label shown to the visitor and in the mail. Empty: the catalogue's label for the kind. */
   readonly cimke?: string;
   readonly kotelezo?: boolean;
-  /** Only for `valasztas` and `radio`: the options, in order. */
+  /** Only for the option kinds (`OPCIOS_FAJTAK`): the options, in order. */
   readonly opciok?: readonly string[];
   /** Only for the text-like kinds (`SZOVEGES_FAJTAK`): the hint shown inside the empty input, never sent. */
   readonly placeholder?: string;
+  /** Shown only while an earlier option field (`field`: its item key) holds one of `anyOf`. */
+  readonly showWhen?: Condition;
+  /** Option kinds only: the first rule whose condition holds narrows the offered options; none holds: all of them. */
+  readonly optionsWhen?: readonly OptionRule[];
+  /** The step it is asked in, never decreasing; a field without one stays in the previous field's step. */
+  readonly step?: number;
 };
+
+export type OptionRule = { readonly key?: string; readonly showWhen: Condition; readonly opciok: readonly string[] };
+
+/** A thank-you paragraph shown after a send whose answers meet the condition. */
+export type ThanksRule = { readonly key?: string; readonly showWhen: Condition; readonly text: string };
 
 /** The privacy notice the form links to beside its button (D4). */
 export type Adatkezeles = { readonly href: string; readonly cimke: string };
@@ -65,6 +85,11 @@ export type Urlap = {
   readonly adatkezeles?: Adatkezeles;
   /** The submit button's text from the design; at most `GOMB_MAX` characters. */
   readonly gomb?: string;
+  readonly thanks?: readonly ThanksRule[];
+  /** A sentence shown above the send button. */
+  readonly notice?: string;
+  /** A fixed suffix of the mail's subject, so a mailbox rule can tell this form's mails apart. */
+  readonly subject?: string;
 };
 
 /** A named contact person on the contact block (D6). */
@@ -114,8 +139,12 @@ export function mezoKulcsok(mezok: readonly UrlapMezo[]): string[] {
 
 // `key`: the stable item key every object list in a page carries (`item-key.ts`, check:lap-szerkezet H2);
 // the submission keys come from the kinds (`mezoKulcsok`), never from it
-const MEZO_KULCSOK = new Set([KEY_FIELD, 'fajta', 'cimke', 'kotelezo', 'opciok', 'placeholder']);
-const URLAP_KULCSOK = new Set(['mezok', 'adatkezeles', 'gomb']);
+const MEZO_KULCSOK = new Set([KEY_FIELD, 'fajta', 'cimke', 'kotelezo', 'opciok', 'placeholder', 'showWhen', 'step', 'optionsWhen']);
+const URLAP_KULCSOK = new Set(['mezok', 'adatkezeles', 'gomb', 'thanks', 'notice', 'subject']);
+const CONDITION_KEYS = new Set(['field', 'anyOf']);
+// `key`: the stable item key of a list item (check:lap-szerkezet H2)
+const THANKS_KEYS = new Set([KEY_FIELD, 'showWhen', 'text']);
+const OPTION_RULE_KEYS = new Set([KEY_FIELD, 'showWhen', 'opciok']);
 const ADATKEZELES_KULCSOK = new Set(['href', 'cimke']);
 const SZEMELY_KULCSOK = new Set([KEY_FIELD, 'nev', 'szerep', 'telefon', 'email']);
 
@@ -142,6 +171,14 @@ export function urlapHibak(urlap: unknown): string[] {
       urlap.mezok.forEach((m, i) => hibak.push(...mezoHibak(m, i + 1)));
     }
   }
+  const mezok: readonly unknown[] = Array.isArray(urlap.mezok) ? urlap.mezok : [];
+  hibak.push(...flowErrors(mezok, urlap.thanks));
+  if (urlap.notice !== undefined && (!szoveg(urlap.notice) || !urlap.notice.trim() || urlap.notice.length > NOTICE_MAX)) {
+    hibak.push(`az „urlap.notice" 1–${NOTICE_MAX} karakteres szöveg.`);
+  }
+  if (urlap.subject !== undefined && (!szoveg(urlap.subject) || !urlap.subject.trim() || urlap.subject.length > SUBJECT_MAX || /[\r\n"]/.test(urlap.subject))) {
+    hibak.push(`az „urlap.subject" 1–${SUBJECT_MAX} karakteres, egysoros szöveg idézőjel nélkül.`);
+  }
   if (urlap.gomb !== undefined && (!szoveg(urlap.gomb) || !urlap.gomb.trim() || urlap.gomb.length > GOMB_MAX)) {
     hibak.push(`az „urlap.gomb" 1–${GOMB_MAX} karakteres szöveg.`);
   }
@@ -155,6 +192,73 @@ export function urlapHibak(urlap: unknown): string[] {
     }
   }
   return hibak;
+}
+
+/** A condition against the fields declared before it. */
+function conditionErrors(c: unknown, earlier: readonly unknown[], where: string): string[] {
+  if (!objektum(c) || Object.keys(c).some((k) => !CONDITION_KEYS.has(k))) return [`${where}: a „showWhen" alakja { field, anyOf }.`];
+  const target = earlier.find((x): x is Record<string, unknown> => objektum(x) && szoveg(c.field) && x[KEY_FIELD] === c.field);
+  if (!target || !(OPCIOS_FAJTAK as readonly unknown[]).includes(target.fajta)) {
+    return [`${where}: a „showWhen.field" egy korábbi, választható mező kulcsa legyen.`];
+  }
+  const options = Array.isArray(target.opciok) ? target.opciok : [];
+  if (!Array.isArray(c.anyOf) || c.anyOf.length === 0 || c.anyOf.length > OPCIO_MAX || c.anyOf.some((v) => !options.includes(v))) {
+    return [`${where}: a „showWhen.anyOf" a hivatkozott mező opciói közül sorol fel legalább egyet.`];
+  }
+  return [];
+}
+
+/** The option rules of one field: each names an earlier field and keeps some of the field's own options. */
+function optionRuleErrors(m: Record<string, unknown>, earlier: readonly unknown[], where: string): string[] {
+  const rules = m.optionsWhen;
+  const own: readonly unknown[] = Array.isArray(m.opciok) ? m.opciok : [];
+  if (!(OPCIOS_FAJTAK as readonly unknown[]).includes(m.fajta)) return [`${where}: „optionsWhen" csak választható mezőn lehet.`];
+  if (!Array.isArray(rules) || rules.length === 0 || rules.length > OPCIO_MAX) return [`${where}: az „optionsWhen" 1–${OPCIO_MAX} szabály.`];
+  return rules.flatMap((r) => {
+    if (!objektum(r) || Object.keys(r).some((k) => !OPTION_RULE_KEYS.has(k))) return [`${where}: az „optionsWhen" elemének alakja { showWhen, opciok }.`];
+    const kept = r.opciok;
+    const ok = Array.isArray(kept) && kept.length > 0 && kept.every((v) => own.includes(v));
+    return [...(ok ? [] : [`${where}: az „optionsWhen.opciok" a mező saját opciói közül sorol fel legalább egyet.`]), ...conditionErrors(r.showWhen, earlier, where)];
+  });
+}
+
+/** Conditions, step order and thank-you rules: the checks that need the whole field list. */
+function flowErrors(mezok: readonly unknown[], thanks: unknown): string[] {
+  const errors: string[] = [];
+  let step = 1;
+  mezok.forEach((m, i) => {
+    if (!objektum(m)) return;
+    const where = `a(z) ${i + 1}. mező`;
+    if (m.showWhen !== undefined) errors.push(...conditionErrors(m.showWhen, mezok.slice(0, i), where));
+    if (m.optionsWhen !== undefined) errors.push(...optionRuleErrors(m, mezok.slice(0, i), where));
+    if (m.step !== undefined) {
+      if (!Number.isInteger(m.step) || (m.step as number) < 1 || (m.step as number) > STEP_MAX) errors.push(`${where}: a „step" 1–${STEP_MAX} egész szám.`);
+      else if ((m.step as number) < step) errors.push(`${where}: a „step" nem lehet kisebb, mint az előző mezőé.`);
+      else step = m.step as number;
+    }
+  });
+  if (thanks === undefined) return errors;
+  if (!Array.isArray(thanks) || thanks.length === 0 || thanks.length > THANKS_MAX) return [...errors, `az „urlap.thanks" 1–${THANKS_MAX} szabály.`];
+  thanks.forEach((r, i) => {
+    const where = `a(z) ${i + 1}. köszönőszöveg`;
+    if (!objektum(r) || Object.keys(r).some((k) => !THANKS_KEYS.has(k))) return void errors.push(`${where}: az alakja { showWhen, text }.`);
+    if (!szoveg(r.text) || !r.text.trim() || r.text.length > THANKS_TEXT_MAX) errors.push(`${where}: a szöveg 1–${THANKS_TEXT_MAX} karakter.`);
+    if (r[KEY_FIELD] !== undefined && !isValidKey(r[KEY_FIELD])) errors.push(`${where}: a „${KEY_FIELD}" nem üres szöveg.`);
+    errors.push(...conditionErrors(r.showWhen, mezok, where));
+  });
+  return errors;
+}
+
+/** The step each field is asked in (D3): its own, else the previous field's, from 1. */
+export function fieldSteps(mezok: readonly UrlapMezo[]): number[] {
+  let step = 1;
+  return mezok.map((m) => (step = m.step ?? step));
+}
+
+/** A stored condition (by item key) as a condition on submission keys; `undefined` when it names no field. */
+export function submissionCondition(mezok: readonly UrlapMezo[], c: Condition): Condition | undefined {
+  const i = mezok.findIndex((m) => m.key === c.field);
+  return i < 0 ? undefined : { field: mezoKulcsok(mezok)[i]!, anyOf: c.anyOf };
 }
 
 function mezoHibak(m: unknown, sorszam: number): string[] {
@@ -178,7 +282,7 @@ function mezoHibak(m: unknown, sorszam: number): string[] {
     else if (o.some((x) => !szoveg(x) || !x.trim() || x.length > ERTEK_HATAR.valasztas)) {
       hibak.push(`${hely}: minden opció 1–${ERTEK_HATAR.valasztas} karakteres szöveg.`);
     } else if (new Set(o).size !== o.length) hibak.push(`${hely}: két azonos opció.`);
-  } else if (m.opciok !== undefined) hibak.push(`${hely}: opciókat csak a „valasztas" és a „radio" fajta visel.`);
+  } else if (m.opciok !== undefined) hibak.push(`${hely}: opciókat csak a „valasztas", a „radio" és a „multiselect" fajta visel.`);
   return hibak;
 }
 
