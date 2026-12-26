@@ -548,8 +548,8 @@
     "article": {
       "viewLabel": "Article view",
       "badge": "article",
-      "bodyNote": "The {kod} tool writes the article's body into the draft; what you get here is the draft preview and the article's lifecycle.",
-      "noSaveMessage": "The `cikk_blokk_ir` tool writes the article's body into the draft — there is nothing to save here.",
+      "bodyNote": "To write or change the article's text, ask Claude: it goes into the draft. Here you see the draft's preview.",
+      "noSaveMessage": "There is nothing to save here: when you ask Claude, it writes the article's text into the draft.",
       "draftMessage": "The article's SAVED DRAFT — the visitor sees the live version until Publish… takes it out.",
       "noDraftMessage": "The article's stored version (no draft)."
     },
@@ -630,7 +630,7 @@
       "reloadedPublished": "The page has no draft, so its published version was loaded from the server.",
       "unknownBlock": "No block with the id \"{id}\" exists on the page. Blocks: {idk}.",
       "ariaLabel": "Page editor",
-      "blockCountDoor": "{blokkSzam} blocks · door {verzio}",
+      "blockCountDoor": "{blokkSzam, plural, one {# block} other {# blocks}}",
       "unsavedBadge": "unsaved",
       "machineTouched": "touched by a tool",
       "draftOffer": "You have unsaved work from this page on this machine{mentve}. The version on the server is different.",
@@ -661,7 +661,7 @@
       "fullView": "Full view ↗",
       "topBarCollapse": "Collapse the top bar",
       "topBarExpand": "Expand the top bar",
-      "agentSummary": "{blokkSzam} blocks · door {verzio} · click a text in the preview to edit it; Shift+Enter = line break, Enter = done.",
+      "agentSummary": "{blokkSzam, plural, one {# block} other {# blocks}} · click a text in the preview to edit it; Shift+Enter = line break, Enter = done.",
       "agentStructureNote": "You edit the structure (blocks, cards), the menu, and the other pages in the Studio opened in your browser — or ask the agent.",
       "studioInBrowser": "Studio in your browser ↗",
       "notEditable": "(not editable)",

@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v0.14.80
+
+### Keskeny oldalsávban is elfér a lapszerkesztő
+
+- Ha egy lap mezőiben feltöltött kép hosszú címe szerepel, a lapszerkesztő eddig kiszélesedett a keskeny oldalsávban, ezért oldalra kellett görgetni. Most a hosszú címek megtörnek, és a mezők a 390 képpontos panelben is oldalra görgetés nélkül elférnek, magyarul és angolul is.
+
+### Cikk-nézet és blokkszám
+
+- A cikk-nézet segítő sorai a belső eszköznév helyett azt mondják meg, hogy a cikk szövegének írásához vagy módosításához Claude-ot kérd meg, itt pedig a piszkozat előnézetét látod.
+- A lapszerkesztő fejlécéből eltűnt a belső „ajtó” felirat és a verziószám, csak a blokkok száma jelenik meg, angolul helyes egyes és többes számmal.
+
+Coworkben még nem mértük.
+
+### Szerkesztő plugin
+
+A maggal várt közös szerkesztő plugin az `aiplus-studio` 1.0.36.
+
+### Bérlő-teendő
+
+Nincs.
+
 ## v0.14.79
 
 ### Vissza a Studióba

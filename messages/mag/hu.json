@@ -548,8 +548,8 @@
     "article": {
       "viewLabel": "Cikk-nézet",
       "badge": "cikk",
-      "bodyNote": "A cikk szövegét a {kod} írja, a piszkozatba; itt a piszkozat előnézete és a cikk életciklusa áll.",
-      "noSaveMessage": "A cikk törzsét a `cikk_blokk_ir` írja a piszkozatba — itt nincs mit menteni.",
+      "bodyNote": "Ha a cikk szövegét írni vagy módosítani szeretnéd, kérd meg Claude-ot: a piszkozatba dolgozik. Itt a piszkozat előnézetét látod.",
+      "noSaveMessage": "Itt nincs mit menteni: a cikk szövegét Claude írja a piszkozatba, amikor megkéred rá.",
       "draftMessage": "A cikk MENTETT PISZKOZATA — a látogató az élő változatot látja, amíg a Publikálás… ki nem viszi.",
       "noDraftMessage": "A cikk tárolt változata (nincs piszkozat)."
     },
@@ -630,7 +630,7 @@
       "reloadedPublished": "A lapnak nincs piszkozata, ezért a publikált változata töltődött be a szerverről.",
       "unknownBlock": "Nincs \"{id}\" azonosítójú blokk a lapon. Blokkok: {idk}.",
       "ariaLabel": "Lap-szerkesztő",
-      "blockCountDoor": "{blokkSzam} blokk · ajtó {verzio}",
+      "blockCountDoor": "{blokkSzam} blokk",
       "unsavedBadge": "mentetlen",
       "machineTouched": "gép nyúlt hozzá",
       "draftOffer": "Van mentetlen munkád ezen a gépen ebből a lapból{mentve}. A szerveren álló változat ettől eltér.",
@@ -661,7 +661,7 @@
       "fullView": "Teljes nézet ↗",
       "topBarCollapse": "A felső sáv becsukása",
       "topBarExpand": "A felső sáv lenyitása",
-      "agentSummary": "{blokkSzam} blokk · ajtó {verzio} · kattints egy szövegre az előnézetben a szerkesztéshez; Shift+Enter = sortörés, Enter = kész.",
+      "agentSummary": "{blokkSzam} blokk · kattints egy szövegre az előnézetben a szerkesztéshez; Shift+Enter = sortörés, Enter = kész.",
       "agentStructureNote": "A szerkezet (blokk, kártya), a menü és a többi lap a böngészőben nyitott Studióban szerkeszthető — vagy kérd az ügynöktől.",
       "studioInBrowser": "Studio a böngészőben ↗",
       "notEditable": "(nem szerkeszthető)",

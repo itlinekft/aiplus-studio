@@ -31,7 +31,6 @@ import {
   tarFejAction,
 } from '@/app/[locale]/(studio)/studio/actions';
 import { AJTO_KOTEGES, AJTO_LAPOK } from './ajto-lapok';
-import { BODY_NOTE_VALUES } from './article-body-note';
 import { weighArticleFollow } from '@/lib/studio/article-pane-follow';
 import { headWatch } from '@/lib/studio/pane-head-watch';
 import { regisztralAjto, telepitAjto, type AjtoCikk, type AjtoSzoveg } from '@/lib/studio/ajto';
@@ -160,8 +159,7 @@ export default function CikkNezet({ cikk, stamp, anchor, elonezetUrl, panel, stu
         <span className="font-mono text-xs text-neutral-500">{cikk.url}</span>
       </div>
       <p className="mb-3 text-xs text-neutral-400">
-        {/* use-intl types `rich` values as ICU arguments or tag functions; an element argument formats too */}
-        {t.rich('studio.article.bodyNote', BODY_NOTE_VALUES as unknown as Record<string, string>)}
+        {t('studio.article.bodyNote')}
       </p>
 
       <Elonezet

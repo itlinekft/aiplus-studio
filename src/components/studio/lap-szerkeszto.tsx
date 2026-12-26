@@ -724,7 +724,6 @@ export default function LapSzerkeszto({
           mentetlen={allapot.mentetlen}
           gep={allapot.eredet === 'machine'}
           blokkSzam={allapot.blokkok.length}
-          verzio={allapot.verzio}
           elonezetUrl={nyilvanosUrl}
           seoNyitva={nezet === 'seo'}
           valtNezet={(n) => {
@@ -759,7 +758,7 @@ export default function LapSzerkeszto({
           </>
         )}
         <span className="studio-label">
-          {t('studio.editor.blockCountDoor', { blokkSzam: allapot.blokkok.length, verzio: allapot.verzio })}
+          {t('studio.editor.blockCountDoor', { blokkSzam: allapot.blokkok.length })}
         </span>
         {allapot.mentetlen ? (
           <span className="studio-jelveny" data-jelveny="figyelem">
@@ -1145,7 +1144,7 @@ function Mezo({
       if (n.mezo === 'key' || n.mezo === 'id') return null;
       return (
         <p className="studio-label">
-          {felirat}: <span className="font-mono">{n.ertek}</span>
+          {felirat}: <span className="break-all font-mono">{n.ertek}</span>
         </p>
       );
     }
@@ -1203,14 +1202,14 @@ function Mezo({
   if (n.fajta === 'technikai') {
     return (
       <p className="studio-label">
-        {felirat}: <span className="font-mono">{n.ertek}</span> <em>{t('studio.editor.notEditable')}</em>
+        {felirat}: <span className="break-all font-mono">{n.ertek}</span> <em>{t('studio.editor.notEditable')}</em>
       </p>
     );
   }
 
   if (n.fajta === 'csoport') {
     return (
-      <fieldset className="space-y-2 border-l border-neutral-800 pl-3">
+      <fieldset className="min-w-0 space-y-2 border-l border-neutral-800 pl-3">
         <legend className="studio-label">{felirat}</legend>
         <MezoFaNezet csomopontok={n.gyerekek} blokkId={blokkId} tar={tar} zar={zar} keretek={keretek} />
       </fieldset>
@@ -1220,7 +1219,7 @@ function Mezo({
   if (n.fajta === 'lista') {
     const prozaSor = szovegMezoFajta(n.mezo, '') === 'textarea';
     return (
-      <fieldset className="space-y-1">
+      <fieldset className="min-w-0 space-y-1">
         <legend className="studio-label">{felirat}</legend>
         {n.elemek.map((elem, i) => (
           <div key={utSzoveg(elem.ut)} className="flex items-start gap-1">
@@ -1263,8 +1262,10 @@ function Mezo({
   }
 
   // kártyák
+  // `min-w-0` on every fieldset of the tree: a fieldset is otherwise as wide as its longest unbreakable word, and an
+  // uploaded image's address pushed the side pane to scroll sideways (SSP-1).
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="studio-label">{felirat}</legend>
       {n.elemek.map((kartya, i) => (
         <div key={kartya.kulcs ?? utSzoveg(kartya.ut)} className="studio-box">
@@ -1357,7 +1358,6 @@ function AgentFelsoSav({
   mentetlen,
   gep,
   blokkSzam,
-  verzio,
   elonezetUrl,
   seoNyitva,
   valtNezet,
@@ -1369,7 +1369,6 @@ function AgentFelsoSav({
   mentetlen: boolean;
   gep: boolean;
   blokkSzam: number;
-  verzio: string;
   /** A nyilvános lap — a „Teljes nézet" ezt nyitja a böngészőben. */
   elonezetUrl: string;
   /** `studio-ai-guide` 9.1: the SEO fields are shown instead of the preview. */
@@ -1454,7 +1453,7 @@ function AgentFelsoSav({
       </div>
       <div hidden={!nyitva} className="mt-1.5 space-y-0.5 text-neutral-500">
         <p>
-          {t('studio.editor.agentSummary', { blokkSzam, verzio })}
+          {t('studio.editor.agentSummary', { blokkSzam })}
         </p>
         <p>
           {t('studio.editor.agentStructureNote')}{' '}
